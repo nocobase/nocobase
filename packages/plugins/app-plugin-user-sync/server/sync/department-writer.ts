@@ -6,7 +6,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { ItemChange, ItemNote, NoteCode } from '../../shared/runs.js';
 import { leaderVacant } from '../plan/build.js';
-import type { AccountAssignment } from '../plan/types.js';
+import {
+  DepartmentNameTakenError,
+  DepartmentPlacementError,
+  placeKey,
+} from '../plan/departments.js';
+import type { AccountAssignment, DepartmentPlacement } from '../plan/types.js';
 import type { DepartmentDirectory } from '../sources/departments.js';
 import { requireWriting, SyncStoppedError } from './account-writer.js';
 import { checkpoint } from './checkpoint.js';
@@ -14,6 +19,7 @@ import {
   accountAssignment,
   applyPlan,
   containerId,
+  departmentRows,
   DirectoryChangedError,
   hasDepartmentWrites,
   type AppliedPlan,
@@ -93,9 +99,13 @@ export async function writeDepartments(
       run.actorId,
       async (draft, transaction) => {
         const userIds = moves.map(({ userId }) => userId);
+        const container = containerId(placement);
         applied = applyPlan(draft, {
           base,
-          placement,
+          container: (await departmentRows(transaction, [run.sourceId])).find(
+            ({ kind, externalId }) =>
+              kind === 'container' && externalId === container,
+          )?.departmentId,
           departments,
           moves,
           current: await currentAssignments(directory, transaction, userIds),
@@ -110,12 +120,107 @@ export async function writeDepartments(
         await checkpoint('write:departmentsSaved');
         await requireWriting(transaction, run.id);
       },
+      'userSync',
     );
     return { ok: true, written: true };
   } catch (error) {
     if (error instanceof SyncStoppedError) throw error;
     return failed(db, run.id, noteOf(error), error);
   }
+}
+
+/**
+ * Whether the department the settings of a source ask for still has to be created or recorded. It is named by the
+ * settings, so it stays the same one after it was renamed or moved; once it was deleted, another one has to be created.
+ * `existingId` is one created for earlier settings of this source that is in this place by now; any other department
+ * there is in the way.
+ */
+export async function missingContainer(
+  db: DatabaseConnection,
+  sourceId: string,
+  placement: DepartmentPlacement,
+  departments: () => Promise<
+    Iterable<{
+      readonly id: string;
+      readonly name: string;
+      readonly ancestorIds: readonly string[];
+    }>
+  >,
+): Promise<{ readonly existingId?: string } | undefined> {
+  const { parentId, containerName } = placement;
+  if (containerName === null) return undefined;
+  const own = (await departmentRows(db, [sourceId])).filter(
+    ({ kind }) => kind === 'container',
+  );
+  const all = [...(await departments())];
+  const key = containerId(placement);
+  const recorded = own.find(({ externalId }) => externalId === key);
+  if (recorded && all.some(({ id }) => id === recorded.departmentId))
+    return undefined;
+  const wanted = placeKey(parentId, containerName);
+  const there = all.filter(
+    ({ name, ancestorIds }) =>
+      placeKey(ancestorIds.at(-1) ?? null, name) === wanted,
+  );
+  if (there.length === 0) return {};
+  const existing = there.find(({ id }) =>
+    own.some(({ departmentId }) => departmentId === id),
+  );
+  if (!existing) throw new DepartmentNameTakenError();
+  return { existingId: existing.id };
+}
+
+/** Creates the department the settings of a source ask for, together with the record that it is the one. */
+export async function createContainer(
+  directory: DepartmentDirectory,
+  sourceId: string,
+  placement: DepartmentPlacement,
+  actorId: string,
+): Promise<void> {
+  const { parentId, containerName } = placement;
+  let departmentId: string | undefined;
+  await directory.write(
+    actorId,
+    async (draft, db) => {
+      const missing = await missingContainer(db, sourceId, placement, () =>
+        Promise.resolve(draft.departments.values()),
+      );
+      if (!missing) return;
+      if (parentId !== null && !draft.departments.has(parentId))
+        throw new DepartmentPlacementError();
+      departmentId = missing.existingId ?? randomUUID();
+      if (missing.existingId === undefined)
+        draft.departments.set(departmentId, {
+          id: departmentId,
+          name: containerName!,
+          ancestorIds: parentId === null ? [] : [parentId],
+        });
+    },
+    async (_change, db) => {
+      if (departmentId === undefined) return;
+      const key = containerId(placement)!;
+      // The one of a deleted department. Not by the external ID, which an earlier row may have in another case.
+      for (const { id, kind, externalId } of await departmentRows(db, [
+        sourceId,
+      ]))
+        if (kind === 'container' && externalId === key)
+          await db.query
+            .deleteFrom('userSyncDepartments')
+            .where('id', '=', id)
+            .execute();
+      await insertAll(db, 'userSyncDepartments', [
+        {
+          id: randomUUID(),
+          sourceId,
+          kind: 'container',
+          externalId: key,
+          departmentId,
+          path: null,
+          lastSeenAt: new Date(),
+        },
+      ]);
+    },
+  );
 }
 
 export const reportingCycle = (people: string): ItemNote => ({
@@ -205,7 +310,7 @@ async function record(
 /** Which department is which one of the source, for those that did not exist or were created again. */
 async function recordDepartments(
   db: DatabaseConnection,
-  { sourceId, settings }: RunRow,
+  { sourceId }: RunRow,
   { ids, departments }: AppliedPlan,
 ): Promise<void> {
   const rows = departments
@@ -216,32 +321,17 @@ async function recordDepartments(
       departmentId: ids.get(data!.plan.key!)!,
       path: data!.department?.path ?? null,
     }));
-  const placement = settings.plan.departments;
-  const container = placement && containerId(placement);
-  // It may also have been there already, below which the others were created.
-  const root = departments
-    .filter(({ data }) => data!.department?.parentId === null)
-    .map(({ data }) => data!.plan.parentKey)
-    .find((key) => key !== null);
-  if (container && root)
-    rows.push({
-      kind: 'container',
-      externalId: container,
-      departmentId: ids.get(root)!,
-      path: null,
-    });
-  for (const kind of ['source', 'container'])
-    for (const batch of batches(rows.filter((row) => row.kind === kind)))
-      await db.query
-        .deleteFrom('userSyncDepartments')
-        .where('sourceId', '=', sourceId)
-        .where('kind', '=', kind)
-        .where(
-          'externalId',
-          'in',
-          batch.map(({ externalId }) => externalId),
-        )
-        .execute();
+  for (const batch of batches(rows))
+    await db.query
+      .deleteFrom('userSyncDepartments')
+      .where('sourceId', '=', sourceId)
+      .where('kind', '=', 'source')
+      .where(
+        'externalId',
+        'in',
+        batch.map(({ externalId }) => externalId),
+      )
+      .execute();
   const lastSeenAt = new Date();
   await insertAll(
     db,

@@ -130,7 +130,7 @@ const deDE: UserSyncClientLocale = {
       'Ohne übergeordnete Abteilung stehen synchronisierte Abteilungen auf der obersten Ebene.',
     createDepartment: 'Abteilung erstellen',
     createDepartmentHint:
-      'Wenn eingeschaltet, wird diese Abteilung bei der ersten Synchronisierung unter der übergeordneten erstellt und nimmt die Abteilungen der Quelle auf.',
+      'Wenn eingeschaltet, wird diese Abteilung beim Speichern unter der übergeordneten erstellt und nimmt die Abteilungen der Quelle auf.',
     createDepartmentNeedsParent:
       'Wählen Sie zuerst eine übergeordnete Abteilung.',
     departmentName: 'Name der Abteilung',

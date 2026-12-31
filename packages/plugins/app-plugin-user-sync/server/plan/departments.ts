@@ -32,6 +32,11 @@ export class DepartmentPlacementError extends Error {
   public override readonly name: string = 'DepartmentPlacementError';
 }
 
+/** The department the settings ask for cannot be created: another one below the same parent has its name. */
+export class DepartmentNameTakenError extends Error {
+  public override readonly name: string = 'DepartmentNameTakenError';
+}
+
 /** A department of the source, with what the first steps found out about it. */
 interface Node {
   readonly index: number;
@@ -54,8 +59,11 @@ type MutableTree = Map<
 /** Names are the same whatever their case and the spaces around them. */
 export const nameKey = (name: string): string => name.trim().toLowerCase();
 
-const placeKey = (parentId: DepartmentKey | null, name: string): string =>
-  `${parentId ?? ''}/${nameKey(name)}`;
+/** Two departments cannot have the same one. */
+export const placeKey = (
+  parentId: DepartmentKey | null,
+  name: string,
+): string => `${parentId ?? ''}/${nameKey(name)}`;
 
 /**
  * Works out where every department of the source goes. Conflicts are looked for in the finished tree, so departments
@@ -249,7 +257,10 @@ export const isDepartmentName = (name: string): boolean =>
   name.trim().length <= DEPARTMENT_NAME_LENGTH &&
   !name.includes('/');
 
-/** What the source's settings ask for is created once, and found again after it was renamed or moved. */
+/**
+ * What the source's settings ask for was created when they were saved, and is found again after it was renamed or moved.
+ * It is only planned here when it was deleted since, or when the settings were not saved by the application.
+ */
 function rootOf(
   { base, placement }: DepartmentPlanInput,
   before: DepartmentTree,
@@ -258,11 +269,10 @@ function rootOf(
   if (containerName === null) return { root: parentId, container: null };
   if (base.containerId !== null && before.has(base.containerId))
     return { root: base.containerId, container: null };
-  // Such as the one an earlier source with the same settings created. It only holds the others.
   const wanted = placeKey(parentId, containerName);
-  for (const [id, department] of before)
+  for (const department of before.values())
     if (placeKey(department.parentId, department.name) === wanted)
-      return { root: id, container: null };
+      throw new DepartmentNameTakenError();
   return { root: NEW_CONTAINER, container: containerName };
 }
 

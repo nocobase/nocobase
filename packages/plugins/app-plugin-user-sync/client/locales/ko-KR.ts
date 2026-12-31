@@ -121,7 +121,7 @@ const koKR: UserSyncClientLocale = {
     parentHint: '지정하지 않으면 동기화된 부서는 최상위에 배치됩니다.',
     createDepartment: '부서 만들기',
     createDepartmentHint:
-      '켜면 첫 동기화 때 상위 부서 아래에 이 부서를 만들고 소스의 부서를 그 아래에 배치합니다.',
+      '켜면 저장할 때 상위 부서 아래에 이 부서를 만들고, 소스의 부서를 그 아래에 배치합니다.',
     createDepartmentNeedsParent: '먼저 상위 부서를 선택하세요.',
     departmentName: '부서 이름',
     save: '저장',

@@ -119,7 +119,7 @@ const jaJP: UserSyncClientLocale = {
     parentHint: '指定しない場合、同期した部署は最上位に置かれます。',
     createDepartment: '部署を作成',
     createDepartmentHint:
-      'オンにすると、最初の同期で上位部署の下にこの部署を作成し、同期元の部署をその下に置きます。',
+      'オンにすると、保存時に上位部署の下にこの部署を作成し、同期元の部署をその下に置きます。',
     createDepartmentNeedsParent: '先に上位部署を選択してください。',
     departmentName: '部署名',
     save: '保存',

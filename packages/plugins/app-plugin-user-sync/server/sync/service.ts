@@ -32,7 +32,10 @@ import type {
   UserChoice,
 } from '../../shared/runs.js';
 import { SOURCES_PATH, type SourceEntry } from '../config.js';
-import { DepartmentPlacementError } from '../plan/departments.js';
+import {
+  DepartmentNameTakenError,
+  DepartmentPlacementError,
+} from '../plan/departments.js';
 import { checkSnapshot } from '../plan/snapshot.js';
 import { countResults } from '../plan/summary.js';
 import type {
@@ -55,7 +58,12 @@ import {
   writingRun,
 } from '../sources/runs.js';
 import type { DepartmentDirectory } from '../sources/departments.js';
-import { departmentSettings, userSettings } from '../sources/settings.js';
+import type { SourceService } from '../sources/service.js';
+import {
+  departmentSettings,
+  placementOf,
+  userSettings,
+} from '../sources/settings.js';
 import { serverText, userSyncError, type RequestText } from '../text.js';
 import {
   requireWriting,
@@ -155,6 +163,7 @@ export interface RunServiceOptions {
     id: string,
     entry: SourceEntry,
   ) => Promise<readonly SourceProblem[]>;
+  readonly ensureDepartment: SourceService['ensureDepartment'];
   readonly configuredIds: () => ReadonlySet<string>;
   readonly storeWritable: () => boolean;
   readonly log: Readonly<
@@ -563,6 +572,11 @@ export function createRunService(options: RunServiceOptions): RunService {
           'CONFIG_INVALID',
           serverText('errors.parentMissing'),
         );
+      if (error instanceof DepartmentNameTakenError)
+        throw new UserSyncSourceError(
+          'CONFIG_INVALID',
+          serverText('errors.departmentToCreateTaken'),
+        );
       throw error;
     }
     const draft = await withCycleChecked(
@@ -793,6 +807,43 @@ export function createRunService(options: RunServiceOptions): RunService {
       return true;
     } catch (error) {
       if (isRevisionConflict(error)) return false;
+      throw error;
+    }
+  };
+
+  /**
+   * Makes sure of the department the settings of the sync ask for before any account is written: it may have been deleted
+   * since, and its name taken. The draft stays, so that it can be confirmed once that is resolved. Returns `false` when
+   * the source points at another directory now, or is gone.
+   */
+  const ensureContainer = async (
+    text: RequestText,
+    run: RunRow,
+    actor: string,
+  ): Promise<boolean> => {
+    const placement = run.settings.plan.departments;
+    if (!placement || placement.containerName === null) return true;
+    try {
+      return await options.ensureDepartment(
+        run.sourceId,
+        placement,
+        actor,
+        () => sameDirectory(run),
+      );
+    } catch (error) {
+      if (error instanceof DepartmentNameTakenError)
+        throw userSyncError(text, {
+          status: 'ALREADY_EXISTS',
+          reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN',
+          text: 'errors.departmentToCreateTaken',
+        });
+      if (error instanceof DepartmentPlacementError)
+        throw userSyncError(text, {
+          status: 'FAILED_PRECONDITION',
+          reason: 'USER_SYNC_SOURCE_UNAVAILABLE',
+          text: 'errors.parentMissing',
+          metadata: { problems: ['parentMissing'] },
+        });
       throw error;
     }
   };
@@ -1112,14 +1163,7 @@ export function createRunService(options: RunServiceOptions): RunService {
           linkByEmail: users.linkByEmail,
           createAccounts: users.createAccounts,
           policy: source.policy,
-          departments: departments.enabled
-            ? {
-                parentId: departments.parentId,
-                containerName: departments.createDepartment
-                  ? departments.departmentName
-                  : null,
-              }
-            : null,
+          departments: placementOf(departments),
         },
       };
       const run: RunRow = {
@@ -1346,12 +1390,15 @@ export function createRunService(options: RunServiceOptions): RunService {
         const run = await requireDraft(text, runId, actor);
         if (run.planVersion !== planVersion) throw outdated(text);
         await checkpoint('confirm:draftRead');
+        const hasWrites = run.reviewBase?.hasWrites ?? false;
+        // The next attempt says that the source changed.
+        if (hasWrites && !(await ensureContainer(text, run, actor.id)))
+          continue;
         if (
           !(await registerConfirmation(run.sourceId, runId, actor.id, revision))
         )
           continue;
         await checkpoint('confirm:registered');
-        const hasWrites = run.reviewBase?.hasWrites ?? false;
         const begun = await db.transaction(async (transaction) => {
           if (!(await beginWriting(transaction, run, planVersion)))
             return false;

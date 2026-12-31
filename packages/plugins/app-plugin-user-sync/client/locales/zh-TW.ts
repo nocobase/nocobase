@@ -111,7 +111,7 @@ const zhTW: UserSyncClientLocale = {
     parentHint: '未指定時，同步的部門放在最上層。',
     createDepartment: '建立部門',
     createDepartmentHint:
-      '開啟後，首次同步時在上級部門下建立此部門，再將來源的部門放到它下面。',
+      '開啟後，儲存時在上級部門下建立此部門，同步時將來源的部門放到它下面。',
     createDepartmentNeedsParent: '請先選擇上級部門。',
     departmentName: '部門名稱',
     save: '儲存',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildPlan } from '../../server/plan/build.js';
 import {
+  DepartmentNameTakenError,
   DepartmentPlacementError,
   planDepartments,
   type DepartmentPlanInput,
@@ -593,17 +594,20 @@ describe('departments', () => {
     );
     expect(below).toMatchObject({ container: 'Plant', root: '+' });
     expect(below.of.web.path).toEqual(['HQ', 'Plant', 'R&D']);
-    // Found again by its ID after it was renamed, and by its name when the source was added again.
-    for (const [here, containerId] of [
-      [{ hq: ['HQ'], c: ['Renamed'] }, 'c'],
-      [{ hq: ['HQ'], c: ['plant', 'hq'] }, null],
-    ] as const)
-      expect(
-        planUnits(source, here, {
-          placement: { parentId: 'hq', containerName: 'Plant' },
-          base: { containerId },
-        }),
-      ).toMatchObject({ container: null, root: 'c' });
+    // Found again by its ID after it was renamed. Another one with its name is never used instead.
+    const planned = (here: Units, containerId: string | null) =>
+      planUnits(source, here, {
+        placement: { parentId: 'hq', containerName: 'Plant' },
+        base: { containerId },
+      });
+    expect(planned({ hq: ['HQ'], c: ['Renamed'] }, 'c')).toMatchObject({
+      container: null,
+      root: 'c',
+    });
+    for (const containerId of [null, 'gone'])
+      expect(() =>
+        planned({ hq: ['HQ'], c: ['plant', 'hq'] }, containerId),
+      ).toThrow(DepartmentNameTakenError);
   });
 
   it('are refused a place when the parent is gone, or below one of them', () => {

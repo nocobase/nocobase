@@ -337,6 +337,17 @@ const addUnit = async (name: string, parentId: string | null = null) => {
   expect({ status, body }).toMatchObject({ status: 201 });
   return body.data.id as string;
 };
+/** Deletes a department the way its page does; nobody is in it. */
+const removeUnit = async (id: string) => {
+  const { memberCount: count, membersVersion } = (
+    await call('GET', `/departments/${id}`)
+  ).body.data;
+  const answered = await call('POST', `/departments/${id}/remove`, {
+    members: { groups: [], expected: { count, version: membersVersion } },
+    records: { mode: 'archive' },
+  });
+  expect(answered).toMatchObject({ status: 204 });
+};
 type Rows = readonly {
   readonly departmentId: string;
   readonly isPrimary: boolean;
@@ -811,6 +822,14 @@ describe('where departments go', () => {
     const place = { parentId: hq, createDepartment: true };
     holds.AD = { units: { rd: ['R&D'] } };
     const source = await addSource('AD', { ...place, departmentName: 'Plant' });
+    const containers = () =>
+      select<{ departmentId: string }>('userSyncDepartments', {
+        sourceId: source.id,
+        kind: 'container',
+      });
+    // Before anything is synced.
+    const { 'HQ/Plant': created } = await units();
+    expect(await containers()).toMatchObject([{ departmentId: created }]);
     const run = await read(source);
     const { planVersion } = await preview(run.id);
     expect(
@@ -820,25 +839,465 @@ describe('where departments go', () => {
           `/runs/${run.id}/items?kind=department&planVersion=${planVersion}`,
         )
       ).body.meta.root,
-    ).toEqual({ path: ['HQ', 'Plant'], created: true });
+    ).toEqual({ path: ['HQ', 'Plant'], created: false });
     // It is not an item of the source.
     expect((await confirm(run.id, planVersion)).counts.created).toBe(1);
     const { 'HQ/Plant': plant, 'HQ/Plant/R&D': rd } = await units();
+    expect(plant).toBe(created);
 
     await move(plant, hq, 'Factory');
+    await update(source.id, { name: 'AD 2' });
+    await placed(source.id, { ...place, departmentName: 'Plant' });
     expect((await sync(source)).units).toEqual({});
     expect((await units())['HQ/Factory/R&D']).toBe(rd);
-    const containers = () =>
-      select('userSyncDepartments', { sourceId: source.id, kind: 'container' });
     expect(await containers()).toHaveLength(1);
 
+    // The settings may be given the name it has by now.
+    await placed(source.id, { ...place, departmentName: 'Factory' });
+    expect(await containers()).toMatchObject([
+      { departmentId: plant },
+      { departmentId: plant },
+    ]);
+
     await placed(source.id, { ...place, departmentName: 'Plant 2' });
+    expect(await units()).toMatchObject({ 'HQ/Plant 2': expect.any(String) });
     await sync(source);
     expect(await units()).toMatchObject({
       'HQ/Factory': plant,
       'HQ/Plant 2/R&D': rd,
     });
-    expect(await containers()).toHaveLength(2);
+    expect(await containers()).toHaveLength(3);
+  });
+
+  it('is not created when its name is taken, and nothing is saved then', async () => {
+    const hq = await addUnit('HQ');
+    await addUnit('Plant', hq);
+    const place = {
+      ...PLACE,
+      parentId: hq,
+      createDepartment: true,
+      departmentName: ' plant ',
+    };
+    const input = {
+      name: 'AD',
+      sourceType: 'directory',
+      connectionMode: 'authenticator',
+      authenticator: 'corp',
+      options: { baseDn: 'dc=AD' },
+      users: ON,
+      departments: place,
+    };
+    const taken = {
+      status: 409,
+      body: {
+        error: {
+          reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN',
+          metadata: { path: 'departments.departmentName' },
+        },
+      },
+    };
+    const state = async () => ({
+      sources: (await send('GET', '/sources')).body.data,
+      rows: await directoryRows(),
+      bindings: await select('userSyncDepartments'),
+    });
+    const refused = async (attempt: () => Promise<unknown>) => {
+      const before = await state();
+      expect(await attempt()).toMatchObject(taken);
+      expect(await state()).toEqual(before);
+    };
+    await refused(() => send('POST', '/sources', input));
+
+    // The one of another source is in the way too, and so is a department this source itself synced.
+    await addSource('Plant', { ...place, departmentName: 'Site' });
+    holds.AD = { units: { rd: ['R&D'] } };
+    const source = await addSource('AD', { parentId: hq });
+    await sync(source);
+    for (const departmentName of ['Site', 'R&D'])
+      await refused(async () => {
+        const { version } = (await send('GET', `/sources/${source.id}`)).body
+          .data;
+        return send('PATCH', `/sources/${source.id}`, {
+          version,
+          departments: { ...place, departmentName },
+        });
+      });
+    expect((await sync(source)).units).toEqual({});
+  });
+
+  it('takes the settings back when somebody uses the name while they are saved', async () => {
+    const hq = await addUnit('HQ');
+    const place = { parentId: hq, createDepartment: true };
+    const source = await addSource('AD', { ...place, departmentName: 'One' });
+    const saved = (await send('GET', `/sources/${source.id}`)).body.data;
+    atCheckpoint('change:saved', async () => {
+      await addUnit('Two', hq);
+    });
+    expect(
+      await send('PATCH', `/sources/${source.id}`, {
+        version: saved.version,
+        name: 'Renamed',
+        departments: { ...PLACE, ...place, departmentName: 'Two' },
+      }),
+    ).toMatchObject({ status: 409 });
+    expect((await send('GET', `/sources/${source.id}`)).body.data).toEqual(
+      saved,
+    );
+
+    atCheckpoint('change:saved', async () => {
+      await addUnit('Three', hq);
+    });
+    expect(
+      await send('POST', '/sources', {
+        name: 'Late',
+        sourceType: 'directory',
+        connectionMode: 'authenticator',
+        authenticator: 'spare',
+        options: { baseDn: 'dc=Plant' },
+        users: ON,
+        departments: { ...PLACE, ...place, departmentName: 'Three' },
+      }),
+    ).toMatchObject({ status: 409 });
+    expect((await send('GET', '/sources')).body.data).toMatchObject([
+      { id: source.id },
+    ]);
+    expect(Object.keys(await units()).sort()).toEqual([
+      'HQ',
+      'HQ/One',
+      'HQ/Three',
+      'HQ/Two',
+    ]);
+    expect(await select('userSyncDepartments')).toHaveLength(1);
+  });
+
+  it('stays the same when only the case of its name changes in the settings', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = { units: { rd: ['R&D'] } };
+    const place = { parentId: hq, createDepartment: true };
+    const source = await addSource('AD', { ...place, departmentName: 'Plant' });
+    const { 'HQ/Plant': plant } = await units();
+    const container = { sourceId: source.id, kind: 'container' };
+    // As earlier versions recorded it.
+    await testApp.connection.query
+      .updateTable('userSyncDepartments')
+      .set({ externalId: `${hq}/Plant` })
+      .where('sourceId', '=', source.id)
+      .execute();
+    const recorded = await select('userSyncDepartments', container);
+
+    await placed(source.id, { ...place, departmentName: 'plant' });
+    expect(await units()).toEqual({ HQ: hq, 'HQ/Plant': plant });
+    await move(plant, hq, 'Factory');
+    await placed(source.id, { ...place, departmentName: 'PLANT' });
+    expect(await select('userSyncDepartments', container)).toEqual(recorded);
+    await sync(source);
+    expect(await units()).toEqual({
+      HQ: hq,
+      'HQ/Factory': plant,
+      'HQ/Factory/R&D': expect.any(String),
+    });
+    expect(await select('userSyncDepartments', container)).toMatchObject([
+      { departmentId: plant },
+    ]);
+
+    // A sync that creates it again replaces what was recorded.
+    await testApp.connection.query
+      .updateTable('departments')
+      .set({ deletedAt: new Date() })
+      .where('id', '!=', hq)
+      .execute();
+    await sync(source);
+    const { 'HQ/PLANT': again } = await units();
+    expect(again).toBeDefined();
+    expect(await select('userSyncDepartments', container)).toMatchObject([
+      { departmentId: again },
+    ]);
+  });
+
+  it('is not created when the source is changed or removed while it is saved', async () => {
+    const hq = await addUnit('HQ');
+    const place = { ...PLACE, parentId: hq, createDepartment: true };
+    const input = {
+      name: 'AD',
+      sourceType: 'directory',
+      connectionMode: 'authenticator',
+      authenticator: 'corp',
+      options: { baseDn: 'dc=AD' },
+      users: ON,
+      departments: { ...place, departmentName: 'Late' },
+    };
+    const changed = {
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_SOURCE_CHANGED' } },
+    };
+    const sources = async () => (await send('GET', '/sources')).body.data;
+    const removeAll = async () => {
+      for (const { id } of await sources())
+        expect(await send('DELETE', `/sources/${id}`)).toMatchObject({
+          status: 204,
+        });
+    };
+
+    atCheckpoint('change:saved', removeAll);
+    expect(await send('POST', '/sources', input)).toMatchObject(changed);
+    expect(await sources()).toEqual([]);
+    expect(await units()).toEqual({ HQ: hq });
+
+    const source = await addSource('AD');
+    const save = async (departmentName: string) => {
+      const { version } = (await send('GET', `/sources/${source.id}`)).body
+        .data;
+      return send('PATCH', `/sources/${source.id}`, {
+        version,
+        departments: { ...place, departmentName },
+      });
+    };
+    atCheckpoint('change:saved', () =>
+      update(source.id, { name: 'Theirs', departments: PLACE }),
+    );
+    expect(await save('Late')).toMatchObject(changed);
+    expect(
+      (await send('GET', `/sources/${source.id}`)).body.data,
+    ).toMatchObject({ name: 'Theirs', departments: PLACE });
+    expect(await units()).toEqual({ HQ: hq });
+
+    atCheckpoint('change:saved', removeAll);
+    expect(await save('Late')).toMatchObject(changed);
+    expect(await sources()).toEqual([]);
+    expect(await units()).toEqual({ HQ: hq });
+    expect(await select('userSyncDepartments')).toEqual([]);
+  });
+
+  it('is finished before the source can be removed', async () => {
+    const hq = await addUnit('HQ');
+    let removal: Promise<Answer> | undefined;
+    let configured = false;
+    const { changeListeners } = testApp.application.container.resolve(
+      departmentExtensionsToken,
+    );
+    // While the department is being written.
+    const stop = changeListeners.add(async () => {
+      const path = Object.keys((await store.read()).entries).find((entry) =>
+        entry.startsWith('userSync.sources.'),
+      )!;
+      removal ??= send('DELETE', `/sources/${path.split('.')[2]}`);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      configured = path in (await store.read()).entries;
+    });
+    release.push(stop);
+    await addSource('AD', {
+      parentId: hq,
+      createDepartment: true,
+      departmentName: 'Plant',
+    });
+    expect(configured).toBe(true);
+    expect(await removal).toMatchObject({ status: 204 });
+    expect(await select('userSyncDepartments')).toEqual([]);
+  });
+
+  it('is created again when the source is saved after it was deleted, unless its name is taken', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = { units: { rd: ['R&D'] } };
+    const place = { parentId: hq, createDepartment: true };
+    const source = await addSource('AD', { ...place, departmentName: 'Plant' });
+    const boundTo = async (name: string) =>
+      (
+        await select<{ externalId: string; departmentId: string }>(
+          'userSyncDepartments',
+          { sourceId: source.id, kind: 'container' },
+        )
+      )
+        .filter(({ externalId }) => externalId === `${hq}/${name}`)
+        .map(({ departmentId }) => departmentId);
+    const { 'HQ/Plant': first } = await units();
+    await removeUnit(first);
+    await update(source.id, { name: 'AD 2' });
+    const { 'HQ/Plant': second } = await units();
+    expect(second).not.toBe(first);
+    expect(await boundTo('plant')).toEqual([second]);
+
+    // An unrelated change is refused too while another department has the name, and so are earlier settings.
+    const refused = async (change: object) => {
+      const state = async () => ({
+        source: (await send('GET', `/sources/${source.id}`)).body.data,
+        rows: await directoryRows(),
+        bindings: await select('userSyncDepartments'),
+      });
+      const before = await state();
+      expect(
+        await send('PATCH', `/sources/${source.id}`, {
+          version: before.source.version,
+          ...change,
+        }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+      });
+      expect(await state()).toEqual(before);
+    };
+    await removeUnit(second);
+    let other = await addUnit('Plant', hq);
+    await refused({ name: 'AD 3' });
+    await removeUnit(other);
+    await update(source.id, { name: 'AD 3' });
+    const { 'HQ/Plant': third } = await units();
+
+    await placed(source.id, { ...place, departmentName: 'Site' });
+    await removeUnit(third);
+    other = await addUnit('Plant', hq);
+    const back = {
+      departments: { ...PLACE, ...place, departmentName: 'Plant' },
+    };
+    await refused(back);
+    await removeUnit(other);
+    await update(source.id, back);
+    const { 'HQ/Plant': fourth, ...rest } = await units();
+    expect(Object.keys(rest).sort()).toEqual(['HQ', 'HQ/Site']);
+    expect([first, second, third, other]).not.toContain(fourth);
+    expect(await boundTo('plant')).toEqual([fourth]);
+    await sync(source);
+    expect(await units()).toMatchObject({
+      'HQ/Plant': fourth,
+      'HQ/Plant/R&D': expect.any(String),
+    });
+  });
+
+  it('is created again by the next sync once it was deleted, which writes nothing while its name is taken', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = { units: { rd: ['R&D'] }, people: { ada: 'rd' } };
+    const source = await addSource('AD', {
+      parentId: hq,
+      createDepartment: true,
+      departmentName: 'Plant',
+    });
+    const { 'HQ/Plant': plant } = await units();
+    const accounts = () => select('user', { username: 'ada' });
+    await removeUnit(plant);
+    const other = await addUnit('Plant', hq);
+    expect(await read(source)).toMatchObject({ phase: 'readFailed' });
+    await move(other, hq, 'Other');
+
+    // Also when it is taken only after the source was read.
+    const run = await read(source);
+    const { planVersion } = await preview(run.id);
+    await move(other, hq, 'Plant');
+    const bindings = await select('userSyncDepartments');
+    const rows = await directoryRows();
+    expect(
+      await send('POST', `/runs/${run.id}/confirm`, { planVersion }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+    });
+    expect(await get(run.id)).toMatchObject({ status: 'draft' });
+    expect(await accounts()).toEqual([]);
+    expect(await directoryRows()).toEqual(rows);
+    expect(await select('userSyncDepartments')).toEqual(bindings);
+
+    await move(other, hq, 'Other');
+    expect(await confirm(run.id, planVersion)).toMatchObject({
+      result: 'success',
+    });
+    const now = await units();
+    expect(Object.keys(now).sort()).toEqual([
+      'HQ',
+      'HQ/Other',
+      'HQ/Plant',
+      'HQ/Plant/R&D',
+    ]);
+    expect(now['HQ/Plant']).not.toBe(plant);
+    expect(await departmentsOf('ada')).toEqual(['*HQ/Plant/R&D']);
+    expect(
+      await select('userSyncDepartments', {
+        sourceId: source.id,
+        kind: 'container',
+      }),
+    ).toMatchObject([{ departmentId: now['HQ/Plant'] }]);
+  });
+
+  it('takes in what was planned when it is deleted and created again after the preview', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = {
+      units: { rd: ['R&D'], web: ['Web', 'rd'] },
+      people: { ada: 'rd', grace: 'web' },
+    };
+    const source = await addSource('AD', {
+      parentId: hq,
+      createDepartment: true,
+      departmentName: 'Plant',
+    });
+    const { 'HQ/Plant': plant } = await units();
+    const run = await read(source);
+    const { planVersion } = await preview(run.id);
+    await removeUnit(plant);
+    const other = await addUnit('Plant', hq);
+    const rows = await directoryRows();
+    expect(
+      await send('POST', `/runs/${run.id}/confirm`, { planVersion }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN' } },
+    });
+    expect(await select('userSyncUsers')).toEqual([]);
+    expect(await select('user', { username: 'ada' })).toEqual([]);
+    expect(await directoryRows()).toEqual(rows);
+
+    // The same draft goes on once the name is free.
+    await move(other, hq, 'Other');
+    expect(await confirm(run.id, planVersion)).toMatchObject({
+      result: 'success',
+      counts: { created: 4, errors: 0 },
+    });
+    const now = await units();
+    expect(Object.keys(now).sort()).toEqual([
+      'HQ',
+      'HQ/Other',
+      'HQ/Plant',
+      'HQ/Plant/R&D',
+      'HQ/Plant/R&D/Web',
+    ]);
+    expect([plant, other]).not.toContain(now['HQ/Plant']);
+    const boundTo = async () =>
+      select('userSyncDepartments', { sourceId: source.id, kind: 'container' });
+    expect(await boundTo()).toMatchObject([{ departmentId: now['HQ/Plant'] }]);
+    expect(await bindingsOf(source)).toMatchObject({
+      rd: { departmentId: now['HQ/Plant/R&D'] },
+      web: { departmentId: now['HQ/Plant/R&D/Web'] },
+    });
+    expect(await departmentsOf('ada')).toEqual(['*HQ/Plant/R&D']);
+    expect(await departmentsOf('grace')).toEqual(['*HQ/Plant/R&D/Web']);
+    for (const username of ['ada', 'grace'])
+      expect(await select('user', { username })).toHaveLength(1);
+
+    // Everything is there once: the next sync has nothing to write.
+    const written = await directoryRows();
+    expect(await read(source)).toMatchObject({
+      status: 'finished',
+      counts: { created: 0, updated: 0, errors: 0 },
+    });
+    expect(await directoryRows()).toEqual(written);
+
+    // Without a conflict, and with departments that were synced before and had to be moved out first.
+    holds.AD = {
+      units: { ...holds.AD.units, lab: ['Lab'] },
+      people: { ada: 'rd', grace: 'lab' },
+    };
+    const next = await read(source);
+    const shown = await preview(next.id);
+    await move(now['HQ/Plant/R&D'], hq);
+    await removeUnit(now['HQ/Plant']);
+    expect(await confirm(next.id, shown.planVersion)).toMatchObject({
+      result: 'success',
+      units: { lab: { result: 'create', departmentWritten: true } },
+    });
+    expect(await departmentsOf('grace')).toEqual(['*HQ/Plant/Lab']);
+    await sync(source);
+    expect(await units()).toMatchObject({
+      'HQ/Plant/R&D': now['HQ/Plant/R&D'],
+      'HQ/Plant/R&D/Web': now['HQ/Plant/R&D/Web'],
+      'HQ/Plant/Lab': expect.any(String),
+    });
+    expect(await boundTo()).toHaveLength(1);
   });
 
   it('has to be chosen again once the parent is gone', async () => {

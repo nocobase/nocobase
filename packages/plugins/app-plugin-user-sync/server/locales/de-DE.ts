@@ -38,6 +38,10 @@ const deDE: UserSyncServerResource = {
       'Wählen Sie eine übergeordnete Abteilung, um eine Abteilung zu erstellen.',
     departmentNameInvalid:
       'Geben Sie einen Abteilungsnamen mit höchstens 100 Zeichen ohne „/“ ein.',
+    departmentNameTaken:
+      'Unter der übergeordneten Abteilung gibt es bereits eine Abteilung mit diesem Namen. Geben Sie einen anderen Namen ein.',
+    departmentToCreateTaken:
+      'Unter der übergeordneten Abteilung heißt bereits eine andere Abteilung so wie die, die für diese Quelle erstellt werden soll. Benennen Sie diese um oder ändern Sie den Namen in den Einstellungen der Quelle, und synchronisieren Sie dann erneut.',
     fieldRequired: 'Geben Sie {{label}} ein.',
     fieldInvalid: '{{label}} ist ungültig.',
     fieldUnknown: 'Der Quelltyp hat keine Einstellung „{{field}}“.',
