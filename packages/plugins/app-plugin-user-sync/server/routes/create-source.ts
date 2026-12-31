@@ -40,7 +40,7 @@ const userSyncCreateSource: AppApiRouteContribution<AppPluginApplication> =
           ...userSyncCli,
           operationId: 'userSyncCreateSource',
           summary: 'Add a sync source',
-          description: `Checks every setting and saves the source. It starts no sync. ${userSyncDescription}`,
+          description: `Checks every setting and saves the source, and creates the department its settings ask for. It starts no sync. ${userSyncDescription}`,
           tags: ['UserSync'],
           security: userSyncSecurity,
           responses: {
@@ -52,7 +52,7 @@ const userSyncCreateSource: AppApiRouteContribution<AppPluginApplication> =
             ),
             409: apiErrorResponse(
               409,
-              'Another source has the name (`USER_SYNC_SOURCE_NAME_TAKEN`) or uses the authenticator (`USER_SYNC_AUTHENTICATOR_TAKEN`), or other settings kept changing (`USER_SYNC_SOURCE_CHANGED`).',
+              'Another source has the name (`USER_SYNC_SOURCE_NAME_TAKEN`) or uses the authenticator (`USER_SYNC_AUTHENTICATOR_TAKEN`), the parent has another department with the name of the one to create (`USER_SYNC_DEPARTMENT_NAME_TAKEN`), or other settings kept changing (`USER_SYNC_SOURCE_CHANGED`).',
             ),
           },
         }),

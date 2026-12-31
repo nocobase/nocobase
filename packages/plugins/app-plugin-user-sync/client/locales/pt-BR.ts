@@ -127,7 +127,7 @@ const ptBR: UserSyncClientLocale = {
       'Sem departamento superior, os departamentos sincronizados ficam no nível mais alto.',
     createDepartment: 'Criar um departamento',
     createDepartmentHint:
-      'Quando ligado, a primeira sincronização cria este departamento sob o superior e coloca nele os departamentos da origem.',
+      'Quando ligado, salvar cria este departamento sob o superior, e os departamentos da origem ficam nele.',
     createDepartmentNeedsParent: 'Escolha primeiro um departamento superior.',
     departmentName: 'Nome do departamento',
     save: 'Salvar',

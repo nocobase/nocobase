@@ -30,6 +30,10 @@ const koKR: UserSyncServerResource = {
     parentRequired: '부서를 만들려면 상위 부서를 선택하세요.',
     departmentNameInvalid:
       '"/"를 포함하지 않고 100자 이내로 부서 이름을 입력하세요.',
+    departmentNameTaken:
+      '상위 부서에 같은 이름의 부서가 이미 있습니다. 다른 이름을 입력하세요.',
+    departmentToCreateTaken:
+      '이 소스에 만들 부서와 이름이 같은 부서가 상위 부서에 이미 있습니다. 해당 부서의 이름을 바꾸거나 소스 설정에서 부서 이름을 변경한 후 다시 동기화하세요.',
     fieldRequired: '{{label}}을(를) 입력하세요.',
     fieldInvalid: '{{label}}이(가) 올바르지 않습니다.',
     fieldUnknown: '이 소스 유형에는 "{{field}}" 설정이 없습니다.',

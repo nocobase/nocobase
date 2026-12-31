@@ -67,6 +67,30 @@ function: User sync sources
     "permission": true
   },
   {
+    "key": "user-sync-sources.create-department",
+    "title": "An administrator saves a source that creates a department for its departments",
+    "expected": "Right after saving, before any sync, the department is under the chosen parent in Departments. Saving the source again, renaming the source or syncing it once or several times keeps using this department and creates no second one. The same is true when only the letter case of the department name changes in the source: the department keeps the name it has.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.create-department-taken",
+    "title": "An administrator saves a source that creates a department whose name is taken",
+    "expected": "When the parent already has a department with this name, added by hand or by another source, the form stays open and says beside the department name to enter another one. No source and no department is added, an edited source keeps its earlier settings, and the existing department is unchanged. With another name the source can be saved.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.create-department-deleted",
+    "title": "An administrator saves a source whose created department was deleted",
+    "expected": "After saving, even with only an unrelated change, a new department with the name is under the chosen parent and the next sync uses it. When another department there has the name by then, saving is refused beside the department name and nothing changes. The same is true when the source is given the name and parent it had before and the department created for them was deleted.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.create-department-concurrent",
+    "title": "Two administrators change or delete the same source at the same time",
+    "expected": "When the source is changed or deleted while another administrator is saving it, that save fails with a message to reopen the settings. It creates no department, and the change or deletion made in the meantime stays.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.problems",
     "title": "Something a source depends on is gone",
     "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and its action in the menu says why on hover, focus and tap. The warning is gone once it is back. An authenticator that is only turned off is no problem."

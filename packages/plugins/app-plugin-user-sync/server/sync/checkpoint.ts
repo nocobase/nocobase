@@ -7,6 +7,7 @@ export type Checkpoint =
   | 'change:configRead'
   | 'change:draftInvalidated'
   | 'change:draftRead'
+  | 'change:saved'
   | 'read:beforeSave'
   | 'read:saved'
   | 'write:beforeUser'

@@ -8,15 +8,16 @@ import {
   planDepartments,
   type DepartmentsReviewed,
 } from '../plan/departments.js';
-import type {
-  Choice,
-  DepartmentChoice,
-  DepartmentEntry,
-  DirectoryBase,
-  PlanDepartment,
-  PlanEntry,
-  PlannedDepartment,
-  PlannedItem,
+import {
+  NEW_CONTAINER,
+  type Choice,
+  type DepartmentChoice,
+  type DepartmentEntry,
+  type DirectoryBase,
+  type PlanDepartment,
+  type PlanEntry,
+  type PlannedDepartment,
+  type PlannedItem,
 } from '../plan/types.js';
 import type { DepartmentDirectory } from '../sources/departments.js';
 import {
@@ -251,9 +252,23 @@ export async function withCycleChecked(
   let ids: readonly string[] | undefined;
   try {
     ids = await directory.findCycle(db, (after) => {
+      const { parentId, containerName } = placement;
+      // Writing creates it first.
+      if (
+        containerName !== null &&
+        (parentId === null || after.departments.has(parentId)) &&
+        draft.departments.some(
+          ({ data }) => data?.plan.parentKey === NEW_CONTAINER,
+        )
+      )
+        after.departments.set(NEW_CONTAINER, {
+          id: NEW_CONTAINER,
+          name: containerName,
+          ancestorIds: parentId === null ? [] : [parentId],
+        });
       applyPlan(after, {
         base,
-        placement,
+        container: NEW_CONTAINER,
         departments: draft.departments,
         moves,
         current,

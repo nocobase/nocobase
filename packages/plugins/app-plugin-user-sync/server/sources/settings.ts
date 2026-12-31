@@ -13,6 +13,7 @@ import {
   type Values,
 } from '../../shared/values.js';
 import type { SourceEntry } from '../config.js';
+import type { DepartmentPlacement } from '../plan/types.js';
 import type { UserSyncField } from '../source-types.js';
 import { invalidSetting, type RequestText } from '../text.js';
 
@@ -195,6 +196,17 @@ export function userSettings(entry: SourceEntry): UserSettings {
     createAccounts: users.createAccounts !== false,
   };
 }
+
+/** Where the departments of a source go, or `null` while they are not synced. */
+export const placementOf = ({
+  enabled,
+  parentId,
+  createDepartment,
+  departmentName,
+}: DepartmentSettings): DepartmentPlacement | null =>
+  enabled
+    ? { parentId, containerName: createDepartment ? departmentName : null }
+    : null;
 
 export function departmentSettings(entry: SourceEntry): DepartmentSettings {
   const { departments = {} } = entry;

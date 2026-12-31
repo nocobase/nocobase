@@ -110,7 +110,7 @@ const zhCN: UserSyncClientLocale = {
     parentHint: '未指定时，同步的部门放在最上层。',
     createDepartment: '创建部门',
     createDepartmentHint:
-      '打开后，首次同步时在上级部门下创建该部门，再将来源的部门放到它下面。',
+      '打开后，保存时在上级部门下创建该部门，同步时将来源的部门放到它下面。',
     createDepartmentNeedsParent: '请先选择上级部门。',
     departmentName: '部门名称',
     save: '保存',

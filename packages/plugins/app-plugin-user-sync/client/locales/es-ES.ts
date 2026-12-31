@@ -127,7 +127,7 @@ const esES: UserSyncClientLocale = {
       'Sin departamento superior, los departamentos sincronizados quedan en el nivel superior.',
     createDepartment: 'Crear un departamento',
     createDepartmentHint:
-      'Si está activado, la primera sincronización crea este departamento bajo el superior y coloca debajo los del origen.',
+      'Si está activado, al guardar se crea este departamento bajo el superior y los del origen se colocan debajo.',
     createDepartmentNeedsParent: 'Elige primero un departamento superior.',
     departmentName: 'Nombre del departamento',
     save: 'Guardar',

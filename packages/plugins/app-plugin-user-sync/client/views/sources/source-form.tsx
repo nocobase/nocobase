@@ -238,11 +238,14 @@ function SourceEditor({
       )?.[1],
     );
     // The first problem in the form's order, once it is shown.
-    requestAnimationFrame(() =>
-      formRef.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus(),
-    );
+    requestAnimationFrame(() => {
+      const field = formRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      field?.focus();
+      // Its message is below it, where the footer would cover that of the last field.
+      field?.parentElement?.scrollIntoView({ block: 'nearest' });
+    });
   };
   const change: SectionProps['onChange'] = (next, ...paths) => {
     setValues((current) => {

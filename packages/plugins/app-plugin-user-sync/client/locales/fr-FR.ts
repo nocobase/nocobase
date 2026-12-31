@@ -127,7 +127,7 @@ const frFR: UserSyncClientLocale = {
       'Sans service parent, les services synchronisés sont placés au premier niveau.',
     createDepartment: 'Créer un service',
     createDepartmentHint:
-      'Si activé, la première synchronisation crée ce service sous le service parent et y place les services de la source.',
+      'Si activé, l’enregistrement crée ce service sous le service parent ; les services de la source y sont placés.',
     createDepartmentNeedsParent: 'Choisissez d’abord un service parent.',
     departmentName: 'Nom du service',
     save: 'Enregistrer',

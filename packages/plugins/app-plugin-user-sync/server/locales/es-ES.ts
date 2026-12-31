@@ -36,6 +36,10 @@ const esES: UserSyncServerResource = {
       'Elige un departamento superior para crear un departamento.',
     departmentNameInvalid:
       'Introduce un nombre de departamento de 100 caracteres como máximo y sin «/».',
+    departmentNameTaken:
+      'El departamento superior ya tiene un departamento con este nombre. Introduce otro.',
+    departmentToCreateTaken:
+      'El departamento superior ya tiene otro departamento con el nombre del que se debe crear para este origen. Cambia el nombre de ese departamento o el de la configuración del origen y vuelve a sincronizar.',
     fieldRequired: 'Introduce {{label}}.',
     fieldInvalid: '{{label}} no es válido.',
     fieldUnknown: 'El tipo de fuente no tiene la opción «{{field}}».',

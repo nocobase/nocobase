@@ -123,7 +123,7 @@ const idID: UserSyncClientLocale = {
       'Tanpa departemen induk, departemen yang disinkronkan berada di tingkat teratas.',
     createDepartment: 'Buat departemen',
     createDepartmentHint:
-      'Jika aktif, sinkronisasi pertama membuat departemen ini di bawah induk dan menempatkan departemen sumber di bawahnya.',
+      'Jika aktif, departemen ini dibuat di bawah induk saat disimpan, dan departemen sumber ditempatkan di bawahnya.',
     createDepartmentNeedsParent: 'Pilih departemen induk terlebih dahulu.',
     departmentName: 'Nama departemen',
     save: 'Simpan',

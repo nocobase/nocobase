@@ -214,7 +214,7 @@ export interface DirectoryBase {
   readonly departments: readonly DirectoryDepartment[];
   /** The department each external ID belongs to, also when it was deleted since. */
   readonly mapped: Readonly<Record<string, string>>;
-  /** The department an earlier sync created for these settings. */
+  /** The department created for these settings, also when it was deleted since. */
   readonly containerId: string | null;
   /** The other source that syncs a department, by department. */
   readonly owners: Readonly<Record<string, string>>;
