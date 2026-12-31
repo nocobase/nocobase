@@ -1584,7 +1584,9 @@ describe('community version page', () => {
       const [only, ...others] = screen.getAllByRole('menuitem');
       expect(others).toEqual([]);
       expect(only).toHaveTextContent('Destination{{values.city}}');
-      fireEvent.click(only!);
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      expect(only).toHaveFocus();
+      fireEvent.keyDown(only!, { key: 'Enter' });
       expect(title).toHaveValue('{{values.city}}');
       await waitFor(() => expect(title).toHaveFocus());
     });

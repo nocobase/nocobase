@@ -1377,6 +1377,8 @@ function NoticeTableView({
     caret: number,
     onUpdate: (nextValue: string) => void,
   ) => {
+    // Before the pressed button goes away: a dialog that loses its focused element takes the focus.
+    fieldRefs.current[part]?.focus();
     selectionRef.current[part] = { start: caret, end: caret };
     onUpdate(value);
     queueMicrotask(() => {

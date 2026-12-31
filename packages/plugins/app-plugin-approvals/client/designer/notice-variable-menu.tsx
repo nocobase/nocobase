@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -17,8 +17,24 @@ import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 /** Above this many variables the menu offers a search. */
 const SEARCH_THRESHOLD = 10;
 
-/** Keys the menu handles while the search has focus; the others only edit the search. */
-const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab']);
+/**
+ * Keeps the keys that edit the search away from the menu, and moves from the search to the results.
+ * The menu itself would not: opened from the keyboard, it counts its first item as already reached.
+ */
+function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+  const down = event.key === 'ArrowDown';
+  if (!event.nativeEvent.isComposing) {
+    if (event.key === 'Escape' || event.key === 'Tab') return;
+    if (down || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const items = event.currentTarget
+        .closest('[role="menu"]')
+        ?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+      items?.[down ? 0 : items.length - 1]?.focus();
+    }
+  }
+  event.stopPropagation();
+}
 
 export interface NoticeVariableGroup {
   readonly key: string;
@@ -72,7 +88,7 @@ export function NoticeVariableMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='end'
-        className='max-h-[min(18rem,var(--available-height))] w-80 max-w-(--available-width) [overflow-wrap:anywhere]'
+        className='max-h-[min(18rem,var(--available-height))] w-96 max-w-(--available-width) [overflow-wrap:anywhere]'
         finalFocus={() => field.current ?? true}
       >
         {searchable ? (
@@ -84,9 +100,7 @@ export function NoticeVariableMenu({
               placeholder={t('admin.notice.searchVariables')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (!MENU_KEYS.has(event.key)) event.stopPropagation();
-              }}
+              onKeyDown={onSearchKeyDown}
             />
           </div>
         ) : null}

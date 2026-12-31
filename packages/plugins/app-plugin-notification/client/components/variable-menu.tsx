@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
 import type { NotificationTemplateView } from '@nocobase/notification/shared';
 import { useNotificationText } from '../text.js';
@@ -18,8 +18,24 @@ import { Input } from './ui/input.js';
 /** Above this many variables the menu offers a search. */
 const SEARCH_THRESHOLD = 10;
 
-/** Keys the menu handles while the search has focus; the others only edit the search. */
-const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab']);
+/**
+ * Keeps the keys that edit the search away from the menu, and moves from the search to the results.
+ * The menu itself would not: opened from the keyboard, it counts its first item as already reached.
+ */
+function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+  const down = event.key === 'ArrowDown';
+  if (!event.nativeEvent.isComposing) {
+    if (event.key === 'Escape' || event.key === 'Tab') return;
+    if (down || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const items = event.currentTarget
+        .closest('[role="menu"]')
+        ?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+      items?.[down ? 0 : items.length - 1]?.focus();
+    }
+  }
+  event.stopPropagation();
+}
 
 type Variable = NotificationTemplateView['variables'][number];
 
@@ -90,7 +106,7 @@ export function VariableMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='end'
-        className={`${searchable ? 'w-80' : 'w-max'} max-h-[min(22rem,var(--available-height))] max-w-[min(24rem,var(--available-width))] [overflow-wrap:anywhere]`}
+        className={`${searchable ? 'w-96' : 'w-max'} max-h-[min(22rem,var(--available-height))] max-w-[min(24rem,var(--available-width))] [overflow-wrap:anywhere]`}
         finalFocus={() => field.current ?? true}
       >
         {searchable ? (
@@ -102,9 +118,7 @@ export function VariableMenu({
               placeholder={t('templates.searchVariables')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (!MENU_KEYS.has(event.key)) event.stopPropagation();
-              }}
+              onKeyDown={onSearchKeyDown}
             />
           </div>
         ) : null}

@@ -1049,7 +1049,9 @@ describe('template editor', () => {
     fireEvent.change(search, { target: { value: 'nothing' } });
     expect(screen.getByText('No matching variables')).toBeVisible();
     fireEvent.change(search, { target: { value: 'number 7' } });
-    fireEvent.click(screen.getByRole('menuitem'));
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(screen.getByRole('menuitem')).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Enter' });
     expect(body).toHaveValue('A {{values.field-7}}B');
     await waitFor(() => expect(body).toHaveFocus());
   });

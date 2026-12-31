@@ -809,7 +809,7 @@ function TemplateChoice({
       <SelectTrigger size='sm' aria-label={label} className='max-w-full'>
         <SelectValue>{display(value)}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className='w-max max-w-(--available-width) min-w-(--anchor-width)'>
         {options.map((option) => {
           const mark = badge?.(option);
           return (

@@ -28,13 +28,13 @@ function: Notification message templates
   {
     "key": "notifications.preview",
     "title": "An administrator previews a message template",
-    "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable is reported in the preview while the rest of the drawer stays.",
+    "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable or an unmatched {{ or }} is reported in the preview and keeps Save off while the rest of the drawer stays.",
     "permission": true
   },
   {
     "key": "notifications.kind-text-edit",
     "title": "An administrator changes the text of a notification kind",
-    "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data.",
+    "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data. The bottom of the drawer names who last changed the text and when, and the language list marks that language Modified.",
     "permission": true
   },
   {
@@ -50,12 +50,32 @@ function: Notification message templates
   {
     "key": "notifications.kind-text-restore",
     "title": "An administrator restores the built-in text of a notification kind",
-    "expected": "After confirming, a Built-in text restored message appears, the custom title and body are removed and the drawer reads Using the built-in text. If somebody else saved the text meanwhile, nothing is removed and the drawer says so."
+    "expected": "After confirming, a Built-in text restored message appears, the custom title and body are removed and the drawer reads Using the built-in text, without a last change, and the language list no longer marks the language. If somebody else saved the text meanwhile, nothing is removed and the drawer says so."
   },
   {
     "key": "notifications.insert-variable",
     "title": "An administrator inserts variables into a notification title and body",
-    "expected": "Each field’s Insert variable menu places the selected variable at that field’s cursor or replaces its selection, even if the other field had focus. The saved channel preview shows the sample values in those positions."
+    "expected": "Each field’s Insert variable menu places the selected variable at that field’s cursor or replaces its selection, even if the other field had focus. The saved channel preview shows the sample values in those positions. Each variable shows its {{name}} beside its description."
+  },
+  {
+    "key": "notifications.fill-default",
+    "title": "An administrator starts from the inherited text of a notification",
+    "expected": "An empty title or body offers Use default text, or Use shared text on a channel tab when the shared text exists. Choosing it puts that text in the field with the cursor at its end and saves nothing; the button is gone once the field has text and returns when the field is cleared."
+  },
+  {
+    "key": "notifications.blank-text",
+    "title": "An administrator leaves only spaces in a notification title or body",
+    "expected": "The field says to enter some text or clear it, and Save stays off. An empty field shows no error and keeps the inherited text."
+  },
+  {
+    "key": "notifications.search-variables",
+    "title": "An administrator searches the variables of a notification",
+    "expected": "With more than 10 variables, the Insert variable menu opens with the cursor in a search field, whether opened with the mouse or the keyboard. Typing lists every variable whose description or name matches in one flat list, and moving the pointer over the list does not interrupt typing. The arrow keys move to the results, Enter inserts one, and Escape closes the menu but not the drawer. With 10 variables or fewer there is no search."
+  },
+  {
+    "key": "notifications.template-link",
+    "title": "An administrator opens a link to a notification template",
+    "expected": "Both ?tab=templates&templateId= and ?tab=kinds&kindId= open the template's drawer. Closing the drawer or choosing another tab removes the template from the address."
   },
   {
     "key": "notifications.channel-template",

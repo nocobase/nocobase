@@ -65,6 +65,8 @@ export function TemplateEditor({
     part === 'title' ? titleRef.current : bodyRef.current;
   /** Puts `value` in the draft and the cursor at `caret` once the field shows it. */
   const write = (part: keyof TemplateDraft, value: string, caret: number) => {
+    // Before the pressed button goes away: a dialog that loses its focused element takes the focus.
+    fieldOf(part)?.focus();
     onChange({ ...draft, [part]: value });
     requestAnimationFrame(() => {
       const field = fieldOf(part);
