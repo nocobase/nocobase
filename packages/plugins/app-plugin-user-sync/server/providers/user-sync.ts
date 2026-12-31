@@ -1,4 +1,7 @@
-import { secretsServiceToken } from '@nocobase/app-server/secrets';
+import {
+  createSecretsTableStore,
+  secretsServiceToken,
+} from '@nocobase/app-server/secrets';
 import {
   authenticationToken,
   authenticatorTypesToken,
@@ -34,6 +37,21 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
     );
     const connection = () =>
       container.resolve(databaseManagerToken).connection();
+    container.resolve(secretsServiceToken).registerStore(
+      createSecretsTableStore({
+        name: NAMESPACE,
+        table: 'userSyncSources',
+        key: 'id',
+        columns: [
+          {
+            column: 'sealedSettings',
+            purpose: 'userSync.source',
+            aad: (row) => [String(row.id)],
+          },
+        ],
+        connection,
+      }),
+    );
     const catalog = () =>
       new SourceCatalog(
         connection,

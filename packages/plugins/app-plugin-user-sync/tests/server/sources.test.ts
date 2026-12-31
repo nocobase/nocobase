@@ -1,4 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import {
+  createSecretsService,
+  secretsServiceToken,
+} from '@nocobase/app-server/secrets';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -29,6 +33,7 @@ interface Answer {
 }
 
 const store = memoryStore();
+const currentKey = { version: 2, key: randomBytes(32).toString('hex') };
 let testApp: TestApp;
 let admin: Admin;
 let types: UserSyncSourceTypeRegistry;
@@ -200,6 +205,7 @@ beforeAll(async () => {
     config: {
       app: { publicOrigin: 'http://localhost' },
       auth: { secret: randomUUID() },
+      secrets: { keys: [currentKey] },
     },
   });
   admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
@@ -272,6 +278,72 @@ describe('access', () => {
 });
 
 describe('adding and changing a source', () => {
+  it('rotates sealed source settings and opens them with only the new key installed', async () => {
+    const input = hrSource();
+    const source = await add(input);
+    const previous = { version: 1, key: randomBytes(32).toString('hex') };
+    const old = createSecretsService({ keys: [previous] });
+    await testApp.connection.query
+      .updateTable('userSyncSources')
+      .set({
+        sealedSettings: old.seal(
+          JSON.stringify({ connection: input.connection }),
+          { purpose: 'userSync.source', aad: [source.id] },
+        ),
+      })
+      .where('id', '=', source.id)
+      .execute();
+    const registered = testApp.application.container
+      .resolve(secretsServiceToken)
+      .stores()
+      .find((item) => item.name === '@nocobase/app-plugin-user-sync')!;
+    const context = {
+      secrets: createSecretsService({ keys: [currentKey, previous] }),
+      batchSize: 10,
+      dryRun: false,
+    };
+    expect(await registered.status(context)).toMatchObject({ needsReseal: 1 });
+    expect(await registered.reseal(context)).toEqual({
+      resealed: 1,
+      failed: 0,
+    });
+    expect(await registered.status(context)).toMatchObject({ needsReseal: 0 });
+    expect(await read(source.id)).toEqual(source);
+    expect(
+      await send('POST', '/sources/testConnection', {
+        sourceType: 'hr',
+        sourceId: source.id,
+        connection: { baseUrl: 'https://hr.example.com' },
+      }),
+    ).toMatchObject({ status: 204 });
+  });
+
+  it('isolates unreadable settings and lets the administrator delete just that source', async () => {
+    const broken = await add(hrSource());
+    const healthy = await add(hrSource());
+    const run = await addRun(broken.id);
+    await testApp.connection.query
+      .updateTable('userSyncSources')
+      .set({ sealedSettings: 'invalid' })
+      .where('id', '=', broken.id)
+      .execute();
+    expect(await listed(broken.id)).toMatchObject({
+      problems: ['settingsUnreadable'],
+    });
+    expect(await read(healthy.id)).toEqual(healthy);
+    expect((await send('GET', '/sourceTypes')).status).toBe(200);
+    expect((await send('GET', '/runs')).body.data).toContainEqual(
+      expect.objectContaining({ id: run }),
+    );
+    expect((await send('POST', `/sources/${broken.id}/startSync`)).status).toBe(
+      400,
+    );
+    expect((await change(broken, { name: 'Renamed' })).status).toBe(400);
+    expect((await send('DELETE', `/sources/${broken.id}`)).status).toBe(204);
+    expect(await listed(broken.id)).toBeUndefined();
+    expect(await read(healthy.id)).toEqual(healthy);
+  });
+
   it('keeps a secret and only tells that it is set', async () => {
     const source = await add(hrSource());
     expect(source).toMatchObject({
@@ -888,7 +960,6 @@ describe('the list', () => {
     expect((await send('GET', '/sources?pageSize=1')).body.meta).toMatchObject({
       total: 3,
       writing: null,
-      storeWritable: true,
       hasSourceTypes: true,
     });
     expect((await listed(b.id)).lastRun).toMatchObject({ result: 'partial' });

@@ -1,18 +1,12 @@
 import { ListEmpty, resolveListState, useToaster } from '@nocobase/app-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import {
-  ExternalLinkIcon,
-  FolderSyncIcon,
-  InfoIcon,
-  PlusIcon,
-} from 'lucide-react';
+import { ExternalLinkIcon, FolderSyncIcon, PlusIcon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import type { SourceOrder, SourceSummary } from '../../../shared/contracts.js';
 import { useConfirm } from '../../components/confirm.js';
 import { DataTable } from '../../components/data-table/index.js';
-import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import {
   readTableUrlState,
@@ -88,15 +82,13 @@ export function SourcesView(): ReactElement {
     };
   }, [api, writing, list.loading, reload]);
 
-  const storeWritable = known?.storeWritable ?? true;
   const removal = useDeleteSource(reload);
   const { columns, columnLabel } = useSourceColumns({
     writing,
-    storeWritable,
     onDelete: removal.remove,
   });
   const empty = known?.total === 0 && !list.error;
-  const context: SourcesOutletContext = { reload, storeWritable, writing };
+  const context: SourcesOutletContext = { reload, writing };
   return (
     <TabFrame
       tab='sources'
@@ -107,16 +99,10 @@ export function SourcesView(): ReactElement {
         </>
       }
     >
-      {storeWritable ? null : (
-        <Alert>
-          <InfoIcon />
-          <AlertDescription>{t('sources.readOnly')}</AlertDescription>
-        </Alert>
-      )}
       {/* Holds its place during the first load, so that the table does not move down when the button appears. */}
       {(known?.hasSourceTypes ?? (list.loading && !list.error)) ? (
         <div className='flex min-h-8 justify-end'>
-          {known ? <AddSource disabled={!storeWritable} /> : null}
+          {known ? <AddSource /> : null}
         </div>
       ) : null}
       {empty && !known.hasSourceTypes ? (
@@ -169,23 +155,16 @@ export function SourcesView(): ReactElement {
   );
 }
 
-function AddSource({ disabled }: { readonly disabled: boolean }): ReactElement {
+function AddSource(): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const { search } = useLocation();
-  const content = (
-    <>
-      <PlusIcon aria-hidden='true' />
-      {t('sources.add')}
-    </>
-  );
-  return disabled ? (
-    <Button disabled>{content}</Button>
-  ) : (
+  return (
     <Button
       nativeButton={false}
       render={<Link to={{ pathname: 'new', search }} />}
     >
-      {content}
+      <PlusIcon aria-hidden='true' />
+      {t('sources.add')}
     </Button>
   );
 }

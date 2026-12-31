@@ -299,6 +299,26 @@ it('round trips sealed AD and HR settings with no source plugins loaded', async 
         lastSeenAt: at,
       })
       .execute();
+    // MySQL commits DDL immediately. A failed preflight must not strand a partially populated table.
+    const missing = 'userSync.sources.hr.connectionMode';
+    await query
+      .deleteFrom('configEntries')
+      .where('path', '=', missing)
+      .execute();
+    await expect(migrator.upTo(migration)).rejects.toThrow(
+      /Incomplete stored source/,
+    );
+    expect(
+      await query.selectFrom('configEntries').select(['path']).execute(),
+    ).toHaveLength(Object.keys(legacy).length - 1);
+    await query
+      .insertInto('configEntries')
+      .values({
+        path: missing,
+        value: legacy['hr.connectionMode'],
+        updatedAt: at,
+      })
+      .execute();
     for (let i = 0; i < 2; i++) {
       await migrator.upTo(migration);
       const rows = await query

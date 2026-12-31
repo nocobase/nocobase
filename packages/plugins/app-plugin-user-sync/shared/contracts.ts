@@ -4,6 +4,7 @@ export type ConnectionMode = 'authenticator' | 'standalone';
 
 /** Why a source cannot be synced, in the order they are checked. */
 export const SOURCE_PROBLEMS = [
+  'settingsUnreadable',
   'pluginDisabled',
   'authenticatorMissing',
   'identityChanged',
@@ -76,8 +77,6 @@ export interface SourceListMeta {
   readonly page: number;
   readonly pageSize: number;
   readonly writing: WritingRun | null;
-  /** Whether the application can save settings changed on the page. */
-  readonly storeWritable: boolean;
   /** Whether an enabled plugin offers a kind of source to add. */
   readonly hasSourceTypes: boolean;
 }

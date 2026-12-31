@@ -80,15 +80,19 @@ export class SourceCatalog {
     }>();
     return new Map(
       rows.map(({ id, settings, sealedSettings }) => {
-        const privateFields = sealedSettings
-          ? (JSON.parse(
-              this.secrets.open(sealedSettings, {
-                purpose: 'userSync.source',
-                aad: [id],
-              }),
-            ) as Pick<SourceEntry, 'connection' | 'options'>)
-          : {};
-        return [id, { ...settings, ...privateFields }];
+        if (sealedSettings === null) return [id, settings];
+        try {
+          const privateFields = JSON.parse(
+            this.secrets.open(sealedSettings, {
+              purpose: 'userSync.source',
+              aad: [id],
+            }),
+          ) as Pick<SourceEntry, 'connection' | 'options'>;
+          return [id, { ...settings, ...privateFields }];
+        } catch {
+          // Keep the public identity for history and deletion, but never use partial settings.
+          return [id, { ...settings, unreadable: true }];
+        }
       }),
     );
   }
@@ -165,7 +169,8 @@ export class SourceCatalog {
     readonly connection: Values;
   } {
     const type = this.types.get(entry.sourceType);
-    if (!type) throw new UserSyncSourceError('CONFIG_INVALID');
+    if (entry.unreadable || !type)
+      throw new UserSyncSourceError('CONFIG_INVALID');
     if (entry.connectionMode !== 'authenticator')
       return {
         type,

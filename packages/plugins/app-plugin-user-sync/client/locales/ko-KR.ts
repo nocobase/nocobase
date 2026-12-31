@@ -31,9 +31,6 @@ const koKR: UserSyncClientLocale = {
     syncing: '동기화 중',
     writing: '이 소스를 동기화하는 중입니다. 완료된 후 다시 시도하세요.',
     moreOf: '{{name}} 작업',
-    readOnly:
-      '이 애플리케이션은 설정을 저장할 수 없으므로 여기에서 소스를 추가, 편집, 삭제할 수 없습니다.',
-    readOnlyShort: '이 애플리케이션은 설정을 저장할 수 없습니다.',
     emptyTitle: '아직 동기화 소스가 없습니다',
     emptyDescription:
       '소스를 추가하면 해당 사용자와 부서를 동기화할 수 있습니다.',
@@ -66,6 +63,8 @@ const koKR: UserSyncClientLocale = {
     failed: '실패',
   },
   problem: {
+    settingsUnreadable:
+      '원본 설정을 복호화할 수 없습니다. 암호화 키를 확인하세요.',
     of: '{{name}}의 문제',
     pluginDisabled: '동기화 소스 플러그인이 활성화되지 않았습니다',
     authenticatorMissing: '인증 방법이 제거되었습니다',
@@ -209,8 +208,6 @@ const koKR: UserSyncClientLocale = {
     confirm: '확인하고 쓰기',
     confirmNoWrite: '확인',
     submitting: '제출 중',
-    configBusy:
-      '다른 설정을 저장하는 중입니다. "확인하고 쓰기"를 다시 클릭하세요.',
     write: '변경 내용 쓰기',
     writeHint: '이 페이지를 나가도 쓰기는 계속됩니다.',
     writing: '"{{name}}"의 변경 내용을 쓰는 중',

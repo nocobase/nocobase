@@ -19,14 +19,12 @@ const SORT_LABELS: Readonly<Record<string, string>> = {
 export interface SourceColumnsOptions {
   /** The sync being written now. */
   readonly writing: WritingRun | undefined;
-  readonly storeWritable: boolean;
   readonly onDelete: (source: SourceSummary) => void;
 }
 
 /** Kept between renders: a new cell function would mount every cell again and close the open menu in it. */
 export function useSourceColumns({
   writing: writingRun,
-  storeWritable,
   onDelete,
 }: SourceColumnsOptions): {
   readonly columns: ColumnDef<SourceSummary>[];
@@ -122,17 +120,15 @@ export function useSourceColumns({
                 },
                 {
                   key: 'open',
-                  label: t(storeWritable ? 'common.edit' : 'common.view'),
+                  label: t('common.edit'),
                   render: <Link to={{ pathname: source.id, search }} />,
                 },
                 {
                   key: 'delete',
                   label: t('common.delete'),
                   destructive: true,
-                  disabled: writing || !storeWritable,
-                  disabledReason: t(
-                    writing ? 'sources.writing' : 'sources.readOnlyShort',
-                  ),
+                  disabled: writing,
+                  disabledReason: t('sources.writing'),
                   onClick: () => onDelete(source),
                 },
               ]}
@@ -141,6 +137,6 @@ export function useSourceColumns({
         },
       },
     ];
-  }, [t, columnLabel, search, writingId, writingName, storeWritable, onDelete]);
+  }, [t, columnLabel, search, writingId, writingName, onDelete]);
   return { columns, columnLabel };
 }

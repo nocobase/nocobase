@@ -2,6 +2,8 @@ import type { ConnectionMode } from '../shared/contracts.js';
 import type { Values } from '../shared/values.js';
 
 export interface SourceEntry {
+  /** Set only in memory when the sealed fields could not be opened. */
+  readonly unreadable?: true;
   readonly name: string;
   readonly sourceType: string;
   /** The type's name when the source was saved, shown while its plugin is not enabled. */

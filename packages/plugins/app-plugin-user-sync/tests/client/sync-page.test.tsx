@@ -207,7 +207,6 @@ async function open(
           case 'GET sources':
             return page([], {
               writing: null,
-              storeWritable: true,
               hasSourceTypes: true,
             });
           case 'POST sources/s1/startSync':

@@ -33,9 +33,6 @@ const frFR: UserSyncClientLocale = {
     syncing: 'Synchronisation en cours',
     writing: 'Cette source est en cours de synchronisation. Réessayez ensuite.',
     moreOf: 'Actions pour {{name}}',
-    readOnly:
-      'Cette application ne peut pas enregistrer de paramètres : impossible d’ajouter, de modifier ou de supprimer des sources ici.',
-    readOnlyShort: 'Cette application ne peut pas enregistrer de paramètres.',
     emptyTitle: 'Aucune source pour le moment',
     emptyDescription:
       'Ajoutez une source pour synchroniser ses utilisateurs et services.',
@@ -68,6 +65,8 @@ const frFR: UserSyncClientLocale = {
     failed: 'Échec',
   },
   problem: {
+    settingsUnreadable:
+      'Impossible de déchiffrer les paramètres de la source. Vérifiez les clés de chiffrement.',
     of: 'Problèmes de {{name}}',
     pluginDisabled: 'Le plugin de cette source n’est pas activé',
     authenticatorMissing: 'La méthode de connexion a été supprimée',
@@ -217,8 +216,6 @@ const frFR: UserSyncClientLocale = {
     confirm: 'Confirmer et écrire',
     confirmNoWrite: 'Confirmer',
     submitting: 'Envoi en cours',
-    configBusy:
-      'D’autres paramètres sont en cours d’enregistrement. Cliquez de nouveau sur « Confirmer et écrire ».',
     write: 'Écrire les modifications',
     writeHint: 'Vous pouvez quitter cette page. L’écriture continue.',
     writing: 'Écriture des modifications de « {{name}} »',

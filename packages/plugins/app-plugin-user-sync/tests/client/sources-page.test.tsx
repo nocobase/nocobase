@@ -206,7 +206,6 @@ async function open(
               page: 1,
               pageSize: 20,
               writing: null,
-              storeWritable: true,
               hasSourceTypes: types.length > 0,
               ...meta,
             },
@@ -376,33 +375,28 @@ describe('Source list', () => {
     await waitFor(() => expect(shown()).toHaveLength(1));
   });
 
-  it.each([true, false])(
-    'opens the settings from the menu with a plain item, keeping the list as it is (can save: %s)',
-    async (storeWritable) => {
-      const { calls } = await open(`${LIST}?page=2&pageSize=10`, {
-        sources: [summary()],
-        meta: { storeWritable, total: 11, page: 2, pageSize: 10 },
-      });
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Actions for Staff' }),
-      );
-      const item = await screen.findByRole('menuitem', {
-        name: storeWritable ? 'Edit' : 'View',
-      });
-      // The style of a record's name underlines on hover and focus.
-      expect(item).not.toHaveAttribute('data-slot', 'record-link');
-      expect(item.className).not.toContain('underline');
-      expect(item).toHaveAttribute(
-        'href',
-        expect.stringContaining('/sources/s1?page=2&pageSize=10'),
-      );
-      await userEvent.click(item);
-      await openForm('Edit sync source');
-      expect(calls.some(({ path }) => path === 'userSync/sources/s1')).toBe(
-        true,
-      );
-    },
-  );
+  it('opens the settings from the menu with a plain item, keeping the list as it is', async () => {
+    const { calls } = await open(`${LIST}?page=2&pageSize=10`, {
+      sources: [summary()],
+      meta: { total: 11, page: 2, pageSize: 10 },
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Staff' }),
+    );
+    const item = await screen.findByRole('menuitem', {
+      name: 'Edit',
+    });
+    // The style of a record's name underlines on hover and focus.
+    expect(item).not.toHaveAttribute('data-slot', 'record-link');
+    expect(item.className).not.toContain('underline');
+    expect(item).toHaveAttribute(
+      'href',
+      expect.stringContaining('/sources/s1?page=2&pageSize=10'),
+    );
+    await userEvent.click(item);
+    await openForm('Edit sync source');
+    expect(calls.some(({ path }) => path === 'userSync/sources/s1')).toBe(true);
+  });
 
   it('reads the list again silently, and says so when another part of it loads', async () => {
     const page = (names: readonly string[], writing = false) => ({
@@ -419,7 +413,6 @@ describe('Source list', () => {
               overdue: false,
             }
           : null,
-        storeWritable: true,
         hasSourceTypes: true,
       },
     });
@@ -492,15 +485,6 @@ describe('Source list', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
-  });
-
-  it('offers no change while the application cannot save settings', async () => {
-    await open(LIST, {
-      sources: [summary()],
-      meta: { storeWritable: false },
-    });
-    await screen.findByText(/This application cannot save settings, so/u);
-    expect(screen.getByRole('button', { name: 'Add source' })).toBeDisabled();
   });
 });
 
@@ -1159,6 +1143,17 @@ describe('Source form', () => {
       { kind: 'user', externalIds: ['e-1'] },
     ]);
     expect(sent('PATCH', 'sources/s1')).toEqual([]);
+  });
+
+  it('keeps an unreadable source from being overwritten with empty settings', async () => {
+    await open(`${LIST}/s1`, {
+      source: detail({ problems: ['settingsUnreadable'] }),
+    });
+    await screen.findByText(
+      'The source settings could not be decrypted. Check the encryption keys.',
+    );
+    const form = await drawer('Edit sync source');
+    expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it('only says so when the plugin of the source is not enabled', async () => {

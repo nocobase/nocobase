@@ -52,7 +52,7 @@ const userSyncCreateSource: AppApiRouteContribution<AppPluginApplication> =
             ),
             409: apiErrorResponse(
               409,
-              'Another source has the name (`USER_SYNC_SOURCE_NAME_TAKEN`) or uses the authenticator (`USER_SYNC_AUTHENTICATOR_TAKEN`), the parent has another department with the name of the one to create (`USER_SYNC_DEPARTMENT_NAME_TAKEN`), or other settings kept changing (`USER_SYNC_SOURCE_CHANGED`).',
+              'Another source has the name (`USER_SYNC_SOURCE_NAME_TAKEN`) or uses the authenticator (`USER_SYNC_AUTHENTICATOR_TAKEN`), the parent has another department with the name of the one to create (`USER_SYNC_DEPARTMENT_NAME_TAKEN`), or a concurrent save claimed the name or authenticator (`USER_SYNC_SOURCE_CHANGED`).',
             ),
           },
         }),

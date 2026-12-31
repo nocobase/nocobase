@@ -31,9 +31,6 @@ const viVN: UserSyncClientLocale = {
     syncing: 'Đang đồng bộ',
     writing: 'Nguồn này đang được đồng bộ. Hãy thử lại khi hoàn tất.',
     moreOf: 'Thao tác với {{name}}',
-    readOnly:
-      'Ứng dụng này không thể lưu cài đặt nên không thể thêm, sửa hoặc xóa nguồn tại đây.',
-    readOnlyShort: 'Ứng dụng này không thể lưu cài đặt.',
     emptyTitle: 'Chưa có nguồn đồng bộ',
     emptyDescription:
       'Thêm nguồn để đồng bộ người dùng và phòng ban của nguồn đó.',
@@ -66,6 +63,8 @@ const viVN: UserSyncClientLocale = {
     failed: 'Thất bại',
   },
   problem: {
+    settingsUnreadable:
+      'Không thể giải mã cài đặt nguồn. Hãy kiểm tra khóa mã hóa.',
     of: 'Vấn đề của {{name}}',
     pluginDisabled: 'Plugin của nguồn đồng bộ chưa được bật',
     authenticatorMissing: 'Phương thức đăng nhập đã bị gỡ bỏ',
@@ -207,8 +206,6 @@ const viVN: UserSyncClientLocale = {
     confirm: 'Xác nhận và ghi',
     confirmNoWrite: 'Xác nhận',
     submitting: 'Đang gửi',
-    configBusy:
-      'Các cài đặt khác đang được lưu. Hãy bấm lại "Xác nhận và ghi".',
     write: 'Ghi thay đổi',
     writeHint: 'Bạn có thể rời trang này. Việc ghi vẫn tiếp tục.',
     writing: 'Đang ghi thay đổi từ "{{name}}"',

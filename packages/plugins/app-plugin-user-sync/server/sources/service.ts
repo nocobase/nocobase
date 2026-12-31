@@ -211,6 +211,7 @@ export function createSourceService(
     id: string,
     entry: SourceEntry,
   ): Promise<SourceProblem[]> => {
+    if (entry.unreadable) return ['settingsUnreadable'];
     if (!types.get(entry.sourceType)) return ['pluginDisabled'];
     const problems: SourceProblem[] = [];
     if (entry.connectionMode === 'authenticator' && !linkedAuthenticator(entry))
@@ -614,7 +615,7 @@ export function createSourceService(
       if (saved) {
         await catalog.lock(db, id);
         const current = await catalog.find(id, db);
-        if (!current || current.version !== saved.version)
+        if (!current || current.unreadable || current.version !== saved.version)
           throw changedError(text);
         if (identityChanged) {
           await checkWriting(text, id, db);
@@ -706,7 +707,6 @@ export function createSourceService(
           page,
           pageSize,
           writing: await writingRun(db),
-          storeWritable: true,
           hasSourceTypes: types.list().length > 0,
         },
       };
@@ -723,6 +723,12 @@ export function createSourceService(
     async update(text, id, { version, ...change }, actor) {
       await config.reload();
       const saved = await requireEntry(text, id);
+      if (saved.unreadable)
+        throw userSyncError(text, {
+          status: 'FAILED_PRECONDITION',
+          reason: 'USER_SYNC_SOURCE_UNAVAILABLE',
+          text: 'connection.CONFIG_INVALID',
+        });
       if ((saved.version ?? '') !== version) throw changedError(text);
       const next = await checked(
         text,

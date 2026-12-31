@@ -174,9 +174,6 @@ export const SourceListMetaSchema: z.ZodType<SourceListMeta> = z.object({
     })
     .nullable()
     .describe('The sync that is being written now.'),
-  storeWritable: z
-    .boolean()
-    .describe('Whether the application can save changed settings.'),
   hasSourceTypes: z
     .boolean()
     .describe('Whether an enabled plugin offers a kind of source.'),

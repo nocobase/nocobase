@@ -33,9 +33,6 @@ const ptBR: UserSyncClientLocale = {
     writing:
       'Esta origem está sendo sincronizada. Tente novamente ao terminar.',
     moreOf: 'Ações de {{name}}',
-    readOnly:
-      'Este aplicativo não pode salvar configurações, então não é possível adicionar, editar ou excluir origens aqui.',
-    readOnlyShort: 'Este aplicativo não pode salvar configurações.',
     emptyTitle: 'Ainda não há origens',
     emptyDescription:
       'Adicione uma origem para sincronizar seus usuários e departamentos.',
@@ -68,6 +65,8 @@ const ptBR: UserSyncClientLocale = {
     failed: 'Falhou',
   },
   problem: {
+    settingsUnreadable:
+      'Não foi possível descriptografar as configurações da fonte. Verifique as chaves de criptografia.',
     of: 'Problemas de {{name}}',
     pluginDisabled: 'O plugin desta origem não está ativado',
     authenticatorMissing: 'O método de acesso foi removido',
@@ -215,8 +214,6 @@ const ptBR: UserSyncClientLocale = {
     confirm: 'Confirmar e gravar',
     confirmNoWrite: 'Confirmar',
     submitting: 'Enviando',
-    configBusy:
-      'Outras configurações estão sendo salvas. Clique em "Confirmar e gravar" novamente.',
     write: 'Gravar alterações',
     writeHint: 'Você pode sair desta página. A gravação continua.',
     writing: 'Gravando as alterações de "{{name}}"',

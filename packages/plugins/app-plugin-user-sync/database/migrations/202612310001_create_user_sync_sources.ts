@@ -43,10 +43,78 @@ function flatten(fields: Fields, base: string): [string, unknown][] {
   });
 }
 
+// MySQL commits DDL immediately. Validate and seal every legacy source before creating the table.
+async function prepareSources(context: MigrationContext) {
+  const { builder, query, container } = context;
+  if (!(await builder.hasCollection('configEntries')))
+    return { prepared: [], ids: [] };
+  await lockStore(context);
+  const rows = await query
+    .selectFrom('configEntries')
+    .select(['path', 'value', 'sealedValue'])
+    .where('path', 'like', prefix + '%')
+    .execute<{ path: string; value: unknown; sealedValue: string | null }>();
+  const sources = new Map<string, Fields>();
+  for (const { path, value, sealedValue } of rows) {
+    if (!path.startsWith(prefix)) continue;
+    const [id, ...keys] = path.slice(prefix.length).split('.');
+    if (!/^[a-z0-9]{1,32}$/.test(id))
+      throw new Error('Invalid user sync source ID.');
+    const fields = sources.get(id) ?? {};
+    sources.set(id, fields);
+    if (keys[0] !== 'confirmedRunId')
+      put(
+        fields,
+        keys,
+        sealedValue === null
+          ? value
+          : JSON.parse(
+              container
+                .resolve(secretsServiceToken)
+                .open(sealedValue, { purpose, aad: [path] }),
+            ),
+      );
+  }
+  const prepared = [];
+  for (const [id, { connection, options, ...settings }] of sources) {
+    // A sync of a file-only source could leave just its confirmation marker in the store.
+    if (!connection && !options && !Object.keys(settings).length) continue;
+    if (
+      typeof settings.name !== 'string' ||
+      !settings.sourceType ||
+      !settings.connectionMode
+    )
+      throw new Error(
+        'Incomplete stored source. Save the complete source before upgrading.',
+      );
+    const sealedSettings =
+      connection || options
+        ? container
+            .resolve(secretsServiceToken)
+            .seal(JSON.stringify({ connection, options }), {
+              purpose: 'userSync.source',
+              aad: [id],
+            })
+        : null;
+    const nameKey = createHash('sha256')
+      .update(settings.name.trim().normalize('NFKC').toLowerCase())
+      .digest('hex');
+    prepared.push({
+      id,
+      settings,
+      sealedSettings,
+      nameKey,
+      authenticator: settings.authenticator ?? null,
+    });
+  }
+  return { prepared, ids: sources.keys() };
+}
+
 const migration: MigrationDefinition = defineMigration({
   name: '202612310001_create_user_sync_sources',
   async up(context: MigrationContext) {
-    const { builder, query, container } = context;
+    const { builder, query } = context;
+    const { prepared, ids } = await prepareSources(context);
     await builder.createCollection('userSyncSources', (c) => {
       c.string('id', { length: 32 }).notNull().primary();
       c.string('nameKey', { length: 64 }).notNull();
@@ -57,70 +125,10 @@ const migration: MigrationDefinition = defineMigration({
       c.text('sealedSettings').nullable();
       c.string('lockToken', { length: 36 }).nullable();
     });
-    if (!(await builder.hasCollection('configEntries'))) return;
-    await lockStore(context);
-    const rows = await query
-      .selectFrom('configEntries')
-      .select(['path', 'value', 'sealedValue'])
-      .where('path', 'like', prefix + '%')
-      .execute<{ path: string; value: unknown; sealedValue: string | null }>();
-    const sources = new Map<string, Fields>();
-    for (const { path, value, sealedValue } of rows) {
-      if (!path.startsWith(prefix)) continue;
-      const [id, ...keys] = path.slice(prefix.length).split('.');
-      if (!/^[a-z0-9]{1,32}$/.test(id))
-        throw new Error('Invalid user sync source ID.');
-      const fields = sources.get(id) ?? {};
-      sources.set(id, fields);
-      if (keys[0] !== 'confirmedRunId')
-        put(
-          fields,
-          keys,
-          sealedValue === null
-            ? value
-            : JSON.parse(
-                container
-                  .resolve(secretsServiceToken)
-                  .open(sealedValue, { purpose, aad: [path] }),
-              ),
-        );
-    }
-    for (const [id, { connection, options, ...settings }] of sources) {
-      // A sync of a file-only source could leave just its confirmation marker in the store.
-      if (!connection && !options && !Object.keys(settings).length) continue;
-      if (
-        typeof settings.name !== 'string' ||
-        !settings.sourceType ||
-        !settings.connectionMode
-      )
-        throw new Error(
-          'Incomplete stored source. Save the complete source before upgrading.',
-        );
-      const sealedSettings =
-        connection || options
-          ? container
-              .resolve(secretsServiceToken)
-              .seal(JSON.stringify({ connection, options }), {
-                purpose: 'userSync.source',
-                aad: [id],
-              })
-          : null;
-      const nameKey = createHash('sha256')
-        .update(settings.name.trim().normalize('NFKC').toLowerCase())
-        .digest('hex');
-      await query
-        .insertInto('userSyncSources')
-        .values({
-          id,
-          settings,
-          sealedSettings,
-          nameKey,
-          authenticator: settings.authenticator ?? null,
-        })
-        .execute();
-    }
+    for (const row of prepared)
+      await query.insertInto('userSyncSources').values(row).execute();
     // Do not remove an old entry until every source has been opened and saved.
-    for (const id of sources.keys())
+    for (const id of ids)
       await query
         .deleteFrom('configEntries')
         .where('path', 'like', prefix + id + '.%')

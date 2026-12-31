@@ -14,9 +14,6 @@ const frFR: UserSyncServerResource = {
       'Des données ont été écrites : le mode de connexion, la méthode de connexion et les paramètres d’ID externe ne peuvent plus être modifiés.',
     secretRequired:
       'L’adresse du serveur a changé. Saisissez à nouveau le mot de passe.',
-    readOnly: 'Cette application ne peut pas enregistrer de paramètres.',
-    inDeployment:
-      'Cette source est définie par le déploiement et ne peut être supprimée que là.',
     testLimit: 'Trop de tests de connexion. Réessayez dans une minute.',
     testUnsupported: 'Ce type de source ne permet pas de tester la connexion.',
     typeUnknown: 'Le plugin de ce type de source n’est pas activé.',
@@ -51,8 +48,6 @@ const frFR: UserSyncServerResource = {
     runNotFound: 'Cette synchronisation n’existe plus.',
     sourceUnavailable:
       'Cette source présente un problème et ne peut pas être synchronisée. Vérifiez ses paramètres.',
-    configBusy:
-      'D’autres paramètres sont en cours d’enregistrement. Réessayez.',
     choiceInvalid:
       'Certains choix ne sont plus possibles. Choisissez à nouveau.',
   },

@@ -125,6 +125,18 @@ function: User sync sources
     "permission": true
   },
   {
+    "key": "user-sync-sources.rotate-keys",
+    "title": "An administrator rotates encryption keys and removes the previous key",
+    "expected": "The saved source still opens and passes its connection test without reentering its password.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.unreadable",
+    "title": "An administrator removes a source whose settings cannot be decrypted",
+    "expected": "Only the unreadable source shows a decryption warning. After deletion the other sources and sync history remain accessible.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.ldap-plugin-gone",
     "title": "The LDAP plugin is turned off while an LDAP source exists",
     "expected": "The source is still listed with a warning, cannot be synced and can be deleted. With the plugin back it syncs the same people again. An application without the user sync plugin still signs in with LDAP.",

@@ -31,9 +31,6 @@ const jaJP: UserSyncClientLocale = {
     syncing: '同期中',
     writing: 'この同期元は同期中です。完了後にもう一度お試しください。',
     moreOf: '「{{name}}」の操作',
-    readOnly:
-      'このアプリケーションは設定を保存できないため、同期元の追加、編集、削除はできません。',
-    readOnlyShort: 'このアプリケーションは設定を保存できません。',
     emptyTitle: '同期元はまだありません',
     emptyDescription: '同期元を追加すると、そのユーザーと部署を同期できます。',
   },
@@ -65,6 +62,8 @@ const jaJP: UserSyncClientLocale = {
     failed: '失敗',
   },
   problem: {
+    settingsUnreadable:
+      '同期元の設定を復号できません。暗号化キーを確認してください。',
     of: '「{{name}}」の問題',
     pluginDisabled: '同期元のプラグインが有効ではありません',
     authenticatorMissing: '認証方法が削除されました',
@@ -208,8 +207,6 @@ const jaJP: UserSyncClientLocale = {
     confirm: '確定して書き込む',
     confirmNoWrite: '確定',
     submitting: '送信中',
-    configBusy:
-      'ほかの設定を保存中です。もう一度「確定して書き込む」を押してください。',
     write: '変更の書き込み',
     writeHint: 'このページを離れても書き込みは続きます。',
     writing: '「{{name}}」の変更を書き込み中',

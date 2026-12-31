@@ -9,8 +9,6 @@ const zhTW: UserSyncServerResource = {
     writing: '「{{name}}」正在寫入，請在完成後再試。',
     identityLocked: '已寫入過資料，不能更換連線方式、驗證器和外部 ID 設定。',
     secretRequired: '伺服器位址已變更，請重新輸入密碼。',
-    readOnly: '此應用程式無法儲存設定。',
-    inDeployment: '此來源由部署設定定義，只能在部署設定中刪除。',
     testLimit: '測試連線過於頻繁，請一分鐘後再試。',
     testUnsupported: '此來源類型不支援測試連線。',
     typeUnknown: '此來源類型的外掛未啟用。',
@@ -36,7 +34,6 @@ const zhTW: UserSyncServerResource = {
     planOutdated: '預覽已在另一個分頁中更新，請重新檢視。',
     runNotFound: '本次同步已不存在。',
     sourceUnavailable: '此來源存在問題，無法同步，請檢查設定。',
-    configBusy: '其他設定正在儲存，請重試。',
     choiceInvalid: '部分處理方式已無法使用，請重新選擇。',
   },
   connection: {

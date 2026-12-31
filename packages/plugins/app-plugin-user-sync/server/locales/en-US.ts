@@ -11,9 +11,6 @@ const enUS = {
     identityLocked:
       'Data has been written, so the connection mode, authenticator and external ID settings cannot be changed.',
     secretRequired: 'The server address changed. Enter the password again.',
-    readOnly: 'This application cannot save settings.',
-    inDeployment:
-      'This source is defined by the deployment and can only be removed there.',
     testLimit: 'Too many connection tests. Try again in a minute.',
     testUnsupported: 'This source type cannot test its connection.',
     typeUnknown: 'The plugin of this source type is not enabled.',
@@ -44,7 +41,6 @@ const enUS = {
     runNotFound: 'This sync no longer exists.',
     sourceUnavailable:
       'This source has a problem and cannot be synced. Check its settings.',
-    configBusy: 'Other settings are being saved. Try again.',
     choiceInvalid: 'Some choices are no longer possible. Choose again.',
   },
   connection: {

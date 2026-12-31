@@ -737,8 +737,15 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
         ...(confirm ? { confirmIdentityChange: true } : {}),
       });
     const asked = await change('entryUUID', false);
-    expect(asked).toMatchObject({ status: 400 });
-    expect(asked.text).toContain('office');
+    expect(asked).toMatchObject({
+      status: 400,
+      body: {
+        error: {
+          reason: 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
+          metadata: { linkedAccountCount: 1 },
+        },
+      },
+    });
     expect(await sync.source(source.id)).toMatchObject({ problems: [] });
 
     expect(await change('entryUUID', true)).toMatchObject({ status: 200 });

@@ -9,8 +9,6 @@ const zhCN: UserSyncServerResource = {
     writing: '“{{name}}”正在写入，请在完成后再试。',
     identityLocked: '已写入过数据，不能更换连接方式、认证器和外部 ID 设置。',
     secretRequired: '服务器地址已更改，请重新输入密码。',
-    readOnly: '此应用不能保存设置。',
-    inDeployment: '该来源由部署配置定义，只能在部署配置中删除。',
     testLimit: '测试连接过于频繁，请一分钟后再试。',
     testUnsupported: '该来源类型不支持测试连接。',
     typeUnknown: '该来源类型的插件未启用。',
@@ -36,7 +34,6 @@ const zhCN: UserSyncServerResource = {
     planOutdated: '预览已在另一个页签中更新，请重新查看。',
     runNotFound: '本次同步已不存在。',
     sourceUnavailable: '该来源存在问题，不能同步，请检查设置。',
-    configBusy: '其他设置正在保存，请重试。',
     choiceInvalid: '部分处理方式已不可用，请重新选择。',
   },
   connection: {

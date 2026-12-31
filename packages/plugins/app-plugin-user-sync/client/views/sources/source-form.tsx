@@ -87,6 +87,12 @@ export function SourceForm(): ReactElement {
   }, [reload]);
 
   if (types.data && (!sourceId || source.data)) {
+    if (source.data?.problems.includes('settingsUnreadable'))
+      return (
+        <ClosedDrawer title={title}>
+          {t('problem.settingsUnreadable')}
+        </ClosedDrawer>
+      );
     if (source.data?.problems.includes('pluginDisabled'))
       return (
         <ClosedDrawer title={title}>{t('form.pluginDisabled')}</ClosedDrawer>
@@ -189,7 +195,7 @@ function SourceEditor({
   const toaster = useToaster();
   const navigate = useNavigate();
   const location = useLocation();
-  const { reload, storeWritable, writing } = useSourcesContext();
+  const { reload, writing } = useSourcesContext();
   const formRef = useRef<HTMLDivElement>(null);
 
   const [saved, setSaved] = useState(() =>
@@ -311,7 +317,7 @@ function SourceEditor({
     source,
     secrets,
     problems,
-    disabled: !!pending || !storeWritable,
+    disabled: !!pending,
     onChange: change,
   };
   return (
@@ -321,22 +327,17 @@ function SourceEditor({
       beforeClose={() => !pending}
       footer={
         <>
-          <CloseButton
-            label={t(storeWritable ? 'common.cancel' : 'actions.close')}
-            disabled={!!pending}
-          />
-          {storeWritable ? (
-            <PendingButton
-              variant={source ? 'default' : 'outline'}
-              busy={pending === 'save'}
-              pendingLabel={t('form.saving')}
-              disabled={!!pending || (!!source && !dirty)}
-              onClick={() => void save('save')}
-            >
-              {t(source ? 'form.save' : 'form.saveOnly')}
-            </PendingButton>
-          ) : null}
-          {storeWritable && !source ? (
+          <CloseButton label={t('common.cancel')} disabled={!!pending} />
+          <PendingButton
+            variant={source ? 'default' : 'outline'}
+            busy={pending === 'save'}
+            pendingLabel={t('form.saving')}
+            disabled={!!pending || (!!source && !dirty)}
+            onClick={() => void save('save')}
+          >
+            {t(source ? 'form.save' : 'form.saveOnly')}
+          </PendingButton>
+          {!source ? (
             <PendingButton
               busy={pending === 'start'}
               pendingLabel={t('form.saving')}
@@ -360,12 +361,6 @@ function SourceEditor({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
-        {storeWritable ? null : (
-          <Alert>
-            <CircleAlertIcon />
-            <AlertDescription>{t('sources.readOnly')}</AlertDescription>
-          </Alert>
-        )}
         <ConnectionSection
           {...section}
           types={types.data}
