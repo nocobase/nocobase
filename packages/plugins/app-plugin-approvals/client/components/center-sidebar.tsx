@@ -32,6 +32,11 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '#components/ui/popover';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useApprovalSlots } from '#extensions/slots';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useTaskCounts } from '#hooks/use-task-counts';
@@ -62,8 +67,11 @@ const ICONS = {
   cc: Mail,
 } as const;
 
+// Matches `.app-navigation [data-slot='sidebar-menu-button']` in the Default template so rows align with the shell's
+// footer shortcuts and main sidebar navigation.
 const ROW =
-  'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>svg]:size-4 [&>svg]:shrink-0';
+  'flex h-10 w-full items-center gap-2 rounded-md px-3.5 py-2 text-left text-sm text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>svg]:size-4 [&>svg]:shrink-0';
+const SUB_ROW = 'h-8.5 px-2.5';
 const SELECTED =
   'bg-sidebar-primary font-medium text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground';
 
@@ -131,7 +139,10 @@ export default function ApprovalCenterSidebar({
 
   if (collapsed)
     return (
-      <nav aria-label={t('nav.center')} className='flex flex-col gap-1 p-2'>
+      <nav
+        aria-label={t('nav.center')}
+        className='flex min-h-full flex-col gap-0.5 p-2'
+      >
         {sources.map((source) => (
           <CollapsedSource
             key={source.key}
@@ -140,24 +151,36 @@ export default function ApprovalCenterSidebar({
             approvalKey={source.key === current ? approvalKey : undefined}
           />
         ))}
-        {links.map((item) => {
-          const Icon = item.icon ?? FileCheck;
-          return (
-            <Link
-              key={item.key}
-              to={item.path}
-              title={itemLabel(item)}
-              aria-label={itemLabel(item)}
-              className={cn(
-                ROW,
-                'size-8 justify-center p-0',
-                path === item.path && SELECTED,
-              )}
-            >
-              <Icon aria-hidden />
-            </Link>
-          );
-        })}
+        {links.length ? (
+          <div className='mt-auto flex flex-col gap-0.5 pt-2'>
+            {links.map((item) => {
+              const Icon = item.icon ?? FileCheck;
+              const label = itemLabel(item);
+              return (
+                <Tooltip key={item.key}>
+                  <TooltipTrigger
+                    render={
+                      <Link
+                        to={item.path}
+                        aria-label={label}
+                        className={cn(
+                          ROW,
+                          'size-8 justify-center p-0',
+                          path === item.path && SELECTED,
+                        )}
+                      />
+                    }
+                  >
+                    <Icon aria-hidden />
+                  </TooltipTrigger>
+                  <TooltipContent side='right' sideOffset={8}>
+                    {label}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+        ) : null}
       </nav>
     );
 
@@ -167,9 +190,9 @@ export default function ApprovalCenterSidebar({
   return (
     <nav
       aria-label={t('nav.center')}
-      className='flex min-h-full flex-col gap-1 p-2'
+      className='flex min-h-full flex-col gap-0.5 p-2'
     >
-      <ul className='flex flex-col gap-1'>
+      <ul className='flex flex-col gap-0.5'>
         {sources.map((source) => {
           const selected = source.key === current;
           const unfolds = drawer && source.groups.length > 0;
@@ -202,7 +225,7 @@ export default function ApprovalCenterSidebar({
                 }}
               />
               {expanded && source.groups.length ? (
-                <ul className='ml-4 flex flex-col gap-0.5 border-l border-sidebar-border py-1 pl-2'>
+                <ul className='ms-[calc(var(--spacing)*3.5+1px)] flex flex-col gap-0.5 border-s border-sidebar-border py-1 ps-[calc(var(--spacing)*2.5-1px)]'>
                   {unfolds ? (
                     <li>
                       <Link
@@ -214,7 +237,7 @@ export default function ApprovalCenterSidebar({
                         }
                         className={cn(
                           ROW,
-                          'h-8',
+                          SUB_ROW,
                           selected && !approvalKey && SELECTED,
                         )}
                         onClick={choose}
@@ -243,7 +266,7 @@ export default function ApprovalCenterSidebar({
         })}
       </ul>
       {links.length ? (
-        <ul className='mt-auto flex flex-col gap-1 pt-2'>
+        <ul className='mt-auto flex flex-col gap-0.5 pt-2'>
           {links.map((item) => {
             const Icon = item.icon ?? FileCheck;
             return (
@@ -306,7 +329,7 @@ function SourceRow({
         aria-expanded={expanded}
         // Unfolded, "All" or the approval below it is marked instead.
         aria-current={selected && !expanded ? 'true' : undefined}
-        className={cn(ROW, selected && !expanded && SELECTED)}
+        className={cn(ROW, 'pe-1.5', selected && !expanded && SELECTED)}
         data-box={source.key}
         onClick={onToggle}
       >
@@ -318,7 +341,7 @@ function SourceRow({
       to={source.path}
       aria-current={selected ? 'page' : undefined}
       {...(foldable ? { 'aria-expanded': expanded } : {})}
-      className={cn(ROW, selected && SELECTED)}
+      className={cn(ROW, 'pe-1.5', selected && SELECTED)}
       data-box={source.key}
       onClick={onClick}
     >
@@ -342,7 +365,7 @@ function FlowRow({
     <Link
       to={flowPath(source.path, group.approvalKey)}
       aria-current={selected ? 'page' : undefined}
-      className={cn(ROW, 'h-8', selected && SELECTED)}
+      className={cn(ROW, SUB_ROW, selected && SELECTED)}
       data-approval={group.approvalKey}
       onClick={onClick}
     >
@@ -404,7 +427,7 @@ function CollapsedSource({
         <Link
           to={source.path}
           onClick={choose}
-          className={cn(ROW, 'h-8', approvalKey === '' && SELECTED)}
+          className={cn(ROW, SUB_ROW, approvalKey === '' && SELECTED)}
         >
           <span className='flex-1'>{t('center.filters.allApprovals')}</span>
         </Link>

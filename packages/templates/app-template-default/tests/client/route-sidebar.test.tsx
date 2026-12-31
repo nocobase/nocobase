@@ -112,6 +112,8 @@ interface RouteOptions {
   readonly demoAction?: AppClientRouteSidebar['primaryAction'];
   /** Custom back label declared on `sidebar.backLabel`. */
   readonly demoBackLabel?: AppClientRouteSidebar['backLabel'];
+  /** Contributes a Pro footer shortcut above Demo admin via `sidebarFooter`. */
+  readonly proFooterShortcut?: boolean;
 }
 
 function buildRoutes(
@@ -151,7 +153,7 @@ function buildRoutes(
             breadcrumb: { title: 'Demo' },
             sidebar: {
               primaryAction: options.demoAction ?? { routeId: 'demo-new' },
-              footerItems: [{ routeId: 'demo-admin' }],
+              footerItems: [{ routeId: 'demo-admin', order: 100 }],
               ...(options.demoBackLabel !== undefined
                 ? { backLabel: options.demoBackLabel }
                 : {}),
@@ -243,6 +245,24 @@ function buildRoutes(
             },
           ],
         },
+        ...(options.proFooterShortcut
+          ? [
+              {
+                name: 'demo-pro-rules',
+                parent: DEMO,
+                path: 'rules',
+                auth: 'required' as const,
+                authz: 'skip' as const,
+                navigation: {
+                  title: 'Pro rules',
+                  icon: List,
+                  visibility: 'optional' as const,
+                },
+                sidebarFooter: { title: 'nav.rules', order: 10 },
+                componentLoader: stubLoader,
+              },
+            ]
+          : []),
       ]),
     },
     {
@@ -371,6 +391,7 @@ async function renderShell(
           <Route path='/demo/new' element={<h1>New demo page</h1>} />
           <Route path='/demo/admin' element={<h1>Demo admin page</h1>} />
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
+          <Route path='/demo/rules' element={<h1>Pro rules</h1>} />
           <Route path='/demo/admin-detail' element={<AdminDetail />} />
           <Route path='/demo/draft' element={<DraftPage />} />
           <Route path='/demo/:id' element={<DemoDetail />} />
@@ -396,7 +417,12 @@ async function renderShell(
           Detail: 'Detail',
           Profile: 'Profile',
         },
-        '@example/pro': { Pro: 'Pro', 'Pro page': 'Pro page' },
+        '@example/pro': {
+          Pro: 'Pro',
+          'Pro page': 'Pro page',
+          'Pro rules': 'Pro rules',
+          nav: { rules: 'Delegation rules' },
+        },
         '@nocobase/app-plugin-users': { Users: 'Users' },
       },
       fetch: answerApi(() => ({ data: {} })),
@@ -1123,5 +1149,30 @@ describe('route sidebar content', () => {
     await go('/demo/a');
     expect(await content()).toHaveTextContent(`${DEMO} collapsed=false`);
     expect(demo.stats.loads).toBe(2);
+  });
+
+  it('renders plugin sidebarFooter contributions alongside host footerItems in order, with their own namespace and active state', async () => {
+    const demo = createDemoContent();
+    await renderContentShell('/demo/rules', {
+      demoContent: demo.load,
+      proFooterShortcut: true,
+    });
+    const footer = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-sidebar-footer-items]',
+      );
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    await waitFor(() => {
+      const links = within(footer).getAllByRole('link');
+      expect(links.map((el) => el.textContent)).toEqual([
+        'Delegation rules',
+        'Demo admin',
+      ]);
+    });
+    expect(
+      within(footer).getByRole('link', { name: 'Delegation rules' }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 });

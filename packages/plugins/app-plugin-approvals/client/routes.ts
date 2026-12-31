@@ -54,7 +54,7 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
       contentLoader: () => import('./components/center-sidebar.js'),
       primaryAction: { routeId: 'approvals-new' },
       footerItems: [
-        { routeId: 'approvals-admin', title: 'nav.administration' },
+        { routeId: 'approvals-admin', title: 'nav.administration', order: 100 },
       ],
     },
     // `/approvals` opens "Waiting for me", replacing the address so Back does not return to it.

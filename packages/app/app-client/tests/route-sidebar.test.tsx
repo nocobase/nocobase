@@ -328,6 +328,178 @@ describe('route sidebar targets at start-up', () => {
       runtimeWith({ footerItems: [{ routeId: 'center-untitled' }] }),
     ).rejects.toThrow('needs a title');
   });
+
+  it('merges plugin sidebarFooter contributions into the target sidebar sorted by order', () => {
+    const resolved = resolveAppClientContributions([
+      {
+        packageName: '@example/center',
+        routes: [
+          defineAppRoutes([
+            center({
+              footerItems: [
+                { routeId: 'center-admin', title: 'Admin', order: 100 },
+              ],
+            }),
+          ]),
+          defineSystemSettingsRoutes([
+            {
+              name: 'center-admin',
+              path: '/center-admin',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Admin' },
+              componentLoader: load,
+            },
+          ]),
+        ],
+      },
+      {
+        packageName: '@example/center-pro',
+        routes: [
+          defineAppRoutes([
+            {
+              name: 'center-rules',
+              parent: '@example/center:center',
+              path: 'rules',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Rules' },
+              sidebarFooter: true,
+              componentLoader: load,
+            },
+          ]),
+          defineSystemSettingsRoutes([
+            {
+              name: 'center-pro-tools',
+              path: '/center-tools',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Tools' },
+              sidebarFooter: {
+                sidebarRouteId: '@example/center:center',
+                title: 'nav.tools',
+                order: 200,
+              },
+              componentLoader: load,
+            },
+          ]),
+        ],
+      },
+    ]);
+    const centerRoute = resolved.routes.find(
+      (route) => route.id === '@example/center:center',
+    );
+    expect(centerRoute?.sidebar?.footerItems).toEqual([
+      { routeId: '@example/center-pro:center-rules' },
+      {
+        routeId: '@example/center:center-admin',
+        title: 'Admin',
+        order: 100,
+      },
+      {
+        routeId: '@example/center-pro:center-pro-tools',
+        title: 'nav.tools',
+        namespace: '@example/center-pro',
+        order: 200,
+      },
+    ]);
+  });
+
+  it('rejects invalid sidebarFooter declarations', () => {
+    expect(() =>
+      resolveAppClientContributions([
+        {
+          packageName: '@example/center',
+          routes: defineAppRoutes([
+            {
+              name: 'loose',
+              path: '/loose',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Loose' },
+              sidebarFooter: true,
+              componentLoader: load,
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/outside a route sidebar/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        {
+          packageName: '@example/center',
+          routes: defineAppRoutes([
+            {
+              name: 'plain',
+              path: '/plain',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Plain' },
+              componentLoader: load,
+            },
+            {
+              name: 'extra',
+              path: '/extra',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Extra' },
+              sidebarFooter: { sidebarRouteId: 'plain' },
+              componentLoader: load,
+            },
+          ]),
+        },
+      ]),
+    ).toThrow(/does not declare sidebar/);
+
+    expect(() =>
+      resolveAppClientContributions([
+        {
+          packageName: '@example/center',
+          routes: defineAppRoutes([
+            center({ footerItems: [{ routeId: 'center-rules' }] }, [
+              {
+                name: 'center-rules',
+                path: 'rules',
+                navigation: { title: 'Rules' },
+                sidebarFooter: true,
+                componentLoader: load,
+              },
+            ]),
+          ]),
+        },
+      ]),
+    ).toThrow(/more than once/);
+  });
+
+  it('skips sidebarFooter when its target sidebar route was excluded', () => {
+    const resolved = resolveAppClientContributions(
+      [
+        {
+          packageName: '@example/center',
+          routes: defineAppRoutes([center(true)]),
+        },
+        {
+          packageName: '@example/center-pro',
+          routes: defineSystemSettingsRoutes([
+            {
+              name: 'center-pro-tools',
+              path: '/center-tools',
+              auth: 'required',
+              authz: 'skip',
+              navigation: { title: 'Tools' },
+              sidebarFooter: { sidebarRouteId: '@example/center:center' },
+              componentLoader: load,
+            },
+          ]),
+        },
+      ],
+      { excludedRouteIds: ['@example/center:center'] },
+    );
+    expect(
+      resolved.routes.find((r) => r.id === '@example/center:center'),
+    ).toBeUndefined();
+  });
 });
 
 describe('route sidebar hooks', () => {
