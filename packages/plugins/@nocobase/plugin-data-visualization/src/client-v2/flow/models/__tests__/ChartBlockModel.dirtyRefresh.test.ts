@@ -288,7 +288,7 @@ describe('ChartBlockModel chart events binding', () => {
     await click();
     expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
     expect(request.mock.calls[1][0]).toMatchObject({
-      data: { uid: 'event-report', sqlContext: { modelUid: model.uid, recovery: { code: raw, version: 'v1' } } },
+      data: { uid: 'event-report', sqlContext: { modelUid: model.uid, recovery: true } },
     });
   });
 

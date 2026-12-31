@@ -12,6 +12,7 @@ import _ from 'lodash';
 import { FlowContext, FlowEngineContext } from '../flowContext';
 import { getAnchoredViewStackIndex } from '../views/createViewMeta';
 import { BaseRecordResource } from './baseRecordResource';
+import { activeSqlPreview } from './sqlPreview';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils/client';
 
 type SQLRunOptions = {
@@ -78,71 +79,24 @@ function savedSqlContext(ctx: FlowContext) {
   return { modelUid, layout: ctx.layout?.uid, views, references };
 }
 
-// A draft can explicitly save a standalone SQL, but must not publish a link to its model.
-// Only remember which UIDs this invocation saved, never a copy of the SQL or its data source.
+// A draft may explicitly save and run a standalone query. Keep those UIDs local
+// to the preview so neither save nor execution creates a model association.
 const previewSaves = new WeakMap<object, Set<string>>();
-function previewScope(ctx: FlowContext) {
-  return ctx.sqlPreviewScope ?? (ctx.inputArgs?.preview != null ? ctx.inputArgs : undefined);
+
+function previewScope(ctx: FlowContext): object | undefined {
+  return ctx.sqlPreviewScope ?? (ctx.inputArgs?.preview != null ? ctx.inputArgs : activeSqlPreview(ctx.model));
 }
 
-function currentScript(ctx: FlowContext) {
-  // The fallback covers resources created directly on a JS model before RunJS starts.
-  return (
-    ctx.runjsSource ??
-    ctx.model?.getStepParams?.('jsSettings', 'runJs') ??
-    ctx.model?.getStepParams?.('clickSettings', 'runJs')
-  );
-}
-
-function recoveryScript(ctx: FlowContext, uid: string) {
-  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || previewScope(ctx)) return;
-  const role = ctx.role;
-  const roles = Array.isArray(role) ? role : [role];
-  if (!roles.includes('root') && !roles.includes('admin')) return;
-  const script = currentScript(ctx);
-  if (typeof script?.code === 'string' && script.code.trim())
-    return { code: script.code, version: script.version ?? 'v1' };
-}
-
-type SavedSqlMetadata = {
-  bind?: Record<string, unknown>;
-  liquidContext?: Record<string, unknown>;
-  needsBinding?: boolean;
-};
-// Concurrent renders can share the pending check. Each invocation resolves its own
-// variables and executes independently, even when several rows use the same saved script.
-const pendingRecoveries = new WeakMap<object, Map<string, Promise<SavedSqlMetadata>>>();
-
-async function prepareSavedSql(
-  ctx: FlowContext,
-  uid: string,
-  getBind: (params: { uid: string; sqlContext?: string }) => Promise<SavedSqlMetadata>,
-) {
-  const sqlContext = previewSaves.get(previewScope(ctx))?.has(uid) ? undefined : savedSqlContext(ctx);
-  const script = recoveryScript(ctx, uid);
-  if (!script) {
-    const metadata = await getBind({ uid, sqlContext: JSON.stringify(sqlContext) });
-    return { sqlContext, metadata };
-  }
-
-  const scope = ctx.engine ?? ctx.model;
-  if (!pendingRecoveries.has(scope)) pendingRecoveries.set(scope, new Map());
-  const pending = pendingRecoveries.get(scope);
-  const key = JSON.stringify([uid, sqlContext, ctx.user?.id, ctx.role, script]);
-  if (!pending.has(key)) {
-    const params = { uid, sqlContext: JSON.stringify({ ...sqlContext, checkLegacyBinding: true }) };
-    pending.set(
-      key,
-      getBind(params).finally(() => pending.delete(key)),
-    );
-  }
-  const metadata = await pending.get(key);
-  if (metadata?.needsBinding !== true) return { sqlContext, metadata };
-  const current = recoveryScript(ctx, uid);
-  if (current?.code !== script.code || current.version !== script.version) return { sqlContext, metadata };
-  // Only the execution request carries the saved revision. Reading metadata must never create an association.
-  const recovery = { preview: false, ...script };
-  return { sqlContext: { ...sqlContext, recovery }, metadata };
+function savedSqlRequest(ctx: FlowContext, uid: string, preview: object | undefined) {
+  const location = previewSaves.get(preview)?.has(uid) ? undefined : savedSqlContext(ctx);
+  const roles = Array.isArray(ctx.role) ? ctx.role : [ctx.role];
+  const check =
+    !preview && location && location.modelUid !== uid && (roles.includes('admin') || roles.includes('root'));
+  return {
+    params: { uid, sqlContext: JSON.stringify(check ? { ...location, checkLegacyBinding: true } : location) },
+    // The server checks the caller and menu again before writing a missing pair.
+    execution: (needsBinding: unknown) => (check && needsBinding === true ? { ...location, recovery: true } : location),
+  };
 }
 
 export class FlowSQLRepository {
@@ -190,9 +144,7 @@ export class FlowSQLRepository {
         uid,
         sql,
         dataSourceKey,
-        ...(!scope && model?.uid && (model.use === 'JSBlockModel' || currentScript(this.ctx))
-          ? { modelUid: scriptModelUid(this.ctx) }
-          : {}),
+        ...(model?.uid && model.use === 'JSBlockModel' && !scope ? { modelUid: scriptModelUid(this.ctx) } : {}),
       },
     });
     if (scope) {
@@ -202,11 +154,14 @@ export class FlowSQLRepository {
   }
 
   async runById(uid: string, options?: SQLRunOptions) {
-    const { sqlContext, metadata } = await prepareSavedSql(this.ctx, uid, async (params) => {
-      const { data } = await this.ctx.api.request({ method: 'GET', url: 'flowSql:getBind', params });
-      return data?.data;
+    const request = savedSqlRequest(this.ctx, uid, previewScope(this.ctx));
+    const response = await this.ctx.api.request({
+      method: 'GET',
+      url: 'flowSql:getBind',
+      params: request.params,
     });
-    const { bind, liquidContext } = await this.ctx.resolveJsonTemplate(metadata || {});
+    const sqlContext = request.execution(response.data.data?.needsBinding);
+    const { bind, liquidContext } = await this.ctx.resolveJsonTemplate(response.data.data || {});
     const { data } = await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:runById',
@@ -242,7 +197,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   private refreshWaiters: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
   private _debugEnabled = false;
   private _sql: string;
-  private ownerContext?: FlowContext;
+  private preview: object | undefined;
 
   // 请求配置 - 与 APIClient 接口保持一致
   protected request = {
@@ -275,25 +230,6 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
       },
       cache: false,
     });
-  }
-
-  /** @internal Keep only the script identity for authorization. Template values belong to the flow runtime. */
-  setScriptOwner(caller: FlowContext) {
-    const modelUid = caller.sqlScriptModelUid ?? caller.variableContractModelUid;
-    const source = caller.runjsSource;
-    if (!modelUid && !source) return;
-    const owner = new FlowContext();
-    owner.addDelegate(this.context);
-    if (modelUid) owner.defineProperty('sqlScriptModelUid', { value: modelUid });
-    if (source) owner.defineProperty('runjsSource', { value: source });
-    this.ownerContext = owner;
-  }
-
-  copyPreviewState(live: SQLResource<TData>) {
-    this.request = _.cloneDeep(live.request);
-    this._sql = live._sql;
-    this._debugEnabled = live._debugEnabled;
-    this.setData(_.cloneDeep(live.getData())).setMeta(_.cloneDeep(live.getMeta()));
   }
 
   protected buildURL(action?: string): string {
@@ -359,6 +295,8 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   setFilterByTk(filterByTk: any) {
     this.request.data.uid = filterByTk;
+    // refresh() is deferred and may run after the preview has returned.
+    this.preview = activeSqlPreview(this.context.model);
     return this;
   }
 
@@ -396,11 +334,14 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   async runById() {
     const { uid } = this.request.data;
-    const { sqlContext, metadata } = await prepareSavedSql(this.ownerContext ?? this.context, uid, async (params) => {
-      const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
-      return result.data;
+    const preview = this.context.sqlPreviewScope ?? activeSqlPreview(this.context.model) ?? this.preview;
+    const request = savedSqlRequest(this.context, uid, preview);
+    const { data } = await this.runAction<Record<string, unknown>, unknown>('getBind', {
+      method: 'get',
+      params: request.params,
     });
-    const { bind, liquidContext } = await this.context.resolveJsonTemplate(metadata);
+    const sqlContext = request.execution(data?.needsBinding);
+    const { bind, liquidContext } = await this.context.resolveJsonTemplate(data);
     this.setBind(bind);
     this.setLiquidContext(liquidContext);
     const options = this.getRefreshRequestOptions();

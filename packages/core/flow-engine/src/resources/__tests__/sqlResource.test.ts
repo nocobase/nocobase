@@ -278,7 +278,7 @@ describe('saved SQL request context', () => {
   )(
     'recovers missing SQL and model pairs through both APIs as $role with settings enabled = $settings',
     async ({ role, settings }) => {
-      const { block, context, request, code } = await jsCaller(role, settings);
+      const { block, context, request } = await jsCaller(role, settings);
       const ctx = context();
       await ctx.sql.runById('first');
       ctx.useResource('SQLResource');
@@ -299,7 +299,7 @@ describe('saved SQL request context', () => {
           url: 'flowSql:runById',
           data: {
             uid,
-            sqlContext: { ...sqlContext, recovery: { code, version: 'v1', preview: false } },
+            sqlContext: { ...sqlContext, recovery: true },
           },
         });
         expect(request.mock.calls[i][0]).toMatchObject({ url: 'flowSql:getBind', params: { uid } });
@@ -312,7 +312,7 @@ describe('saved SQL request context', () => {
     },
   );
 
-  it('uses the saved outer script for nested RunJS queries and keeps nested drafts out of recovery', async () => {
+  it('uses only the owner for nested RunJS queries and keeps nested drafts out of recovery', async () => {
     const { block, request } = await jsCaller('admin');
     const inner = `await ctx.sql.runById('first');
       const res = ctx.makeResource('SQLResource');
@@ -332,13 +332,13 @@ describe('saved SQL request context', () => {
     expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:runById').map(([req]) => req.data)).toMatchObject(
       ['first', 'second'].map((uid) => ({
         uid,
-        sqlContext: { modelUid: block.uid, recovery: { code, version: 'v2' } },
+        sqlContext: { modelUid: block.uid, recovery: true },
       })),
     );
   });
 
   it.each(['JSRecordActionModel', 'JSColumnModel', 'FlowModel'])(
-    'uses the executing %s script for custom SQL save, runById and refresh',
+    'keeps %s saves standalone and recovers on runById and refresh',
     async (use) => {
       const { block, request } = await jsCaller('admin');
       const engine = block.context.engine;
@@ -355,14 +355,15 @@ describe('saved SQL request context', () => {
       await ctx.resource.refresh();`;
       const result = await ctx.runjs(code, undefined, { version: 'v2' });
       expect(result.success).toBe(true);
-      expect(request.mock.calls[0][0]).toMatchObject({ url: 'flowSql:save', data: { modelUid: host.uid } });
+      expect(request.mock.calls[0][0]).toMatchObject({ url: 'flowSql:save', data: { uid: 'new-report' } });
+      expect(request.mock.calls[0][0].data).not.toHaveProperty('modelUid');
       for (const [i, uid] of [
         [1, 'annual'],
         [3, 'by-resource'],
       ] as const) {
         expect(request.mock.calls[i + 1][0]).toMatchObject({
           url: 'flowSql:runById',
-          data: { uid, sqlContext: { modelUid: host.uid, recovery: { code, version: 'v2' } } },
+          data: { uid, sqlContext: { modelUid: host.uid, recovery: true } },
         });
       }
     },
@@ -389,9 +390,9 @@ describe('saved SQL request context', () => {
     );
   });
 
-  it('shares pending metadata across two script runs but authorizes both executions and checks again later', async () => {
+  it('keeps independent metadata lookups and row bindings during concurrent runs', async () => {
     const { block, context, request } = await jsCaller('admin');
-    request.mockResolvedValueOnce({
+    request.mockResolvedValue({
       data: { data: { needsBinding: true, bind: { __var1: '{{ctx.record.id}}' }, liquidContext: {} } },
     });
     const first = context();
@@ -406,7 +407,7 @@ describe('saved SQL request context', () => {
     expect(request.mock.calls.slice(1).map(([options]) => options.data)).toEqual(
       expect.arrayContaining([41, 42].map((id) => expect.objectContaining({ bind: { __var1: id } }))),
     );
-    expect(actions()).toEqual(['flowSql:getBind', 'flowSql:runById', 'flowSql:runById']);
+    expect(actions()).toEqual(['flowSql:getBind', 'flowSql:getBind', 'flowSql:runById', 'flowSql:runById']);
 
     request.mockClear().mockImplementation(async () => ({ data: { data: {} } }));
     await context().sql.runById('legacy');
@@ -435,7 +436,7 @@ describe('saved SQL request context', () => {
     expect(result.value).toBe(block.uid);
     expect(request.mock.calls[1][0]).toMatchObject({
       url: 'flowSql:runById',
-      data: { sqlContext: { modelUid: 'configured-grid', references: ['js-ref'], recovery: { code } } },
+      data: { sqlContext: { modelUid: 'configured-grid', references: ['js-ref'], recovery: true } },
     });
   });
 
@@ -446,6 +447,7 @@ describe('saved SQL request context', () => {
     runtime.defineProperty('inputArgs', { value: { filterByTk: 36 } });
     const code = "ctx.useResource('SQLResource'); ctx.resource.setFilterByTk('saved'); await ctx.resource.refresh();";
     expect((await runtime.runjs(code)).success).toBe(true);
+    const live = runtime.resource;
     const draft = `
       await ctx.sql.save({uid:'draft',sql:'select 5'});
       ctx.initResource('SQLResource');
@@ -475,10 +477,11 @@ describe('saved SQL request context', () => {
     for (const i of [1, 3]) expect(calls[i].params.sqlContext).toBeUndefined();
     for (const i of [2, 4]) expect(calls[i].data).toMatchObject({ sqlContext: undefined });
     request.mockClear();
-    await runtime.resource.refresh();
+    expect(runtime.resource === live).toBe(true);
+    await runtime.resource.setFilterByTk('saved').refresh();
     expect(request.mock.calls[1][0]).toMatchObject({
       url: 'flowSql:runById',
-      data: { uid: 'saved', sqlContext: { recovery: { code } } },
+      data: { uid: 'saved', sqlContext: { recovery: true } },
     });
   });
 
@@ -502,60 +505,78 @@ describe('saved SQL request context', () => {
       expect(JSON.parse(request.mock.calls[i][0].params.sqlContext).checkLegacyBinding).toBeUndefined();
   });
 
-  it('keeps preview resources separate from a previously initialized JS block resource', async () => {
-    const { context, request, code } = await jsCaller('root');
-    const live = context();
-    live.initResource('SQLResource');
-    live.resource.setFilterByTk('live');
-    live.resource.setData([{ label: 'original' }]).setMeta({ info: { total: 1 } });
-    const preview = context({ code });
-    preview.initResource('SQLResource');
-    expect(preview.resource === live.resource).toBe(false);
-    preview.resource.getData()[0].label = 'edited';
-    preview.resource.getMeta('info').total = 10;
-    expect(live.resource.getData()[0].label).toBe('original');
-    expect(live.resource.getMeta('info').total).toBe(1);
-    preview.resource.setFilterByTk('preview');
-    await preview.resource.refresh();
-    await preview.sql.runById('preview');
-    expect(request).toHaveBeenCalledTimes(4);
-    expect(request.mock.calls[1][0].data).not.toHaveProperty('sqlContext.recovery');
-    expect(request.mock.calls[3][0].data).not.toHaveProperty('sqlContext.recovery');
-    await live.resource.refresh();
-    expect(request.mock.calls[5][0]).toMatchObject({
-      url: 'flowSql:runById',
-      data: { uid: 'live', sqlContext: { recovery: { preview: false } } },
-    });
+  it.each(['ctx.resource', 'owner.resource', 'owner.context.resource'])(
+    'shares the live %s without recording draft queries or retaining stale script metadata',
+    async (path) => {
+      const { block, request } = await jsCaller('admin');
+      const runtime = new FlowRuntimeContext(block, 'jsSettings');
+      const run = async (uid: string, preview: boolean) => {
+        const code = `const owner = ctx.model;
+          ctx.initResource('SQLResource');
+          const r = ${path};
+          r.setFilterByTk('${uid}');
+          await r.refresh();
+          return owner === ctx.model && r === ctx.resource;`;
+        if (!preview) block.setStepParams('jsSettings', 'runJs', { code, version: 'v1' });
+        const caller = new FlowRuntimeContext(block, 'jsSettings');
+        if (preview) caller.defineProperty('inputArgs', { value: { preview: { code } } });
+        expect((await caller.runjs(code)).value).toBe(true);
+      };
+      await run('first', false);
+      const resource = runtime.resource;
+      await run('draft', true);
+      await run('second', false);
+      expect(runtime.resource === resource).toBe(true);
+      const calls = request.mock.calls.map(([req]) => req);
+      for (const i of [0, 4]) {
+        expect(JSON.parse(calls[i].params.sqlContext).checkLegacyBinding).toBe(true);
+        expect(calls[i + 1].data).toHaveProperty('sqlContext.recovery', true);
+      }
+      expect(calls[3].data).toHaveProperty('uid', 'draft');
+      expect(JSON.parse(calls[2].params.sqlContext)).not.toHaveProperty('checkLegacyBinding');
+      expect(calls[3].data).not.toHaveProperty('sqlContext.recovery');
+      expect(calls[5].data).toHaveProperty('uid', 'second');
+      expect(JSON.stringify(calls)).not.toMatch(/"(code|version)"|initResource/);
+    },
+  );
+
+  it('keeps rendered draft callbacks out of recovery until the next saved render', async () => {
+    const { block, request } = await jsCaller('root');
+    const code = `const owner = ctx.model;
+      ctx.initResource('SQLResource');
+      return async () => {
+        const r = owner.context.resource;
+        await r.setFilterByTk('delayed').refresh();
+        await owner.context.sql.runById('second');
+      };`;
+    const draft = new FlowRuntimeContext(block, 'jsSettings');
+    draft.defineProperty('inputArgs', { value: { preview: { code } } });
+    const preview = await draft.runjs(code);
+    await preview.value();
+    for (const i of [1, 3]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
+    const saved = await new FlowRuntimeContext(block, 'jsSettings').runjs(code);
+    await saved.value();
+    for (const i of [5, 7]) expect(request.mock.calls[i][0].data).toHaveProperty('sqlContext.recovery', true);
   });
 
-  it('never enrolls an unsaved preview or retains its SQL resource for the next saved run', async () => {
-    const { context, request } = await jsCaller('admin');
-    const preview = context({ code: 'ctx.sql.runById("temporary")' });
-    preview.useResource('SQLResource');
-    preview.resource.setFilterByTk('temporary');
-    await preview.resource.refresh();
-    await preview.sql.runById('temporary');
-    expect(request).toHaveBeenCalledTimes(4);
+  it('allows the first saved run to reuse a resource initialized by the preview', async () => {
+    const { block, request } = await jsCaller('admin');
+    const first = new FlowRuntimeContext(block, 'jsSettings');
+    first.defineProperty('inputArgs', { value: { preview: { code: 'draft' } } });
+    const code = "ctx.initResource('SQLResource'); await ctx.resource.setFilterByTk('report').refresh();";
+    expect((await first.runjs(code)).success).toBe(true);
+    const saved = new FlowRuntimeContext(block, 'jsSettings');
+    expect((await saved.runjs(code)).success).toBe(true);
+    expect(saved.resource === first.resource).toBe(true);
     expect(request.mock.calls[1][0].data).not.toHaveProperty('sqlContext.recovery');
-    expect(request.mock.calls[3][0].data).not.toHaveProperty('sqlContext.recovery');
-    const saved = context();
-    saved.initResource('SQLResource');
-    expect(saved.resource === preview.resource).toBe(false);
-    saved.resource.setFilterByTk('live');
-    await saved.resource.refresh();
-    expect(request.mock.calls[5][0]).toMatchObject({
-      url: 'flowSql:runById',
-      data: { uid: 'live', sqlContext: { recovery: { preview: false } } },
-    });
+    expect(request.mock.calls[3][0].data).toHaveProperty('sqlContext.recovery', true);
   });
 
-  it('skips automatic binding for non-admin roles and without a saved script', async () => {
+  it('skips automatic binding for non-admin roles regardless of settings', async () => {
     for (const [role, enabled, code] of [
       ['member', false, 'saved'],
-      ['admin', false, ''],
       ['designer', true, 'saved'],
       ['member', true, 'saved'],
-      ['root', true, ''],
     ] as const) {
       const { context, request } = await jsCaller(role, enabled, code);
       const ctx = context();

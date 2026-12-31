@@ -18,7 +18,8 @@ export type SavedSql = { uid: string; sql: string; dataSourceKey?: string; missi
 type View = { uid: string };
 type Location = {
   checkLegacyBinding?: boolean;
-  recovery?: { code: string; version: string; preview: boolean };
+  recovery?: boolean;
+  preview?: boolean;
   modelUid: string;
   layout?: string;
   views?: View[];
@@ -212,9 +213,7 @@ async function resolvePage(
   const owner = nodes.get(location.modelUid);
   if (!owner || owner.sqlUid !== uid || !owner.sql?.trim()) fail(ctx, 404);
   const saved = { uid, sql: owner.sql, dataSourceKey: owner.source };
-  if (location.recovery) {
-    if (!isSqlScriptOwner(owner.options, location.recovery)) fail(ctx, 404);
-  } else if (!matchesBinding(owner.options, owner.uid, saved)) fail(ctx, 404);
+  if (!matchesBinding(owner.options, owner.uid, saved)) fail(ctx, 404);
 
   const views = [...(location.views || [])];
   const references = [...(location.references || [])];
@@ -349,18 +348,11 @@ export async function authorizeSql(
   const { recovery } = location;
   if (recovery !== undefined) {
     if (!canRecoverSqlBinding(ctx)) ctx.throw(403);
-    if (
-      metadata ||
-      uid === location.modelUid ||
-      !isPlainObject(recovery) ||
-      recovery.preview !== false ||
-      typeof recovery.code !== 'string' ||
-      typeof recovery.version !== 'string'
-    )
-      fail(ctx, 400);
+    if (metadata || recovery !== true || uid === location.modelUid || location.preview) fail(ctx, 400);
   }
   const checkLegacy =
-    recovery !== undefined || (metadata && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx));
+    recovery === true ||
+    (metadata && !location.preview && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx));
   const paths = await loadPaths(ctx, uid, location, roles, checkLegacy, transaction);
   return resolvePage(ctx, paths, location, uid, transaction);
 }

@@ -31,7 +31,8 @@ import { FlowI18n } from './flowI18n';
 import { JSRunner, JSRunnerOptions, shouldPreprocessRunJSTemplates } from './JSRunner';
 import type { FlowModel } from './models/flowModel';
 import type { ForkFlowModel } from './models/forkFlowModel';
-import { FlowResource, FlowSQLRepository, SQLResource } from './resources';
+import { FlowResource, FlowSQLRepository } from './resources';
+import { trackRenderedSqlPreview, withSqlPreview } from './resources/sqlPreview';
 import type { ActionDefinition, EventDefinition, ResourceType } from './types';
 import {
   escapeT,
@@ -3044,7 +3045,7 @@ class BaseFlowEngineContext extends FlowContext {
   declare isDarkTheme: boolean;
   declare requireAsync: (url: string) => Promise<any>;
   declare importAsync: (url: string) => Promise<any>;
-  declare createJSRunner: (options?: JSRunnerOptions, source?: string) => Promise<JSRunner>;
+  declare createJSRunner: (options?: JSRunnerOptions) => Promise<JSRunner>;
   declare pageInfo: { version?: 'v1' | 'v2' };
   /**
    * @deprecated use `resolveJsonTemplate` instead
@@ -3096,19 +3097,24 @@ class BaseFlowEngineContext extends FlowContext {
       'runjs',
       async function (code: string, variables?: Record<string, any>, options?: JSRunnerOptions) {
         const { preprocessTemplates, ...runnerOptions } = options || {};
+        if (runnerOptions.preview === true || this.inputArgs?.preview != null) {
+          runnerOptions.preview = this.sqlPreviewScope ?? { active: true };
+        }
         const mergedGlobals = { ...(runnerOptions?.globals || {}), ...(variables || {}) };
-        const runner = await this.createJSRunner(
-          {
-            ...(runnerOptions || {}),
-            globals: mergedGlobals,
-          },
-          String(code ?? ''),
-        );
+        const runner = await this.createJSRunner({
+          ...(runnerOptions || {}),
+          globals: mergedGlobals,
+        });
         const shouldPreprocessTemplates = shouldPreprocessRunJSTemplates({
           version: runnerOptions?.version,
           preprocessTemplates,
         });
         const jsCode = await prepareRunJsCode(String(code ?? ''), { preprocessTemplates: shouldPreprocessTemplates });
+        const preview = this.sqlPreviewScope ?? runnerOptions.preview;
+        if (this.flowKey === 'jsSettings' && this.model?.use === 'JSBlockModel') {
+          trackRenderedSqlPreview(this.model, preview);
+        }
+        if (preview && this.model) return withSqlPreview(this.model, preview, () => runner.run(jsCode));
         return runner.run(jsCode);
       },
       {
@@ -3615,7 +3621,7 @@ export class FlowEngineContext extends BaseFlowEngineContext {
 
       return await runjsImportModule(this, url, { importer: runjsImportAsync });
     });
-    this.defineMethod('createJSRunner', async function (options?: JSRunnerOptions, source?: string) {
+    this.defineMethod('createJSRunner', async function (options?: JSRunnerOptions) {
       try {
         const mod: any = await import('./runjs-context/setup');
         if (typeof mod?.setupRunJSContexts === 'function') await mod.setupRunJSContexts();
@@ -3626,10 +3632,9 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       const modelClass = getModelClassName(this);
       const Ctor: new (delegate: any) => any = RunJSContextRegistry.resolve(version, modelClass) || FlowRunJSContext;
       const runCtx = new Ctor(this);
-      if (options?.preview && !runCtx.sqlPreviewScope) setupSqlPreview(runCtx, this, options.preview);
-      // Nested ctx.runjs() evaluates a fragment. Only the outer script and its version are saved on the model.
-      if (typeof source === 'string' && !runCtx.runjsSource) {
-        runCtx.defineProperty('runjsSource', { value: { code: source, version } });
+      if (options?.preview && !runCtx.sqlPreviewScope) {
+        const scope = options.preview === true ? { active: true } : options.preview;
+        runCtx.defineProperty('sqlPreviewScope', { get: () => (scope.active ? scope : undefined), cache: false });
       }
       runCtx.defineMethod('t', (key: string, options?: any) => {
         return this.t(key, { ns: 'runjs', ...options });
@@ -3966,35 +3971,27 @@ export class FlowRuntimeContext<
     this.defineMethod('getStepResults', (stepKey: string) => {
       return _.get(this.steps, [stepKey, 'result']);
     });
-    const runtime = this;
     this.defineMethod(
       'initResource',
-      function (
-        this: FlowRuntimeContext,
-        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
-      ) {
+      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
         if (model.context.has('resource')) {
           console.log(`[FlowRuntimeContext] useResource - resource already defined in context: ${className}`);
           return;
         }
         model.context.defineProperty('resource', {
-          get: () => runtime.makeResource(className),
+          get: () => {
+            return this.makeResource(className);
+          },
         });
         if (!model['resource']) {
           model['resource'] = model.context.resource;
-        }
-        if (className === 'SQLResource' && model.context.resource instanceof SQLResource) {
-          model.context.resource.setScriptOwner(this);
         }
       },
     );
     // @deprecated use `initResource` instead
     this.defineMethod(
       'useResource',
-      function (
-        this: FlowRuntimeContext,
-        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
-      ) {
+      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
         return this.initResource(className);
       },
     );
@@ -4629,33 +4626,6 @@ function __mergeRunJSDocMeta(base: any, patch: any): RunJSDocMeta {
 
   return out as RunJSDocMeta;
 }
-
-// Keep draft SQL resources local to this run, including delayed refreshes. Leave the
-// caller's inputArgs intact for scripts, template variables and non-SQL resources.
-function setupSqlPreview(ctx: FlowContext, delegate: FlowContext, preview: JSRunnerOptions['preview'] = true) {
-  const scope = typeof preview === 'object' ? preview : { active: true };
-  ctx.defineProperty('sqlPreviewScope', { get: () => (scope.active ? scope : undefined), cache: false });
-  let previewSql: SQLResource;
-  const getSql = () => {
-    if (!previewSql) {
-      previewSql = ctx.makeResource('SQLResource');
-      const live = delegate.resource;
-      if (live instanceof SQLResource) previewSql.copyPreviewState(live);
-    }
-    return previewSql;
-  };
-  for (const name of ['initResource', 'useResource']) {
-    ctx.defineMethod(name, (type: string) => {
-      if (type !== 'SQLResource') return delegate[name](type);
-      getSql();
-    });
-  }
-  ctx.defineProperty('resource', {
-    cache: false,
-    get: () => previewSql || (delegate.resource instanceof SQLResource ? getSql() : delegate.resource),
-  });
-}
-
 export class FlowRunJSContext extends FlowContext {
   [PREPARE_CONTEXT_RESOURCE_ACTION_PARAMS](
     action: { actionName: string; dataSourceKey?: string; resourceName: string; resourceOf?: unknown },
@@ -4703,9 +4673,6 @@ export class FlowRunJSContext extends FlowContext {
   constructor(delegate: FlowContext) {
     super();
     this.addDelegate(delegate);
-    if (delegate.inputArgs?.preview != null || delegate.sqlPreviewScope) {
-      setupSqlPreview(this, delegate, delegate.sqlPreviewScope);
-    }
     const submit = delegate.blockModel?.submitFromRunJs?.bind(delegate.blockModel);
     if (delegate.form && submit) {
       this.defineProperty('form', { value: { ...delegate.form, submit } });

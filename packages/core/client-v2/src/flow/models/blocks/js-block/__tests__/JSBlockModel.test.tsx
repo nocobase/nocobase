@@ -74,11 +74,11 @@ describe('JSBlockModel', () => {
     await waitFor(() => expect(calls()).toEqual(expected), { timeout: 3000 });
     expect(request.mock.calls[1][0].data).toMatchObject({
       uid: 'old-report',
-      sqlContext: { modelUid: model.uid, recovery: { code, version: 'v2' } },
+      sqlContext: { modelUid: model.uid, recovery: true },
     });
     expect(request.mock.calls[3][0].data).toMatchObject({
       uid: 'old-paged',
-      sqlContext: { modelUid: model.uid, recovery: { code } },
+      sqlContext: { modelUid: model.uid, recovery: true },
     });
     request.mockClear();
     const draft = `
@@ -108,7 +108,7 @@ describe('JSBlockModel', () => {
     await waitFor(() => expect(calls()).toEqual(expected), { timeout: 3000 });
     expect(request.mock.calls[3][0].data).toMatchObject({
       uid: 'old-paged',
-      sqlContext: { modelUid: model.uid, recovery: { code } },
+      sqlContext: { modelUid: model.uid, recovery: true },
     });
   });
 

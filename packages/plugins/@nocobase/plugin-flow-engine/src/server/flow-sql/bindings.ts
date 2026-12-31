@@ -52,7 +52,7 @@ export async function saveSqlWithOwner(ctx: Context) {
 }
 
 // The query can run against another data source. Only lock the local rows after it succeeds,
-// then verify the saved revision, query and menu path again before recording this pair.
+// then verify the model, query and menu path again before recording this pair.
 export async function rememberExecutedSql(ctx: Context, executed: SavedSql, sqlContext: unknown) {
   const modelUid = executed.missingOwner;
   if (!modelUid) return;
