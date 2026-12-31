@@ -34,6 +34,10 @@ const ptBR: UserSyncServerResource = {
       'Escolha um departamento superior para criar um departamento.',
     departmentNameInvalid:
       'Digite um nome de departamento com no máximo 100 caracteres e sem "/".',
+    departmentNameTaken:
+      'O departamento superior já tem um departamento com este nome. Digite outro nome.',
+    departmentToCreateTaken:
+      'O departamento a criar para esta origem tem o mesmo nome de outro sob o departamento superior. Altere o nome nas configurações da origem.',
     fieldRequired: 'Preencha {{label}}.',
     fieldInvalid: '{{label}} não é válido.',
     fieldUnknown: 'O tipo de origem não tem a configuração "{{field}}".',

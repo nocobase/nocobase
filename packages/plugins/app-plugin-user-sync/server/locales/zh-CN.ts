@@ -25,6 +25,9 @@ const zhCN: UserSyncServerResource = {
     parentOwn: '上级部门不能是该来源同步的部门或其下级。',
     parentRequired: '创建部门前，请先选择上级部门。',
     departmentNameInvalid: '请输入部门名称，最多 100 个字符，不能包含“/”。',
+    departmentNameTaken: '上级部门下已有同名部门，请输入其他名称。',
+    departmentToCreateTaken:
+      '要为该来源创建的部门与上级部门下的已有部门同名，请在来源设置中修改部门名称。',
     fieldRequired: '请填写{{label}}。',
     fieldInvalid: '{{label}}无效。',
     fieldUnknown: '该来源类型没有设置项“{{field}}”。',

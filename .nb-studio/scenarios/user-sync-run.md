@@ -38,7 +38,7 @@ function: Syncing users
   {
     "key": "user-sync-run.department-parent",
     "title": "A source has a parent department, or creates one for its departments",
-    "expected": "All departments of the source go below it. The department to create is made in the first sync and found again later, also after it was renamed or moved. Changing the parent moves the departments of the source together."
+    "expected": "All departments of the source go below it. The department created when the source was saved is used by the first sync and found again later, also after it was renamed or moved. Changing the parent moves the departments of the source together."
   },
   {
     "key": "user-sync-run.departments-not-written",

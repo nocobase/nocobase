@@ -32,6 +32,10 @@ const jaJP: UserSyncServerResource = {
     parentRequired: '部署を作成するには上位部署を選択してください。',
     departmentNameInvalid:
       '部署名は 100 文字以内で、「/」を含めずに入力してください。',
+    departmentNameTaken:
+      '上位部署の下に同じ名前の部署がすでにあります。別の名前を入力してください。',
+    departmentToCreateTaken:
+      'この同期元のために作成する部署と同じ名前の部署が、上位部署の下にすでにあります。同期元の設定で部署名を変更してください。',
     fieldRequired: '{{label}}を入力してください。',
     fieldInvalid: '{{label}}が正しくありません。',
     fieldUnknown: 'この種類の同期元に設定「{{field}}」はありません。',

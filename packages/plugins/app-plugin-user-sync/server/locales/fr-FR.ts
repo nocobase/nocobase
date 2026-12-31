@@ -36,6 +36,10 @@ const frFR: UserSyncServerResource = {
     parentRequired: 'Choisissez un service parent pour créer un service.',
     departmentNameInvalid:
       'Saisissez un nom de service de 100 caractères au maximum, sans « / ».',
+    departmentNameTaken:
+      'Le service parent contient déjà un service de ce nom. Saisissez un autre nom.',
+    departmentToCreateTaken:
+      'Le service à créer pour cette source porte le même nom qu’un autre du service parent. Modifiez son nom dans les paramètres de la source.',
     fieldRequired: 'Renseignez {{label}}.',
     fieldInvalid: '{{label}} n’est pas valide.',
     fieldUnknown: 'Ce type de source n’a pas de paramètre « {{field}} ».',

@@ -67,6 +67,18 @@ function: User sync sources
     "permission": true
   },
   {
+    "key": "user-sync-sources.create-department",
+    "title": "An administrator saves a source that creates a department for its departments",
+    "expected": "Right after saving, before any sync, the department is under the chosen parent in Departments. Saving the source again, renaming the source or syncing it once or several times keeps using this department and creates no second one.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.create-department-taken",
+    "title": "An administrator saves a source that creates a department whose name is taken",
+    "expected": "When the parent already has a department with this name, added by hand or by another source, the form stays open and says beside the department name to enter another one. No source and no department is added, an edited source keeps its earlier settings, and the existing department is unchanged. With another name the source can be saved.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.problems",
     "title": "Something a source depends on is gone",
     "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and its action in the menu says why on hover, focus and tap. The warning is gone once it is back. An authenticator that is only turned off is no problem."

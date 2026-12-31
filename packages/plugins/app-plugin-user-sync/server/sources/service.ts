@@ -34,8 +34,16 @@ import {
   type Values,
 } from '../../shared/values.js';
 import { SOURCES_PATH, type SourceEntry } from '../config.js';
+import {
+  DepartmentNameTakenError,
+  DepartmentPlacementError,
+} from '../plan/departments.js';
 import { checkpoint } from '../sync/checkpoint.js';
 import { isAlwaysIgnored, latestDecisions } from '../sync/decisions.js';
+import {
+  createContainer,
+  missingContainer,
+} from '../sync/department-writer.js';
 import type {
   UserSyncSourceType,
   UserSyncSourceTypeRegistry,
@@ -67,6 +75,7 @@ import {
   checkSettings,
   describeField,
   departmentSettings,
+  placementOf,
   secretsToEnterAgain,
   userSettings,
   visibleSettings,
@@ -275,6 +284,7 @@ export function createSourceService(
   /** Checks everything about a source and returns the entry to save. */
   const checked = async (
     text: RequestText,
+    id: string,
     input: SourceInput,
     existing?: { readonly id: string; readonly entry: SourceEntry },
   ): Promise<SourceEntry> => {
@@ -321,7 +331,7 @@ export function createSourceService(
     };
     requireSecrets(text, type, settings, existing?.entry);
     checkUsers(text, input);
-    await checkDepartments(text, input.departments, existing);
+    await checkDepartments(text, id, input.departments, existing);
 
     return {
       name,
@@ -454,8 +464,26 @@ export function createSourceService(
       );
   };
 
+  const departmentProblem = (text: RequestText, error: unknown): unknown => {
+    if (error instanceof DepartmentPlacementError)
+      return invalidSetting(
+        text,
+        'departments.parentId',
+        'errors.parentMissing',
+      );
+    if (error instanceof DepartmentNameTakenError)
+      return userSyncError(text, {
+        status: 'ALREADY_EXISTS',
+        reason: 'USER_SYNC_DEPARTMENT_NAME_TAKEN',
+        text: 'errors.departmentNameTaken',
+        metadata: { path: 'departments.departmentName' },
+      });
+    return error;
+  };
+
   const checkDepartments = async (
     text: RequestText,
+    id: string,
     departments: DepartmentSettings,
     existing: { readonly id: string; readonly entry: SourceEntry } | undefined,
   ): Promise<void> => {
@@ -478,7 +506,8 @@ export function createSourceService(
         );
     }
     const saved = existing && departmentSettings(existing.entry);
-    if (!options.departments()) {
+    const directory = options.departments();
+    if (!directory) {
       // What is on may stay on until the plugin returns, but nothing about it can be checked meanwhile.
       if (
         saved?.enabled &&
@@ -499,6 +528,15 @@ export function createSourceService(
         'departments.parentId',
         problem === 'own' ? 'errors.parentOwn' : 'errors.parentMissing',
       );
+    const placement = placementOf(normalizedDepartments(departments));
+    try {
+      if (placement)
+        await missingContainer(options.connection(), id, placement, () =>
+          directory.list(),
+        );
+    } catch (error) {
+      throw departmentProblem(text, error);
+    }
   };
 
   /** Whether a change makes the source point at another directory. */
@@ -576,6 +614,58 @@ export function createSourceService(
     throw changedError(text);
   };
 
+  /**
+   * Creates the department the settings just saved ask for. The configuration cannot be written in the transaction of the
+   * departments, so it is saved first and taken back when the department cannot be created. If the process ends between
+   * the two, the first sync creates it; the other order would leave a department nobody knows of.
+   */
+  const createDepartment = async (
+    text: RequestText,
+    id: string,
+    next: SourceEntry,
+    saved: SourceEntry | undefined,
+    actor: string,
+  ): Promise<void> => {
+    const directory = options.departments();
+    const placement = placementOf(departmentSettings(next));
+    if (!directory || !placement) return;
+    try {
+      await checkpoint('change:saved');
+      const missing = await missingContainer(
+        options.connection(),
+        id,
+        placement,
+        () => directory.list(),
+      );
+      if (missing) await createContainer(directory, id, placement, actor);
+    } catch (error) {
+      try {
+        await save(text, actor, () => {
+          const current = requireEntry(text, id);
+          // Somebody saved the source since; that is no longer ours to take back.
+          if (current.version !== next.version) throw changedError(text);
+          if (saved)
+            return Promise.resolve({
+              change: entries.planCreate(id, {
+                ...saved,
+                confirmedRunId: current.confirmedRunId,
+              }),
+              result: undefined,
+            });
+          const change = entries.planDelete(id);
+          if (!change.ok) throw changedError(text);
+          return Promise.resolve({ change, result: undefined });
+        });
+      } catch (failure) {
+        options.warn(
+          { sourceId: id, ...errorDetails(failure) },
+          'The settings of a sync source could not be taken back.',
+        );
+      }
+      throw departmentProblem(text, error);
+    }
+  };
+
   const summaryOf = async (
     text: RequestText,
     [id, entry]: readonly [string, SourceEntry],
@@ -642,19 +732,20 @@ export function createSourceService(
 
     async create(text, input, actor) {
       const id = randomBytes(8).toString('hex');
-      await save(text, actor, async () => ({
-        change: entries.planCreate(id, await checked(text, input)),
-        result: undefined,
-      }));
+      const created = await save(text, actor, async () => {
+        const next = await checked(text, id, input);
+        return { change: entries.planCreate(id, next), result: next };
+      });
+      await createDepartment(text, id, created, undefined, actor);
       return describe(text, id, requireEntry(text, id));
     },
 
     async update(text, id, { version, ...change }, actor) {
-      await save(text, actor, async () => {
+      const { next, before } = await save(text, actor, async () => {
         const saved = requireEntry(text, id);
         if ((saved.version ?? '') !== version) throw changedError(text);
         const type = requireType(text, saved.sourceType);
-        const next = await checked(text, mergeChange(saved, type, change), {
+        const next = await checked(text, id, mergeChange(saved, type, change), {
           id,
           entry: saved,
         });
@@ -668,8 +759,12 @@ export function createSourceService(
             });
         }
         // Setting the entry as a whole also removes the values that were emptied.
-        return { change: entries.planCreate(id, next), result: undefined };
+        return {
+          change: entries.planCreate(id, next),
+          result: { next, before: saved },
+        };
       });
+      await createDepartment(text, id, next, before, actor);
       return describe(text, id, requireEntry(text, id));
     },
 

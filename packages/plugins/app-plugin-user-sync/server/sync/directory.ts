@@ -27,7 +27,7 @@ export interface DepartmentRow {
   readonly departmentId: string;
 }
 
-/** Names the department an earlier sync created for these settings. Others get another one. */
+/** Names the department created for these settings. Others get another one. */
 export const containerId = ({
   parentId,
   containerName,

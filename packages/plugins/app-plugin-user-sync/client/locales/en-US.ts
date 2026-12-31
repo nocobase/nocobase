@@ -122,7 +122,7 @@ const enUS = {
       'Without a parent department, synced departments go to the top level.',
     createDepartment: 'Create a department',
     createDepartmentHint:
-      'When on, creates this department under the parent in the first sync and places source departments beneath it.',
+      'When on, saving creates this department under the parent. Source departments go beneath it.',
     createDepartmentNeedsParent: 'Choose a parent department first.',
     departmentName: 'Department name',
     save: 'Save',

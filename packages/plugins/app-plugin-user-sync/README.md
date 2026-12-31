@@ -46,7 +46,7 @@ Every page and route needs a signed-in person who may manage user sync: the `use
 Syncing departments needs `@nocobase/app-plugin-department`, an optional peer. Without it a source can only sync users.
 
 - A department is recognized by its external ID, so renaming or moving it in the source changes the same department here. Its members, leader and permissions stay.
-- The **Parent department** of a source says where its departments go. With **Create a department**, the first sync creates one below it for them, and later syncs find it again after it was renamed or moved.
+- The **Parent department** of a source says where its departments go. With **Create a department**, saving the source creates one below it for them, before anything is synced. Saving is refused when the parent already has a department with that name. Syncs find the created one again after it was renamed or moved, and create it again after it was deleted. Another name or parent in the settings creates another department, and the next sync moves the departments of the source there; the earlier one stays.
 - The department a source gives a user becomes the primary one. Memberships added by hand stay as additional ones. When several sources give the same user departments, the one that updates the name and email decides the primary one.
 - A department that is missing from the source is only reported. A sync never deletes a department.
 - A department moved here goes back to where the source has it. One deleted here is created again.

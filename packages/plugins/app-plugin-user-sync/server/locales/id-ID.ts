@@ -32,6 +32,10 @@ const idID: UserSyncServerResource = {
     parentRequired: 'Pilih departemen induk untuk membuat departemen.',
     departmentNameInvalid:
       'Masukkan nama departemen maksimal 100 karakter tanpa "/".',
+    departmentNameTaken:
+      'Departemen induk sudah memiliki departemen dengan nama ini. Masukkan nama lain.',
+    departmentToCreateTaken:
+      'Departemen yang akan dibuat untuk sumber ini bernama sama dengan departemen lain di bawah induknya. Ubah namanya di pengaturan sumber.',
     fieldRequired: 'Isi {{label}}.',
     fieldInvalid: '{{label}} tidak valid.',
     fieldUnknown: 'Jenis sumber ini tidak memiliki pengaturan "{{field}}".',

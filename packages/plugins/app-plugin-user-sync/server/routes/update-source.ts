@@ -41,7 +41,7 @@ const userSyncUpdateSource: AppApiRouteContribution<AppPluginApplication> =
           ...userSyncCli,
           operationId: 'userSyncUpdateSource',
           summary: 'Change a sync source',
-          description: `Changes only the settings given. A secret that is empty or left out keeps the saved one, which an address on another server does not allow. ${userSyncDescription}`,
+          description: `Changes only the settings given, and creates the department they ask for unless it was created before. A secret that is empty or left out keeps the saved one, which an address on another server does not allow. ${userSyncDescription}`,
           tags: ['UserSync'],
           security: userSyncSecurity,
           responses: {
@@ -57,7 +57,7 @@ const userSyncUpdateSource: AppApiRouteContribution<AppPluginApplication> =
             ),
             409: apiErrorResponse(
               409,
-              'The source changed since `version` was read (`USER_SYNC_SOURCE_CHANGED`), is being written (`USER_SYNC_WRITING`), or its name or authenticator is taken (`USER_SYNC_SOURCE_NAME_TAKEN`, `USER_SYNC_AUTHENTICATOR_TAKEN`).',
+              'The source changed since `version` was read (`USER_SYNC_SOURCE_CHANGED`), is being written (`USER_SYNC_WRITING`), or its name, its authenticator or the name of the department to create is taken (`USER_SYNC_SOURCE_NAME_TAKEN`, `USER_SYNC_AUTHENTICATOR_TAKEN`, `USER_SYNC_DEPARTMENT_NAME_TAKEN`).',
             ),
           },
         }),

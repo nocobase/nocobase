@@ -31,6 +31,10 @@ const enUS = {
     parentRequired: 'Choose a parent department to create a department.',
     departmentNameInvalid:
       'Enter a department name of at most 100 characters without "/".',
+    departmentNameTaken:
+      'The parent department already has a department with this name. Enter another name.',
+    departmentToCreateTaken:
+      'The department to create for this source has the same name as another one under its parent. Change the name in the settings of the source.',
     fieldRequired: 'Enter {{label}}.',
     fieldInvalid: '{{label}} is not valid.',
     fieldUnknown: 'The source type has no setting "{{field}}".',

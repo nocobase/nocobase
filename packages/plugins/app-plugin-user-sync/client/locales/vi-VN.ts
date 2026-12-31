@@ -120,7 +120,7 @@ const viVN: UserSyncClientLocale = {
     parentHint: 'Nếu không chọn, các phòng ban đã đồng bộ nằm ở cấp cao nhất.',
     createDepartment: 'Tạo phòng ban',
     createDepartmentHint:
-      'Khi bật, lần đồng bộ đầu tiên sẽ tạo phòng ban này dưới phòng ban cấp trên và đặt các phòng ban của nguồn bên dưới.',
+      'Khi bật, phòng ban này được tạo dưới phòng ban cấp trên khi lưu, và các phòng ban của nguồn được đặt bên dưới.',
     createDepartmentNeedsParent: 'Trước tiên hãy chọn phòng ban cấp trên.',
     departmentName: 'Tên phòng ban',
     save: 'Lưu',

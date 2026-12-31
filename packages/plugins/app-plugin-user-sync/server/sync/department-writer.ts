@@ -6,7 +6,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { ItemChange, ItemNote, NoteCode } from '../../shared/runs.js';
 import { leaderVacant } from '../plan/build.js';
-import type { AccountAssignment } from '../plan/types.js';
+import {
+  DepartmentNameTakenError,
+  DepartmentPlacementError,
+  placeKey,
+} from '../plan/departments.js';
+import type { AccountAssignment, DepartmentPlacement } from '../plan/types.js';
 import type { DepartmentDirectory } from '../sources/departments.js';
 import { requireWriting, SyncStoppedError } from './account-writer.js';
 import { checkpoint } from './checkpoint.js';
@@ -14,6 +19,7 @@ import {
   accountAssignment,
   applyPlan,
   containerId,
+  departmentRows,
   DirectoryChangedError,
   hasDepartmentWrites,
   type AppliedPlan,
@@ -110,12 +116,93 @@ export async function writeDepartments(
         await checkpoint('write:departmentsSaved');
         await requireWriting(transaction, run.id);
       },
+      'userSync',
     );
     return { ok: true, written: true };
   } catch (error) {
     if (error instanceof SyncStoppedError) throw error;
     return failed(db, run.id, noteOf(error), error);
   }
+}
+
+/**
+ * Whether the department the settings of a source ask for still has to be created or recorded. It is named by the
+ * settings, so it stays the same one after it was renamed, moved or deleted. `existingId` is one created for earlier
+ * settings of this source that is in this place by now; any other department there is in the way.
+ */
+export async function missingContainer(
+  db: DatabaseConnection,
+  sourceId: string,
+  placement: DepartmentPlacement,
+  departments: () => Promise<
+    Iterable<{
+      readonly id: string;
+      readonly name: string;
+      readonly ancestorIds: readonly string[];
+    }>
+  >,
+): Promise<{ readonly existingId?: string } | undefined> {
+  const { parentId, containerName } = placement;
+  if (containerName === null) return undefined;
+  const own = (await departmentRows(db, [sourceId])).filter(
+    ({ kind }) => kind === 'container',
+  );
+  const key = containerId(placement);
+  if (own.some(({ externalId }) => externalId === key)) return undefined;
+  const wanted = placeKey(parentId, containerName);
+  const there = [...(await departments())].filter(
+    ({ name, ancestorIds }) =>
+      placeKey(ancestorIds.at(-1) ?? null, name) === wanted,
+  );
+  if (there.length === 0) return {};
+  const existing = there.find(({ id }) =>
+    own.some(({ departmentId }) => departmentId === id),
+  );
+  if (!existing) throw new DepartmentNameTakenError();
+  return { existingId: existing.id };
+}
+
+/** Creates the department the saved settings of a source ask for, together with the record that it is the one. */
+export async function createContainer(
+  directory: DepartmentDirectory,
+  sourceId: string,
+  placement: DepartmentPlacement,
+  actorId: string,
+): Promise<void> {
+  const { parentId, containerName } = placement;
+  let departmentId: string | undefined;
+  await directory.write(
+    actorId,
+    async (draft, db) => {
+      if (parentId !== null && !draft.departments.has(parentId))
+        throw new DepartmentPlacementError();
+      const missing = await missingContainer(db, sourceId, placement, () =>
+        Promise.resolve(draft.departments.values()),
+      );
+      if (!missing) return;
+      departmentId = missing.existingId ?? randomUUID();
+      if (missing.existingId === undefined)
+        draft.departments.set(departmentId, {
+          id: departmentId,
+          name: containerName!,
+          ancestorIds: parentId === null ? [] : [parentId],
+        });
+    },
+    async (_change, db) => {
+      if (departmentId === undefined) return;
+      await insertAll(db, 'userSyncDepartments', [
+        {
+          id: randomUUID(),
+          sourceId,
+          kind: 'container',
+          externalId: containerId(placement)!,
+          departmentId,
+          path: null,
+          lastSeenAt: new Date(),
+        },
+      ]);
+    },
+  );
 }
 
 export const reportingCycle = (people: string): ItemNote => ({

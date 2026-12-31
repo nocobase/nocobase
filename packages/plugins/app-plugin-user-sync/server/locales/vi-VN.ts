@@ -30,6 +30,10 @@ const viVN: UserSyncServerResource = {
     parentRequired: 'Hãy chọn phòng ban cấp trên để tạo phòng ban.',
     departmentNameInvalid:
       'Nhập tên phòng ban tối đa 100 ký tự và không chứa "/".',
+    departmentNameTaken:
+      'Phòng ban cấp trên đã có phòng ban trùng tên này. Hãy nhập tên khác.',
+    departmentToCreateTaken:
+      'Phòng ban cần tạo cho nguồn này trùng tên với phòng ban khác thuộc cùng phòng ban cấp trên. Hãy đổi tên trong cài đặt của nguồn.',
     fieldRequired: 'Hãy nhập {{label}}.',
     fieldInvalid: '{{label}} không hợp lệ.',
     fieldUnknown: 'Loại nguồn này không có cài đặt "{{field}}".',

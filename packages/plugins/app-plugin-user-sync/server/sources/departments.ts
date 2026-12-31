@@ -39,12 +39,14 @@ export interface DepartmentDirectory {
   ): Promise<readonly string[] | undefined>;
   /**
    * Changes the directory in one transaction, under its lock. `saved` runs in it once everything is written; an error
-   * of either rolls all of it back.
+   * of either rolls all of it back. The change log of departments sums a change of the `operation` `userSync` up as one
+   * sync.
    */
   write(
     actorId: string,
     change: (draft: DirectoryDraft, db: DatabaseConnection) => Promise<void>,
     saved: (change: DirectoryChange, db: DatabaseConnection) => Promise<void>,
+    operation?: 'userSync',
   ): Promise<void>;
 }
 
@@ -94,7 +96,7 @@ export async function connectDepartments(
         ({ reason }) => reason === 'REPORTING_CYCLE',
       )?.ids;
     },
-    async write(actorId, change, saved) {
+    async write(actorId, change, saved, operation) {
       const extensions = container.resolve(departmentExtensionsToken);
       let own: DatabaseConnection | undefined;
       // Listeners hear of everybody's changes; the transaction tells which one is this.
@@ -108,7 +110,7 @@ export async function connectDepartments(
             own = db;
             await change(draft, db);
           },
-          { operation: 'userSync' },
+          { operation },
         );
       } finally {
         remove();

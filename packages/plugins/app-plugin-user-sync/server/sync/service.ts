@@ -32,7 +32,10 @@ import type {
   UserChoice,
 } from '../../shared/runs.js';
 import { SOURCES_PATH, type SourceEntry } from '../config.js';
-import { DepartmentPlacementError } from '../plan/departments.js';
+import {
+  DepartmentNameTakenError,
+  DepartmentPlacementError,
+} from '../plan/departments.js';
 import { checkSnapshot } from '../plan/snapshot.js';
 import { countResults } from '../plan/summary.js';
 import type {
@@ -55,7 +58,11 @@ import {
   writingRun,
 } from '../sources/runs.js';
 import type { DepartmentDirectory } from '../sources/departments.js';
-import { departmentSettings, userSettings } from '../sources/settings.js';
+import {
+  departmentSettings,
+  placementOf,
+  userSettings,
+} from '../sources/settings.js';
 import { serverText, userSyncError, type RequestText } from '../text.js';
 import {
   requireWriting,
@@ -562,6 +569,11 @@ export function createRunService(options: RunServiceOptions): RunService {
         throw new UserSyncSourceError(
           'CONFIG_INVALID',
           serverText('errors.parentMissing'),
+        );
+      if (error instanceof DepartmentNameTakenError)
+        throw new UserSyncSourceError(
+          'CONFIG_INVALID',
+          serverText('errors.departmentToCreateTaken'),
         );
       throw error;
     }
@@ -1112,14 +1124,7 @@ export function createRunService(options: RunServiceOptions): RunService {
           linkByEmail: users.linkByEmail,
           createAccounts: users.createAccounts,
           policy: source.policy,
-          departments: departments.enabled
-            ? {
-                parentId: departments.parentId,
-                containerName: departments.createDepartment
-                  ? departments.departmentName
-                  : null,
-              }
-            : null,
+          departments: placementOf(departments),
         },
       };
       const run: RunRow = {
