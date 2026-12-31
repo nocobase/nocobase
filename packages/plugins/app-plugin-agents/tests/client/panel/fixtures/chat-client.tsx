@@ -1032,6 +1032,7 @@ function answer(conversationId: string, agentId: string): Response {
         createdAt,
         agentId,
         sourceUserMessageId,
+        executionId: `run-${id}`,
       },
       parts: [{ type: 'text', text: REPLY.slice(0, length), state: 'done' }],
     };
@@ -1068,6 +1069,7 @@ function answer(conversationId: string, agentId: string): Response {
             agentId,
             revision: 0,
             sourceUserMessageId,
+            executionId: `run-${id}`,
           },
         });
         output.enqueue({ type: 'text-start', id: 'text' });

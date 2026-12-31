@@ -842,6 +842,45 @@ function ConversationBody({
             (part.data.type === 'failed' || part.data.type === 'cancelled'),
         ),
     );
+  const scoped =
+    conversationId !== null && panel.scoped?.conversationId === conversationId
+      ? panel.scoped
+      : null;
+  // The conversation's own scopes; the panel knows the one it opened the conversation in before they are read.
+  const scopes = [
+    ...(configuration.data?.scope ?? []),
+    ...(scoped === null ? [] : [scoped.scope]),
+  ];
+  // A turn's last reply, which carries what applications show under it once the turn has ended.
+  const turnReplies = new Map(
+    messages.items.flatMap((item) =>
+      item.role === 'assistant' && item.metadata?.executionId
+        ? [[item.metadata.executionId, item.id] as const]
+        : [],
+    ),
+  );
+  const messageExtra = (segment: (typeof segments)[number]): ReactNode => {
+    if (!segment.last) return null;
+    const { message } = segment;
+    const extra = extensions.renderMessageExtra?.(message);
+    const ended =
+      conversationId !== null &&
+      message.metadata?.executionId !== undefined &&
+      turnReplies.get(message.metadata.executionId) === message.id &&
+      !(running && (message.metadata.seq ?? Infinity) > afterUser);
+    return ended ? (
+      <>
+        {extra}
+        <AgentSlotOutlet
+          name='messageFooter'
+          scopes={scopes}
+          props={{ conversationId, message }}
+        />
+      </>
+    ) : (
+      extra
+    );
+  };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -956,11 +995,7 @@ function ConversationBody({
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
           agentName={agentName}
-          extra={
-            segment.last
-              ? extensions.renderMessageExtra?.(segment.message)
-              : null
-          }
+          extra={messageExtra(segment)}
           approvalDisabled={receiving}
           onApproval={
             conversationId
@@ -1097,10 +1132,6 @@ function ConversationBody({
     insertRef.current?.(text);
   }, []);
   // A conversation opened in a business scope shows that scope's own empty state, when one is registered.
-  const scoped =
-    conversationId !== null && panel.scoped?.conversationId === conversationId
-      ? panel.scoped
-      : null;
   const emptyStateSlot = useAgentSlot('emptyState');
   const emptyScope =
     scoped && emptyStateSlot.some((entry) => entry.scope === scoped.scope)
