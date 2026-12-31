@@ -85,7 +85,7 @@ function useLinkLabel(
         link.title,
         t,
         i18n.language,
-        sidebarRoute.packageName,
+        link.namespace ?? sidebarRoute.packageName,
       );
     const key = target.navigation?.title ?? target.breadcrumb?.title ?? '';
     return t(key, { ns: target.packageName, defaultValue: key });

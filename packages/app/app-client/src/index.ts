@@ -228,6 +228,7 @@ export type {
   AppClientRouteSidebarActionState,
   AppClientRouteSidebarContentLoader,
   AppClientRouteSidebarContentProps,
+  AppClientRouteSidebarFooterEntry,
   AppClientRouteSidebarLink,
   ClientServiceProviderConstructor,
   ClientServiceProviderContext,
