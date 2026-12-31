@@ -511,6 +511,21 @@ describe('RestoreManager', () => {
       expect(fs.existsSync(backup.mock.calls[0][0].dir)).toBe(false);
     });
 
+    it('keeps the backup after a tolerated import error even if the upgrade succeeds', async () => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus } = await setup();
+      const message = 'pg_restore: warning: errors ignored on restore: 1';
+      restore.mockRejectedValueOnce(new Error(message));
+
+      await manager.restore(backupFilePath, taskId, undefined, true);
+
+      await vi.waitFor(() => expect(runCommand).toHaveBeenCalledWith('upgrade'));
+      expect(runCommand).toHaveBeenCalledTimes(1);
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(await getStatus()).toEqual({ inProgress: false, message });
+      const rollbackFile = path.join(backup.mock.calls[0][0].dir, 'data');
+      await expect(fs.promises.readFile(rollbackFile, 'utf8')).resolves.toBe('safety backup');
+    });
+
     it.each([
       { scenario: 'successful import', importError: '', imports: 1 },
       { scenario: 'tolerated import error', importError: 'errors ignored on restore', imports: 1 },

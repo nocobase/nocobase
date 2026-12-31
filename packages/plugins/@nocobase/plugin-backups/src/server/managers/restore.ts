@@ -265,12 +265,12 @@ export class RestoreManager {
           { module: BACKUPS },
         );
         if (tolerentMode && error.message.includes('ignored')) {
-          // if the error was ignored by db client
-          this.ctx.logger.warn('Tolerent mode enabled, ignoring the error and continue the upgrade.', {
+          // A successful upgrade cannot guarantee that the import was complete.
+          this.ctx.logger.warn(`Continuing the upgrade in tolerant mode. Backup kept in ${task.rollbackDir}`, {
             module: BACKUPS,
           });
           await this.#restoreFilesAndCleanup(uploadsExist, extractedDir);
-          await this.#upgradeAfterRestore(taskId, task.rollbackDir);
+          await this.#upgradeAfterRestore(taskId, task.rollbackDir, false);
         } else {
           if (!tolerentMode && this.#isPostgresLikeDialect(this.#dbAdapter.dbOpts.dialect)) {
             const backupClientVersion = Number(toMajorVersion(metadata.database.backupClientVersion));
