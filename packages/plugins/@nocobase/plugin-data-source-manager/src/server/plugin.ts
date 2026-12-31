@@ -43,6 +43,9 @@ export class PluginDataSourceManagerServer extends Plugin {
     if (type === 'syncRole') {
       const { roleName, dataSourceKey } = message;
       const dataSource = this.app.dataSourceManager.dataSources.get(dataSourceKey);
+      if (!dataSource) {
+        return;
+      }
 
       const dataSourceRole: DataSourcesRolesModel = await this.app.db.getRepository('dataSourcesRoles').findOne({
         filter: {
@@ -51,7 +54,7 @@ export class PluginDataSourceManagerServer extends Plugin {
         },
       });
 
-      await dataSourceRole.writeToAcl({
+      await dataSourceRole?.writeToAcl({
         acl: dataSource.acl,
       });
     }
@@ -59,6 +62,9 @@ export class PluginDataSourceManagerServer extends Plugin {
     if (type === 'syncRoleResource') {
       const { roleName, dataSourceKey, resourceName } = message;
       const dataSource = this.app.dataSourceManager.dataSources.get(dataSourceKey);
+      if (!dataSource) {
+        return;
+      }
 
       const dataSourceRoleResource: DataSourcesRolesResourcesModel = await this.app.db
         .getRepository('dataSourcesRolesResources')
@@ -69,6 +75,12 @@ export class PluginDataSourceManagerServer extends Plugin {
             name: resourceName,
           },
         });
+
+      if (!dataSourceRoleResource) {
+        // The same message is sent after both saves and deletions.
+        dataSource.acl.getRole(roleName)?.revokeResource(resourceName);
+        return;
+      }
 
       await dataSourceRoleResource.writeToACL({
         acl: dataSource.acl,
