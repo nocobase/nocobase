@@ -319,6 +319,32 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'historic-first', { sqlContext })).status).toBe(404);
   });
 
+  it('requires the saved outer revision for nested RunJS and the committed event for chart callbacks', async () => {
+    const inner = "await ctx.sql.runById('nested-query')";
+    const outer = `await ctx.runjs(${JSON.stringify(inner)}, undefined, { version: 'v1' });`;
+    const event = 'chart.on("click", () => ctx.sql.runById("callback-query"));';
+    await mount('dashboard-grid', jsBlock('nested-owner', outer));
+    await mount('dashboard-grid', {
+      uid: 'callback-owner',
+      use: 'ChartBlockModel',
+      stepParams: { chartSettings: { configure: { chart: { events: { raw: event } } } } },
+    });
+    for (const [modelUid, uid, code, version] of [
+      ['nested-owner', 'nested-query', outer, 'v2'],
+      ['callback-owner', 'callback-query', event, 'v1'],
+    ]) {
+      const ctx = { modelUid };
+      await save(uid, 'select 17 as n');
+      expect((await autoBind(admin, uid, ctx, inner, { version: 'v1' })).status).toBe(404);
+      expect((await autoBind(admin, uid, ctx, code, { version, preview: true })).status).toBe(400);
+      expect(await countBindings({ modelUid })).toBe(0);
+      expect((await run(member, uid, { sqlContext: ctx })).status).toBe(404);
+      expect((await autoBind(admin, uid, ctx, code, { version })).status).toBe(200);
+      expect(await countBindings({ modelUid, sqlUid: uid })).toBe(1);
+      expect((await run(member, uid, { sqlContext: ctx })).body.data).toEqual([{ n: 17 }]);
+    }
+  });
+
   it('does not persist links on ordinary reads, preview, changed source, non-admin or invalid UI context', async () => {
     const uid = 'preview-only';
     const modelUid = 'js-preview';

@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { FlowEngine } from '@nocobase/flow-engine';
+import { FlowEngine, FlowRuntimeContext } from '@nocobase/flow-engine';
 import { describe, expect, it, vi } from 'vitest';
 import { ChartBlockModel } from '../ChartBlockModel';
 
@@ -244,10 +244,50 @@ describe('ChartBlockModel chart events binding', () => {
     expect(runjs).toHaveBeenNthCalledWith(2, raw, undefined, { preview: true });
     const edited = 'await ctx.sql.runById(other)';
     await model.applyEvents(edited, chart);
-    expect(runjs).toHaveBeenNthCalledWith(3, edited, { chart }, { preview: true });
+    expect(runjs).toHaveBeenNthCalledWith(3, edited, { chart }, { preview: { active: true } });
     model._previousStepParams = snapshot;
     await model.applyEvents(edited, chart);
     expect(runjs).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(['save', 'cancel', 'replace'])('only promotes the matching chart preview callback on %s', async (action) => {
+    const query = { mode: 'builder' as const, collectionPath: ['main', 'orders'] };
+    const { model, engine } = setupModel(query);
+    const request = vi.fn(async ({ url }) => ({
+      data: { data: url === 'flowSql:getBind' ? { needsBinding: true } : [] },
+    }));
+    engine.context.defineProperty('api', { value: { request } });
+    engine.context.defineProperty('role', { value: 'admin' });
+    await engine.flowSettings.enable();
+    const on = vi.fn();
+    const chart = { on } as unknown as Parameters<typeof model.applyEvents>[1];
+    const raw = 'chart.on("click", () => ctx.sql.runById("event-report"));';
+    const params = { query, chart: { events: { raw } } };
+    await model.onPreview(params, false);
+    await model.applyEvents(raw, chart);
+    const click = on.mock.calls[0][1];
+    await click();
+    expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+    request.mockClear();
+    if (action === 'cancel') {
+      await model.cancelPreview();
+    } else {
+      const step = model.getFlow('chartSettings').steps.configure;
+      const saved = action === 'save' ? params : { query, chart: { events: { raw: 'return 42;' } } };
+      await step.afterParamsSave(new FlowRuntimeContext(model, 'chartSettings', 'settings'), saved, {});
+    }
+    if (action !== 'save') {
+      await click();
+      expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+      return;
+    }
+    await model.applyEvents(raw, chart);
+    expect(on).toHaveBeenCalledTimes(1);
+    await click();
+    expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById']);
+    expect(request.mock.calls[1][0]).toMatchObject({
+      data: { uid: 'event-report', modelUid: model.uid, automatic: { code: raw, version: 'v1' } },
+    });
   });
 
   it('runs chart events once for the same chart instance and raw events, then reruns for a new chart instance', async () => {

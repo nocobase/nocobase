@@ -283,6 +283,26 @@ describe('saved SQL request context', () => {
     },
   );
 
+  it('uses the saved outer script for nested RunJS queries and keeps nested drafts out of recovery', async () => {
+    const { block, request } = await jsCaller('admin');
+    const inner = `await ctx.sql.runById('first');
+      const res = ctx.makeResource('SQLResource');
+      await res.setFilterByTk('second').refresh();`;
+    const code = `return await ctx.runjs(${JSON.stringify(inner)}, undefined, { version: 'v1' });`;
+    block.setStepParams('jsSettings', 'runJs', { code, version: 'v2' });
+    const run = (preview: boolean) =>
+      new FlowRuntimeContext(block, 'jsSettings').runjs(code, undefined, { version: 'v2', preview });
+    expect(await run(true)).toMatchObject({ success: true, value: { success: true } });
+    expect(request.mock.calls.map(([req]) => req.url)).toEqual(
+      Array(2).fill(['flowSql:getBind', 'flowSql:runById']).flat(),
+    );
+    request.mockClear();
+    expect(await run(false)).toMatchObject({ success: true, value: { success: true } });
+    expect(request.mock.calls.filter(([req]) => req.url === 'flowSql:bind').map(([req]) => req.data)).toMatchObject(
+      ['first', 'second'].map((uid) => ({ uid, modelUid: block.uid, automatic: { code, version: 'v2' } })),
+    );
+  });
+
   it.each(['JSRecordActionModel', 'JSColumnModel', 'FlowModel'])(
     'uses the executing %s script for custom SQL save, runById and refresh',
     async (use) => {
