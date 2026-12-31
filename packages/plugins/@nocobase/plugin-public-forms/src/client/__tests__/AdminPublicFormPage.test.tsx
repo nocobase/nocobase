@@ -162,7 +162,7 @@ describe('AdminPublicFormPage', () => {
     render(<AdminPublicFormPage />);
 
     expect(screen.getByTestId('v2-admin-public-form')).toHaveTextContent('public-form-1');
-    expect(screen.getByTestId('v2-settings-header')).toHaveTextContent('Public forms');
+    expect(screen.getByTestId('v2-settings-header')).toHaveTextContent('Public forms (deprecated)');
     expect(screen.getByTestId('v2-settings-header')).toHaveStyle({
       paddingTop: '12px',
       paddingBottom: '12px',

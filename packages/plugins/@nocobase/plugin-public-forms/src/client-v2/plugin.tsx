@@ -20,7 +20,7 @@ import { registerPublicFormV2ModelLoaders } from './modelLoaders';
 
 export class PluginPublicFormsClientV2 extends Plugin<Record<string, never>, Application> {
   async load() {
-    const title = this.app.i18n.t('Public forms', { ns: PUBLIC_FORMS_NAMESPACE });
+    const title = this.app.i18n.t('Public forms (deprecated)', { ns: PUBLIC_FORMS_NAMESPACE });
 
     registerPublicFormV2ModelLoaders(this.flowEngine);
 
