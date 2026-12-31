@@ -10,7 +10,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SourcesPage from '../../client/pages/sources/index.js';
 import SourceFormPage from '../../client/pages/sources/source-form.js';
@@ -271,6 +271,12 @@ const choose = async (label: string, option: string) => {
   await userEvent.click(await screen.findByRole('option', { name: option }));
 };
 
+/** jsdom cannot scroll. Remembers what a form scrolled to. */
+const reveal = vi.fn<(this: Element) => void>();
+beforeEach(() => {
+  reveal.mockClear();
+  Element.prototype.scrollIntoView = reveal;
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Source list', () => {
@@ -936,10 +942,36 @@ describe('Source form', () => {
     });
   });
 
+  it('shows that the name of the department to create is taken, below the last field', async () => {
+    const departments = {
+      enabled: true,
+      parentId: 'd1',
+      createDepartment: true,
+      departmentName: 'Plant',
+    };
+    await open(`${LIST}/s1`, {
+      source: detail({ departments }),
+      answer: ({ method }) =>
+        method === 'PATCH'
+          ? refuse('USER_SYNC_DEPARTMENT_NAME_TAKEN', 'Name taken.', {
+              path: 'departments.departmentName',
+            })
+          : undefined,
+    });
+    await openForm('Edit sync source');
+    const name = screen.getByLabelText(/^Department name/u);
+    await userEvent.type(name, ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const message = await screen.findByText('Name taken.');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(reveal.mock.contexts).toEqual([
+      expect.toSatisfy((shown: Element) => shown.contains(message)),
+    ]);
+    expect(name).toHaveValue('Plant 2');
+  });
+
   it('says at the top what is wrong with a setting the form does not show', async () => {
-    // jsdom has none. The form can be scrolled to its end, where departments are.
-    const reveal = vi.fn();
-    Element.prototype.scrollIntoView = reveal;
+    // The form can be scrolled to its end, where departments are.
     await open(`${LIST}/s1`, {
       answer: ({ method }) =>
         method === 'PATCH'
