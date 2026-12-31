@@ -122,6 +122,36 @@ describe('saved SQL request context', () => {
     });
   });
 
+  it('sends the mounted grid reference for template fields and delegated form rules only', async () => {
+    const { model: host, request } = setup({ inputArgs: { viewUid: 'page' } });
+    const engine = host.context.engine;
+    class ReferenceFormGridModel extends FlowModel {
+      readonly referencedGridUid = 'template-grid';
+    }
+    engine.registerModels({ ReferenceFormGridModel });
+    const ref = engine.createModel({ uid: 'grid-ref', use: 'ReferenceFormGridModel' });
+    host.setSubModel('grid', ref);
+    const target = engine.createModel({ uid: 'template-root', use: 'FlowModel' });
+    target.setParent(host);
+    const grid = engine.createModel({ uid: 'template-grid', use: 'FlowModel' });
+    grid.setParent(target);
+    const field = engine.createModel({ uid: 'field', use: 'FlowModel' });
+    field.setParent(grid);
+    await field.context.sql.runById('report');
+    await host.context.sql.runById('report');
+    const rule = new FlowRuntimeContext(host, 'formModelSettings');
+    rule.defineProperty('sqlScriptModelUid', { value: ref.uid });
+    await rule.sql.runById('report');
+    for (const [index, modelUid, references] of [
+      [0, field.uid, [ref.uid]],
+      [2, host.uid, []],
+      [4, grid.uid, [ref.uid]],
+    ] as const) {
+      expect(JSON.parse(request.mock.calls[index][0].params.sqlContext)).toMatchObject({ modelUid, references });
+      expect(request.mock.calls[index + 1][0].data).toMatchObject({ sqlContext: { modelUid, references } });
+    }
+  });
+
   it('preserves the JS caller and deduplicates the current opener without a navigation stack', async () => {
     const { model, request } = setup({
       inputArgs: { openerUids: ['first', 'last'], viewUid: 'last', filterByTk: 0 },

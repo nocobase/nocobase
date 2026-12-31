@@ -44,6 +44,11 @@ export class ReferenceFormGridModel extends FlowModel {
   private _resolvedTargetUid?: string;
   private _invalidTargetUid?: string;
 
+  // Delegated field rules are persisted on the template grid, not on its local placeholder.
+  get referencedGridUid() {
+    return this._targetGrid?.uid;
+  }
+
   /**
    * 字段模板场景下，模板内 FormItemModel/CollectionFieldModel 的 onInit 会调用 ctx.blockModel.addAppends(fieldPath)。
    * 但模板 root 自身也是一个 CollectionBlockModel，会在未桥接宿主上下文时被识别为 blockModel，导致 appends 写到模板 root 的 resource，

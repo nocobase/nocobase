@@ -1004,6 +1004,70 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     },
   );
 
+  it('authorizes only the mounted template grid through the form and its popup menu', async () => {
+    const rootUid = 'fields-source';
+    const grid = 'fields-grid';
+    const item = 'fields-item';
+    const sibling = 'fields-sibling';
+    const uid = 'fields-report';
+    const code = "await ctx.sql.runById('fields-report');";
+    await models.insertModel({
+      uid: rootUid,
+      use: 'CreateFormModel',
+      subModels: {
+        grid: {
+          uid: grid,
+          use: 'FormGridModel',
+          stepParams: { formModelSettings: { assignRules: { value: [{ value: { code } }] } } },
+          subModels: { items: [{ uid: item, use: 'JSItemModel', stepParams: { jsSettings: { runJs: { code } } } }] },
+        },
+        actions: [{ uid: sibling, use: 'JSFormActionModel', stepParams: { clickSettings: { runJs: { code } } } }],
+      },
+    });
+    const templates = app.db.getRepository('flowModelTemplates');
+    const templateUid = 'fields-template';
+    await templates.create({ values: { uid: templateUid, name: 'Fields', targetUid: rootUid, type: 'block' } });
+    const host = (id: string, targetPath = 'subModels.grid') => ({
+      uid: id,
+      use: 'CreateFormModel',
+      subModels: {
+        grid: {
+          uid: id + '-grid',
+          use: 'ReferenceFormGridModel',
+          stepParams: {
+            referenceSettings: { useTemplate: { templateUid, targetUid: rootUid, targetPath, mode: 'reference' } },
+          },
+        },
+      },
+    });
+    const other = await page('fields-other');
+    await mount(other.grid, host('fields-host'));
+    await mount('dashboard-grid', popup('fields-outer', popup('fields-inner', host('fields-popup'))));
+    await mount('dashboard-grid', host('fields-invalid', 'subModels.actions'));
+    const location = { modelUid: item, views: [{ uid: 'fields-other' }], references: ['fields-host-grid'] };
+    const nested = {
+      modelUid: item,
+      views: ['dashboard', 'fields-outer', 'fields-inner'].map((uid) => ({ uid })),
+      references: ['fields-popup-grid'],
+    };
+    for (const modelUid of [item, grid, sibling]) {
+      expect((await saveInBlock(designer, modelUid, uid, 'select 42 as n')).status).toBe(200);
+    }
+    for (const modelUid of [item, grid]) {
+      expect((await getBind(member, uid, { ...location, modelUid })).status).toBe(200);
+      expect((await run(member, uid, { sqlContext: { ...nested, modelUid } })).body.data).toEqual([{ n: 42 }]);
+    }
+    expect((await getBind(member, uid, { ...location, modelUid: sibling })).status).toBe(404);
+    expect((await getBind(member, uid, { modelUid: item, references: ['fields-invalid-grid'] })).status).toBe(404);
+    await app.db
+      .getRepository('rolesDesktopRoutes')
+      .destroy({ filter: { roleName: 'member', desktopRouteId: other.page.id } });
+    expect((await run(member, uid, { sqlContext: location })).status).toBe(404);
+    expect((await run(member, uid, { sqlContext: nested })).status).toBe(200);
+    await templates.update({ filterByTk: templateUid, values: { targetUid: 'other' } });
+    expect((await getBind(member, uid, nested)).status).toBe(404);
+  });
+
   it('verifies both the referring block and the persisted popup template across disconnected trees', async () => {
     const sql = 'select 6 as n';
     await save('detached', sql);

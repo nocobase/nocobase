@@ -50,9 +50,18 @@ function savedSqlContext(ctx: FlowContext) {
   if (args?.viewUid && views.at(-1)?.uid !== args.viewUid) views.push({ uid: args.viewUid });
   const references: string[] = [];
   const visited = new Set<string>();
-  // ReferenceBlockModel sets the runtime parent of the rendered target, including in scoped engines.
-  for (let parent = model.parent; parent && !visited.has(parent.uid); parent = parent.parent) {
-    visited.add(parent.uid);
+  let modelUid = scriptModelUid(ctx);
+  for (let current = model; current && !visited.has(current.uid); current = current.parent) {
+    visited.add(current.uid);
+    // A field template mounts its root directly under the host form. Its reference
+    // is the host's grid, a sibling of that root in the runtime tree.
+    const grid = current.subModels?.grid;
+    if (grid?.use === 'ReferenceFormGridModel' && grid.referencedGridUid) {
+      if (modelUid === grid.uid) modelUid = grid.referencedGridUid;
+      if (modelUid === grid.referencedGridUid || visited.has(grid.referencedGridUid)) references.unshift(grid.uid);
+    }
+    const parent = current.parent;
+    if (!parent) break;
     let targetUid = parent.getStepParams?.('referenceSettings', 'target')?.targetUid;
     if (!targetUid) continue;
     // Nested references render the last target directly under the outer reference.
@@ -66,7 +75,7 @@ function savedSqlContext(ctx: FlowContext) {
     }
     references.unshift(...chain);
   }
-  return { modelUid: scriptModelUid(ctx), layout: ctx.layout?.uid, views, references };
+  return { modelUid, layout: ctx.layout?.uid, views, references };
 }
 
 // A draft can explicitly save a standalone SQL, but must not publish a link to its model.

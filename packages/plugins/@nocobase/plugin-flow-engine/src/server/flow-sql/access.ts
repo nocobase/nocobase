@@ -31,7 +31,7 @@ type Node = {
     chartSettings?: { configure?: { query?: { mode: string; sql: string; sqlDatasource?: string } } };
     referenceSettings?: {
       target?: { targetUid?: string; templateUid?: string; mode?: string };
-      useTemplate?: { templateUid?: string };
+      useTemplate?: { templateUid?: string; targetUid?: string; targetPath?: string; mode?: string };
     };
   };
 };
@@ -226,6 +226,28 @@ async function resolvePage(
     visited.add(node.uid);
     const ref = nodes.get(references.at(-1));
     const settings = ref?.options.stepParams?.referenceSettings;
+    // Only the referenced grid subtree is mounted. Sibling actions on the template
+    // root must not inherit the host form's menu.
+    const fields = settings?.useTemplate;
+    if (
+      ref?.options.use === 'ReferenceFormGridModel' &&
+      node.options.subKey === 'grid' &&
+      fields?.targetUid === node.parent
+    ) {
+      if (
+        ref.options.subKey !== 'grid' ||
+        !isUid(fields?.templateUid) ||
+        !isUid(node.parent) ||
+        (fields.mode && fields.mode !== 'reference') ||
+        (fields.targetPath && fields.targetPath !== 'subModels.grid')
+      ) {
+        fail(ctx, 404);
+      }
+      templates.push({ uid: fields.templateUid, target: node.parent, type: 'block' });
+      references.pop();
+      node = ref;
+      continue;
+    }
     if (ref?.options.use === 'ReferenceBlockModel' && settings?.target?.targetUid === node.uid) {
       if (settings.target.mode === 'copy') fail(ctx, 404);
       const templateUid = settings.useTemplate?.templateUid || settings.target.templateUid;
