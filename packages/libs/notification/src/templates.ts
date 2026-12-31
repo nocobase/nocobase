@@ -252,7 +252,12 @@ export class NotificationTemplateRegistry {
       if (value && findUnknownPlaceholders(value, allowed).length)
         throw new NotificationTemplateInvalidError();
   }
-  private async edition(d: NotificationKindDefinition, input: TemplateRequest) {
+  /** `editing` always loads what a channel override inherits; delivery needs it only for a missing part. */
+  private async edition(
+    d: NotificationKindDefinition,
+    input: TemplateRequest,
+    editing = false,
+  ) {
     const key = this.key(d, input);
     const store = d.store ?? this.globalStore?.();
     const row = d.editable === false ? undefined : await store?.get(key);
@@ -260,7 +265,9 @@ export class NotificationTemplateRegistry {
       !d.store &&
       d.editable !== false &&
       key.channelType !== '*' &&
-      (row?.title == null || row?.body == null)
+      ((editing && d.channelOverrides) ||
+        row?.title == null ||
+        row?.body == null)
         ? await store?.get({ ...key, channelType: '*' })
         : undefined;
     const defaults =
@@ -401,6 +408,11 @@ export class NotificationTemplateRegistry {
   ): Promise<TemplateSaveResult> {
     return this.save({ ...input, title: null, body: null });
   }
+  /** Fails when a registered kind with `channelOverrides` cannot use its store, such as after replacing the default. */
+  public assertStores(): void {
+    for (const definition of this.definitions.values())
+      if (definition.channelOverrides) this.listEditions(definition);
+  }
   /** `list()` of the store a kind with `channelOverrides` uses: its own, otherwise the runtime's default store. */
   private listEditions(
     d: NotificationKindDefinition,
@@ -453,10 +465,14 @@ export class NotificationTemplateRegistry {
     const channel = shown === undefined ? {} : { channelType: shown };
     if (definition.defaults || definition.sampleText) {
       const [saved, rows] = await Promise.all([
-        this.edition(definition, {
-          ...input,
-          ...(selected !== undefined && { channelType: selected }),
-        }),
+        this.edition(
+          definition,
+          {
+            ...input,
+            ...(selected !== undefined && { channelType: selected }),
+          },
+          true,
+        ),
         definition.channelOverrides
           ? this.savedEditions(definition)
           : undefined,

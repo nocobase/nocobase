@@ -1,5 +1,9 @@
 import { expect, it, vi } from 'vitest';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { createLogger } from '@nocobase/logging';
+import { NotificationServiceFacade } from '../src/runtime.js';
 import {
+  InlineJobExecutor,
   createTestNotificationRuntime,
   createFakeChannel,
   MemoryNotificationDeliveryStore,
@@ -87,6 +91,27 @@ it('shares one text across channels with optional overrides in the default store
       title: 'Email {{name}}',
       expectedRevision: 0,
     });
+    // With both parts overridden, the editor still shows the shared text and falls back to it for a cleared part.
+    await app.templates.save({
+      ...email,
+      body: 'Email body',
+      expectedRevision: 1,
+    });
+    expect(await preview(email)).toMatchObject({
+      edition: { defaults: shared },
+      content: { title: 'Email Alice', body: 'Email body' },
+    });
+    expect(
+      await preview({ ...email, draft: { title: 'Email {{name}}', body: '' } }),
+    ).toMatchObject({
+      content: { title: 'Email Alice', body: 'Shared body' },
+    });
+    expect(
+      await preview({ ...email, draft: { title: '', body: 'Email body' } }),
+    ).toMatchObject({
+      content: { title: 'Shared Alice', body: 'Email body' },
+    });
+    await app.templates.save({ ...email, body: null, expectedRevision: 2 });
     await app.templates.save({
       ...key,
       locale: 'zh-CN',
@@ -101,7 +126,7 @@ it('shares one text across channels with optional overrides in the default store
     // The missing body comes from the shared text, and only this locale's channels are reported.
     expect(await preview(email)).toMatchObject({
       edition: {
-        revision: 1,
+        revision: 3,
         defaults: shared,
         overrides: { title: 'Email {{name}}' },
         customizedChannels: ['email'],
@@ -129,10 +154,10 @@ it('shares one text across channels with optional overrides in the default store
       await app.templates.reset({ ...email, expectedRevision: 0 }),
     ).toEqual({ status: 'conflict' });
     expect(
-      await app.templates.reset({ ...email, expectedRevision: 1 }),
-    ).toEqual({ status: 'saved', revision: 2 });
+      await app.templates.reset({ ...email, expectedRevision: 3 }),
+    ).toEqual({ status: 'saved', revision: 4 });
     expect(await preview(email)).toMatchObject({
-      edition: { revision: 2, overrides: {}, customizedChannels: [] },
+      edition: { revision: 4, overrides: {}, customizedChannels: [] },
       content: { title: 'Shared Alice', body: 'Shared body' },
     });
     expect(await summary()).toEqual({ customized: true, channels: ['in-app'] });
@@ -159,9 +184,35 @@ it('requires list() of the store a channel override template uses', async () => 
       store: new MemoryNotificationTemplateStore(),
     });
     app.templates.register({ ...definition, id: 'order.plain' });
+
+    // Replacing the default store is checked against the templates that already use it.
+    app.useTemplateStore(new MemoryNotificationTemplateStore());
+    app.templates.register({ ...template, id: 'order.shared' });
+    expect(() => app.useTemplateStore({ get, save })).toThrow(
+      /"order.shared" requires a store with list\(\)/,
+    );
+    expect(await app.templates.templateSummary('order.shared')).toEqual({
+      customized: false,
+      channels: [],
+    });
   } finally {
     await app.close();
   }
+});
+it('names the missing template store when a channel override template is registered', () => {
+  const app = new NotificationServiceFacade({
+    container: new ServiceContainer(),
+    executor: new InlineJobExecutor(),
+    logger: createLogger({ level: 'silent' }),
+  });
+  expect(() =>
+    app.templates.register({ ...definition, channelOverrides: true }),
+  ).toThrow(
+    expect.objectContaining({
+      code: 'NOTIFICATION_STORE_REQUIRED',
+      message: expect.stringMatching(/useTemplateStore\(\) before registering/),
+    }),
+  );
 });
 it('persists a dispatch when every user lacks an address and no key was supplied', async () => {
   const app = createTestNotificationRuntime({ preset: 'default' });
