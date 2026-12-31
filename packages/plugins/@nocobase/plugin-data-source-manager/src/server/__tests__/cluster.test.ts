@@ -26,6 +26,23 @@ describe('cluster', () => {
     await cluster.destroy();
   });
 
+  test('revokes role permissions on other nodes when a collection is destroyed', async () => {
+    const [sender, receiver] = cluster.nodes;
+    const collections = sender.db.getRepository('collections');
+    const resources = sender.db.getRepository('dataSourcesRolesResources');
+    const filter = { dataSourceKey: 'main', roleName: 'member', name: 'syncOrders' };
+    const acl = receiver.dataSourceManager.get(filter.dataSourceKey).acl;
+    const getResource = () => acl.getRole(filter.roleName).getResource(filter.name);
+
+    await collections.create({ values: { name: filter.name } });
+    await resources.create({ values: { ...filter, usingActionsConfig: true, actions: [{ name: 'view' }] } });
+    await vi.waitFor(() => expect(getResource()?.getAction('view')).toBeTruthy(), { timeout: 5000 });
+
+    await collections.destroy({ filter: { name: filter.name } });
+    expect(await resources.findOne({ filter })).toBeNull();
+    await vi.waitFor(() => expect(getResource()).toBeUndefined(), { timeout: 5000 });
+  });
+
   test('create data source', async () => {
     const app1 = cluster.nodes[0];
 
