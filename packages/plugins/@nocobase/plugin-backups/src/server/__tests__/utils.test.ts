@@ -190,10 +190,9 @@ describe('EscapeQuoteTransform', () => {
       },
     });
 
-    await pipelineAsync(readable, transform, async function* (source) {
+    await pipelineAsync(readable, transform, async (source) => {
       for await (const chunk of source) {
         chunks.push(chunk);
-        yield chunk;
       }
     });
 
@@ -216,10 +215,9 @@ describe('EscapeQuoteTransform', () => {
       },
     });
 
-    await pipelineAsync(readable, transform, async function* (source) {
+    await pipelineAsync(readable, transform, async (source) => {
       for await (const chunk of source) {
         resultChunks.push(chunk);
-        yield chunk;
       }
     });
 
@@ -431,10 +429,9 @@ INSERT INTO \`comments\` VALUES (1,'User''s comment','More ''quoted'' text',1,1)
         },
       });
 
-      await pipelineAsync(readable, transform, async function* (source) {
+      await pipelineAsync(readable, transform, async (source) => {
         for await (const chunk of source) {
           chunks.push(chunk);
-          yield chunk;
         }
       });
 
