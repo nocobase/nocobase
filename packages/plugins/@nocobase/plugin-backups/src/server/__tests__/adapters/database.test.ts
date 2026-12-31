@@ -9,6 +9,7 @@
 
 import * as cp from 'child_process';
 import os from 'os';
+import path from 'path';
 import { getDBAdapter } from '../../adapters/database';
 import { Mock } from 'vitest';
 import * as fsPromises from 'fs/promises';
@@ -397,6 +398,38 @@ describe('DatabaseAdapter', () => {
       expect(queries.some((query) => query.includes('jsonb_set'))).toBe(true);
     });
   });
+
+  it.each(['mysql', 'mariadb'] as const)(
+    'should preserve the original connection settings around a %s dump',
+    async (dialect) => {
+      const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'backup-charset-'));
+      try {
+        const dumpHeader = '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;';
+        const stdout = Readable.from([dumpHeader + '\n', "INSERT INTO users VALUES ('O\\'Brien');"]);
+        const dump = Object.assign(new EventEmitter(), { stdout });
+        stdout.once('end', () => dump.emit('exit', 0));
+        (cp.spawn as unknown as Mock).mockReturnValueOnce(dump);
+
+        const adapter = getDBAdapter({ ...dbOpts, dialect, port: 3306 });
+        await adapter.backup({ dir, skipFdw: true });
+
+        const sql = await fs.promises.readFile(path.join(dir, 'data'), 'utf8');
+        expect(sql.split('\n').filter(Boolean)).toEqual([
+          '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
+          '/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;',
+          '/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;',
+          '/*!40101 SET NAMES utf8mb4 */;',
+          dumpHeader,
+          "INSERT INTO users VALUES ('O''Brien');",
+          '/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;',
+          '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;',
+          '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;',
+        ]);
+      } finally {
+        await fs.promises.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   describe('MySQLAdapter', () => {
     const dbOpts: DatabaseOptions = {

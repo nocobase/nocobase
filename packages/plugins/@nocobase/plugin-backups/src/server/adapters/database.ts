@@ -253,25 +253,29 @@ class MySQLAdapter extends BaseDBAdapter {
         }
       });
 
-      // Write SQL headers first
-      writeStream.write('/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n');
-      writeStream.write('/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;\n');
-      writeStream.write('/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;\n');
+      // mysqldump uses @OLD_* for its own settings. Keep the original session values separate.
+      writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n');
+      writeStream.write('/*!40101 SET @NOCOBASE_OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;\n');
+      writeStream.write('/*!40101 SET @NOCOBASE_OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;\n');
       writeStream.write('/*!40101 SET NAMES utf8mb4 */;\n\n');
 
       if (createServerSQL) {
         writeStream.write(`${createServerSQL}\n\n`);
       }
 
-      // Direct streaming: mysqldump stdout -> transform -> final file
-      pipeline(mysqldumpProcess.stdout, escapeTransform, writeStream)
-        .then(() => {
-          // Add SQL footers
-          writeStream.write('\n/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;\n');
-          writeStream.write('/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;\n');
-          writeStream.write('/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;\n');
-          writeStream.end(() => resolve());
-        })
+      // Append the footer after the transform flushes and before pipeline closes the file.
+      pipeline(
+        mysqldumpProcess.stdout,
+        escapeTransform,
+        async function* (source) {
+          yield* source;
+          yield '\n/*!40101 SET CHARACTER_SET_CLIENT=@NOCOBASE_OLD_CHARACTER_SET_CLIENT */;\n';
+          yield '/*!40101 SET CHARACTER_SET_RESULTS=@NOCOBASE_OLD_CHARACTER_SET_RESULTS */;\n';
+          yield '/*!40101 SET COLLATION_CONNECTION=@NOCOBASE_OLD_COLLATION_CONNECTION */;\n';
+        },
+        writeStream,
+      )
+        .then(resolve)
         .catch(reject);
     });
   }
