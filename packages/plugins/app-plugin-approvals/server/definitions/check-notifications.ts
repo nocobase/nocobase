@@ -148,12 +148,9 @@ export function checkNotifications(
               );
             renderNotice(
               template,
-              (variable) => {
+              (variable, token) => {
                 if (!allowed.has(variable))
-                  error(
-                    'Unknown variable {{' + variable + '}}.',
-                    '{{' + variable + '}}',
-                  );
+                  error('Unknown variable {{' + variable + '}}.', token);
                 else if (variable.startsWith('values.') && permissions) {
                   const field = variable.slice(7);
                   for (const scope of effective) {
@@ -170,7 +167,7 @@ export function checkNotifications(
                           '}}' +
                           (scope ? ' for node "' + scope + '"' : '') +
                           '.',
-                        '{{' + variable + '}}',
+                        token,
                         scope,
                       );
                   }
@@ -181,8 +178,8 @@ export function checkNotifications(
                 error(
                   'Invalid placeholder ' +
                     syntax +
-                    (fields.includes(syntax.slice(2, -2))
-                      ? '; use {{values.' + syntax.slice(2, -2) + '}}.'
+                    (fields.includes(syntax.slice(2, -2).trim())
+                      ? '; use {{values.' + syntax.slice(2, -2).trim() + '}}.'
                       : '.'),
                   syntax,
                 ),

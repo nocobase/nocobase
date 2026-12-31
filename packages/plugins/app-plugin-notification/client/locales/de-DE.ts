@@ -93,6 +93,16 @@ const deDE: LocaleResource<typeof enUS> = {
     text: 'Text',
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
+    fillDefault: 'Standardtext einfügen',
+    fillShared: 'Gemeinsamen Text einfügen',
+    blankText:
+      'Geben Sie einen Text ein oder leeren Sie das Feld, um den Standardtext zu verwenden.',
+    unmatchedBraces:
+      'Klammern ohne Gegenstück: {{braces}}. Schreiben Sie Variablen als {{example}}.',
+    searchVariables: 'Variablen suchen',
+    noMatchingVariables: 'Keine passenden Variablen',
+    lastChangedBy: 'Zuletzt geändert von {{name}}, {{time}}',
+    lastChanged: 'Zuletzt geändert: {{time}}',
     unsaved: 'Ungespeicherte Änderungen',
     emptyHint:
       'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',

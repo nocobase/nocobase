@@ -14,12 +14,19 @@ import {
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { describe, expect, it } from 'vitest';
+import {
+  invalidPlaceholders,
+  isValidDraft,
+} from '../../client/components/template-draft.js';
 import { NotificationKinds } from '../../client/components/templates.js';
 import { Sheet, SheetContent } from '../../client/components/ui/sheet.js';
 import { pickPreviewLocale } from '../../client/template-language.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
-import type { NotificationTemplateView } from '../../shared/templates.js';
+import type {
+  NotificationTemplateEdition,
+  NotificationTemplateView,
+} from '../../shared/templates.js';
 
 const example = (key: string, defaultValue: string) => ({
   ns: '@nocobase/example',
@@ -121,6 +128,8 @@ async function renderPage({
   previewReady,
   revision,
   detail,
+  kind,
+  editionOf,
 }: {
   list?: unknown;
   locale?: string;
@@ -133,6 +142,12 @@ async function renderPage({
   revision?: () => number;
   /** What `task.assigned` answers besides its own fields. */
   detail?: Partial<NotificationTemplateView>;
+  /** What `approval.requested` answers besides its own fields. */
+  kind?: Partial<NotificationTemplateView>;
+  /** What the edition of `approval.requested` holds besides its own fields, read on every preview. */
+  editionOf?: (
+    channelType: string | undefined,
+  ) => Partial<NotificationTemplateEdition>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -182,9 +197,11 @@ async function renderPage({
       if (path === 'notifications/templates/approval.requested') {
         if (method === 'GET')
           return {
-            data: byChannel
-              ? { ...editable, templateByChannel: true }
-              : editable,
+            data: {
+              ...editable,
+              ...(byChannel ? { templateByChannel: true } : {}),
+              ...kind,
+            },
           };
         return revision &&
           revision() !== (json as { revision: number }).revision
@@ -206,12 +223,14 @@ async function renderPage({
             requestedLocale: (json as { locale: string }).locale,
             effectiveLocale: (json as { locale: string }).locale,
             channelType,
-            edition:
-              channelType === 'email'
+            edition: {
+              ...(channelType === 'email'
                 ? { ...edition({ title: 'Email title' }), revision: 5 }
                 : revision && revision() !== 2
                   ? { ...edition({ title: 'Theirs' }), revision: revision() }
-                  : edition(saved),
+                  : edition(saved)),
+              ...editionOf?.(channelType),
+            },
             definition: { title: 'Review {{title}}', body: 'Please review' },
             content: {
               title: 'Review Budget',
@@ -260,11 +279,34 @@ describe('notification template directory', () => {
               customizedLocales: ['en-US'],
             },
           },
+          {
+            ...editable,
+            id: 'approval.unchanged',
+            name: 'Unchanged',
+            templateSummary: {
+              customized: false,
+              channels: [],
+              customizedLocales: [],
+            },
+          },
         ],
       },
     });
     expect(await screen.findByText(enUS.templates.modifiedBadge)).toBeVisible();
     expect(screen.queryByText(enUS.templates.templateMode)).toBeNull();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Template status' }));
+    const only = await screen.findByRole('option', { name: 'Customized only' });
+    expect(
+      screen.queryByRole('option', { name: 'With channel overrides' }),
+    ).toBeNull();
+    fireEvent.pointerDown(only, { pointerType: 'mouse' });
+    fireEvent.click(only);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Unchanged' })).toBeNull(),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Approval requested' }),
+    ).toBeVisible();
   });
   it('groups notifications by category with a column per message family and opens details in a drawer', async () => {
     const calls = await renderPage();
@@ -429,7 +471,9 @@ describe('notification template directory', () => {
     });
     fireEvent.click(documentSubmenu);
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Document title' }),
+      await screen.findByRole('menuitem', {
+        name: /^Document title/,
+      }),
     );
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(title).toHaveValue('Email {{document.title}}');
@@ -447,7 +491,7 @@ describe('notification template directory', () => {
     fireEvent.click(insertBody);
     fireEvent.click(
       await within(await screen.findByRole('menu')).findByRole('menuitem', {
-        name: 'Task title',
+        name: /^Task title/,
       }),
     );
     await waitFor(() => expect(email).toHaveFocus());
@@ -829,6 +873,203 @@ describe('notification template directory', () => {
         },
       }),
     );
+  });
+});
+
+describe('template draft', () => {
+  const variables = [{ name: 'title' }, { name: 'document.ref-no' }];
+  const invalid = (title: string, body = '') =>
+    invalidPlaceholders({ title, body }, variables);
+
+  it('refuses the placeholders the server refuses', () => {
+    expect(invalid('{{title}} {{ document.ref-no }}')).toEqual([]);
+    expect(invalid('{{title.owner}} {{document}} {{own-er}}')).toEqual([
+      '{{title.owner}}',
+      '{{document}}',
+      '{{own-er}}',
+    ]);
+    expect(invalid('Open {{title', 'and }} close')).toEqual(['{{', '}}']);
+    // Braces left open in the title do not pair with the ones in the body.
+    expect(invalid('Open {{', 'title}}')).toEqual(['{{', '}}']);
+  });
+
+  it('refuses a part with only spaces, while an empty one uses the default', () => {
+    expect(isValidDraft({ title: '', body: '' }, variables)).toBe(true);
+    expect(isValidDraft({ title: ' ', body: '' }, variables)).toBe(false);
+    expect(isValidDraft({ title: '', body: '\n' }, variables)).toBe(false);
+  });
+});
+
+describe('template editor', () => {
+  const open = async (options: Parameters<typeof renderPage>[0]) => {
+    const calls = await renderPage({ initial: editable.id, ...options });
+    const drawer = within(await screen.findByRole('dialog'));
+    const title = await drawer.findByRole<HTMLInputElement>('textbox', {
+      name: 'Title',
+    });
+    const body = drawer.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Body',
+    });
+    return { calls, drawer, title, body };
+  };
+
+  it('reports a text of only spaces beside its field, and clearing it restores the default', async () => {
+    const { calls, drawer, title } = await open({ saved: { title: 'Mine' } });
+    const save = drawer.getByRole('button', { name: 'Save' });
+    fireEvent.change(title, { target: { value: '   ' } });
+    expect(title).toHaveAccessibleDescription(enUS.templates.blankText);
+    expect(save).toBeDisabled();
+    fireEvent.change(title, { target: { value: 'Open {{title' } });
+    expect(title).toBeValid();
+    expect(drawer.getByRole('alert')).toHaveTextContent(
+      'Unmatched braces {{. Write a variable as {{name}}.',
+    );
+    expect(save).toBeDisabled();
+    fireEvent.change(title, { target: { value: '' } });
+    expect(drawer.queryByRole('alert')).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        revision: 2,
+        overrides: {},
+      }),
+    );
+  });
+
+  it('fills an empty field with the default text without saving it', async () => {
+    const { calls, drawer, title, body } = await open({ byChannel: true });
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Use default text (Title)' }),
+    );
+    expect(title).toHaveValue('Review {{title}}');
+    expect(body).toHaveValue('');
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title.selectionStart).toBe(title.value.length);
+    expect(
+      drawer.queryByRole('button', { name: 'Use default text (Title)' }),
+    ).toBeNull();
+    expect(
+      drawer.getByRole('button', { name: 'Use default text (Body)' }),
+    ).toBeVisible();
+    expect(calls.some((call) => call.startsWith('PUT'))).toBe(false);
+  });
+
+  it('offers the shared text only on the tab of one channel', async () => {
+    const { drawer } = await open({
+      kind: { channelOverrides: true },
+      editionOf: () => ({ customizedChannels: ['email'] }),
+    });
+    expect(
+      drawer.getByRole('button', { name: 'Use default text (Body)' }),
+    ).toBeVisible();
+    fireEvent.click(drawer.getByRole('tab', { name: 'Email' }));
+    fireEvent.click(
+      await drawer.findByRole('button', { name: 'Use shared text (Body)' }),
+    );
+    expect(drawer.getByRole('textbox', { name: 'Body' })).toHaveValue(
+      'Please review',
+    );
+  });
+
+  it('marks the languages with changed text and says who changed this one, until it is restored', async () => {
+    let customized = true;
+    const { drawer } = await open({
+      kind: {
+        // As old as the drawer: the list each preview brings wins.
+        templateSummary: {
+          customized: true,
+          channels: [],
+          customizedLocales: ['zh-CN'],
+        },
+      },
+      editionOf: () =>
+        customized
+          ? {
+              overrides: { title: 'Mine' },
+              customizedLocales: ['en-US'],
+              updatedById: 'u1',
+              updatedByName: 'Alice',
+              updatedAt: '2026-12-01T08:00:00.000Z',
+            }
+          : { customizedLocales: [] },
+    });
+    const marked = async () => {
+      fireEvent.click(drawer.getByRole('combobox', { name: 'Language' }));
+      const list = await screen.findByRole('listbox');
+      const options = within(list)
+        .getAllByRole('option')
+        .filter((option) => option.textContent.includes('Modified'))
+        .map((option) => option.textContent);
+      fireEvent.keyDown(list, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      return options;
+    };
+    expect(
+      drawer.getByText(/^Last changed by Alice, Dec 1, 2026/),
+    ).toBeVisible();
+    expect(await marked()).toEqual([
+      expect.stringMatching(/English.*Modified$/) as string,
+    ]);
+    customized = false;
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Restore built-in text' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Restore built-in text',
+      }),
+    );
+    expect(await drawer.findByText('Using the built-in text')).toBeVisible();
+    expect(drawer.queryByText(/Last changed/)).toBeNull();
+    expect(await marked()).toEqual([]);
+  });
+
+  it('searches many variables in one flat list, and offers no search for ten', async () => {
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        name: `values.field-${index}`,
+        group: 'Fields',
+        description: `Field number ${index}`,
+      }));
+    const { drawer, body } = await open({ kind: { variables: fields(11) } });
+    fireEvent.change(body, { target: { value: 'A B' } });
+    body.setSelectionRange(2, 2);
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Body)' }),
+    );
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search variables',
+    });
+    expect(screen.getByRole('menuitem', { name: 'Fields' })).toBeVisible();
+    fireEvent.change(search, { target: { value: 'FIELD-7' } });
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Field number 7{{values.field-7}}']);
+    fireEvent.change(search, { target: { value: 'nothing' } });
+    expect(screen.getByText('No matching variables')).toBeVisible();
+    fireEvent.change(search, { target: { value: 'number 7' } });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(screen.getByRole('menuitem')).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Enter' });
+    expect(body).toHaveValue('A {{values.field-7}}B');
+    await waitFor(() => expect(body).toHaveFocus());
+  });
+
+  it('offers no search for ten variables', async () => {
+    const { drawer } = await open({
+      kind: {
+        variables: Array.from({ length: 10 }, (_, index) => ({
+          name: `field-${index}`,
+          description: `Field ${index}`,
+        })),
+      },
+    });
+    fireEvent.click(
+      drawer.getByRole('button', { name: 'Insert variable (Title)' }),
+    );
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(10);
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 });
 

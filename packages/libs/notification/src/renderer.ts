@@ -8,6 +8,12 @@ export function findUnknownPlaceholders(
     if (!name || !allowed.includes(name)) invalid.add(name ?? token);
   return [...invalid];
 }
+/** Whether `source` uses the variable `name`, with or without spaces inside its braces. */
+export function hasPlaceholder(source: string, name: string): boolean {
+  for (const match of source.matchAll(placeholder))
+    if (match[1] === name) return true;
+  return false;
+}
 export function renderTemplateText(
   source: string,
   values: Readonly<Record<string, unknown>>,

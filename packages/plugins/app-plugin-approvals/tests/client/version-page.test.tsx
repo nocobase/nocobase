@@ -27,7 +27,7 @@ import {
 import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactElement } from 'react';
+import { StrictMode, useState, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -41,6 +41,7 @@ import { readFlow } from '../../client/designer/flow-model.js';
 import {
   NoticeTable,
   type NoticeTableEditor,
+  type NoticeTableProps,
 } from '../../client/designer/notice-table.js';
 import { FlowListView } from '../../client/designer/flow-list-view.js';
 import { useFlowAccess } from '../../client/hooks/use-flow-access.js';
@@ -1129,6 +1130,44 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
+  it('loads the channels and the application’s templates again when the page is opened again', async () => {
+    const calls: ApiCall[] = [];
+    function Site(): ReactElement {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => void navigate('/elsewhere')}>Leave</button>
+          <button onClick={() => void navigate(-1)}>Return</button>
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+            <Route element={<p>Elsewhere</p>} path='/elsewhere' />
+          </Routes>
+        </>
+      );
+    }
+    await open(
+      '/settings/approvals/flows/trip/1/notifications',
+      { flows: ['view'], calls },
+      <Site />,
+    );
+    const loads = (path: string) =>
+      calls.filter((call) => call.path === path).length;
+    await screen.findByRole('button', { name: 'New task' });
+    expect(loads('approvalFlows/noticeTemplates')).toBe(1);
+    expect(loads('notifications/preferences')).toBe(1);
+    fireEvent.click(screen.getByText('Leave'));
+    await screen.findByText('Elsewhere');
+    fireEvent.click(screen.getByText('Return'));
+    await screen.findByRole('button', { name: 'New task' });
+    await waitFor(() => {
+      expect(loads('approvalFlows/noticeTemplates')).toBe(2);
+      expect(loads('notifications/preferences')).toBe(2);
+    });
+  });
+
   it('tells loading and failed channels from having none', async () => {
     let answer!: (value: unknown) => void;
     const first = new Promise((resolve) => (answer = resolve));
@@ -1192,7 +1231,11 @@ describe('community version page', () => {
       readOnly = false,
       config,
       nodes,
+      extraFiles,
+      table,
     }: {
+      readonly extraFiles?: Readonly<Record<string, string>>;
+      readonly table?: Partial<NoticeTableProps>;
       readonly readOnly?: boolean;
       readonly config?: object;
       readonly nodes?: readonly object[];
@@ -1212,11 +1255,13 @@ describe('community version page', () => {
                 ? undefined
                 : { saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }
             }
-            files={
-              config
-                ? { ...files, 'notifications.json': JSON.stringify(config) }
-                : files
-            }
+            files={{
+              ...files,
+              ...(config
+                ? { 'notifications.json': JSON.stringify(config) }
+                : {}),
+              ...extraFiles,
+            }}
             flow={readFlow(
               nodes ? JSON.stringify({ ...flow, nodes }) : files['flow.json'],
             )}
@@ -1229,6 +1274,7 @@ describe('community version page', () => {
             })}
             text={(value) => value}
             versionNo={versionNo}
+            {...table}
           />
         </>
       );
@@ -1453,6 +1499,117 @@ describe('community version page', () => {
         drawer.queryByRole('button', { name: /variable|save|delete|cancel/i }),
       ).toBeNull();
       expect(dialog).not.toHaveTextContent(/configure|unchecked|edit/i);
+    });
+
+    /** The drawer of a new rule with a text of its own, previewed by email only. */
+    const writeCopy = async (element: ReactElement, scope = '') => {
+      await open(
+        `/?event=todo&action=add${scope}`,
+        {
+          flows: ['view'],
+          calls: [],
+          noticeChannels: () => ({ data: { channelTypes: ['email'] } }),
+        },
+        element,
+      );
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.click(drawer.getByRole('checkbox', { name: /text/i }));
+      return drawer;
+    };
+
+    it('fills the shared text without the email link, which only the email text has', async () => {
+      const drawer = await writeCopy(<Rules config={{}} />);
+      const body = await drawer.findByLabelText<HTMLTextAreaElement>('Body');
+      fireEvent.click(
+        drawer.getByRole('button', { name: 'Use inherited text (Body)' }),
+      );
+      expect(body.value).toContain('{{document.title}}');
+      expect(body.value).not.toContain('document.url');
+      await waitFor(() => expect(body).toHaveFocus());
+      expect(body.selectionStart).toBe(body.value.length);
+      const shared = body.value;
+      fireEvent.click(
+        drawer.getByRole('button', { name: 'Channel-specific text' }),
+      );
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Email' }));
+      fireEvent.click(
+        await drawer.findByRole('button', {
+          name: 'Use inherited text (Body)',
+        }),
+      );
+      expect(drawer.getByLabelText('Body')).toHaveValue(
+        `${shared}\n\n{{document.url}}`,
+      );
+      expect(
+        drawer.queryByRole('button', { name: 'Use inherited text (Body)' }),
+      ).toBeNull();
+    });
+
+    it('does not fill a language whose file cannot be read', async () => {
+      const drawer = await writeCopy(
+        <Rules config={{}} extraFiles={{ 'locales/en-US.json': '{' }} />,
+      );
+      expect(await drawer.findByLabelText('Body')).toBeDisabled();
+      expect(
+        drawer.queryByRole('button', { name: /Use inherited text/ }),
+      ).toBeNull();
+    });
+
+    it('searches the variables, form fields included, by description or name', async () => {
+      const drawer = await writeCopy(
+        <Rules
+          config={{}}
+          extraFiles={{
+            'model.json': JSON.stringify({
+              fields: [
+                { name: 'city', type: 'string', ui: { title: 'Destination' } },
+              ],
+            }),
+          }}
+          table={{ permissions: { fields: { city: { lead: 'read' } } } }}
+          nodes={[flow.nodes[0]!]}
+        />,
+        '&node=lead',
+      );
+      const title = await drawer.findByLabelText('Title');
+      const [menu] = drawer.getAllByRole('button', { name: 'Insert variable' });
+      fireEvent.click(menu!);
+      const search = await screen.findByRole('searchbox', {
+        name: 'Search variables',
+      });
+      expect(
+        screen.getByRole('menuitem', { name: /\{\{document\.title\}\}$/ }),
+      ).toBeVisible();
+      fireEvent.change(search, { target: { value: 'destination' } });
+      const [only, ...others] = screen.getAllByRole('menuitem');
+      expect(others).toEqual([]);
+      expect(only).toHaveTextContent('Destination{{values.city}}');
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      expect(only).toHaveFocus();
+      fireEvent.keyDown(only!, { key: 'Enter' });
+      expect(title).toHaveValue('{{values.city}}');
+      await waitFor(() => expect(title).toHaveFocus());
+    });
+
+    it.each([
+      ['cached options once', { data: {} }, 1],
+      ['nothing while the options load', { data: undefined }, 0],
+      ['nothing twice', { data: {}, isFetching: true }, 0],
+    ])('refreshes %s when it opens', async (_name, state, times) => {
+      const refetch = vi.fn();
+      const table = {
+        options: { isError: false, refetch, ...state },
+      } as unknown as Partial<NoticeTableProps>;
+      await open(
+        '/',
+        { flows: ['view'], calls: [] },
+        <StrictMode>
+          <Rules table={table} />
+        </StrictMode>,
+      );
+      await screen.findByText('Entire approval');
+      fireEvent.click(screen.getByText('Next version'));
+      expect(refetch).toHaveBeenCalledTimes(times);
     });
 
     it('closes the drawer when another version is shown', async () => {

@@ -62,13 +62,27 @@ interface TemplateRow extends Row {
   updatedAt: string;
 }
 
+/** Drivers return an instant as a `Date`, as ISO text, or as text without a zone, which is stored in UTC. */
+function isoTime(value: unknown): string {
+  const text = String(value);
+  const time =
+    value instanceof Date
+      ? value
+      : new Date(
+          /^\d{4}-\d{2}-\d{2}[T ][\d:.]+$/u.test(text)
+            ? text.replace(' ', 'T') + 'Z'
+            : text,
+        );
+  return Number.isNaN(time.getTime()) ? text : time.toISOString();
+}
+
 function templateOverride(row: TemplateRow): NotificationTemplateOverride {
   return {
     title: row.title,
     body: row.body,
     revision: Number(row.revision),
     updatedById: row.updatedBy,
-    updatedAt: String(row.updatedAt),
+    updatedAt: isoTime(row.updatedAt),
   };
 }
 

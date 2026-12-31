@@ -89,6 +89,15 @@ const viVN: LocaleResource<typeof enUS> = {
     text: 'Nội dung',
     unknownVariables:
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
+    fillDefault: 'Dùng nội dung mặc định',
+    fillShared: 'Dùng nội dung chung',
+    blankText: 'Hãy nhập nội dung hoặc xóa trống để dùng nội dung mặc định.',
+    unmatchedBraces:
+      'Dấu ngoặc nhọn không khớp: {{braces}}. Hãy viết biến dưới dạng {{example}}.',
+    searchVariables: 'Tìm biến',
+    noMatchingVariables: 'Không có biến phù hợp',
+    lastChangedBy: 'Thay đổi lần cuối bởi {{name}}, {{time}}',
+    lastChanged: 'Thay đổi lần cuối: {{time}}',
     unsaved: 'Có thay đổi chưa lưu',
     emptyHint: 'Mẫu sẽ hiển thị tại đây sau khi plugin đăng ký trong mã.',
     statusFilter: 'Trạng thái mẫu',

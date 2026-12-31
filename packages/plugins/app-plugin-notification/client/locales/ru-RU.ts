@@ -91,6 +91,16 @@ const ruRU: LocaleResource<typeof enUS> = {
     text: 'Текст',
     unknownVariables:
       'Неизвестные переменные: {{variables}}. Исправьте их перед сохранением.',
+    fillDefault: 'Вставить текст по умолчанию',
+    fillShared: 'Вставить общий текст',
+    blankText:
+      'Введите текст или очистите поле, чтобы использовать текст по умолчанию.',
+    unmatchedBraces:
+      'Непарные скобки: {{braces}}. Записывайте переменные как {{example}}.',
+    searchVariables: 'Поиск переменных',
+    noMatchingVariables: 'Нет подходящих переменных',
+    lastChangedBy: 'Последнее изменение: {{name}}, {{time}}',
+    lastChanged: 'Последнее изменение: {{time}}',
     unsaved: 'Есть несохранённые изменения',
     emptyHint: 'Шаблоны появятся здесь, когда плагин зарегистрирует их в коде.',
     statusFilter: 'Статус шаблона',

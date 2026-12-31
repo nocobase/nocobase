@@ -113,6 +113,9 @@ export interface NotificationTemplateEdition {
   >;
   readonly customizedLocales?: readonly string[];
   readonly updatedById?: string | null;
+  /** The display name of `updatedById`, when the host can resolve it. */
+  readonly updatedByName?: string;
+  /** ISO time of the last change. */
   readonly updatedAt?: string;
   /** Channel types that currently have channel-specific overrides for this language. */
   readonly customizedChannels?: readonly string[];

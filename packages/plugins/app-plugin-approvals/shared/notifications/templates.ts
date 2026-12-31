@@ -1,4 +1,9 @@
-import { defaultBody, titlesV1, withDocumentLink } from './defaults-v1.js';
+import {
+  defaultBody,
+  hasDocumentLink,
+  titlesV1,
+  withDocumentLink,
+} from './defaults-v1.js';
 
 export const NOTIFICATIONS_FILE = 'notifications.json';
 /** Reserved channel key for a shared template that all channels without an explicit override inherit. */
@@ -320,9 +325,7 @@ export function noticeTemplate(
   const shared = defaults?.[keyOfEvent]?.[DEFAULT_TEMPLATE_CHANNEL]?.[language];
   if (shared?.[part] !== undefined) {
     const value = shared[part];
-    return part === 'body' &&
-      channel === 'email' &&
-      !value.includes('{{document.url}}')
+    return part === 'body' && channel === 'email' && !hasDocumentLink(value)
       ? withDocumentLink(value, 'email')
       : value;
   }
@@ -414,23 +417,24 @@ export function noticeVariables(
   ];
 }
 
-/** Parse the same tokens for diagnostics and rendering. Inserted text is never parsed again. */
+/**
+ * Parse the same tokens for diagnostics and rendering. Inserted text is never parsed again. Spaces inside the braces are
+ * allowed, as in every notification template; `token` is the placeholder as written.
+ */
 export function renderNotice(
   template: string,
-  value: (variable: string) => string,
+  value: (variable: string, token: string) => string,
   invalid?: (syntax: string) => void,
 ): string {
   return template.replace(
     /\{\{([^{}]*?)\}\}|\{\{|\}\}/g,
-    (token: string, variable: unknown) => {
-      if (
-        typeof variable !== 'string' ||
-        !/^[a-zA-Z_][\w-]*\.[a-zA-Z_][\w-]*$/.test(variable)
-      ) {
+    (token: string, inner: unknown) => {
+      const variable = typeof inner === 'string' ? inner.trim() : '';
+      if (!/^[a-zA-Z_][\w-]*\.[a-zA-Z_][\w-]*$/.test(variable)) {
         invalid?.(token);
         return '';
       }
-      return value(variable);
+      return value(variable, token);
     },
   );
 }

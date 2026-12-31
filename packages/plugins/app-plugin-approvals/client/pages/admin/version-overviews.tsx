@@ -84,6 +84,9 @@ export function NotificationsOverview({
   const templates = useQuery({
     queryKey: NOTICE_TEMPLATES_KEY,
     queryFn: () => api.noticeTemplates(),
+    // They are edited on the notification settings page, which a link here opens.
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     select: (noticeTemplates) => ({ roles: [], noticeTemplates }),
   });
   return (

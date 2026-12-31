@@ -9,6 +9,9 @@ export function useNoticeChannelCatalog(): UseQueryResult<string[]> {
     queryKey: ['approvalFlows', 'noticeChannelCatalog'],
     // The page offers Retry, so a failure shows soon rather than after a long wait.
     retry: 1,
+    // An administrator may have switched channels on another page or in another tab.
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     queryFn: async () => {
       try {
         const { data } = await api.request<{

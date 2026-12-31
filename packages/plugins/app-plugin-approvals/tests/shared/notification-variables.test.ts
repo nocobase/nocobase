@@ -232,3 +232,36 @@ it('keeps links in the email template only and omits an unavailable link without
   expect(body(link)({}, 'email').body).toBe(text + '\n\n' + link);
   expect(body()({}, 'email').body).toBe(text);
 });
+
+it('accepts spaces inside the braces, as notification templates do', () => {
+  const render = (body: string, url: string | undefined, channel = 'in-app') =>
+    createMessageRenderer(
+      'todo',
+      {
+        document: {
+          id: '1',
+          title: 'Trip',
+          refKey: null,
+          status: 'running',
+          url,
+        },
+        approval: { key: 'trip', name: 'Trip' },
+        action: { type: 'submit', comment: null },
+        values: { city: 'Paris' },
+      },
+      { type: 'object', properties: { city: { type: 'string' } } },
+      () => true,
+      new Map(),
+      'en-US',
+      'en-US',
+      { todo: { default: { 'en-US': { title: 'New', body } } } },
+    )({}, channel).body;
+  expect(render('{{ document.title }} {{ values.city }}', undefined)).toBe(
+    'Trip Paris',
+  );
+  expect(render('{{ document title }}', undefined)).toBe('');
+  const link = 'https://app.example.test/1';
+  // The email already has its link, so none is added.
+  expect(render('See {{ document.url }}', link, 'email')).toBe(`See ${link}`);
+  expect(render('See\n\n{{ document.url }}', undefined)).toBe('See');
+});

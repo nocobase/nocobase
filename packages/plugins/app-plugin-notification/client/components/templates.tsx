@@ -38,11 +38,11 @@ import {
   useChannelTypeDisplay,
 } from '../settings/channel-display.js';
 import { FamilyIcon, LoadState, ToneBadge } from '../settings/shared.js';
-import { failureMessage, useNotificationText } from '../text.js';
+import { failureMessage, formatTime, useNotificationText } from '../text.js';
 import { listLanguages, pickPreviewLocale } from '../template-language.js';
 import {
+  isValidDraft,
   savedDraft,
-  unknownVariables,
   type TemplateDraft,
 } from './template-draft.js';
 import { TemplateEditor } from './template-editor.js';
@@ -785,6 +785,7 @@ function TemplateChoice({
   value,
   options,
   display,
+  badge,
   disabled,
   onChange,
 }: {
@@ -792,6 +793,8 @@ function TemplateChoice({
   readonly value: string;
   readonly options: readonly string[];
   readonly display: (value: string) => string;
+  /** A mark beside an option in the list, such as Modified. */
+  readonly badge?: (value: string) => string | undefined;
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }): ReactElement {
@@ -806,12 +809,16 @@ function TemplateChoice({
       <SelectTrigger size='sm' aria-label={label} className='max-w-full'>
         <SelectValue>{display(value)}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {display(option)}
-          </SelectItem>
-        ))}
+      <SelectContent className='w-max max-w-(--available-width) min-w-(--anchor-width)'>
+        {options.map((option) => {
+          const mark = badge?.(option);
+          return (
+            <SelectItem key={option} value={option}>
+              {display(option)}
+              {mark ? <ToneBadge tone='info'>{mark}</ToneBadge> : null}
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );
@@ -938,10 +945,13 @@ function KindDetail({
     (edition.overrides.title !== undefined ||
       edition.overrides.body !== undefined),
   );
-  const unknown =
-    detail && current
-      ? unknownVariables(`${current.title}\n${current.body}`, detail.variables)
-      : [];
+  const valid = Boolean(
+    detail && current && isValidDraft(current, detail.variables),
+  );
+  // The preview's list follows each save; the kind's own is as old as the open drawer.
+  const customizedLocales =
+    edition?.customizedLocales ?? detail?.templateSummary?.customizedLocales;
+  const changedBy = edition?.updatedByName ?? edition?.updatedById;
   const select = (next: Selection) => {
     setDraft(undefined);
     setSaveError(null);
@@ -978,8 +988,8 @@ function KindDetail({
         await api.saveKindTemplate(id, {
           ...target,
           overrides: {
-            ...(overrides.title.trim() ? { title: overrides.title } : {}),
-            ...(overrides.body.trim() ? { body: overrides.body } : {}),
+            ...(overrides.title ? { title: overrides.title } : {}),
+            ...(overrides.body ? { body: overrides.body } : {}),
           },
         });
       else await api.resetTemplate(id, target);
@@ -1246,6 +1256,11 @@ function KindDetail({
                       value={locale}
                       options={detail.locales}
                       display={(code) => getLocaleDisplayName(code, language)}
+                      badge={(code) =>
+                        customizedLocales?.includes(code)
+                          ? t('templates.modifiedBadge')
+                          : undefined
+                      }
                       disabled={saving}
                       onChange={(value) => switchTemplate({ locale: value })}
                     />
@@ -1371,6 +1386,7 @@ function KindDetail({
                   edition={edition}
                   savedPreview={dirty ? undefined : saved}
                   variables={detail.variables}
+                  inheritsShared={Boolean(usesChannelOverrides && channelType)}
                   draft={current}
                   disabled={saving || previewLoading}
                   onChange={(value) => {
@@ -1451,21 +1467,30 @@ function KindDetail({
             </p>
           ) : null}
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span
-              className={cn(
-                'text-xs',
-                dirty ? 'text-(--status-warning)' : 'text-muted-foreground',
-              )}
-            >
-              {t(
-                dirty
-                  ? 'templates.unsaved'
-                  : customized
-                    ? 'templates.customized'
-                    : 'templates.builtIn',
-              )}
-            </span>
-            <span className='flex gap-2'>
+            <div className='min-w-0 flex-1 basis-48 space-y-0.5 text-xs text-muted-foreground'>
+              <p className={cn(dirty && 'text-(--status-warning)')}>
+                {t(
+                  dirty
+                    ? 'templates.unsaved'
+                    : customized
+                      ? 'templates.customized'
+                      : 'templates.builtIn',
+                )}
+              </p>
+              {customized && edition.updatedAt ? (
+                <p className='break-words'>
+                  {changedBy
+                    ? t('templates.lastChangedBy', {
+                        name: changedBy,
+                        time: formatTime(edition.updatedAt, language),
+                      })
+                    : t('templates.lastChanged', {
+                        time: formatTime(edition.updatedAt, language),
+                      })}
+                </p>
+              ) : null}
+            </div>
+            <span className='ml-auto flex gap-2'>
               <Button
                 variant='outline'
                 className='h-10'
@@ -1485,11 +1510,7 @@ function KindDetail({
               <Button
                 className='h-10'
                 disabled={
-                  saving ||
-                  previewLoading ||
-                  conflict ||
-                  !dirty ||
-                  unknown.length > 0
+                  saving || previewLoading || conflict || !dirty || !valid
                 }
                 onClick={() => void save(current)}
               >

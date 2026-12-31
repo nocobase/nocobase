@@ -303,6 +303,17 @@ export function defaultBody(
   return withDocumentLink(bodiesV1[language][event], channel);
 }
 
+const DOCUMENT_LINK = /\{\{\s*document\.url\s*\}\}/gu;
+
+/** Whether the text links to the document, with or without spaces inside the braces. */
+export function hasDocumentLink(text: string): boolean {
+  return text.search(DOCUMENT_LINK) >= 0;
+}
+
+export function withoutDocumentLink(text: string): string {
+  return text.replace(DOCUMENT_LINK, '');
+}
+
 export function withDocumentLink(body: string, channel?: string): string {
   return channel === 'email' ? body + '\n\n{{document.url}}' : body;
 }

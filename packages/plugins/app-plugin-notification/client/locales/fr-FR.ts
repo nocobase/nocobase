@@ -93,6 +93,16 @@ const frFR: LocaleResource<typeof enUS> = {
     text: 'Texte',
     unknownVariables:
       'Variables inconnues {{variables}}. Corrigez-les avant d’enregistrer.',
+    fillDefault: 'Insérer le texte par défaut',
+    fillShared: 'Insérer le texte partagé',
+    blankText:
+      'Saisissez un texte ou videz le champ pour utiliser le texte par défaut.',
+    unmatchedBraces:
+      'Accolades non appariées : {{braces}}. Écrivez les variables sous la forme {{example}}.',
+    searchVariables: 'Rechercher des variables',
+    noMatchingVariables: 'Aucune variable correspondante',
+    lastChangedBy: 'Dernière modification par {{name}}, {{time}}',
+    lastChanged: 'Dernière modification : {{time}}',
     unsaved: 'Modifications non enregistrées',
     emptyHint:
       'Les modèles apparaissent ici dès qu’un plugin les enregistre dans son code.',
