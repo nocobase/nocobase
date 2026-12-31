@@ -233,7 +233,7 @@ return currentUsername;
     expect(result.current.logs.some((l) => l.level === 'log' && l.msg.includes('alice'))).toBe(true);
   });
 
-  it('keeps direct event-flow and linkage previews from saving or binding SQL', async () => {
+  it('saves SQL without linking it during direct event-flow and linkage previews', async () => {
     const engine = new FlowEngine();
     const requests: string[] = [];
     engine.context.defineProperty('api', {
@@ -258,7 +258,13 @@ return currentUsername;
       `);
       expect(output?.success).toBe(true);
     });
-    expect(requests).toEqual(['flowSql:run', 'flowSql:getBind', 'flowSql:runById']);
+    expect(requests).toEqual([
+      'flowSql:save',
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:getBind',
+      'flowSql:runById',
+    ]);
   });
 
   it('runs direct event-flow previews against the popup-bound model context when the settings view has no popup', async () => {

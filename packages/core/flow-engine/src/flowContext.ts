@@ -3625,13 +3625,8 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       const version = options?.version || 'v1';
       const modelClass = getModelClassName(this);
       const Ctor: new (delegate: any) => any = RunJSContextRegistry.resolve(version, modelClass) || FlowRunJSContext;
-      let delegate = this;
-      if (options?.preview) {
-        delegate = new FlowContext();
-        delegate.addDelegate(this);
-        delegate.defineProperty('inputArgs', { value: { ...this.inputArgs, preview: { code: source } } });
-      }
-      const runCtx = new Ctor(delegate);
+      const runCtx = new Ctor(this);
+      if (options?.preview && !runCtx.sqlPreviewScope) setupSqlPreview(runCtx, this);
       // Keep the original script on this invocation, before any template or JSX preprocessing.
       if (typeof source === 'string') runCtx.defineProperty('runjsSource', { value: { code: source, version } });
       runCtx.defineMethod('t', (key: string, options?: any) => {
@@ -4632,6 +4627,32 @@ function __mergeRunJSDocMeta(base: any, patch: any): RunJSDocMeta {
 
   return out as RunJSDocMeta;
 }
+
+// Keep draft SQL resources local to this run, including delayed refreshes. Leave the
+// caller's inputArgs intact for scripts, template variables and non-SQL resources.
+function setupSqlPreview(ctx: FlowContext, delegate: FlowContext) {
+  ctx.defineProperty('sqlPreviewScope', { value: {} });
+  let previewSql: SQLResource;
+  const getSql = () => {
+    if (!previewSql) {
+      previewSql = ctx.makeResource('SQLResource');
+      const live = delegate.resource;
+      if (live instanceof SQLResource) previewSql.copyPreviewState(live);
+    }
+    return previewSql;
+  };
+  for (const name of ['initResource', 'useResource']) {
+    ctx.defineMethod(name, (type: string) => {
+      if (type !== 'SQLResource') return delegate[name](type);
+      getSql();
+    });
+  }
+  ctx.defineProperty('resource', {
+    cache: false,
+    get: () => previewSql || (delegate.resource instanceof SQLResource ? getSql() : delegate.resource),
+  });
+}
+
 export class FlowRunJSContext extends FlowContext {
   [PREPARE_CONTEXT_RESOURCE_ACTION_PARAMS](
     action: { actionName: string; dataSourceKey?: string; resourceName: string; resourceOf?: unknown },
@@ -4679,25 +4700,7 @@ export class FlowRunJSContext extends FlowContext {
   constructor(delegate: FlowContext) {
     super();
     this.addDelegate(delegate);
-    if (delegate.inputArgs?.preview != null) {
-      // A draft must not reuse or replace a live SQL resource, even after a delayed refresh.
-      let previewSql: SQLResource;
-      const getSql = () => {
-        if (!previewSql) {
-          previewSql = this.makeResource('SQLResource');
-          const live = delegate.resource;
-          if (live instanceof SQLResource) previewSql.copyPreviewState(live);
-        }
-        return previewSql;
-      };
-      for (const name of ['initResource', 'useResource']) {
-        this.defineMethod(name, (type: string) => (type === 'SQLResource' ? getSql() : delegate[name](type)));
-      }
-      this.defineProperty('resource', {
-        cache: false,
-        get: () => previewSql || (delegate.resource instanceof SQLResource ? getSql() : delegate.resource),
-      });
-    }
+    if (delegate.inputArgs?.preview != null || delegate.sqlPreviewScope) setupSqlPreview(this, delegate);
     const submit = delegate.blockModel?.submitFromRunJs?.bind(delegate.blockModel);
     if (delegate.form && submit) {
       this.defineProperty('form', { value: { ...delegate.form, submit } });

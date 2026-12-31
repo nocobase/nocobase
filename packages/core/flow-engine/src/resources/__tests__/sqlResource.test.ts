@@ -392,17 +392,41 @@ describe('saved SQL request context', () => {
     });
   });
 
-  it('isolates script previews on non-block models from the saved resource and draft SQL', async () => {
+  it('keeps explicit preview writes and data sources without linking SQL or replacing the saved resource', async () => {
     const { block, request } = await jsCaller('root');
     const host = block.context.engine.createModel({ uid: 'event-target', use: 'FlowModel' });
     const runtime = new FlowRuntimeContext(host, 'saved-event');
+    runtime.defineProperty('inputArgs', { value: { filterByTk: 36 } });
     const code = "ctx.useResource('SQLResource'); ctx.resource.setFilterByTk('saved'); await ctx.resource.refresh();";
     expect((await runtime.runjs(code)).success).toBe(true);
-    const draft =
-      "await ctx.sql.save({uid:'draft',sql:'select 5'}); ctx.initResource('SQLResource'); ctx.resource.setFilterByTk('draft'); await ctx.resource.refresh(); await ctx.sql.runById('draft'); await ctx.sql.destroy('saved');";
+    const draft = `
+      await ctx.sql.save({uid:'draft',sql:'select 5'});
+      ctx.initResource('SQLResource');
+      ctx.resource.setDataSourceKey('reports');
+      ctx.resource.setFilterByTk('draft');
+      await ctx.resource.refresh();
+      await ctx.sql.runById('draft', {dataSourceKey:'archive'});
+      await ctx.sql.destroy('draft');
+      return ctx.inputArgs;`;
     request.mockClear();
-    expect((await runtime.runjs(draft, undefined, { preview: true })).success).toBe(true);
-    expect(request.mock.calls.map(([o]) => o.url)).toEqual(['flowSql:run', 'flowSql:run']);
+    const result = await runtime.runjs(draft, undefined, { preview: true });
+    expect(result.success).toBe(true);
+    expect(result.value).toEqual({ filterByTk: 36 });
+    const calls = request.mock.calls.map(([o]) => o);
+    expect(calls.map((o) => o.url)).toEqual([
+      'flowSql:save',
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:destroy',
+    ]);
+    expect(calls[0].data).toEqual({ uid: 'draft', sql: 'select 5' });
+    expect(calls[2].data).toMatchObject({ uid: 'draft', dataSourceKey: 'reports' });
+    expect(calls[4].data).toMatchObject({ uid: 'draft', dataSourceKey: 'archive' });
+    expect(calls[5].params).toEqual({ filterByTk: 'draft' });
+    for (const i of [1, 3]) expect(calls[i].params.sqlContext).toBeUndefined();
+    for (const i of [2, 4]) expect(calls[i].data).toMatchObject({ sqlContext: undefined });
     request.mockClear();
     await runtime.resource.refresh();
     expect(request.mock.calls[1][0]).toMatchObject({
@@ -435,9 +459,14 @@ describe('saved SQL request context', () => {
     const live = context();
     live.initResource('SQLResource');
     live.resource.setFilterByTk('live');
+    live.resource.setData([{ label: 'original' }]).setMeta({ info: { total: 1 } });
     const preview = context({ code });
     preview.initResource('SQLResource');
     expect(preview.resource === live.resource).toBe(false);
+    preview.resource.getData()[0].label = 'edited';
+    preview.resource.getMeta('info').total = 10;
+    expect(live.resource.getData()[0].label).toBe('original');
+    expect(live.resource.getMeta('info').total).toBe(1);
     preview.resource.setFilterByTk('preview');
     await preview.resource.refresh();
     await preview.sql.runById('preview');

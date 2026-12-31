@@ -69,11 +69,11 @@ function savedSqlContext(ctx: FlowContext) {
   return { modelUid: scriptModelUid(ctx), layout: ctx.layout?.uid, views, references };
 }
 
-// Preview scripts often call save() themselves. Keep such templates within this invocation
-// and use the existing, permission-checked debug action without changing a saved SQL or its links.
-const previewStatements = new WeakMap<object, Map<string, SQLSaveOptions>>();
+// A draft can explicitly save a standalone SQL, but must not publish a link to its model.
+// Only remember which UIDs this invocation saved, never a copy of the SQL or its data source.
+const previewSaves = new WeakMap<object, Set<string>>();
 function previewScope(ctx: FlowContext) {
-  return ctx.inputArgs?.preview != null ? ctx.inputArgs : undefined;
+  return ctx.sqlPreviewScope ?? (ctx.inputArgs?.preview != null ? ctx.inputArgs : undefined);
 }
 
 function currentScript(ctx: FlowContext) {
@@ -109,7 +109,7 @@ async function prepareSavedSql(
   uid: string,
   getBind: (params: { uid: string; sqlContext?: string }) => Promise<SavedSqlMetadata>,
 ) {
-  const sqlContext = savedSqlContext(ctx);
+  const sqlContext = previewSaves.get(previewScope(ctx))?.has(uid) ? undefined : savedSqlContext(ctx);
   const script = recoveryScript(ctx, uid);
   if (!script) {
     const metadata = await getBind({ uid, sqlContext: JSON.stringify(sqlContext) });
@@ -185,11 +185,6 @@ export class FlowSQLRepository {
   async save({ uid, sql, dataSourceKey }: SQLSaveOptions) {
     const model = this.ctx.model;
     const scope = previewScope(this.ctx);
-    if (scope) {
-      if (!previewStatements.has(scope)) previewStatements.set(scope, new Map());
-      previewStatements.get(scope).set(uid, { uid, sql, dataSourceKey });
-      return;
-    }
     await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:save',
@@ -197,16 +192,18 @@ export class FlowSQLRepository {
         uid,
         sql,
         dataSourceKey,
-        ...(model?.uid && (model.use === 'JSBlockModel' || currentScript(this.ctx))
+        ...(!scope && model?.uid && (model.use === 'JSBlockModel' || currentScript(this.ctx))
           ? { modelUid: scriptModelUid(this.ctx) }
           : {}),
       },
     });
+    if (scope) {
+      if (!previewSaves.has(scope)) previewSaves.set(scope, new Set());
+      previewSaves.get(scope).add(uid);
+    }
   }
 
   async runById(uid: string, options?: SQLRunOptions) {
-    const preview = previewStatements.get(previewScope(this.ctx))?.get(uid);
-    if (preview) return this.run(preview.sql, { ...options, dataSourceKey: preview.dataSourceKey || 'main' });
     const { sqlContext, metadata } = await prepareSavedSql(this.ctx, uid, async (params) => {
       const { data } = await this.ctx.api.request({ method: 'GET', url: 'flowSql:getBind', params });
       return data?.data;
@@ -230,17 +227,13 @@ export class FlowSQLRepository {
   }
 
   async destroy(uid: string) {
-    const scope = previewScope(this.ctx);
-    if (scope) {
-      previewStatements.get(scope)?.delete(uid);
-      return;
-    }
     await this.ctx.api.request({
       url: 'flowSql:destroy',
       params: {
         filterByTk: uid,
       },
     });
+    previewSaves.get(previewScope(this.ctx))?.delete(uid);
   }
 }
 
@@ -302,7 +295,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
     this.request = _.cloneDeep(live.request);
     this._sql = live._sql;
     this._debugEnabled = live._debugEnabled;
-    this.setData(live.getData()).setMeta(live.getMeta());
+    this.setData(_.cloneDeep(live.getData())).setMeta(_.cloneDeep(live.getMeta()));
   }
 
   protected buildURL(action?: string): string {
@@ -391,17 +384,13 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   }
 
   async runBySQL() {
-    return this.runDebugSql(this._sql);
-  }
-
-  private async runDebugSql(sql: string, dataSourceKey?: string) {
+    const sql = this._sql;
     const { sql: transformedSQL, bind, liquidContext } = await transformSQL(sql);
     const resolved = await this.context.resolveJsonTemplate({ bind, liquidContext });
     const options = _.cloneDeep({
       method: 'post',
       ...this.getRefreshRequestOptions(),
     });
-    if (dataSourceKey) options.data.dataSourceKey = dataSourceKey;
     options.data.sql = await parseLiquidContext(transformedSQL, resolved.liquidContext);
     options.data.bind = resolved.bind;
     return await this.runAction<TData, any>('run', options);
@@ -409,8 +398,6 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   async runById() {
     const { uid } = this.request.data;
-    const preview = previewStatements.get(previewScope(this.context))?.get(uid);
-    if (preview) return this.runDebugSql(preview.sql, preview.dataSourceKey || 'main');
     const { sqlContext, metadata } = await prepareSavedSql(this.ownerContext ?? this.context, uid, async (params) => {
       const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
       return result.data;
