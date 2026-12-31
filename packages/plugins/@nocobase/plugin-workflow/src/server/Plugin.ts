@@ -173,6 +173,11 @@ export default class PluginWorkflowServer extends Plugin {
   //   * add all hooks for enabled workflows
   //   * add hooks for create/update[enabled]/delete workflow to add/remove specific hooks
   private onAfterStart = async () => {
+    // A failed stop can replay afterStart before this plugin has been stopped.
+    if (this.checker) {
+      return;
+    }
+
     const collection = this.db.getCollection('workflows');
     const workflows = await collection.repository.find({
       appends: ['versionStats'],
@@ -196,16 +201,11 @@ export default class PluginWorkflowServer extends Plugin {
       }
     }
 
+    await this.timeoutManager.load();
+
     this.checker = setInterval(() => {
       this.dispatcher.recover({ gracePeriod: 60_000 });
     }, 300_000);
-
-    await this.timeoutManager.load();
-
-    this.app.on('workflow:recover', () => {
-      this.app.logger.info('workflow:recover');
-      this.dispatcher.recover();
-    });
 
     this.dispatcher.setReady(true);
 
@@ -217,6 +217,7 @@ export default class PluginWorkflowServer extends Plugin {
   private onBeforeStop = async () => {
     if (this.checker) {
       clearInterval(this.checker);
+      this.checker = null;
     }
     await this.timeoutManager.unload();
 
@@ -469,6 +470,10 @@ export default class PluginWorkflowServer extends Plugin {
 
     this.app.on('afterStart', this.onAfterStart);
     this.app.on('beforeStop', this.onBeforeStop);
+    this.app.on('workflow:recover', () => {
+      this.app.logger.info('workflow:recover');
+      this.dispatcher.recover();
+    });
 
     this.app.eventQueue.subscribe(this.channelPendingExecution, {
       idle: () => this.serving() && this.dispatcher.idle,

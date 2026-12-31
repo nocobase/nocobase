@@ -17,6 +17,8 @@ import { vi } from 'vitest';
 
 import Plugin, { Processor } from '..';
 import { EXECUTION_STATUS, JOB_STATUS } from '../constants';
+import type ScheduleTrigger from '../triggers/ScheduleTrigger';
+import { SCHEDULE_MODE } from '../triggers/ScheduleTrigger/utils';
 import type { ExecutionModel, JobModel } from '../types';
 
 describe('workflow > Plugin', () => {
@@ -48,6 +50,62 @@ describe('workflow > Plugin', () => {
     const appName = app.name;
     await app.destroy();
     await removeEventQueueStorage(appName);
+  });
+
+  describe('resuming after an interrupted stop', () => {
+    async function resumeServices() {
+      await app.emitAsync('beforeStart', app, {});
+      await app.emitAsync('afterStart', app, {});
+    }
+
+    it('resumes periodic date field scans without duplicating recovery listeners', async () => {
+      const schedule = plugin.triggers.get('schedule') as ScheduleTrigger;
+      const trigger = schedule['modes'].get(SCHEDULE_MODE.DATE_FIELD);
+      const reload = vi.spyOn(trigger, 'reload');
+      app.once('afterStop', () => {
+        throw new Error('stop failed');
+      });
+      await app.emitAsync('beforeStop');
+      await expect(app.emitAsync('afterStop')).rejects.toThrow('stop failed');
+
+      trigger.cacheCycle = 50;
+      await resumeServices();
+
+      // The initial scan alone would miss records outside its time window.
+      await vi.waitFor(() => expect(reload.mock.calls.length).toBeGreaterThan(1));
+      expect(app.listenerCount('workflow:recover')).toBe(1);
+    });
+
+    it('reschedules a fixed time if the dispatcher fails after timers are cancelled', async () => {
+      const workflow = await WorkflowModel.create({
+        enabled: false,
+        type: 'schedule',
+        config: { mode: SCHEDULE_MODE.STATIC, startsOn: new Date(Date.now() + 3000).toISOString() },
+      });
+      await workflow.update({ enabled: true });
+      vi.spyOn(plugin['dispatcher'], 'beforeStop').mockRejectedValueOnce(new Error('stop failed'));
+      await expect(app.emitAsync('beforeStop')).rejects.toThrow('stop failed');
+
+      await resumeServices();
+
+      await vi.waitFor(async () => expect(await workflow.getExecutions()).toHaveLength(1), {
+        timeout: 5000,
+        interval: 100,
+      });
+    });
+
+    it('keeps the existing checker if the stop fails before workflow shutdown', async () => {
+      const checker = plugin['checker'];
+      app.prependOnceListener('beforeStop', () => {
+        throw new Error('stop failed');
+      });
+      await expect(app.emitAsync('beforeStop')).rejects.toThrow('stop failed');
+
+      await resumeServices();
+
+      expect(plugin['checker']).toBe(checker);
+      expect(app.listenerCount('workflow:recover')).toBe(1);
+    });
   });
 
   describe('useDataSourceTransaction', () => {

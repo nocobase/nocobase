@@ -119,6 +119,7 @@ export default class DateFieldScheduleTrigger {
   onBeforeStop = () => {
     if (this.timer) {
       clearInterval(this.timer);
+      this.timer = null;
     }
 
     for (const [key, timer] of this.cache.entries()) {
