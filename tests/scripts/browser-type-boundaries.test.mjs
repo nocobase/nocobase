@@ -23,6 +23,7 @@ const serverSource =
 for (const [plugin, entry] of [
   ['app-plugin-demo-mode', './client/settings'],
   ['app-plugin-authentication', './client'],
+  ['app-plugin-notification', './client'],
 ]) {
   test(`${plugin} ${entry} keeps server sources out of the browser type graph`, () => {
     const root = path.join(repoRoot, 'packages/plugins', plugin);

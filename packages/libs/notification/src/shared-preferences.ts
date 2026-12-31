@@ -1,7 +1,7 @@
 import type {
   NotificationChannelPolicy,
   NotificationTemplateText,
-} from './templates.js';
+} from './shared-templates.js';
 
 /** One channel type of one kind in a person's preferences. */
 export interface NotificationPreferenceChannel {
