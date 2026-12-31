@@ -3633,7 +3633,7 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       }
       if (
         this.model?.use === 'JSBlockModel' &&
-        (runCtx.sqlPreviewScope || (this instanceof FlowRuntimeContext && this.flowSettingsEnabled === true))
+        (runCtx.sqlPreviewScope || (this instanceof FlowRuntimeContext && SQLResource.needsScriptOwner(this)))
       ) {
         scopeSqlModelResource(runCtx, this.model);
       }

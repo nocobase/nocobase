@@ -85,11 +85,14 @@ function currentScript(ctx: FlowContext) {
   );
 }
 
-function recoveryScript(ctx: FlowContext, uid: string) {
-  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || ctx.flowSettingsEnabled !== true || previewScope(ctx)) return;
+function hasRecoveryRole(ctx: FlowContext) {
   const role = ctx.role;
   const roles = Array.isArray(role) ? role : [role];
-  if (!roles.includes('root') && !roles.includes('admin')) return;
+  return roles.includes('root') || roles.includes('admin');
+}
+
+function recoveryScript(ctx: FlowContext, uid: string) {
+  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || previewScope(ctx) || !hasRecoveryRole(ctx)) return;
   const script = currentScript(ctx);
   if (typeof script?.code === 'string' && script.code.trim())
     return { code: script.code, version: script.version ?? 'v1' };
@@ -100,7 +103,7 @@ type SavedSqlMetadata = {
   liquidContext?: Record<string, unknown>;
   needsBinding?: boolean;
 };
-// Concurrent editor renders can share the pending check. Each invocation resolves its own
+// Concurrent renders can share the pending check. Each invocation resolves its own
 // variables and executes independently, even when several rows use the same saved script.
 const pendingRecoveries = new WeakMap<object, Map<string, Promise<SavedSqlMetadata>>>();
 
@@ -132,7 +135,7 @@ async function prepareSavedSql(
   const current = recoveryScript(ctx, uid);
   if (current?.code !== script.code || current.version !== script.version) return { sqlContext, metadata };
   // Only the execution request carries the saved revision. Reading metadata must never create an association.
-  const recovery = { flowSettingsEnabled: true, preview: false, ...script };
+  const recovery = { preview: false, ...script };
   return { sqlContext: { ...sqlContext, recovery }, metadata };
 }
 
@@ -268,11 +271,16 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
     });
   }
 
+  /** @internal An administrator can also recover a query from an event during ordinary browsing. */
+  static needsScriptOwner(ctx: FlowContext) {
+    return ctx.flowSettingsEnabled === true || hasRecoveryRole(ctx);
+  }
+
   /** @internal Keep only the script identity for authorization. Template values belong to the flow runtime. */
   forScript(caller: FlowContext): this {
     const modelUid = caller.sqlScriptModelUid ?? caller.variableContractModelUid;
     const source = caller.runjsSource;
-    if (!modelUid && (!source || caller.flowSettingsEnabled !== true)) return this;
+    if (!modelUid && (!source || !SQLResource.needsScriptOwner(caller))) return this;
     const owner = new FlowContext();
     owner.addDelegate(this.context);
     if (modelUid) owner.defineProperty('sqlScriptModelUid', { value: modelUid });

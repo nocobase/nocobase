@@ -325,6 +325,35 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'historic-first', { sqlContext })).status).toBe(404);
   });
 
+  it.each(['admin', 'root'])('recovers a saved script on a normal page load and reload as %s', async (role) => {
+    const actor = role === 'admin' ? admin : root;
+    const uid = 'normal-report-' + role;
+    const modelUid = 'normal-block-' + role;
+    const code = 'await ctx.sql.runById(reportId);';
+    const location = { modelUid, views: [{ uid: 'dashboard' }] };
+    const probe = { ...location, checkLegacyBinding: true };
+    const recovery = { code, version: 'v2', preview: false };
+    await mount('dashboard-grid', jsBlock(modelUid, code));
+    await save(uid, 'select 23 as n');
+    expect((await getBind(actor, uid, probe)).body.data.needsBinding).toBe(true);
+    expect(await countBindings({ modelUid })).toBe(0);
+    const execute = (user: Agent, extra = {}) =>
+      run(user, uid, { sqlContext: { ...location, recovery: { ...recovery, ...extra } } });
+    expect((await execute(member)).status).toBe(403);
+    expect((await execute(actor, { preview: true })).status).toBe(400);
+    expect((await execute(actor, { code: 'return 1' })).status).toBe(404);
+    expect((await run(member, uid, { sqlContext: location })).status).toBe(404);
+    expect(await countBindings({ modelUid })).toBe(0);
+
+    const flag = role === 'root' ? { flowSettingsEnabled: false } : {};
+    expect((await execute(actor, flag)).body.data).toEqual([{ n: 23 }]);
+    expect((await getBind(actor, uid, probe)).body.data.needsBinding).toBeUndefined();
+    for (const user of [actor, member]) {
+      expect((await run(user, uid, { sqlContext: location })).body.data).toEqual([{ n: 23 }]);
+    }
+    expect(await countBindings({ modelUid, sqlUid: uid })).toBe(1);
+  });
+
   it('keeps metadata read-only and creates no ownership if the actual query fails', async () => {
     const modelUid = 'broken-block';
     const code = 'await ctx.sql.runById(query)';
@@ -416,7 +445,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect(await countBindings({ modelUid })).toBe(3);
   });
 
-  it('does not persist links on ordinary reads, preview, changed source, non-admin or invalid UI context', async () => {
+  it('rejects recovery for previews, stale scripts, non-admins and invalid paths and leaves plain requests unlinked', async () => {
     const uid = 'preview-only';
     const modelUid = 'js-preview';
     const code = 'await ctx.sql.runById(getId());';
@@ -431,12 +460,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     for (const actor of [designer, member, restricted]) {
       expect((await runInEditor(actor, uid, sqlContext, code)).status).toBe(403);
     }
-    for (const extra of [
-      { preview: true },
-      { flowSettingsEnabled: false },
-      { code: 'ctx.sql.runById("other")' },
-      { version: 'v1' },
-    ]) {
+    for (const extra of [{ preview: true }, { code: 'ctx.sql.runById("other")' }, { version: 'v1' }]) {
       expect([400, 403, 404]).toContain((await runInEditor(root, uid, sqlContext, code, extra)).status);
     }
     expect((await runInEditor(root, uid, { modelUid, views: [{ uid: 'not-this-page' }] }, code)).status).toBe(404);

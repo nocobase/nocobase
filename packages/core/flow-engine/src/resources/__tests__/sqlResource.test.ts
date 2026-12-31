@@ -243,10 +243,12 @@ describe('saved SQL request context', () => {
     return { block, context, request, code };
   }
 
-  it.each(['root', 'admin', ['member', 'admin']].map((role) => ({ role })))(
-    'recovers missing SQL and model pairs during execution through both APIs as $role in design mode',
-    async ({ role }) => {
-      const { block, context, request, code } = await jsCaller(role);
+  it.each(
+    ['root', 'admin', ['member', 'admin']].flatMap((role) => [true, false].map((settings) => ({ role, settings }))),
+  )(
+    'recovers missing SQL and model pairs through both APIs as $role with settings enabled = $settings',
+    async ({ role, settings }) => {
+      const { block, context, request, code } = await jsCaller(role, settings);
       const ctx = context();
       await ctx.sql.runById('first');
       ctx.useResource('SQLResource');
@@ -267,7 +269,7 @@ describe('saved SQL request context', () => {
           url: 'flowSql:runById',
           data: {
             uid,
-            sqlContext: { ...sqlContext, recovery: { code, version: 'v1', flowSettingsEnabled: true, preview: false } },
+            sqlContext: { ...sqlContext, recovery: { code, version: 'v1', preview: false } },
           },
         });
         expect(request.mock.calls[i][0]).toMatchObject({ url: 'flowSql:getBind', params: { uid } });
@@ -367,12 +369,41 @@ describe('saved SQL request context', () => {
     });
   });
 
-  it('leaves the original resource in place outside the editor and for non-SQL resources', async () => {
-    for (const [type, editing] of [
-      ['SQLResource', false],
-      ['APIResource', true],
+  it.each(['ctx.resource', 'ctx.model.resource', 'ctx.model.context.resource'])(
+    'uses the actual event script for %s during an ordinary administrator visit',
+    async (path) => {
+      const { block, request } = await jsCaller('admin', false, 'ctx.render("main");');
+      const event = `ctx.initResource('SQLResource');
+        const r = ${path};
+        return {
+          same: r === ctx.resource && r === ctx.model.resource && r === ctx.model.context.resource,
+          model: ctx.model.context.model === ctx.model && ctx.model.uid,
+          refresh: () => r.setFilterByTk('event').refresh()
+        };`;
+      const run = (source: string) =>
+        new FlowRuntimeContext(block, 'reportFlow').runjs(source, undefined, { version: 'v2' });
+      const before = await run(event);
+      const updated = event + '\n// new revision';
+      const after = await run(updated);
+      expect(before.success && after.success).toBe(true);
+      for (const result of [after, before]) {
+        expect(result.value).toMatchObject({ same: true, model: block.uid });
+        await result.value.refresh();
+      }
+      const executions = request.mock.calls.filter(([r]) => r.url === 'flowSql:runById');
+      expect(executions.map(([r]) => r.data)).toMatchObject(
+        [updated, event].map((code) => ({ sqlContext: { recovery: { code, version: 'v2' } } })),
+      );
+    },
+  );
+
+  it('preserves model identity for members outside the editor and for non-SQL resources', async () => {
+    for (const [type, role, editing] of [
+      ['SQLResource', 'member', false],
+      ['APIResource', 'admin', false],
+      ['APIResource', 'admin', true],
     ] as const) {
-      const { block } = await jsCaller('admin', editing);
+      const { block } = await jsCaller(role, editing);
       const run = () =>
         new FlowRuntimeContext(block, 'jsSettings').runjs(
           `ctx.initResource('${type}'); return ctx.resource === ctx.model.resource &&
@@ -610,7 +641,7 @@ describe('saved SQL request context', () => {
     await live.resource.refresh();
     expect(request.mock.calls[5][0]).toMatchObject({
       url: 'flowSql:runById',
-      data: { uid: 'live', sqlContext: { recovery: { flowSettingsEnabled: true } } },
+      data: { uid: 'live', sqlContext: { recovery: { preview: false } } },
     });
   });
 
@@ -631,14 +662,14 @@ describe('saved SQL request context', () => {
     await saved.resource.refresh();
     expect(request.mock.calls[5][0]).toMatchObject({
       url: 'flowSql:runById',
-      data: { uid: 'live', sqlContext: { recovery: { flowSettingsEnabled: true } } },
+      data: { uid: 'live', sqlContext: { recovery: { preview: false } } },
     });
   });
 
-  it('skips automatic binding outside design mode, for non-admin roles, and without a saved script', async () => {
+  it('skips automatic binding for non-admin roles and without a saved script', async () => {
     for (const [role, enabled, code] of [
-      ['admin', false, 'saved'],
-      ['root', false, 'saved'],
+      ['member', false, 'saved'],
+      ['admin', false, ''],
       ['designer', true, 'saved'],
       ['member', true, 'saved'],
       ['root', true, ''],
