@@ -608,6 +608,30 @@ describe('user administration', () => {
     expect(response.status).toBe(200);
   });
 
+  it('applies the configured maximum to administrator creation and reset', async () => {
+    const { users } = await setup(undefined, {
+      emailAndPassword: { enabled: true, maxPasswordLength: 16 },
+    });
+    expect(await users.passwordPolicy()).toEqual({
+      minLength: 8,
+      maxLength: 16,
+    });
+    const create = (length: number) =>
+      users.create({
+        name: 'Alice',
+        email: 'alice@example.com',
+        password: 'a'.repeat(length),
+      });
+    await expect(create(17)).rejects.toMatchObject({
+      code: 'PASSWORD_TOO_LONG',
+    });
+    const user = await create(16);
+    await expect(
+      users.resetPassword(user.id, 'b'.repeat(17)),
+    ).rejects.toMatchObject({ code: 'PASSWORD_TOO_LONG' });
+    await users.resetPassword(user.id, 'b'.repeat(16));
+  });
+
   it('validates a new password and revokes existing sessions after reset', async () => {
     const { users, signUp, connection, router } = await setup();
     const { cookie } = await signUp();
