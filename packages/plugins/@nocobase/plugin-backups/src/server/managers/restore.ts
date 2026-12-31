@@ -270,9 +270,7 @@ export class RestoreManager {
             module: BACKUPS,
           });
           await this.#restoreFilesAndCleanup(uploadsExist, extractedDir);
-          // await sleep(5000); // wait for the client to show the error message, for debug
-          await this.ctx.app.runCommand('upgrade');
-          await this.#removeTaskBackup(task.rollbackDir);
+          await this.#upgradeAfterRestore(taskId, task.rollbackDir);
         } else {
           if (!tolerentMode && this.#isPostgresLikeDialect(this.#dbAdapter.dbOpts.dialect)) {
             const backupClientVersion = Number(toMajorVersion(metadata.database.backupClientVersion));
@@ -285,10 +283,8 @@ export class RestoreManager {
               });
             }
           }
-          if (!skipRevertOnError && (await this.#revertDbRestore(task.rollbackDir))) {
-            await this.#removeTaskBackup(task.rollbackDir);
-          }
-          await this.ctx.app.runCommand('upgrade');
+          const reverted = !skipRevertOnError && (await this.#revertDbRestore(task.rollbackDir));
+          await this.#upgradeAfterRestore(taskId, task.rollbackDir, reverted);
         }
       } catch (err) {
         this.ctx.logger.error(`Error handling restore failure: ${err.message}`, { module: BACKUPS });
@@ -538,6 +534,24 @@ export class RestoreManager {
     }
   }
 
+  async #stopForRestore() {
+    const { app } = this.ctx;
+    try {
+      await app.emitAsync('beforeStop');
+      await app.emitAsync('afterStop');
+    } catch (error) {
+      // The app is still marked as started. restart() would repeat the failing stop hook.
+      for (const event of ['beforeStart', 'afterStart'] as const) {
+        try {
+          await app.emitAsync(event, app, {});
+        } catch (resumeError) {
+          this.ctx.logger.error(`Error resuming services during ${event}: ${resumeError.message}`, { module: BACKUPS });
+        }
+      }
+      throw error;
+    }
+  }
+
   async #restoreData(
     extractedDir: string,
     dbFile: string,
@@ -555,9 +569,7 @@ export class RestoreManager {
       backupDir = await fsPromises.mkdtemp(path.join(this.#tempDir, 'before-restore-'));
       await this.#dbAdapter.backup({ dir: backupDir });
 
-      // ensure the app cleaned before restoring the database
-      await this.ctx.app.emitAsync('beforeStop');
-      await this.ctx.app.emitAsync('afterStop');
+      await this.#stopForRestore();
 
       // A partial dump may already exist. Only allow rollback once this task starts changing the database.
       task.rollbackDir = backupDir;
@@ -586,11 +598,32 @@ export class RestoreManager {
     } finally {
       this.#notify(RESTORE_STEPS.END);
     }
-    await statusCache.set(task.id, {
-      inProgress: false,
-    });
-    await this.ctx.app.runCommand('upgrade');
-    await this.#removeTaskBackup(backupDir);
+    // Upgrade failures must never trigger another import or a tolerant-mode retry.
+    task.rollbackDir = undefined;
+    if (await this.#upgradeAfterRestore(task.id, backupDir)) {
+      const currentCache = await this.getStatusCache();
+      await currentCache.set(task.id, { inProgress: false });
+    }
+  }
+
+  async #upgradeAfterRestore(taskId: string, backupDir: string, removeBackup = true): Promise<boolean> {
+    try {
+      // An active command can prevent the upgrade from running even with throwError enabled.
+      if (!(await this.ctx.app.runCommandThrowError('upgrade'))) {
+        throw new Error(this.#t('Restore failed'));
+      }
+    } catch (error) {
+      this.ctx.logger.error(`Error upgrading after restore: ${error.message}. Backup kept in ${backupDir}`, {
+        module: BACKUPS,
+      });
+      const statusCache = await this.getStatusCache();
+      await statusCache.set(taskId, { inProgress: false, message: error.message });
+      return false;
+    }
+    if (removeBackup) {
+      await this.#removeTaskBackup(backupDir);
+    }
+    return true;
   }
 
   async #removeTaskBackup(dir: string) {

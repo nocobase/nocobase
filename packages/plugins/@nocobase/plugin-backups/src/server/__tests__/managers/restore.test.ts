@@ -285,7 +285,7 @@ describe('RestoreManager', () => {
         mockRestoreClientVersion = 'pg_restore (PostgreSQL) 14.12 (Ubuntu 14.12-1)';
         const emitSpy = vi.spyOn(app, 'emitAsync');
         const upgradeSpy = vi.spyOn(app, 'upgrade');
-        const runCommandSpy = vi.spyOn(app, 'runCommand');
+        const runCommandSpy = vi.spyOn(app, 'runCommandThrowError');
         const spawnMock = vi.mocked(cp.spawn);
         spawnMock.mockClear();
         await app.db
@@ -335,7 +335,7 @@ describe('RestoreManager', () => {
       await createBackupArchive(backupFilePath, createMetadata({ backupClientVersion: backupVersion }));
       mockRestoreClientVersion = restoreVersion;
       mockServerVersion = '17.12';
-      vi.spyOn(app, 'runCommand').mockResolvedValue(undefined);
+      vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
       const spawnMock = vi.mocked(cp.spawn);
       spawnMock.mockClear();
 
@@ -349,7 +349,7 @@ describe('RestoreManager', () => {
         ).toBe(true);
       });
       if (entryPoint === 'restore') {
-        await vi.waitFor(() => expect(app.runCommand).toHaveBeenCalledWith('upgrade'));
+        await vi.waitFor(() => expect(app.runCommandThrowError).toHaveBeenCalledWith('upgrade'));
       } else {
         expect(spawnMock.mock.calls.some(([command]) => command === 'pg_dump')).toBe(false);
       }
@@ -376,7 +376,7 @@ describe('RestoreManager', () => {
     const spawn = vi.mocked(cp.spawn);
     spawn.mockClear();
     const emit = vi.spyOn(app, 'emitAsync');
-    const runCommand = vi.spyOn(app, 'runCommand');
+    const runCommand = vi.spyOn(app, 'runCommandThrowError');
 
     await expect(
       manager.restoreFromUpload({ path: backupFilePath } as Express.Multer.File, 'task', undefined, true),
@@ -420,7 +420,7 @@ describe('RestoreManager', () => {
       const factory = vi.spyOn(database, 'getDBAdapter').mockReturnValueOnce(adapter);
       const manager = new TestRestoreManager();
       factory.mockRestore();
-      const runCommand = vi.spyOn(app, 'runCommand').mockResolvedValue(undefined);
+      const runCommand = vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
       const getStatus = () => app.cacheManager.getCache(RESTORE_TASKS_CACHE_NAME).get(taskId);
       return { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus };
     }
@@ -447,17 +447,107 @@ describe('RestoreManager', () => {
       },
     );
 
-    it('does not roll back if stopping the app fails before the database restore starts', async () => {
-      const { manager, backupFilePath, taskId, backup, restore, getStatus } = await setup();
-      vi.spyOn(app, 'emitAsync').mockRejectedValueOnce(new Error('beforeStop failed'));
+    it.each(['beforeStop', 'afterStop'] as const)('resumes services without restoring if %s fails', async (event) => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus } = await setup();
+      expect(app.cronJobManager.started).toBe(true);
+      expect(app.eventQueue.isConnected()).toBe(true);
+      app.once(event, () => {
+        expect(app.cronJobManager.started).toBe(false);
+        if (event === 'afterStop') {
+          expect(app.eventQueue.isConnected()).toBe(false);
+        }
+        throw new Error(`${event} failed`);
+      });
 
       await manager.restore(backupFilePath, taskId);
 
       await vi.waitFor(async () => {
-        expect(await getStatus()).toEqual({ inProgress: false, message: 'beforeStop failed' });
+        expect(await getStatus()).toEqual({ inProgress: false, message: `${event} failed` });
       });
+      expect(app.cronJobManager.started).toBe(true);
+      expect(app.eventQueue.isConnected()).toBe(true);
       expect(restore).not.toHaveBeenCalled();
+      expect(runCommand).not.toHaveBeenCalled();
       expect(fs.existsSync(backup.mock.calls[0][0].dir)).toBe(false);
+    });
+
+    it('still resumes scheduled jobs and reports the stop error if a beforeStart hook fails', async () => {
+      const { manager, backupFilePath, taskId, restore, runCommand, getStatus } = await setup();
+      app.once('afterStop', () => {
+        throw new Error('stop failed');
+      });
+      const resume = vi.fn(() => {
+        throw new Error('resume failed');
+      });
+      app.once('beforeStart', resume);
+
+      await manager.restore(backupFilePath, taskId);
+
+      await vi.waitFor(async () => {
+        expect(await getStatus()).toEqual({ inProgress: false, message: 'stop failed' });
+      });
+      expect(resume).toHaveBeenCalledOnce();
+      expect(app.cronJobManager.started).toBe(true);
+      expect(restore).not.toHaveBeenCalled();
+      expect(runCommand).not.toHaveBeenCalled();
+    });
+
+    it('only reports success and removes the backup after the upgrade completes', async () => {
+      const { manager, backupFilePath, taskId, backup, runCommand, getStatus } = await setup();
+      const cache = await app.cacheManager.createCache({ name: RESTORE_TASKS_CACHE_NAME, store: 'memory' });
+      await cache.set(taskId, { inProgress: true });
+      runCommand.mockRestore();
+      const upgrade = vi.spyOn(app, 'upgrade').mockImplementation(async () => {
+        expect(await getStatus()).toEqual({ inProgress: true });
+        expect(fs.existsSync(path.join(backup.mock.calls[0][0].dir, 'data'))).toBe(true);
+      });
+
+      await manager.restore(backupFilePath, taskId);
+
+      await vi.waitFor(async () => {
+        expect(await getStatus()).toEqual({ inProgress: false });
+      });
+      expect(upgrade).toHaveBeenCalledOnce();
+      expect(fs.existsSync(backup.mock.calls[0][0].dir)).toBe(false);
+    });
+
+    it.each([
+      { scenario: 'successful import', importError: '', imports: 1 },
+      { scenario: 'tolerated import error', importError: 'errors ignored on restore', imports: 1 },
+      { scenario: 'successful rollback', importError: 'import failed', imports: 2 },
+    ])('keeps the backup if upgrade fails after a $scenario', async ({ importError, imports }) => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus } = await setup();
+      if (importError) {
+        restore.mockRejectedValueOnce(new Error(importError));
+      }
+      runCommand.mockRestore();
+      // Only import errors may be ignored in tolerant mode.
+      const message = importError ? 'migration failed' : 'migration failed with ignored errors';
+      const upgrade = vi.spyOn(app, 'upgrade').mockRejectedValue(new Error(message));
+
+      await manager.restore(backupFilePath, taskId, undefined, true);
+
+      await vi.waitFor(async () => {
+        expect(await getStatus()).toEqual({ inProgress: false, message });
+      });
+      expect(upgrade).toHaveBeenCalledTimes(1);
+      expect(restore).toHaveBeenCalledTimes(imports);
+      const rollbackFile = path.join(backup.mock.calls[0][0].dir, 'data');
+      await expect(fs.promises.readFile(rollbackFile, 'utf8')).resolves.toBe('safety backup');
+    });
+
+    it('keeps the backup if another active command prevents the upgrade from running', async () => {
+      const { manager, backupFilePath, taskId, backup, restore, runCommand, getStatus } = await setup();
+      runCommand.mockRestore();
+      app.activatedCommand = { name: 'another-command' };
+
+      await manager.restore(backupFilePath, taskId);
+
+      await vi.waitFor(async () => {
+        expect(await getStatus()).toEqual({ inProgress: false, message: 'Restore failed' });
+      });
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(path.join(backup.mock.calls[0][0].dir, 'data'))).toBe(true);
     });
 
     it.each([false, true])('honors skipRevertOnError=%s after the database restore starts', async (skipRevert) => {
@@ -473,12 +563,14 @@ describe('RestoreManager', () => {
         expect.objectContaining({ filePath: path.join(tempDir, taskId, 'data') }),
       );
       const rollbackFile = path.join(backup.mock.calls[0][0].dir, 'data');
-      if (!skipRevert) {
+      if (skipRevert) {
+        expect(fs.existsSync(rollbackFile)).toBe(true);
+      } else {
         expect(restore).toHaveBeenLastCalledWith({
           filePath: rollbackFile,
           schema: 'source_schema',
         });
-        expect(fs.existsSync(rollbackFile)).toBe(false);
+        await vi.waitFor(() => expect(fs.existsSync(rollbackFile)).toBe(false));
       }
     });
 
@@ -555,7 +647,7 @@ describe('RestoreManager', () => {
   it('restore', async () => {
     const { backupFilePath } = createBackupFile('restore');
     await createBackupArchive(backupFilePath, await createMetadataCompatibleWithCurrentDb());
-    const runCommandSpy = vi.spyOn(app, 'runCommand').mockResolvedValue({} as any);
+    const runCommandSpy = vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
     const ctx = {
       app: app,
       logger: app.logger,
@@ -617,13 +709,10 @@ describe('RestoreManager', () => {
       schema: 'source_schema',
     });
     const tolerentMode = true;
-    const runCommandSpy = vi
-      .spyOn(app, 'runCommand')
-      .mockRejectedValueOnce(new Error('some errors happend and ignored'))
-      .mockResolvedValue({} as any);
+    const runCommandSpy = vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
     await restoreManager.restore(backupFilePath, 'task_id', undefined, tolerentMode);
     await vi.waitFor(() => {
-      expect(runCommandSpy).toHaveBeenCalledTimes(2);
+      expect(runCommandSpy).toHaveBeenCalledTimes(1);
     });
     settings = await app.db.getRepository(SETTINGS).findOne();
     // after the restore, the backup encryption should be disabled
@@ -648,7 +737,7 @@ describe('RestoreManager', () => {
   });
 
   it('allows PostgreSQL schema mismatch with force schema restore', async () => {
-    vi.spyOn(app, 'runCommand').mockReturnValue({} as any);
+    vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
     await createBackupArchive(schemaMismatchBackupFilePath, createMetadata());
     const restoreManager = new RestoreManager(createCtx(), {
       dialect: 'postgres',
@@ -666,11 +755,11 @@ describe('RestoreManager', () => {
       }),
     ).resolves.toBeUndefined();
     await sleep(3000);
-    expect(app.runCommand).toHaveBeenCalledWith('upgrade');
+    expect(app.runCommandThrowError).toHaveBeenCalledWith('upgrade');
   });
 
   it('allows Kingbase schema mismatch with force schema restore', async () => {
-    vi.spyOn(app, 'runCommand').mockReturnValue({} as any);
+    vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
     await createBackupArchive(
       schemaMismatchBackupFilePath,
       createMetadata({
@@ -696,11 +785,11 @@ describe('RestoreManager', () => {
       }),
     ).resolves.toBeUndefined();
     await sleep(3000);
-    expect(app.runCommand).toHaveBeenCalledWith('upgrade');
+    expect(app.runCommandThrowError).toHaveBeenCalledWith('upgrade');
   });
 
   it('infers PostgreSQL toolchain for legacy Kingbase backups created by pg_dump', async () => {
-    const runCommandSpy = vi.spyOn(app, 'runCommand').mockResolvedValue(undefined);
+    const runCommandSpy = vi.spyOn(app, 'runCommandThrowError').mockResolvedValue(app.cli);
     const { backupFilePath } = createBackupFile('kingbase-pg-toolchain');
     await createBackupArchive(
       backupFilePath,
