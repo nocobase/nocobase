@@ -101,7 +101,6 @@
 
 ### Patch Changes
 
-- a36b8c1: Declare App Daemon and its wire protocol package as Enterprise edition packages.
 - Updated dependencies [a36b8c1]
   - @nocobase/app-daemon-protocol@0.2.0-beta.1
 

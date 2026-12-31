@@ -60,12 +60,6 @@
 
 - 5a68b8e: Report remote machine CPU, memory, disk and load through the existing node readings and health endpoints, retaining the latest sample while a node is disconnected.
 
-## 0.2.0-beta.1
-
-### Patch Changes
-
-- a36b8c1: Declare App Daemon and its wire protocol package as Enterprise edition packages.
-
 ## 0.2.0-beta.0
 
 ### Minor Changes

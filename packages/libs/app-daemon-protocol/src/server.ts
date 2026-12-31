@@ -20,6 +20,7 @@ export interface DaemonSocket {
   on(event: 'close' | 'error', listener: () => void): void;
   send(text: string): void;
   ping(): void;
+  close(code: number, reason: string): void;
   terminate(): void;
 }
 
@@ -29,7 +30,8 @@ interface Pending {
   resolve: (value: Outcome) => void;
   reject: (error: Error) => void;
   progress?: (entry: Progress) => void;
-  timer: NodeJS.Timeout;
+  cancel: () => void;
+  renew: (signal: 'heartbeat' | 'progress') => void;
   describe: boolean;
 }
 
@@ -43,6 +45,18 @@ export interface SessionOptions {
   >;
   onMessage?: (message: DaemonMessage) => void;
   onClose?: (reason: string) => void;
+}
+
+// Consumer failures must not invalidate a frame or expose its contents in logs.
+async function notify<T>(
+  callback: ((value: T) => unknown) | undefined,
+  value: T,
+): Promise<void> {
+  try {
+    await callback?.(value);
+  } catch {
+    console.warn('Daemon session callback failed.');
+  }
 }
 
 /** Attach one session per authenticated upgrade. Identity comes from the caller, never from the wire. */
@@ -122,11 +136,18 @@ export class DaemonSession {
       this.state = 'ready';
       this.lastSeen = Date.now();
     }
+    if (message.type === 'heartbeat') {
+      for (const request of this.pending.values()) request.renew('heartbeat');
+    }
     if (message.type === 'response' || message.type === 'progress') {
       const request = this.pending.get(message.requestId);
       if (!request) return;
-      if (message.type === 'progress') return request.progress?.(message.entry);
-      clearTimeout(request.timer);
+      if (message.type === 'progress') {
+        request.renew('progress');
+        void notify(request.progress, message.entry);
+        return;
+      }
+      request.cancel();
       this.pending.delete(message.requestId);
       if (request.describe) {
         const parsed = z
@@ -137,7 +158,7 @@ export class DaemonSession {
       request.resolve(message.outcome);
       return;
     }
-    this.options.onMessage?.(message);
+    void notify(this.options.onMessage, message);
   }
 
   async request(
@@ -157,14 +178,32 @@ export class DaemonSession {
     }
     const requestId = randomUUID();
     return new Promise<Outcome>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(requestId);
-        reject(new Error('DAEMON_REQUEST_TIMEOUT'));
-      }, this.options.timeoutMs ?? 30000);
+      const idleMs = this.options.timeoutMs ?? 60_000;
+      const method = 'command' in input ? input.command.method : undefined;
+      const deadline = Date.now() + (method ? 60 * 60_000 : idleMs);
+      const arm = () =>
+        setTimeout(
+          () => {
+            this.pending.delete(requestId);
+            reject(new Error('DAEMON_REQUEST_TIMEOUT'));
+          },
+          Math.min(idleMs, deadline - Date.now()),
+        );
+      let timer = arm();
       this.pending.set(requestId, {
         resolve,
         reject,
-        timer,
+        cancel: () => clearTimeout(timer),
+        renew(signal) {
+          if (
+            !method ||
+            Date.now() >= deadline ||
+            (method === 'prepareArtifact' && signal === 'heartbeat')
+          )
+            return;
+          clearTimeout(timer);
+          timer = arm();
+        },
         progress,
         describe: 'query' in input && input.query.method === 'describeHost',
       });
@@ -194,11 +233,16 @@ export class DaemonSession {
     this.state = 'closed';
     clearInterval(this.heartbeat);
     for (const request of this.pending.values()) {
-      clearTimeout(request.timer);
+      request.cancel();
       request.reject(new Error(reason));
     }
     this.pending.clear();
-    this.socket.terminate();
-    this.options.onClose?.(reason);
+    if (
+      reason === 'DAEMON_PROTOCOL_MISMATCH' ||
+      reason === 'DAEMON_INVALID_MESSAGE'
+    )
+      this.socket.close(1008, reason);
+    else this.socket.terminate();
+    void notify(this.options.onClose, reason);
   }
 }
