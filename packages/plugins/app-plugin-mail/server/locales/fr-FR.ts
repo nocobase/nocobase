@@ -26,6 +26,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Échec de négociation TLS {{protocol}}. Vérifiez SSL/STARTTLS et le port.',
     connectionConnectionFailed:
       'Échec de connexion {{protocol}}. Vérifiez le serveur et le réseau.',
+    connectionHostNotAllowed:
+      "L'adresse du serveur {{protocol}} n'est pas autorisée. Utilisez l'adresse publique du serveur du fournisseur de messagerie.",
     connectionConnectionLost:
       'La connexion {{protocol}} a été perdue. Réessayez.',
 
@@ -57,9 +59,26 @@ const frFR: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Ce compte de messagerie doit être reconnecté avant de pouvoir être utilisé.',
     syncRunNotFound: "La synchronisation du courrier n'a pas été trouvée.",
+    forwardAttachmentUnavailable:
+      'Impossible de télécharger une pièce jointe. Vérifiez le message original et réessayez.',
+    attachmentsTooLarge:
+      'La taille totale des pièces jointes ne doit pas dépasser 25 Mo.',
     messageNotFound: "Le message électronique n'a pas été trouvé.",
     authorizationStateRequired:
       "L'état d'autorisation de messagerie est requis.",
+    settingsChanged:
+      "La configuration vient d'être modifiée par quelqu'un d'autre. Actualisez, puis réessayez.",
+    settingsStoreDisabled:
+      "Cette application n'a pas de stockage de configuration : ses paramètres ne peuvent être modifiés que dans config.yml.",
+    settingsSecretKeys:
+      "Définissez secrets.keys dans config.yml avant d'enregistrer un secret ici.",
+    settingsRejected:
+      "La configuration n'a pas accepté ces paramètres. Vérifiez les valeurs, puis réessayez.",
+    providerNameTaken: 'Ce nom est déjà utilisé.',
+    providerInUse: 'Des comptes sont encore connectés via ce fournisseur.',
+    providerNotDeletable:
+      'Ce fournisseur fait partie du déploiement et peut seulement être désactivé.',
+    providerNotFound: "Ce fournisseur n'existe plus.",
   },
 };
 

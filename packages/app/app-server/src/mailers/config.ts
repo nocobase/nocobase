@@ -230,7 +230,9 @@ export function defineMailersConfig(
       '*.replyTo',
     ],
     secret: ['*.auth.pass', '*.apiKey', ...(definition.secret ?? [])],
-    apply: 'restart',
+    // Senders read the mailers on every send, so a saved mailer is used without a restart.
+    apply: 'live',
+    liveMode: 'read-on-use',
     validate: [validateMailersConfig, ...extra],
   });
 }

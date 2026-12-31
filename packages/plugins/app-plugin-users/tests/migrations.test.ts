@@ -181,3 +181,35 @@ describeMigration('202612130003_user_record_scopes', {
       await expectCollection('user').not.toHaveField(field);
   },
 });
+
+describeMigration('202612180002_user_directory_indexes', {
+  sources: [
+    source(
+      '@nocobase/app-plugin-authentication',
+      '../../app-plugin-authentication/database/migrations',
+    ),
+    authorizationMigrations,
+    source('@nocobase/app-plugin-users', '../database/migrations'),
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('userInvitations').toHaveIndex([
+      'status',
+      'createdAt',
+      'id',
+    ]);
+    for (const field of ['departmentId', 'isProtected', 'level'])
+      await expectCollection('user').toHaveIndex([field]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('userInvitations').not.toHaveIndex([
+      'status',
+      'createdAt',
+      'id',
+    ]);
+    await expectCollection('userInvitations').toHaveIndex(['email', 'status']);
+    for (const field of ['departmentId', 'isProtected', 'level']) {
+      await expectCollection('user').not.toHaveIndex([field]);
+      await expectCollection('user').toHaveField(field);
+    }
+  },
+});

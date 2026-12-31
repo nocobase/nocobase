@@ -4,7 +4,7 @@
  * The server is the source of truth, so a choice follows the person to every browser. The cache in `localStorage`
  * exists only so the first frame paints with the last known values instead of the defaults; once the server answers,
  * its values replace the cache. A value a page kept in `localStorage` before preferences existed can be handed to
- * `useUserPreference` as `legacy`: if the server holds nothing for the key, it is written there once.
+ * `useUserPreference` as `legacy`: if the server holds nothing for the key, writing it there is tried once.
  */
 import {
   resolveAppBase,
@@ -105,6 +105,8 @@ export class UserPreferenceStore {
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private readonly writes = new Map<string, number>();
+  /** Keys whose `legacy` value was already offered to the server, which happens at most once per store. */
+  private readonly legacyTried = new Set<string>();
   private writeQueue: Promise<void> = Promise.resolve();
 
   public constructor(
@@ -224,6 +226,17 @@ export class UserPreferenceStore {
     this.changed();
   }
 
+  /**
+   * Claims the one attempt to move a key's `legacy` value to the server: true the first time for each key, false after.
+   * A failed move is not repeated, so a server that refuses it or cannot be reached does not see the same write again
+   * every time the key's saved state flips back.
+   */
+  public claimLegacy(key: string): boolean {
+    if (this.legacyTried.has(key)) return false;
+    this.legacyTried.add(key);
+    return true;
+  }
+
   private changed(): void {
     this.version += 1;
     for (const listener of this.listeners) listener();
@@ -269,7 +282,8 @@ export interface UseUserPreferenceOptions<T> {
   readonly parse?: (value: unknown) => T | undefined;
   /**
    * A value kept before preferences existed, such as one in `localStorage`. Read once the server has answered; when
-   * the server holds nothing for the key and this returns a value, it is written to the server.
+   * the server holds nothing for the key and this returns a value, it is written to the server; a failed write is not
+   * tried again while the page stays open.
    */
   readonly legacy?: () => T | undefined;
 }
@@ -307,7 +321,7 @@ export function useUserPreference<T>(
   useEffect(() => {
     if (!store || !loaded || stored || !legacy) return;
     const previous = legacy();
-    if (previous !== undefined)
+    if (previous !== undefined && store.claimLegacy(key))
       void store.set(key, previous).catch(() => undefined);
   }, [store, loaded, stored, legacy, key]);
 

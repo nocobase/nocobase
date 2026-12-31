@@ -73,6 +73,11 @@ export function overlayEntryDepth(state: unknown): number {
   return overlayEntryMarker(state)?.depth ?? 0;
 }
 
+/** The ordinary history entry key an overlay entry sits over, or null for an ordinary entry. */
+export function overlayEntryBaseKey(state: unknown): string | null {
+  return overlayEntryMarker(state)?.baseKey ?? null;
+}
+
 type OverlayEntryLocation = Pick<
   Location,
   'pathname' | 'search' | 'hash' | 'state'

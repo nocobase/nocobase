@@ -1,3 +1,4 @@
+import type { ConversationLinksInternal } from '../../../core/conversations/links.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { OnlineTurnRecorder } from '../../../core/runs/online-turns.js';
 import type { NativeExecutionRequest } from './types.js';
@@ -22,13 +23,13 @@ import { NativeOnlineAgent } from './execution.js';
 import type {
   NativeApproval,
   OnlineAgentRealtimeOptions,
+  OnlineAgentSendOptions,
   OnlineAgentBoundary,
   OnlineAgentInitialConfiguration,
   OnlineAgentConfiguration,
   OnlineAgentResult,
   OnlineAgentContext,
   OnlineAgentConfig,
-  OnlineAgentOptions,
   OnlineAgentConfigureOptions,
   OnlineAgentScopeModelSnapshot,
   OnlineAgentJson,
@@ -42,7 +43,6 @@ import type { ModelRef } from '../../../../shared/models.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
 import { jsonSafe } from '../messages/json.js';
 import type { OnlineAgentSession } from '../persistence/types.js';
-import type { ResolvedPageContext } from '../../../../shared/conversations.js';
 import type {
   Observation,
   OnlineAgentExecution,
@@ -82,6 +82,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   constructor(
     private deps: {
       sessions: OnlineAgentSessionManager;
+      linkFirstMessage?: ConversationLinksInternal['linkFirstMessage'];
       configurator: OnlineAgentConfigurator;
       sandboxProvider?: OnlineAgentSandboxProvider;
       ids: IdSource;
@@ -231,7 +232,10 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
       (config.model?.length
         ? this.firstModel(config.model)
         : (initial.defaultModel ?? (await this.deps.defaultModel())));
-    if (!model) throw invalid('No enabled chat model is configured.');
+    if (!model)
+      throw invalid('No enabled chat model is configured.', {
+        reason: 'NO_CHAT_MODEL',
+      });
     this.validateModel(config.model, model);
     await validateWebSearch(config, model, this.deps.webSearch);
     await this.deps.model(model, '');
@@ -439,7 +443,10 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
 
   private firstModel(models: string[]): ModelRef {
     const value = models[0];
-    if (!value) throw invalid('No enabled chat model is configured.');
+    if (!value)
+      throw invalid('No enabled chat model is configured.', {
+        reason: 'NO_CHAT_MODEL',
+      });
     const separator = value?.indexOf('/') ?? -1;
     if (separator < 1 || separator === value.length - 1)
       throw invalid('The selected model is outside this configuration.');
@@ -595,15 +602,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
     context: OnlineAgentContext,
     id: string,
     messages: ModelMessage[],
-    input?: {
-      attachmentIds?: string[][];
-      clientId?: string;
-      messageId?: string;
-      workContext?: ResolvedPageContext;
-      overrides?: OnlineAgentOptions;
-      selectedModel?: ModelRef;
-      boundary?: OnlineAgentBoundary;
-    },
+    input?: OnlineAgentSendOptions & { boundary?: OnlineAgentBoundary },
     schema?: Schema<OnlineAgentJson>,
     onExecution?: (execution: OnlineAgentExecution) => void,
   ): Promise<number> {
@@ -629,12 +628,21 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
           : {}),
       })),
     );
-    return this.launch(
+    const seq = await this.launch(
       context,
       id,
       { kind: 'append', inputs, input, schema },
       onExecution,
     );
+    const items = input?.linkItems ?? input?.workContext?.items;
+    if (items?.length)
+      this.deps.linkFirstMessage?.(
+        context.user.id,
+        id,
+        seq - inputs.length + 1,
+        items,
+      );
+    return seq;
   }
 
   private resend(

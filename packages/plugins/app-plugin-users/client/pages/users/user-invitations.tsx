@@ -1,5 +1,10 @@
 import { USERS_ACTIONS } from '../../../shared/access.js';
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  copyText,
+  useApiClient,
+  useToaster,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -32,12 +37,16 @@ import {
   type UserInvitationResult,
   type UserRoleValue,
 } from '../../user-client.js';
-import { useUserPermission } from './hooks.js';
+import { useSettingsLeave, useUserPermission } from './hooks.js';
 import type { UserOptionsRequest } from './use-user-form.js';
 import type { UserInvitationsState } from './use-user-invitations.js';
 import { settingsErrorKey } from './error-message.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import { RoleSelection } from './user-form-components.js';
+
+/** The most addresses one invitation request takes, and the longest address, as the server checks them. */
+const MAX_INVITATION_EMAILS = 50;
+const MAX_EMAIL_LENGTH = 255;
 
 /** On a phone the header button shows its icon alone, like the New user button. */
 const PHONE_ICON =
@@ -143,9 +152,15 @@ function InviteUsersDialog({
   const canAssign = assign.can;
   const emailsId = useId();
   const scopes = canAssign ? (options.data?.roleScopes ?? []) : [];
-  // Sending before the roles are known would invite without the roles a scope gives by default: wait for the
-  // permission check, and for the options when the viewer may assign roles.
-  const rolesUnknown = assign.isPending || (canAssign && !options.data);
+  // Sending before the roles are known would invite without the roles a scope gives by default, or, for a viewer who
+  // may not assign roles, past a scope every new account must have a role in: wait for the permission check and the
+  // options in both cases.
+  const rolesUnknown = assign.isPending || !options.data;
+  // A scope every new account must have a role in: without permission to assign roles, nothing can be invited.
+  const assignRoleRequired =
+    !rolesUnknown &&
+    !canAssign &&
+    (options.data?.roleScopes ?? []).some((scope) => scope.requiredOnCreate);
   const [text, setText] = useState('');
   // What the viewer chose; a scope they left alone keeps its creation default. Derived while rendering, because the
   // permission check and the options can arrive after the dialog opened.
@@ -159,19 +174,52 @@ function InviteUsersDialog({
     ]),
   );
   const [problem, setProblem] = useState<string>();
+  const [roleProblems, setRoleProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<readonly UserInvitationResult[]>();
+  // Once the invitations are out, the results hold nothing to lose.
+  const leave = useSettingsLeave(
+    !results &&
+      (text !== '' ||
+        scopes.some(
+          (scope) =>
+            roleDraft[scope.key] !== undefined &&
+            JSON.stringify(roleDraft[scope.key]) !==
+              JSON.stringify(
+                scope.defaultValue ?? (scope.selection === 'single' ? '' : []),
+              ),
+        )),
+    busy,
+  );
+  const close = async () => {
+    if (await leave.guard()) onClose();
+  };
   const submit = async () => {
     const emails = parseEmailList(text);
-    const invalid = emails.filter((email) => !isEmailAddress(email));
-    if (rolesUnknown) return;
+    const invalid = emails.filter(
+      (email) => email.length > MAX_EMAIL_LENGTH || !isEmailAddress(email),
+    );
+    if (rolesUnknown || assignRoleRequired) return;
     if (emails.length === 0) return setProblem(t('invitations.emailsRequired'));
     if (invalid.length)
       return setProblem(
         t('invitations.invalidEmails', { emails: invalid.join(', ') }),
       );
+    if (emails.length > MAX_INVITATION_EMAILS)
+      return setProblem(
+        t('invitations.tooManyEmails', { max: MAX_INVITATION_EMAILS }),
+      );
     setProblem(undefined);
+    const missing = scopes.filter(
+      (scope) => scope.requiredOnCreate && roles[scope.key].length === 0,
+    );
+    setRoleProblems(
+      Object.fromEntries(
+        missing.map((scope) => [scope.key, t('management.required')]),
+      ),
+    );
+    if (missing.length) return;
     setError(undefined);
     setBusy(true);
     try {
@@ -185,6 +233,23 @@ function InviteUsersDialog({
       setResults(answer);
       onInvited();
     } catch (next) {
+      if (
+        next instanceof ApiClientError &&
+        next.reason === 'USER_IDENTITY_CONFLICT'
+      ) {
+        const payload = next.payload as
+          { error?: { fieldViolations?: { field?: string }[] } } | undefined;
+        const field = payload?.error?.fieldViolations?.[0]?.field;
+        const index =
+          typeof field === 'string'
+            ? /^emails\.(\d+)$/u.exec(field)?.[1]
+            : undefined;
+        const email = index === undefined ? undefined : emails[Number(index)];
+        if (email)
+          return setProblem(
+            `${email} — ${t('management.errors.emailConflict')}`,
+          );
+      }
       setError(next);
     } finally {
       setBusy(false);
@@ -194,7 +259,7 @@ function InviteUsersDialog({
     <Dialog
       open
       onOpenChange={(value) => {
-        if (!value && !busy) onClose();
+        if (!value) void close();
       }}
     >
       <DialogContent>
@@ -242,11 +307,15 @@ function InviteUsersDialog({
               void submit();
             }}
           >
+            <SettingsError error={error} />
             <div className='flex flex-col gap-2'>
-              <Label htmlFor={emailsId}>{t('invitations.emails')} *</Label>
+              <Label htmlFor={emailsId} required>
+                {t('invitations.emails')}
+              </Label>
               <Textarea
                 id={emailsId}
                 name='emails'
+                aria-required='true'
                 rows={3}
                 value={text}
                 disabled={busy}
@@ -271,22 +340,26 @@ function InviteUsersDialog({
               <RoleSelection
                 key={scope.key}
                 scope={scope}
-                required={false}
                 disabled={busy}
                 value={roles[scope.key]}
-                onChange={(value) =>
-                  setRoleDraft((old) => ({ ...old, [scope.key]: value }))
-                }
+                error={roleProblems[scope.key] || undefined}
+                onChange={(value) => {
+                  setRoleDraft((old) => ({ ...old, [scope.key]: value }));
+                  setRoleProblems((old) => ({ ...old, [scope.key]: '' }));
+                }}
               />
             ))}
-            {canAssign && options.error ? (
+            {assignRoleRequired ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('invitations.assignRoleRequired')}
+              </p>
+            ) : options.error ? (
               <SettingsError error={options.error} retry={options.reload} />
             ) : rolesUnknown ? (
               <p role='status' className='text-sm text-muted-foreground'>
                 {t('invitations.loadingRoles')}
               </p>
             ) : null}
-            <SettingsError error={error} />
           </form>
         )}
         <DialogFooter>
@@ -294,7 +367,11 @@ function InviteUsersDialog({
             <Button onClick={onClose}>{t('invitations.done')}</Button>
           ) : (
             <>
-              <Button variant='outline' disabled={busy} onClick={onClose}>
+              <Button
+                variant='outline'
+                disabled={busy}
+                onClick={() => void close()}
+              >
                 {t('management.cancel')}
               </Button>
               <PendingButton
@@ -302,13 +379,14 @@ function InviteUsersDialog({
                 pendingLabel={t('invitations.inviting')}
                 type='submit'
                 form={`${emailsId}-form`}
-                disabled={rolesUnknown}
+                disabled={rolesUnknown || assignRoleRequired}
               >
                 {t('invitations.send')}
               </PendingButton>
             </>
           )}
         </DialogFooter>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );
@@ -338,12 +416,12 @@ function InvitationRow({
   const [link, setLink] = useState<string>();
   const expired = invitation.status === 'expired';
   // Only the person who invited may see the link again, and only for an invitation that carries nothing of another
-  // plugin's; anyone who may invite can still send the email again.
+  // plugin's.
   const own = invitation.invitedBy.id === session?.user.id;
-  // The original inviter of an invitation with roles needs to assign roles to send it again or renew its link.
+  // Resending a role-bearing invitation requires role access even for a different inviter.
   const canAssign = useUserPermission('assignRole');
   const canResend =
-    !own || Object.keys(invitation.roleScopes).length === 0 || canAssign;
+    Object.keys(invitation.roleScopes).length === 0 || canAssign;
   const ownLink = own && canResend && Object.keys(invitation.data).length === 0;
   const failed = (error: unknown) =>
     toaster.show({

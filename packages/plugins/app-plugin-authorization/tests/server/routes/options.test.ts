@@ -185,6 +185,21 @@ describe('the options and subject routes', () => {
         )
       ).status,
     ).toBe(200);
+    for (const path of ['inspector', 'permissionSets']) {
+      // Unknown directories are disclosed only after the operation's own gate.
+      const url = `/api/authorization/${path}/subjects/unknown`;
+      const expected = path === 'inspector' ? 403 : 404;
+      expect((await router.request(url, as('bob'))).status).toBe(expected);
+      expect(
+        (
+          await router.request(`${url}/resolve`, {
+            method: 'POST',
+            headers: { [TEST_USER]: 'bob', 'content-type': 'application/json' },
+            body: JSON.stringify({ ids: ['sales'] }),
+          })
+        ).status,
+      ).toBe(expected);
+    }
     const denied = await router.request(inspector, as('bob'));
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({
@@ -276,42 +291,44 @@ describe('the options and subject routes', () => {
       title: 'Departments',
       selection: { type: 'collection' },
     });
-    const listed = await router.request(
-      '/api/authorization/sharingRules/subjects/department?q=sales&page=2&pageSize=20',
-    );
-    expect(await listed.json()).toEqual({
-      data: [{ id: 'sales', title: 'sales:2:20' }],
-      meta: { page: 2, pageSize: 20, total: 42 },
-    });
-    const resolved = await router.request(
-      '/api/authorization/sharingRules/subjects/department/resolve',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ids: ['sales'] }),
-      },
-    );
-    expect(await resolved.json()).toEqual({
-      data: [{ id: 'sales', title: 'Department sales' }],
-    });
-    expect(
-      (
-        await router.request(
-          '/api/authorization/sharingRules/subjects/department?pageSize=101',
-        )
-      ).status,
-    ).toBe(400);
-    const unknown = await router.request(
-      '/api/authorization/sharingRules/subjects/unknown',
-    );
-    expect(unknown.status).toBe(404);
-    await expect(unknown.json()).resolves.toMatchObject({
-      error: {
-        status: 'NOT_FOUND',
-        reason: 'UNKNOWN_SUBJECT_TYPE',
-        domain: 'authorization',
-      },
-    });
+    for (const path of ['sharingRules', 'inspector', 'permissionSets']) {
+      const listed = await router.request(
+        `/api/authorization/${path}/subjects/department?q=sales&page=2&pageSize=20`,
+      );
+      expect(await listed.json()).toEqual({
+        data: [{ id: 'sales', title: 'sales:2:20' }],
+        meta: { page: 2, pageSize: 20, total: 42 },
+      });
+      const resolved = await router.request(
+        `/api/authorization/${path}/subjects/department/resolve`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ids: ['sales'] }),
+        },
+      );
+      expect(await resolved.json()).toEqual({
+        data: [{ id: 'sales', title: 'Department sales' }],
+      });
+      expect(
+        (
+          await router.request(
+            `/api/authorization/${path}/subjects/department?pageSize=101`,
+          )
+        ).status,
+      ).toBe(400);
+      const unknown = await router.request(
+        `/api/authorization/${path}/subjects/unknown`,
+      );
+      expect(unknown.status).toBe(404);
+      await expect(unknown.json()).resolves.toMatchObject({
+        error: {
+          status: 'NOT_FOUND',
+          reason: 'UNKNOWN_SUBJECT_TYPE',
+          domain: 'authorization',
+        },
+      });
+    }
   });
 
   it('passes translation descriptors in subject titles and descriptions through unchanged', async () => {

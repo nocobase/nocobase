@@ -7,12 +7,12 @@ const esES: LocaleResource<typeof enUS> = {
     inApp: 'En la aplicación',
   },
   providers: {
-    builtIn: 'Incorporado',
+    builtIn: 'Integrado',
   },
   errors: {
-    authenticationRequired: 'Se requiere autenticación.',
-    invalidPageToken: 'pageToken no es un token que devolvió esta lista.',
-    notFound: 'No se encontró el mensaje de notificación.',
+    authenticationRequired: 'Debes iniciar sesión.',
+    invalidPageToken: 'pageToken no es un token devuelto por esta lista.',
+    notFound: 'No se encontró la notificación.',
   },
 };
 

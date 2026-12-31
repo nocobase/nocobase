@@ -1,3 +1,4 @@
+import { hashToken } from './invitations/rules.js';
 /**
  * What the plugin's route files are built from: guards, permission checks, audit descriptions, idempotent submission,
  * error handling and the request and response schemas. A route file imports only from here and the plugin's other
@@ -5,6 +6,7 @@
  *
  * @module
  */
+import { scrypt } from 'node:crypto';
 import {
   USERS_ACTIONS,
   userAction,
@@ -14,12 +16,15 @@ export { USERS_ACTIONS };
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
+  credentialHolds,
   type AuthEnv,
+  type AuthSession,
 } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
+import { checkDelegation } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   ApiError,
@@ -47,9 +52,11 @@ import {
   type AuthorizedContext,
 } from './routes/support.js';
 import {
+  UserManagementError,
   userManagementServiceToken,
   type ManagedUser,
   type UserManagementService,
+  type UserRoleValue,
 } from './tokens.js';
 
 export * from './routes/schemas.js';
@@ -82,6 +89,17 @@ export function toDirectoryUser(
     updatedAt: user.updatedAt,
     roleScopes: user.roleScopes,
   };
+}
+
+/** A user as the caller sees it: a request made with a key or by an agent gets the documented directory fields only. */
+export function userView(
+  context: Context<UsersApiEnv>,
+  user: ManagedUser,
+): ManagedUser | ReturnType<typeof toDirectoryUser> {
+  return context.get('authz').identity.keyScope ||
+    context.get('auth')?.credential
+    ? toDirectoryUser(user)
+    : user;
 }
 
 /** An operation the user-management audit log names, with its translated label. */
@@ -170,13 +188,17 @@ export async function authorizeUserUpdate(
   input: { readonly roleScopes?: unknown },
 ): Promise<void> {
   const policies: RepositoryPolicy[] = [];
+  const bind = async (action: 'edit' | 'assignRole') => {
+    if (!(await credentialHolds(context.get('auth'), `users/${action}`)))
+      throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+    policies.push(await context.get('authz').policy(USERS_ACTIONS[action]));
+  };
   if (
     input.roleScopes === undefined ||
     Object.keys(input).some((key) => key !== 'roleScopes')
   )
-    policies.push(await context.get('authz').policy(USERS_ACTIONS.edit));
-  if (input.roleScopes !== undefined)
-    policies.push(await context.get('authz').policy(USERS_ACTIONS.assignRole));
+    await bind('edit');
+  if (input.roleScopes !== undefined) await bind('assignRole');
   context.set('userPolicies', policies);
 }
 
@@ -205,6 +227,88 @@ export function describeUserAudit(
 /** The id of the authenticated principal acting on an account, which role scopes are asked about. */
 export function actorOf(context: AuthorizedContext): string {
   return context.get('authz').identity.principal.id;
+}
+
+// An invitation has no account yet against which to evaluate a record filter.
+export async function requireInvitationRoleAccess(
+  context: AuthorizedContext & { get(key: 'auth'): AuthSession | undefined },
+): Promise<void> {
+  if (!(await credentialHolds(context.get('auth'), 'users/assignRole')))
+    throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+  const { read } = await context.get('authz').policy(USERS_ACTIONS.assignRole);
+  if (read !== true && (!read || read.scope !== true))
+    throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+}
+
+/**
+ * Refuses a request made with a scoped credential that adds an application role whose permissions the credential could
+ * not grant itself. Roles the account in `held` already has may stay, and any may be removed. Without a scoped
+ * credential, the role scope's own rules decide.
+ */
+export async function requireRoleDelegation(
+  container: ServiceContainer,
+  context: AuthorizedContext,
+  roles: UserRoleValue | undefined,
+  held: UserRoleValue = [],
+): Promise<void> {
+  const authz = context.get('authz');
+  if (
+    !authz.identity.keyScope ||
+    !Array.isArray(roles) ||
+    !container.has(authorizationToken)
+  )
+    return;
+  const host = container.resolve(authorizationToken);
+  for (const role of roles as readonly string[]) {
+    if (held.includes(role)) continue;
+    const set = await host.permissionSets.get(role);
+    // An unknown role is refused as invalid input where the change is made.
+    if (set)
+      await checkDelegation(
+        host,
+        authz,
+        set.grants,
+        [],
+        host.permissionSets.protection(role)?.unrestricted,
+      );
+  }
+}
+
+/** The application roles a user change submits, as the body of an update or of a single role scope. */
+function submittedRoles(input: unknown): UserRoleValue | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const { roleScopes, scope, value } = input as {
+    roleScopes?: Readonly<Record<string, UserRoleValue>>;
+    scope?: string;
+    value?: UserRoleValue;
+  };
+  return scope === 'app' ? value : roleScopes?.app;
+}
+
+// The operation UUID supplies a stable salt across retries and instances. Never give
+// the receipt's fast JSON digest a password, including in an ejected create route.
+async function receiptInput(
+  input: unknown,
+  key: string,
+  principal: string,
+  operation: string,
+): Promise<unknown> {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('password' in input) ||
+    typeof input.password !== 'string'
+  )
+    return input;
+  const salt = JSON.stringify(['users.password.v1', principal, operation, key]);
+  const password = JSON.stringify(input.password);
+  const commitment = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 32, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  });
+  return { ...input, password: { scrypt: commitment.toString('hex') } };
 }
 
 /** Options of `submitUserChange()`. */
@@ -253,6 +357,24 @@ export async function submitUserChange<T>(
 ): Promise<T> {
   const service = container.resolve(userManagementServiceToken);
   const policies = context.get('userPolicies');
+  const roles = submittedRoles(input);
+  if (roles && context.get('authz').identity.keyScope) {
+    // Like the view below, read before the write transaction takes SQLite's only connection. An account outside the
+    // assignment scope counts as holding nothing, so the refusal does not tell what it holds.
+    const userId = context.req.param('userId');
+    const target = userId
+      ? await service.get(userId, policies.at(-1)).catch((error: unknown) => {
+          if (error instanceof UserManagementError) return undefined;
+          throw error;
+        })
+      : undefined;
+    await requireRoleDelegation(
+      container,
+      context,
+      roles,
+      target?.roleScopes.app,
+    );
+  }
   // A view resolver may query the directory. Finish that lookup before locking the account
   // in a write transaction, which owns the only connection on SQLite.
   const scopedTarget =
@@ -272,6 +394,7 @@ export async function submitUserChange<T>(
   const users = service.withTargetPolicies(
     policies,
     view ? async () => view : undefined,
+    actorOf(context),
   );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
@@ -308,12 +431,13 @@ export async function submitUserChange<T>(
       reason: 'PRINCIPAL_REQUIRED',
       message: 'An authenticated principal is required.',
     });
+  const operation = `${context.req.method} ${new URL(context.req.url).pathname}`;
   const result = await executeIdempotentMutation<T>({
     connection: container.resolve(databaseManagerToken).connection(),
     key,
     principal,
-    operation: `${context.req.method} ${new URL(context.req.url).pathname}`,
-    input,
+    operation,
+    input: await receiptInput(input, key, principal, operation),
     authorize: () => undefined,
     authorizeReplay: (saved) => authorizeReplay(users, context, input, saved),
     execute: (transaction) =>
@@ -343,6 +467,19 @@ async function authorizeReplay(
   if (typeof userId !== 'string' || !userId)
     throw new Error('Missing account in user receipt');
   await users.get(userId, view);
+  // Creation still requires both action grants. Only submitted scopes
+  // performed an assignment against this particular account.
+  if (
+    !target &&
+    !(
+      input &&
+      typeof input === 'object' &&
+      'roleScopes' in input &&
+      input.roleScopes &&
+      Object.keys(input.roleScopes).length
+    )
+  )
+    return;
   for (const policy of context.get('userPolicies'))
     await users.get(userId, policy);
   if (!target) return;
@@ -425,12 +562,23 @@ export function describeInvitationAudit(
       collection: 'userInvitations',
       key: context.req.param('invitationId'),
     }),
-    resolveTargets: ({ response }, context) => ({
-      collection: 'userInvitations',
-      key:
-        context.req.param('invitationId') ??
-        auditRecordKey(response, 'data', 'id'),
-    }),
+    resolveTargets: ({ response }, context) => {
+      const collection = 'userInvitations';
+      const key = context.req.param('invitationId');
+      if (key) return { collection, key };
+      const data =
+        response && typeof response === 'object' && 'data' in response
+          ? response.data
+          : undefined;
+      return {
+        targets: Array.isArray(data)
+          ? data.flatMap((item) => {
+              const id = auditRecordKey(item, 'invitationId');
+              return id === undefined ? [] : [{ collection, key: id }];
+            })
+          : [],
+      };
+    },
   });
 }
 
@@ -480,5 +628,31 @@ export function toUserScopeUser(user: {
     name: user.name,
     ...(user.username ? { username: user.username } : {}),
     email: user.email,
+  };
+}
+
+/** Per route and server process. Bound memory even for random invalid tokens. */
+export function invitationTokenLimit(): (token: string) => void {
+  const windows = new Map<string, { until: number; count: number }>();
+  return (token) => {
+    const now = Date.now();
+    for (const [key, entry] of windows) {
+      if (entry.until > now) break;
+      windows.delete(key);
+    }
+    const key = hashToken(token);
+    let entry = windows.get(key);
+    if (!entry) {
+      if (windows.size >= 10000) windows.delete(windows.keys().next().value!);
+      entry = { until: now + 60000, count: 0 };
+      windows.set(key, entry);
+    }
+    if (++entry.count > 10)
+      throw new ApiError({
+        status: 'RESOURCE_EXHAUSTED',
+        reason: 'RATE_LIMITED',
+        domain: 'users',
+        message: 'Too many invitation requests. Try again later.',
+      });
   };
 }

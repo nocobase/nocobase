@@ -17,15 +17,16 @@ describe('@nocobase/app-plugin-notification-providers bootstrap', () => {
     expect(registry.channelType('dingtalk-webhook')?.type).toBe(
       'dingtalk-webhook',
     );
+    expect(registry.channelType('wecom-webhook')?.messageType).toBe('im');
   });
 
-  it('fails fast when the required extension registry is absent', async () => {
+  it('fails fast when the required notification service is absent', async () => {
     const provider = new NotificationProvidersProvider({
       container: new ServiceContainer(),
     });
 
     await expect(provider.boot()).rejects.toThrow(
-      'Built-in notification Providers require the notification extension registry.',
+      'Built-in notification Providers require the notification service.',
     );
   });
 });

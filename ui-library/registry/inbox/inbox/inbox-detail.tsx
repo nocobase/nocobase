@@ -64,8 +64,8 @@ export interface InboxDetailProps {
 
 /**
  * The inbox's detail pane: everything needed to decide without leaving the inbox. Its header (`InboxDetailHeader`)
- * holds what kind of item it is, with read / delete icon buttons; the title, which opens what the item is about when it
- * has somewhere to go; and right under it the contributor's decision actions while the viewer may still act. Below
+ * holds what kind of item it is, with read / delete icon buttons; the title; the name of the record it is about, which
+ * opens it (the title does when the contributor names no record); and right under them the contributor's decision actions while the viewer may still act. Below
  * it, the contributor's body.
  *
  * What the item says and offers is its contributor's (`registry.ts`), rendered in the contributor's namespace; an item
@@ -141,7 +141,7 @@ function EntryDetail({
   const useCanAct = renderer.useCanAct ?? noAction;
   const canAct = useCanAct(entry, model);
   const settled = isSettled(entry);
-  const { title, sentence } = wording.text(entry, model);
+  const { title, subject, sentence } = wording.text(entry, model);
   const link = entryLink(entry) ?? entryUrl(entry);
   const context = renderer.context?.(entry, model) ?? {};
   const { Actions, Body } = renderer;
@@ -196,6 +196,7 @@ function EntryDetail({
           </>
         }
         title={title}
+        subject={subject}
         href={link}
         openLabel={wording.open ?? t('inbox.open', { defaultValue: 'Open' })}
         onOpen={() => onOpen(entry)}
@@ -239,13 +240,15 @@ export interface InboxDetailHeaderProps {
   readonly tools?: ReactNode;
   /** The title, or a placeholder for it while the item loads. */
   readonly title: ReactNode;
-  /** Where the title goes; a plain heading without it. */
+  /** The name of the record the item is about, under the title; it takes the link, and the title is plain text. */
+  readonly subject?: ReactNode;
+  /** Where the record's name goes, or the title without one; plain text without it. */
   readonly href?: string | null;
-  /** What following the title does, such as "Open issue", shown on hover. */
+  /** What following the link does, such as "Open issue", shown on hover. */
   readonly openLabel?: string;
-  /** Called on a plain click of the title instead of following `href`; a click with a modifier key still follows it. */
+  /** Called on a plain click of the link instead of following `href`; a click with a modifier key still follows it. */
   readonly onOpen?: () => void;
-  /** The one sentence under the title. */
+  /** The one sentence under the title and the record's name. */
   readonly sentence?: ReactNode;
   /** A line of facts under the sentence, such as a status and who proposed it. */
   readonly meta?: ReactNode;
@@ -257,8 +260,8 @@ export interface InboxDetailHeaderProps {
 
 /**
  * The header every kind of item shares in the detail pane: a small kind line (icon, kind, how it ended, and compact
- * icon buttons at its end), then the title, which is itself the link to what the item is about (an arrow after it says
- * so), the sentence, and the decision's buttons right under them. A category with a detail of its own (a collection's
+ * icon buttons at its end), then the title, then the name of the record it is about as the link to it (an arrow after it
+ * says so; without a `subject` the title is the link), the sentence, and the decision's buttons right under them. A category with a detail of its own (a collection's
  * `Detail`) renders it too, so every kind reads the same.
  */
 export function InboxDetailHeader({
@@ -268,6 +271,7 @@ export function InboxDetailHeader({
   status,
   tools,
   title,
+  subject,
   href,
   openLabel,
   onOpen,
@@ -277,6 +281,36 @@ export function InboxDetailHeader({
   onBack,
   backLabel,
 }: InboxDetailHeaderProps): ReactElement {
+  const linked = (text: ReactNode): ReactNode =>
+    href ? (
+      <Link
+        to={href}
+        title={openLabel}
+        data-slot='inbox-detail-link'
+        className='rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
+        onClick={(event) => {
+          if (
+            !onOpen ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          onOpen();
+        }}
+      >
+        {text}
+        <ArrowUpRightIcon
+          aria-hidden='true'
+          className='ml-1 inline size-4 align-baseline text-muted-foreground'
+        />
+      </Link>
+    ) : (
+      text
+    );
   return (
     <header className='sticky top-0 z-10 flex flex-col gap-3 border-b bg-background/95 p-5 backdrop-blur-md md:px-6'>
       <div className='flex min-h-7 items-center gap-2'>
@@ -307,36 +341,13 @@ export function InboxDetailHeader({
           id={titleId}
           className='font-heading text-lg font-semibold tracking-tight wrap-anywhere'
         >
-          {href ? (
-            <Link
-              to={href}
-              title={openLabel}
-              data-slot='inbox-detail-link'
-              className='rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
-              onClick={(event) => {
-                if (
-                  !onOpen ||
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey
-                )
-                  return;
-                event.preventDefault();
-                onOpen();
-              }}
-            >
-              {title}
-              <ArrowUpRightIcon
-                aria-hidden='true'
-                className='ml-1 inline size-4 align-baseline text-muted-foreground'
-              />
-            </Link>
-          ) : (
-            title
-          )}
+          {subject ? title : linked(title)}
         </h2>
+        {subject ? (
+          <p className='text-sm wrap-anywhere [&_svg]:size-3.5 [&_svg]:align-middle'>
+            {linked(subject)}
+          </p>
+        ) : null}
         {sentence ? (
           <p className='text-sm text-muted-foreground wrap-anywhere'>
             {sentence}

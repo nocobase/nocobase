@@ -6,6 +6,7 @@ import {
 } from '@nocobase/app-server/plugins';
 
 import locales from '../locales/index.js';
+import { builtinAuthenticatorVariants } from './authenticators/builtin.js';
 import serviceProviders from './providers/index.js';
 import authProtocol from './better-auth/http-gateway.js';
 import routes from './routes/index.js';
@@ -16,6 +17,7 @@ const authenticationPlugin: AppServerPlugin<AuthenticationProviderConfig> =
     baseDir: path.resolve(import.meta.dirname, '..'),
     requiredConfigSections: ['auth'],
     packageName: '@nocobase/app-plugin-authentication',
+    configVariants: builtinAuthenticatorVariants,
     locales,
     serviceProviders,
     routes: [authProtocol, ...routes],

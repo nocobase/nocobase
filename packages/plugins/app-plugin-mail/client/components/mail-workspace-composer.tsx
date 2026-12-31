@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -13,6 +14,7 @@ import { mailErrorMessage } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
 import { MailComposer } from './mail-composer.js';
+import { Alert, AlertTitle } from './ui/alert.js';
 
 export function MailWorkspaceComposer({
   onSelectAccount,
@@ -73,9 +75,10 @@ export function MailWorkspaceComposer({
   return (
     <>
       {error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
+        <Alert variant='destructive'>
+          <CircleAlert aria-hidden='true' />
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
       ) : null}
       {sessions.map((request) => (
         <MailComposer

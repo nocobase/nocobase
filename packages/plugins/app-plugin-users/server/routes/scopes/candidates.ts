@@ -46,17 +46,18 @@ const usersListScopeCandidates: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('query', ListUserScopeCandidatesQuery),
       async (context) => {
         const { page, pageSize, q, ids } = context.req.valid('query');
-        const userIds = ids
+        const requested = ids
           ?.split(',')
           .map((id) => id.trim())
           .filter(Boolean);
+        const userIds = requested && [...new Set(requested)].slice(0, 100);
         const result = await container
           .resolve(userAdministrationServiceToken)
           .list(
             {
               ...(userIds
                 ? {
-                    userIds: [...new Set(userIds)].slice(0, 100),
+                    userIds,
                     pageSize: 100,
                   }
                 : { page, pageSize, search: q, sort: 'name' as const }),

@@ -80,10 +80,10 @@ const runtimesEnUS = {
       resets: 'Resets {{time}}',
       near: 'Near limit',
       clear: 'Clear',
-      clearMark: 'Clear mark',
-      confirmTitle: 'Clear the quota mark on {{target}}?',
+      clearMark: 'Clear records',
+      confirmTitle: 'Clear old quota records for {{target}}?',
       confirm:
-        'Clear it only after confirming the quota is restored. {{target}} gets work again right away; if the quota is still used up, the next run marks it again.',
+        'Clear them only after confirming the quota is restored. {{target}} gets work again right away, and the next run reports its actual usage again.',
       observed: 'Last reported {{time}}',
       usedPercent: '{{percent}}% used',
       noUsage: 'No quota data yet',
@@ -142,8 +142,7 @@ const runtimesEnUS = {
       },
     },
     title: 'Runtimes',
-    description:
-      'The runtimes that run agents, and the coding tools each one reported.',
+    description: 'Manage Agent runtimes and see the coding tools they offer.',
     add: 'Add runtime',
     loadFailed: 'Could not load the runtimes',
     emptyTitle: 'No runtimes connected yet',

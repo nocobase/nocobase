@@ -28,6 +28,9 @@ export function defineKnowledgeConfig(
   return defineAppConfig<KnowledgeConfig>({
     defaults: { indexing: {} },
     public: [],
+    fields: {
+      disk: { type: 'string', references: 'drive.disks' },
+    },
     validate(value, context) {
       try {
         parseIndexingInstances(value.indexing ?? {}, registry);

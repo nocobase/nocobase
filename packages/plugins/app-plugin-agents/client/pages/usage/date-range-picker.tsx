@@ -98,12 +98,12 @@ export function DateRangePicker({
           <Button
             variant='outline'
             aria-label={t('usage.filters.range')}
-            className='w-full justify-start font-normal sm:w-auto'
+            className='w-full min-w-0 justify-start font-normal sm:w-auto'
           />
         }
       >
         <CalendarIcon data-icon='inline-start' />
-        {formatDayRange(from, to, locale)}
+        <span className='truncate'>{formatDayRange(from, to, locale)}</span>
       </PopoverTrigger>
       <PopoverContent
         className='w-auto flex-col p-0 sm:flex-row sm:gap-0'

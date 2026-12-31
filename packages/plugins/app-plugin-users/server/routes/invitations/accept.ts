@@ -1,3 +1,7 @@
+import {
+  isApiKeySession,
+  scopedApiKeysToken,
+} from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -6,6 +10,7 @@ import {
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
+  apiRateLimitMiddleware,
   cliRoute,
   dataResponse,
   defineApiRoutes,
@@ -17,6 +22,7 @@ import {
   AcceptedInvitationSchema,
   AcceptInvitationInput,
   handleInvitationTokenError,
+  invitationTokenLimit,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 
@@ -26,6 +32,7 @@ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/to
  */
 const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
+    const checkToken = invitationTokenLimit();
     const users = container.resolve(userManagementServiceToken);
     const authentication = container.resolve(authenticationToken);
     const securityLogger = container.has(loggingToken)
@@ -33,6 +40,7 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
       : undefined;
     return new Hono().onError(handleInvitationTokenError).post(
       '/users/invitations/accept',
+      apiRateLimitMiddleware({ max: 60, windowMs: 60000 }),
       authentication.optional(),
       describeRoute({
         tags: ['Users'],
@@ -45,6 +53,7 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
         security: [],
         responses: {
           200: dataResponse(AcceptedInvitationSchema),
+          429: apiErrorResponse(429),
           400: apiErrorResponse(
             400,
             'The invitation is unknown or closed, the account input is invalid (`INVALID_USERNAME` with a field violation on `username`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`), the invited account must sign in (`INVITATION_SIGN_IN_REQUIRED`).',
@@ -58,17 +67,23 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('json', AcceptInvitationInput),
       async (context) => {
+        checkToken(context.req.valid('json').token);
         const auth = context.get('auth');
         if (
           auth &&
-          (await authentication.isScopedSession(auth, context.req.raw))
+          ((await authentication.isScopedSession(auth, context.req.raw)) ||
+            isApiKeySession(auth, context.req.raw.headers) ||
+            (container.has(scopedApiKeysToken) &&
+              (await container
+                .resolve(scopedApiKeysToken)
+                .credentialScope(auth, context.req.raw))))
         )
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             domain: 'authentication',
             reason: 'SCOPED_KEY_FORBIDDEN',
             message:
-              'This endpoint does not accept scoped API keys or service-account keys.',
+              'This endpoint does not accept API keys or scoped credentials.',
           });
         const accepted = await users.acceptInvitation(
           context.req.valid('json'),

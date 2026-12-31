@@ -1,5 +1,6 @@
+import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
-import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
+import { notificationServiceToken } from '@nocobase/notification';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -44,16 +45,23 @@ export class InAppNotificationProvider<
           IN_APP_NOTIFICATION_REALTIME_TOPIC,
           { audience: 'user' },
         );
-      return createRealtimeInAppStore(store, this.realtimeTopic);
+      return createRealtimeInAppStore(
+        store,
+        this.realtimeTopic,
+        container.has(loggingToken)
+          ? container.resolve(loggingToken).getLogger('notification-in-app')
+          : undefined,
+      );
     });
   }
 
   public override async boot(): Promise<void> {
     const { container } = this.app;
-    if (!container.has(notificationExtensionRegistryToken)) return;
-    const registry = container.resolve(notificationExtensionRegistryToken);
-    installLegacyMessageHandler(registry);
-    registry.registerChannelType(InAppChannel);
+    if (!container.has(notificationServiceToken)) return;
+    installLegacyMessageHandler(container);
+    container
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(InAppChannel);
   }
 
   public override shutdown(): Promise<void> {

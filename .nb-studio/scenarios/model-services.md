@@ -5,6 +5,12 @@ function: Agent model services
 ```json
 [
   {
+    "key": "model-services.change-endpoint",
+    "title": "An operator changes the destination of a model service with a saved API key",
+    "expected": "Changing only the path works with the saved key. Testing, fetching models, or saving after a change of protocol, host, or port prompts for the key again. A blank URL uses the provider’s default.",
+    "permission": true
+  },
+  {
     "key": "model-services.list",
     "title": "An operator opens model service settings",
     "expected": "Models shows configured service names and their model visibility.",
@@ -13,8 +19,13 @@ function: Agent model services
   {
     "key": "model-services.create",
     "title": "An operator registers a model service",
-    "expected": "A service with the saved name appears in model settings.",
+    "expected": "Provider type and name are marked as required, and so is the Base URL when the provider has no address of its own; Save stays disabled until they are filled in. A service with the saved name appears in model settings.",
     "permission": true
+  },
+  {
+    "key": "model-services.save-failure",
+    "title": "An operator's model service cannot be saved",
+    "expected": "The dialog stays open with everything typed, and the reason stands above the first field."
   },
   {
     "key": "model-services.edit",
@@ -60,6 +71,11 @@ function: Agent model services
     "key": "model-services.validate",
     "title": "An administrator corrects invalid service settings",
     "expected": "An invalid or missing Base URL is marked in red with its reason and holds back Test connection, Fetch models and each model's test; a vector size outside 1 to 8192 stays as typed with a red hint and Save stays disabled until it is fixed. Changing the provider, Base URL or API key clears the fetched models and test results."
+  },
+  {
+    "key": "model-services.unreachable",
+    "title": "An administrator adds a Chat Agent's model service that the application server cannot reach",
+    "expected": "The form says the provider could not be reached and to check the server's network, proxy or base URL, the API key field is not marked wrong, and no model service is saved."
   }
 ]
 ```

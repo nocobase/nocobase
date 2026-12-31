@@ -19,25 +19,19 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const {
   visibilityFilter,
-  runForViewer,
-  decodePageToken,
-  encodePageToken,
   tags,
   PageTokenMetaSchema,
   RunSchema,
   RunListQuery,
   caller,
-  RunPosition,
 } = adminRoutes;
 
 /** GET /api/settings/agents/runs. */
 const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runVisibility, machineViewer } = adminRoutes.adminRequestHelpers(
-      services,
-      container,
-    );
+    const { runVisibility, runFilter, runPage } =
+      adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
       '/settings/agents/runs',
@@ -77,14 +71,7 @@ const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
         const query = context.req.valid('query');
 
         const runs = await services.runs.list({
-          ...(query.subjectKind ? { subjectKind: query.subjectKind } : {}),
-          ...(query.subjectId ? { subjectId: query.subjectId } : {}),
-          ...(query.agentId ? { agentId: query.agentId } : {}),
-          ...(query.status ? { status: query.status } : {}),
-          limit: query.pageSize + 1,
-          ...(query.pageToken === undefined
-            ? {}
-            : { cursor: decodePageToken(query.pageToken, RunPosition) }),
+          ...runFilter(query),
           visibility: await visibilityFilter(
             services.tx.read(),
             services.subjects,
@@ -92,21 +79,7 @@ const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
             true,
           ),
         });
-        const page = runs.slice(0, query.pageSize);
-        const last = page.at(-1);
-        const viewer = await machineViewer(context);
-        return context.json({
-          data: page.map((run) => runForViewer(run, viewer)),
-          meta:
-            runs.length > query.pageSize && last
-              ? {
-                  nextPageToken: encodePageToken({
-                    createdAt: last.createdAt,
-                    id: last.id,
-                  }),
-                }
-              : {},
-        });
+        return context.json(await runPage(context, runs, query.pageSize));
       },
     );
   });

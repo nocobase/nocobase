@@ -34,7 +34,7 @@ To pin the Default template, use `--template=@nocobase/app-template-default@<ver
 
 For a Professional or Enterprise edition application use the corresponding commercial template, `pro` or `enterprise`. Check access to the published version of `@nocobase/app-template-pro` or `@nocobase/app-template-enterprise` in the commercial registry as described below. When the selected generator lists the alias, use `--template pro` or `--template enterprise` with the requested template channel. An older generator can use the full package specifier with its explicit channel or version. Report an unavailable template to the user. These editions start with Default's registrations and preinstall commercial plugins as development dependencies. Both editions also preinstall the Dameng, KingbaseES and OceanBase database drivers. Postinstall synchronizes package Skills. With several drivers installed, pass the selected dialect explicitly, including `pnpm nocobase config init --dialect sqlite` for SQLite. First-time source initialization promotes a preinstalled commercial driver just as it does an open-source driver. With the updated application CLI, use `pnpm nocobase plugin register <name>` to enable a plugin, `plugin unregister <name>` to return it to development dependencies and keep its Skills, and `plugin remove <name>` for a full uninstall. Check the generated CLI help before using these commands on older releases. Choose multi-app, sub-app or multi-portal only for that specific application structure.
 
-Use Default for an ordinary application, and `multi-portal` when the user asks for one application with multiple business entry points. Use `multi-app` when the user asks for a Main application that manages independent child applications, and `sub-app` for a child application that such a Main deploys (see Continue by creating a child application). Multi-portal, multi-app and sub-app are commercial Pro templates. Multi-portal is not a tenant or process isolation mechanism. Keep the user's explicit template choice.
+Use Default for an ordinary application, and `multi-portal` when the user asks for one application with multiple business entry points. Use `multi-app` when the user asks for a Main application that manages independent child applications, and `sub-app` for a child application that such a Main deploys (see Continue by creating a child application). Multi-portal, multi-app and sub-app are capabilities of the commercial Enterprise template, `@nocobase/app-template-enterprise`; there is no separate template package for each. Multi-portal is not a tenant or process isolation mechanism. Keep the user's explicit template choice.
 
 For Default, continue with Create below. For multi-portal, multi-app or sub-app, follow the commercial registry authentication steps below, verify access to the selected template package, then use that template's creation command instead of the public-registry command below.
 
@@ -44,7 +44,7 @@ The template, portal management plugin and portal generator are commercial packa
 
 ```bash
 npm whoami --registry=https://pkg-v3.nocobase.com/
-npm view @nocobase/app-template-multi-portal version --registry=https://pkg-v3.nocobase.com/
+npm view @nocobase/app-template-enterprise version --registry=https://pkg-v3.nocobase.com/
 ```
 
 Reuse valid credentials. If authentication is missing or expired, use the host's secure secret-input tool when available, or have the user log in through their terminal:
@@ -61,7 +61,7 @@ After access succeeds, create from the parent directory:
 (cd <parent-directory> && PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 NOCOBASE_REGISTRY=https://pkg-v3.nocobase.com/ npm_config_registry=https://registry.npmjs.org pnpm create @nocobase/app <name> --template=multi-portal --json)
 ```
 
-`multi-portal` resolves to `@nocobase/app-template-multi-portal` and honors `--template-tag`. With a create-app version that predates the alias, use `--template=@nocobase/app-template-multi-portal` instead, which resolves its `latest` release; a full package specifier ignores `--template-tag`, so append an explicit version to the specifier when one is needed. Reuse the user's chosen registry/version rather than replacing it with these defaults. Registry selection is explicit even after login because create-app otherwise defaults to public npm. The generated `.npmrc` contains the registry URL, not credentials.
+`multi-portal` creates the application from `@nocobase/app-template-enterprise` with the multi-portal capability enabled, and honors `--template-tag`. The former `@nocobase/app-template-multi-portal` package is no longer released, so do not select it; when the generator does not list the alias, use a current create-app. Reuse the user's chosen registry/version rather than replacing it with these defaults. Registry selection is explicit even after login because create-app otherwise defaults to public npm. The generated `.npmrc` contains the registry URL, not credentials.
 
 Create-app `0.1.0-beta.36` includes the private-registry installation fix: `NOCOBASE_REGISTRY` selects the template and the generated `@nocobase` scope, while third-party dependencies use the package manager's default registry. Keep that default public (or use the user's chosen public mirror); do not set it to a NocoBase-only private registry. The command installs dependencies automatically. Confirm `ok: true` and `result.dependenciesInstalled: true`, read the generated `AGENTS.md`, then continue with Configure and Start. Postinstall synchronizes Skills; run `pnpm nocobase skills sync` only if synchronization failed or its files are missing.
 
@@ -75,12 +75,12 @@ Reuse the same authentication configuration for recovery. With `--no-install`, `
 
 ### Commercial multi-app template
 
-`multi-app` resolves to `@nocobase/app-template-multi-app` from the Pro registry and honors `--template-tag`. It creates **Main only**, with application management capabilities. It does not generate `apps/sub` or require an `apps/` directory; independent child applications are added on demand.
+`multi-app` creates the application from `@nocobase/app-template-enterprise` with the multi-app capability enabled, and honors `--template-tag`. It creates **Main only**, with application management capabilities. It does not generate `apps/sub` or require an `apps/` directory; independent child applications are added on demand.
 
-Reuse the commercial registry login and scoped authentication procedure above, but verify the multi-app package itself before creating files:
+Reuse the commercial registry login and scoped authentication procedure above, but verify the Enterprise template package itself before creating files:
 
 ```bash
-npm view @nocobase/app-template-multi-app version --registry=https://pkg-v3.nocobase.com/
+npm view @nocobase/app-template-enterprise version --registry=https://pkg-v3.nocobase.com/
 ```
 
 Check the selected generator's `--help` for `multi-app` in the supported template names. Once package access and alias support are confirmed, create Main from the parent directory:
@@ -89,7 +89,7 @@ Check the selected generator's `--help` for `multi-app` in the supported templat
 (cd <parent-directory> && PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 NOCOBASE_REGISTRY=https://pkg-v3.nocobase.com/ npm_config_registry=https://registry.npmjs.org pnpm create @nocobase/app <name> --template multi-app --json)
 ```
 
-A generator without this alias, including create-app `0.1.0-beta.36`, can use `--template=@nocobase/app-template-multi-app` instead, which resolves its `latest` release; a full package specifier ignores `--template-tag`, so append an explicit version to the specifier when one is needed. This still requires a published, accessible template. If the package or requested version is unavailable, report the blocker rather than substituting Default. For an explicitly requested unreleased preview, use the actual packed template artifact provided for that preview. Reuse the user's selected registry and version.
+When the generator does not list this alias, use a current create-app; the former `@nocobase/app-template-multi-app` package is no longer released, so do not select it. Creation requires a published, accessible Enterprise template. If the package or requested version is unavailable, report the blocker rather than substituting Default. For an explicitly requested unreleased preview, use the actual packed template artifact provided for that preview. Reuse the user's selected registry and version.
 
 Confirm `ok: true` and `result.dependenciesInstalled: true`, read the generated `AGENTS.md`, then follow Configure and Start below. Once Main is running, offer the child-creation guide below before the final handover. Configure an available Releases App Host before creating managed instances; starting Main alone does not enable child deployment.
 
@@ -99,7 +99,7 @@ After Main is configured and running, ask whether the user wants to create a chi
 
 Before creation, ask whether the child needs platform-wide SSO. Independent login is the default. Selecting SSO authorizes installing and configuring the commercial `@nocobase/app-plugin-platform-sso` package; merely requesting a child does not. Reuse the commercial registry authentication procedure and verify access to a compatible plugin version before installation. If access or required SSO configuration is unavailable, report the blocker rather than silently changing the login choice.
 
-When the user selected SSO, prefer the commercial `sub-app` template (`@nocobase/app-template-sub-app`), which already registers platform SSO and preinstalls the `deploy` CLI extension: verify it with `npm view @nocobase/app-template-sub-app version --registry=https://pkg-v3.nocobase.com/` and check that the generator's `--help` lists `sub-app`, then use `--template sub-app` with `NOCOBASE_REGISTRY=https://pkg-v3.nocobase.com/` in the command below and skip the separate SSO plugin installation. If the template or alias is unavailable, use the Default procedure below. Otherwise create the child as an ordinary Default application, not another multi-app Main. Create its parent directory when needed and run from that parent with the target's basename; do not pass a slash-containing path or `.` as the application name. For the default location:
+When the user selected SSO, prefer the commercial `sub-app` template, `@nocobase/app-template-enterprise` with the sub-app capability enabled, which already registers platform SSO and preinstalls the `deploy` CLI extension: verify it with `npm view @nocobase/app-template-enterprise version --registry=https://pkg-v3.nocobase.com/` and check that the generator's `--help` lists `sub-app`, then use `--template sub-app` with `NOCOBASE_REGISTRY=https://pkg-v3.nocobase.com/` in the command below and skip the separate SSO plugin installation. If the template or alias is unavailable, use the Default procedure below. Otherwise create the child as an ordinary Default application, not another multi-app Main. Create its parent directory when needed and run from that parent with the target's basename; do not pass a slash-containing path or `.` as the application name. For the default location:
 
 ```bash
 mkdir -p <main-directory>/packages

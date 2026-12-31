@@ -1,3 +1,5 @@
+import { databaseHost } from '@nocobase/app-plugin-authorization/server/route-kit';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   inspectApiRoutes,
@@ -122,6 +124,33 @@ function fixture(permitted = true, anonymous = false) {
 }
 
 describe('restriction rules settings routes', () => {
+  it('limits the picker to rule collections and applies read policy to rows and total', async () => {
+    const { authz, call } = fixture();
+    const db = databaseHost(authz.database)!;
+    const findMany = vi.fn(async () => [{ id: '1', title: 'Visible' }]);
+    const count = vi.fn(async () => 1);
+    const withPolicy = vi.fn(() => ({ findMany, count }));
+    Object.assign(db, {
+      describe: async (name: string) => ({ name, fields: ['id', 'title'] }),
+      connection: { repository: () => ({ withPolicy, findMany, count }) },
+    });
+    const policy = {
+      create: false,
+      update: false,
+      delete: false,
+      read: { scope: true, fields: ['id', 'title'], relations: false },
+    } as const;
+    vi.spyOn(authz.database, 'policyFor').mockResolvedValue(policy);
+    expect((await call(PATH + '/records/private')).status).toBe(404);
+    expect(withPolicy).not.toHaveBeenCalled();
+    const result = await call(PATH + '/records/orders');
+    expect(await result.json()).toMatchObject({
+      data: [{ id: '1', label: 'Visible' }],
+      meta: { total: 1 },
+    });
+    expect(withPolicy).toHaveBeenCalledWith(policy);
+    expect(count).toHaveBeenCalled();
+  });
   it('maps both generations of settings IDs to the same rule actions', () => {
     const { authz } = fixture();
     for (const id of ['authorization.restriction-rules', SETTINGS.id]) {
@@ -144,13 +173,12 @@ describe('restriction rules settings routes', () => {
   it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(authz.resources.projection(SETTINGS.id)).toMatchObject({
-      actions: ['view', 'create', 'edit', 'delete'].map((name) =>
-        expect.objectContaining({
-          name,
-          humanOnly: expect.anything(),
-          risk: 'high',
-        }),
-      ),
+      actions: [
+        expect.not.objectContaining({ risk: expect.anything() }),
+        ...['create', 'edit', 'delete'].map((name) =>
+          expect.objectContaining({ name, risk: 'high' }),
+        ),
+      ],
     });
     expect(authz.ui.placementOf(SETTINGS)).toEqual({
       section: 'authorization',
@@ -181,6 +209,29 @@ describe('restriction rules settings routes', () => {
     expect((await call(`${PATH}/subjects/user`)).status).toBe(404);
   });
 
+  it.each(['POST', 'PATCH', 'DELETE'])(
+    'checks %s permission before parsing and refuses unavailable receipts',
+    async (method) => {
+      const path = method === 'POST' ? PATH : PATH + '/orders-rule';
+      expect(
+        (await fixture(false).call(path, { method, body: 'invalid' })).status,
+      ).toBe(403);
+      const { app, call, json } = fixture();
+      app.container.instance(databaseManagerToken, {
+        connection: () => ({}),
+      } as unknown as DatabaseManager);
+      const response = await call(path, {
+        ...(method === 'DELETE' ? { method } : json(method, rule)),
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': 'request-1',
+        },
+      });
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'IDEMPOTENCY_UNAVAILABLE' },
+      });
+    },
+  );
   it('answers 403 when the settings check fails', async () => {
     const { call } = fixture(false);
     expect((await call(PATH)).status).toBe(403);

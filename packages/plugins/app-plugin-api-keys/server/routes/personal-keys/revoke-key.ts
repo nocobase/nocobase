@@ -5,9 +5,10 @@ import {
   scopedApiKeysToken,
   ApiKeyParams,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyManagementSecurity,
+  personalKeyGuards,
   tags,
-  signInOnly,
+  personalKeyAccess,
   keyNotFound,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
@@ -30,7 +31,7 @@ const apiKeysRevokeKey: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).delete(
       '/apiKeys/:keyId',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeAudit({
         operationName: auditOperationName('revokePersonalKey'),
         resource: 'apikey',
@@ -40,15 +41,17 @@ const apiKeysRevokeKey: AppApiRouteContribution<AppPluginApplication> =
         }),
       }),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'Revoke an API key',
         operationId: 'apiKeysRevokeKey',
         ...cliRoute({
+          identities: ['person'],
           command: 'api-key delete',
           flags: { keyId: { name: 'key' } },
           confirm: 'Revoke this key? Whatever uses it stops working.',
         }),
-        description: signInOnly,
+        description: personalKeyAccess,
         responses: {
           204: emptyResponse('The key was revoked.'),
           ...apiErrorResponses,

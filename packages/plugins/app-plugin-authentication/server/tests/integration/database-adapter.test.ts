@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { databaseAdapter } from '../../better-auth/database-adapter.js';
 import {
   createAuthTestDatabase,
@@ -87,6 +87,53 @@ describe('Better Auth database adapter', () => {
     },
   );
 
+  it('keeps alternatives inside mandatory predicates and treats patterns literally', async () => {
+    const { adapter, insertUser } = await setup();
+    await insertUser('one', 'A!%_\\[x@example.com');
+    await insertUser('two', 'A!xy\\[x@example.com');
+    const model = 'user';
+    expect(
+      await adapter.count({
+        model,
+        where: [
+          { field: 'id', value: 'one' },
+          { field: 'id', value: 'two', connector: 'OR' },
+          { field: 'name', value: 'missing', connector: 'OR' },
+        ],
+      }),
+    ).toBe(0);
+    for (const operator of ['in', 'not_in'] as const)
+      expect(
+        await adapter.count({
+          model,
+          where: [
+            {
+              field: 'id',
+              operator,
+              value: ['ONE', 'MISSING'],
+              mode: 'insensitive',
+            },
+          ],
+        }),
+      ).toBe(1);
+    for (const mode of ['sensitive', 'insensitive'] as const)
+      for (const operator of ['contains', 'starts_with', 'ends_with'] as const)
+        expect(
+          await adapter.count({
+            model,
+            where: [
+              {
+                field: 'email',
+                operator,
+                mode,
+                value:
+                  operator === 'ends_with' ? '!%_\\[x@example.com' : 'A!%_\\[',
+              },
+            ],
+          }),
+        ).toBe(1);
+  });
+
   it('sorts and pages filtered records and reports their count', async () => {
     const { adapter, insertUser } = await setup();
     for (const [id, email] of [
@@ -157,10 +204,34 @@ describe('Better Auth database adapter', () => {
     expect(consumed.find(Boolean)).toMatchObject({ value: 'secret' });
   });
 
+  it('returns null on a lost update and a set-only write reporting zero changed rows', async () => {
+    const { adapter, connection, insertUser } = await setup();
+    await insertUser('one', 'one@example.com');
+    const input = { model: 'user', where: [{ field: 'id', value: 'one' }] };
+    const update = connection.query.updateTable.bind(connection.query);
+    // Simulate a competing write invalidating the match and MySQL reporting zero affected rows.
+    const spy = vi
+      .spyOn(connection.query, 'updateTable')
+      .mockImplementation((model) => update(model).where('id', '=', 'other'));
+    try {
+      expect(
+        await adapter.update({ ...input, update: { name: 'Changed' } }),
+      ).toBeNull();
+      expect(
+        await adapter.incrementOne({
+          ...input,
+          increment: {},
+          set: { name: 'one' },
+        }),
+      ).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('increments a counter without losing concurrent updates', async () => {
     const { connection, insertUser } = await setup();
     await connection.builder.alterCollection('user', (collection) => {
-      collection.integer('loginCount').notNull().defaultTo(0);
+      collection.integer('loginCount');
     });
     await insertUser('counter-user', 'counter@example.com');
     const factory = databaseAdapter(connection);
@@ -178,6 +249,13 @@ describe('Better Auth database adapter', () => {
       where: [{ field: 'id', value: 'counter-user' }],
       increment: { loginCount: 1 },
     };
+    expect(
+      await adapter.incrementOne({
+        ...input,
+        increment: {},
+        set: { name: 'Updated' },
+      }),
+    ).toMatchObject({ id: 'counter-user' });
     const updated = await Promise.all([
       adapter.incrementOne(input),
       adapter.incrementOne(input),

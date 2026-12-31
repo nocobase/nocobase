@@ -66,6 +66,27 @@ describe('the just-bash bundle', () => {
     expect(justBash?.licenseText).toContain('Apache License');
   });
 
+  it('ships only the resolved regex and CSV engines in the final bundle', async () => {
+    const source = await readFile(bundle.file, 'utf8');
+    for (const [name, marker] of [
+      ['re2js', /re2js\s+\* RE2JS[^@]+@version v([\d.]+)/gu],
+      ['papaparse', /Papa Parse\s+v([\d.]+)/gu],
+    ] as const) {
+      const packages = bundle.packages.filter((item) => item.name === name);
+      expect(packages).toHaveLength(1);
+      expect(packages[0].origin).toBe('bundled');
+      expect(Array.from(source.matchAll(marker), (match) => match[1])).toEqual([
+        packages[0].version,
+      ]);
+    }
+    // These diagnostics occur once per engine, even when license comments are stripped.
+    expect(source.match(/this.name="RE2JSSyntaxException"/gu)).toHaveLength(1);
+    expect(
+      source.match(/Unable to auto-detect delimiting character/gu),
+    ).toHaveLength(1);
+    expect(source).not.toMatch(/@version v2\.10\.0|Papa Parse\s+v5\.6\.0/u);
+  });
+
   it('leaves out the runtimes and native modules the shell does without', async () => {
     const names = new Set(bundle.packages.map((item) => item.name));
     for (const name of EXCLUDED_PACKAGES) expect(names).not.toContain(name);
@@ -142,6 +163,7 @@ describe('the native shell on the lightweight bundle', () => {
   });
 
   it.each([
+    [`printf 'id,name\\n1,"A,B"\\n' | xan select name`, 'name\n"A,B"\n'],
     ['ls /skills/notes', 'SKILL.md\ndocs\n'],
     ['cat /skills/notes/docs/guide.md | wc -l', '3\n'],
     ['grep -c beta /skills/notes/SKILL.md', '2\n'],

@@ -43,7 +43,7 @@ describe('actor authorization policy', () => {
         ).rejects.toBeTruthy();
         return;
       }
-      // The initiator supplies ACL subjects, but edit and manage are still human-only.
+      // The initiator supplies ACL subjects, but edit and manage are kept from an actor nobody gave them to.
       expect((await h.knowledge.docs.get(reader, doc.id)).access).toMatchObject(
         { read: true, propose: true, edit: false, manage: false },
       );
@@ -96,4 +96,85 @@ describe('actor authorization policy', () => {
       ).rejects.toBeTruthy();
     });
   }
+
+  it('edits and manages where the actor was explicitly given it and the person may', async () => {
+    h = await createKnowledgeHarness();
+    h.projects.set('p1', {
+      id: 'p1',
+      name: 'Led',
+      leadUserId: 'admin',
+      seenBy: ['admin'],
+    });
+    h.projects.set('p2', { id: 'p2', name: 'Unrelated', leadUserId: 'other' });
+    h.levels.set('admin', ADMIN);
+    h.levels.set('member', READER);
+    const admin = h.user('admin');
+    const other = { scope: 'project', scopeId: 'p2' } as const;
+    const given = (
+      userId: string,
+      action: 'edit' | 'manage',
+      related = false,
+    ) => ({
+      userId,
+      actor: { kind: 'agent', id: 'a1', granted: [{ action, related }] },
+    });
+    const doc = await h.knowledge.docs.create(admin, {
+      ...space,
+      title: 'Handbook',
+      content: 'Original',
+    });
+    const outside = await h.knowledge.docs.create(admin, {
+      ...other,
+      title: 'Outside',
+      content: 'Original',
+    });
+
+    const editor = given('admin', 'edit');
+    const edited = await h.knowledge.docs.update(editor, doc.id, {
+      content: 'Changed',
+      expectedVersion: 1,
+    });
+    expect(edited.access).toMatchObject({ edit: true, manage: false });
+    await expect(
+      h.knowledge.permissions.get(editor, doc.id),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // It restores what it archived; an actor that only proposes never sees it.
+    await h.knowledge.docs.archive(editor, doc.id);
+    await expect(
+      h.knowledge.docs.get(h.agent('admin', 'a1'), doc.id),
+    ).rejects.toMatchObject({ code: 'DOC_NOT_FOUND' });
+    await h.knowledge.docs.restore(editor, doc.id);
+
+    // Only in the related spaces.
+    const related = given('admin', 'edit', true);
+    expect((await h.knowledge.docs.get(related, doc.id)).access.edit).toBe(
+      true,
+    );
+    expect((await h.knowledge.docs.get(related, outside.id)).access.edit).toBe(
+      false,
+    );
+
+    // Never past the person.
+    h.projects.get('p1')!.seenBy?.push('member');
+    expect(
+      (await h.knowledge.docs.get(given('member', 'manage'), doc.id)).access,
+    ).toMatchObject({ edit: false, manage: false });
+
+    const manager = given('admin', 'manage');
+    await h.knowledge.permissions.replace(manager, doc.id, {
+      mode: 'custom',
+      entries: [{ subject: { type: 'user', id: 'member' }, level: 'read' }],
+    });
+    expect((await h.knowledge.docs.get(manager, doc.id)).access.manage).toBe(
+      true,
+    );
+    await h.knowledge.chunking.set(manager, space, {
+      headingDepth: 2,
+      target: 1000,
+      max: 2000,
+    });
+    await expect(
+      h.knowledge.chunking.set(editor, space, null),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
 });

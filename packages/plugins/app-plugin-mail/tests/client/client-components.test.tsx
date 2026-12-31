@@ -6,8 +6,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithApp } from '@nocobase/app-testing/client';
 import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
+import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -21,6 +23,11 @@ import {
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
+import { getVirtualMailFolders } from '../../client/lib/mail-folders.js';
+import mailPlugin from '../../client/index.js';
+import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
+import { TooltipProvider } from '../../client/components/ui/tooltip.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailAccountView,
   MailMessageSummary,
@@ -306,7 +313,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
@@ -314,6 +321,56 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(screen.getByRole('region', { name: 'Messages' })).toHaveClass(
       'h-full',
       'overflow-y-auto',
+    );
+    // The open control's ::after covers the whole row. Any translate on press, even a zero one, makes the control the
+    // containing block, so the pressed area shrinks to the subject and a click elsewhere on the row is lost.
+    const open = screen.getByRole('button', { name: 'A message' });
+    expect(open).toHaveClass('after:inset-0');
+    expect(open.className).not.toMatch(/translate-(?:x|y)-/);
+  });
+
+  it('still groups the messages it is given into one row per conversation', () => {
+    const message = (id: string, read: boolean): MailMessageSummary => ({
+      id,
+      accountId: 'account-1',
+      providerMessageId: id,
+      conversationId: 'thread-1',
+      folderIds: ['INBOX'],
+      labelIds: [],
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Project update',
+      read,
+      starred: false,
+      draft: false,
+      hasAttachments: false,
+      todo: false,
+    });
+    const toggleRead = vi.fn();
+
+    render(
+      <MailMessageList
+        labels={{
+          empty: 'No messages',
+          noSubject: '(no subject)',
+          unknownSender: 'Unknown sender',
+        }}
+        messages={[message('newer', true), message('older', false)]}
+        onSelect={vi.fn()}
+        quickActions={{ toggleRead }}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('button', { name: 'Project update' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByLabelText('2 messages in this conversation'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark read' }));
+    expect(toggleRead).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectCount: 2 }),
     );
   });
 
@@ -364,7 +421,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           star: 'Star',
           archive: 'Archive',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={onSelect}
         selectedMessageId='message-1'
         checkedKeys={new Set()}
@@ -446,7 +503,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
-        messages={[message]}
+        rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
       />,
     );
@@ -790,7 +847,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reports received-after changes as one value', () => {
+  it('reports received-after changes as one value and never clears the date', () => {
     const onChange = vi.fn();
     render(
       <MailSyncPolicyFields
@@ -809,9 +866,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(onChange).toHaveBeenCalledWith({
       receivedAfter: '2026-02-01',
     });
+    // Choosing the selected day again keeps it instead of leaving no date to synchronize from.
+    onChange.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Received after' }));
+    fireEvent.click(screen.getByRole('button', { name: /January 1st, 2026/ }));
+    expect(onChange).not.toHaveBeenCalledWith({ receivedAfter: '' });
   });
 
-  it('switches mailbox sidebar views and provider folders', () => {
+  it('switches mailbox sidebar views and provider folders', async () => {
+    const user = userEvent.setup();
     const onFolderChange = vi.fn();
     const onLabelChange = vi.fn();
     const onSmartViewChange = vi.fn();
@@ -826,6 +889,14 @@ describe('[UI][SEC] mail client components and capability states', () => {
             address: 'user@example.com',
             scopes: [],
             status: 'active',
+          },
+          {
+            id: 'account-2',
+            userId: 'user-1',
+            provider: { type: 'gmail', name: 'google' },
+            address: 'expired.account@example.com',
+            scopes: [],
+            status: 'reauthorizationRequired',
           },
         ]}
         folders={[
@@ -885,6 +956,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
           folders: 'Folders',
           accounts: 'Accounts',
           labels: 'Labels',
+          needsReauthorization: 'Needs reauthorization',
           folderNames: {
             inbox: 'Inbox',
             sent: 'Sent',
@@ -932,17 +1004,119 @@ describe('[UI][SEC] mail client components and capability states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Customers' }));
     expect(onFolderChange).toHaveBeenCalledTimes(1);
     expect(onLabelChange).toHaveBeenCalledWith('label-1');
+
+    // An address keeps one line of its own, whole in its title; an account's status is a second line under it.
+    await user.click(screen.getByRole('combobox', { name: 'Account' }));
+    const expired = await screen.findByRole('option', {
+      name: /expired\.account@example\.com/,
+    });
+    expect(expired).toHaveAttribute('title', 'expired.account@example.com');
+    expect(
+      within(expired).getByText('expired.account@example.com'),
+    ).toHaveClass('truncate');
+    expect(within(expired).getByText('Needs reauthorization')).toHaveClass(
+      'text-muted-foreground',
+    );
+  });
+
+  it('keeps every folder in the route sidebar, as icons too, and shows unread inbox mail in red', () => {
+    const names = {
+      inbox: 'Inbox',
+      sent: 'Sent',
+      drafts: 'Drafts',
+      trash: 'Trash',
+      junk: 'Spam',
+      archive: 'Archive',
+    };
+    const sidebar = (collapsed: boolean) => (
+      <MailboxSidebar
+        accountId=''
+        accounts={[
+          {
+            id: 'account-1',
+            userId: 'user-1',
+            provider: { type: 'gmail', name: 'google' },
+            address: 'user@example.com',
+            scopes: [],
+            status: 'active',
+          },
+        ]}
+        folders={getVirtualMailFolders(names)}
+        accountFolderGroups={[
+          {
+            accountId: 'account-1',
+            accountLabel: 'user@example.com',
+            folders: [
+              {
+                id: 'folder-projects',
+                accountId: 'account-1',
+                providerFolderId: 'Projects',
+                type: 'custom',
+                name: 'Projects',
+                kind: 'folder',
+              },
+            ],
+          },
+        ]}
+        collapsed={collapsed}
+        counts={{ inbox: 3, drafts: 2 }}
+        customLabels={[]}
+        labels={{
+          account: 'Account',
+          allAccounts: 'All accounts',
+          unread: 'Unread',
+          starred: 'Starred',
+          folders: 'Folders',
+          accounts: 'Accounts',
+          labels: 'Labels',
+          folderNames: names,
+          systemFolderNames: {
+            allMail: 'All Mail',
+            chat: 'Chats',
+            important: 'Important',
+            starred: 'Starred',
+            unread: 'Unread',
+            personal: 'Personal',
+            social: 'Social',
+            promotions: 'Promotions',
+            updates: 'Updates',
+            forums: 'Forums',
+          },
+        }}
+        onAccountChange={vi.fn()}
+        onFolderChange={vi.fn()}
+        onLabelChange={vi.fn()}
+        onSmartViewChange={vi.fn()}
+        smartView='all'
+        variant='route'
+      />
+    );
+    const { rerender } = render(
+      <TooltipProvider>{sidebar(false)}</TooltipProvider>,
+    );
+    const counts = document.querySelectorAll('[data-slot=mail-folder-count]');
+    expect([...counts].map((count) => count.getAttribute('data-tone'))).toEqual(
+      ['danger', 'muted'],
+    );
+
+    rerender(<TooltipProvider>{sidebar(true)}</TooltipProvider>);
+    for (const name of ['Inbox', 'Sent', 'Drafts', 'Archive', 'Spam', 'Trash'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    // An account's own folder keeps its place, named with its account.
+    expect(
+      screen.getByRole('button', { name: 'Projects — user@example.com' }),
+    ).toBeInTheDocument();
   });
 
   it.each([
-    ['周建国', 'sender@example.test', '建国'],
-    ['周 建国', 'sender@example.test', '建国'],
-    ['周', 'sender@example.test', '周'],
-    ['Li Lei', 'sender@example.test', 'L'],
-    ['', '周建国@example.test', '周'],
+    ['周建国', 'sender@example.test', '建国', 'text-xs'],
+    ['周 建国', 'sender@example.test', '建国', 'text-xs'],
+    ['周', 'sender@example.test', '周', 'text-xs'],
+    ['Li Lei', 'sender@example.test', 'L', 'text-sm'],
+    ['', '周建国@example.test', '周', 'text-xs'],
   ])(
     'shows sender avatar for %s without changing the sender label',
-    (name, address, expected) => {
+    (name, address, expected, size) => {
       const { container } = render(
         <MailConversationView
           messages={[
@@ -962,9 +1136,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
           }}
         />,
       );
-      expect(container.querySelector('header .rounded-full')).toHaveTextContent(
-        expected,
-      );
+      const avatar = container.querySelector('header .rounded-full');
+      expect(avatar).toHaveTextContent(expected);
+      expect(avatar).toHaveClass(size);
       expect(screen.getByLabelText('From')).toHaveTextContent(name || address);
     },
   );
@@ -1114,6 +1288,70 @@ describe('[UI][SEC] mail client components and capability states', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('saves a note whose conversation closed behind it', async () => {
+    const message = conversationMessage('noted', 'Alice', 'Hello');
+    const saveNote = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The mailbox is offline.'))
+      .mockResolvedValueOnce(undefined);
+    const labels = {
+      attachmentCount: (count: number) => `${count} attachments`,
+      conversation: (count: number) => `${count} messages`,
+      loadMore: 'Load more',
+      noSubject: '(no subject)',
+      selectMessage: 'Select a message',
+      unknownSender: 'Unknown sender',
+      labels: 'Labels',
+      note: 'Note',
+      notePlaceholder: 'Add a note',
+      saveNote: 'Save note',
+      todo: 'To do',
+    };
+    const actions = {
+      delete: vi.fn(),
+      toggleRead: vi.fn(),
+      toggleStarred: vi.fn(),
+      saveNote,
+    };
+    let closeConversation!: () => void;
+    function Host() {
+      const [open, setOpen] = useState(true);
+      useEffect(() => {
+        closeConversation = () => setOpen(false);
+      }, []);
+      return (
+        <MailConversationView
+          actions={open ? actions : undefined}
+          labels={labels}
+          messages={open ? [{ ...message, note: 'Old' }] : []}
+        />
+      );
+    }
+    await renderWithApp(<Host />, {
+      plugins: [mailPlugin()],
+      namespace: MAIL_PLUGIN_NS,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), {
+      target: { value: 'New' },
+    });
+    act(() => closeConversation());
+    expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    expect(await screen.findByText('The mailbox is offline.')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('New');
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(saveNote).toHaveBeenCalledTimes(2);
+    expect(saveNote).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'noted' }),
+      'New',
+    );
+  });
+
   it('renders every synchronized message in a provider conversation', () => {
     render(
       <MailConversationView
@@ -1152,7 +1390,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       note: 'Existing note',
       labelIds: ['label-1'],
     };
-    render(
+    await renderWithApp(
       <MailConversationView
         actions={{
           delete: vi.fn(),
@@ -1188,6 +1426,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
         onLoadMore={vi.fn()}
         subject='Project update'
       />,
+      { plugins: [mailPlugin()], namespace: MAIL_PLUGIN_NS },
     );
 
     expect(

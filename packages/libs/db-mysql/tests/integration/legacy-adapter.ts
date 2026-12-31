@@ -4,7 +4,10 @@ import {
   type DatabaseDialectIntegrationAdapter,
 } from '@nocobase/db-testkit';
 import mysql from '../../src/index.js';
-import { mysqlIntegrationProfile } from './adapter.js';
+import {
+  mysqlIntegrationConnection,
+  mysqlIntegrationProfile,
+} from './adapter.js';
 
 export const mysqlDialectIntegrationAdapter: DatabaseDialectIntegrationAdapter =
   createDatabaseDialectIntegrationAdapter({
@@ -14,11 +17,7 @@ export const mysqlDialectIntegrationAdapter: DatabaseDialectIntegrationAdapter =
       dialect: 'mysql',
       driver: 'mysql2',
       profile: mysqlIntegrationProfile,
-      host: process.env.MYSQL_HOST ?? '127.0.0.1',
-      port: Number(process.env.MYSQL_PORT ?? 13306),
-      username: process.env.MYSQL_USER ?? 'nocobase',
-      password: process.env.MYSQL_PASSWORD ?? 'nocobase',
-      database: process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
+      ...mysqlIntegrationConnection(),
     },
     createDatabase: (prefix, metadataStore) =>
       createDatabaseManager({
@@ -26,12 +25,7 @@ export const mysqlDialectIntegrationAdapter: DatabaseDialectIntegrationAdapter =
         metadataStore,
         connections: {
           mysql: mysql({
-            host: process.env.MYSQL_HOST ?? '127.0.0.1',
-            port: Number(process.env.MYSQL_PORT ?? 13306),
-            username: process.env.MYSQL_USER ?? 'nocobase',
-            password: process.env.MYSQL_PASSWORD ?? 'nocobase',
-            database:
-              process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
+            ...mysqlIntegrationConnection(),
             naming: { tablePrefix: `${prefix}_` },
           }),
         },

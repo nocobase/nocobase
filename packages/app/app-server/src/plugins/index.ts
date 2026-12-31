@@ -19,6 +19,7 @@ export {
 } from './resolve.js';
 export {
   classifyPluginRegistration,
+  deprecatedPluginEntries,
   type PluginRegistrationFacts,
   type PluginRegistrationIssue,
   type PluginRegistrationIssueCode,
@@ -34,9 +35,27 @@ export {
   type CliPluginRegistrationsManifest,
 } from './cli-registrations.js';
 export {
+  PLUGIN_SOURCES,
+  resolvePluginSource,
+  type PluginSource,
+  type ResolvePluginSourceOptions,
+} from './plugin-source.js';
+export {
   APPLICATION_SOURCE_DIRECTORIES,
   findPluginSourceReferences,
 } from './source-references.js';
+export {
+  createConfigReader,
+  planConfigRegistration,
+  planConfigUnregistration,
+  type ConfigFileEdit,
+  type ConfigReader,
+  type ConfigRegistration,
+  type ConfigUnregistration,
+  type RetainedConfigFile,
+  type SkippedConfigReason,
+} from './config-registration.js';
+export { readPluginAppConfig, type PluginAppConfig } from './config-entries.js';
 export type * from './types.js';
 
 import type { Hono } from 'hono';

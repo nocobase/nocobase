@@ -7,6 +7,7 @@ export {
 export {
   envBoolean,
   envInteger,
+  envNumber,
   envString,
   envStrings,
   isSecretPath,
@@ -30,6 +31,8 @@ export {
   type AppConfigDefinition,
   type AppConfigFactory,
   type AppConfigField,
+  type AppConfigFieldEnv,
+  type AppConfigFieldEnvOptions,
   type AppConfigRules,
   type AppConfigRuleInput,
   type AppIdentityConfig,
@@ -45,6 +48,8 @@ export {
 } from './validation.js';
 export type * from './app-config-types.js';
 export type * from './named-entries.js';
+export * from './config-references.js';
+export * from './config-variants.js';
 export * from './context.js';
 export * from './not-configured.js';
 export * from './placeholder-secret.js';
@@ -58,6 +63,8 @@ export type * from './types.js';
 export { resolveChannelType } from './channel-type.js';
 
 export {
+  scopedVariantOf,
+  type ScopedVariantMatch,
   dynamicEntryOf,
   type DynamicEntry,
   type ConfigDynamicEntryRule,
@@ -107,3 +114,5 @@ export {
   type ConfigStoreRegistry,
 } from './store-config.js';
 export { configStoreHints, type ConfigStoreHints } from './store-hints.js';
+export * from './named-entry-ops.js';
+export * from './section-settings.js';

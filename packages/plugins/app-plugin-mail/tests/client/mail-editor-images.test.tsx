@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { MailRichTextEditor } from '../../client/components/mail-rich-text-editor.js';
 import {
@@ -175,12 +181,63 @@ it('resizes proportionally and preserves dimensions with CID after reopening', (
   expect(html).not.toContain('button');
   expect(html).not.toContain('/api/');
   rerender(<MailRichTextEditor {...props} value={html} />);
-  expect(screen.getByAltText('Logo')).toHaveAttribute('width', '210');
-  expect(screen.getByAltText('Logo')).toHaveAttribute('height', '105');
+  // The value the resize reported keeps the same image, so the handle keeps resizing it.
+  expect(screen.getByAltText('Logo')).toBe(image);
+  expect(image).toHaveAttribute('height', '105');
+  fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true });
+  expect(image).toHaveAttribute('width', '220');
+  rerender(
+    <MailRichTextEditor
+      {...props}
+      value={change.mock.calls.at(-1)![0].html as string}
+    />,
+  );
+  expect(screen.getByAltText('Logo')).toHaveAttribute('width', '220');
   rerender(<MailRichTextEditor {...props} value={html} disabled />);
   expect(
     screen.queryByRole('button', { name: 'Resize image' }),
   ).not.toBeInTheDocument();
+});
+
+it('selects an image from the keyboard and returns to the text after it with Escape', async () => {
+  render(
+    <MailRichTextEditor
+      ariaLabel='Body'
+      labels={labels}
+      value='<p>Before<img src="https://example.com/image.png" alt="Chart">After</p>'
+      onChange={vi.fn()}
+    />,
+  );
+  const image = screen.getByAltText('Chart');
+  vi.spyOn(image, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 200,
+    bottom: 100,
+    width: 200,
+    height: 100,
+    toJSON: () => ({}),
+  });
+  // Shift+Arrow beside an image selects just that image.
+  const range = document.createRange();
+  range.selectNode(image);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+  act(() => {
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  const handle = await screen.findByRole('button', { name: 'Resize image' });
+  handle.focus();
+  fireEvent.keyDown(handle, { key: 'ArrowRight' });
+  expect(image).toHaveAttribute('width', '201');
+  fireEvent.keyDown(handle, { key: 'Escape' });
+  expect(
+    screen.queryByRole('button', { name: 'Resize image' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Body' })).toHaveFocus();
+  expect(window.getSelection()!.getRangeAt(0).collapsed).toBe(true);
 });
 
 it('drags the image handle, commits once and cancels without emitting a change', () => {

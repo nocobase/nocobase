@@ -60,10 +60,10 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
         return createDatabaseConfigStore({
           connection,
           secrets,
-          isSensitive: (path, value) =>
+          isSensitive: (path, value, context) =>
             config.requiresSealing
-              ? config.requiresSealing(path, value)
-              : (config.isSensitive?.(path, value) ?? true),
+              ? config.requiresSealing(path, value, context)
+              : (config.isSensitive?.(path, value, context) ?? true),
         });
       },
       {

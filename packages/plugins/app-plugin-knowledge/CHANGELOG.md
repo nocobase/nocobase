@@ -1,5 +1,287 @@
 # @nocobase/app-plugin-knowledge
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- 6f267d5: Return HTTP 400 and identify `expectedRevision` when a knowledge indexing settings update, rebuild, or retry receives a malformed revision.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- fe92a09: Simplify the role and API key permission editor with neutral risk tooltips, true select-all checkboxes, compact toolbar controls, and shorter action labels with hover descriptions across all 12 locales.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [e9fb740]
+- Updated dependencies [53ea727]
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [3aa7d9f]
+- Updated dependencies [65b6632]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fc4c63a]
+- Updated dependencies [e22982f]
+- Updated dependencies [e9fb740]
+- Updated dependencies [9932395]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-agents@3.0.0-beta.7
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/jobs@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/app-plugin-file@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 359283c: Share space chunking settings between document writes and background rechunking without a circular import.
+- 4e47726: Keep approval version responses and knowledge file proposal fields consistent with their respective API schemas.
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [059d42e]
+- Updated dependencies [4e47726]
+- Updated dependencies [d57dab2]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [5c53559]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-agents@3.0.0-beta.5
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [0059b6b]
+- Updated dependencies [021b633]
+- Updated dependencies [f8fb399]
+- Updated dependencies [5c95324]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [e1b1e1c]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f5a6c74]
+- Updated dependencies [4238cb0]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-plugin-agents@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/document-extractor@3.0.0-beta.3
+  - @nocobase/jobs@3.0.0-beta.4
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/app-plugin-file@3.0.0-beta.3
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 4ba202d: API keys and agents can be given the operations and system settings that used to be out of their reach; page access is not one of them. Operations that used to be reserved for signed-in people, such as changing roles, data rules, accounts, authentication, mail and model services, managing API keys, deleting approval flows and editing knowledge, are now marked sensitive or high risk instead: select-all and templates, a plugin's own included, never tick them, a high-risk one asks for a confirmation, and their endpoints accept a key or an agent that was given the action.
+
+  A personal key that follows its owner (Same as me) takes every action its owner may take through the API, reading the user directory and high-risk actions included; only page access and browser sign-in flows stay out of its reach. An agent works with Community approvals by the approval permissions it was given and its person holds; what it does is recorded in the history as done by an agent, and what a person does in their own name, such as approving, stays closed to it. The initial permissions of a Custom personal key leave out every sensitive and high-risk action. An agent that follows its person's business permissions takes no high-risk action: give it a custom scope and select the action by name. A key or an agent that manages API keys can never give a key more than it holds itself. An agent edits or manages knowledge only when it was given `kb.knowledge/edit.*` or `manage.*` by name. It edits a skill only when it was given `agents.skills/manage` or `agents.workspace/edit.*` itself, not because its person created the skill.
+
+  For plugin authors: declare `risk: 'sensitive' | 'high'` instead of `humanOnly`, which is for `page:*` only, and accept scoped credentials on the route with `auth.required({ scopedKeys: true })`. `Authorization.risk(resource, action)` reads an action's risk, and an issued credential's `actions()` answers what it was given. `ScopedApiKeys.templatePermissions()` still returns a template's risky actions. An ejected New personal key page calls `applyTemplate` instead of `chooseTemplate` and drops its `confirming` dialog. `HUMAN_ONLY_SETTINGS` and `HUMAN_ONLY_BUSINESSES` of the agents plugin and `HUMAN_ONLY_KEYS` and `KEY_EXCLUDED_KEYS` of the approvals plugin are gone.
+
+### Patch Changes
+
+- 89c33e2: Continue index scans after transient document failures and show why a first index is unavailable until retries succeed.
+- 9e91683: Search the knowledge base without taking the indexing lock, in a fixed number of queries per batch of spaces instead of several per document.
+- eac8722: Return complete list metadata and structured size errors, honor all granted fields and collection keys, protect rule submissions, and resume incomplete knowledge indexing.
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- cd4302f: Load proposal and document history pages without fetching every body or looking up files one by one.
+- Updated dependencies [33db4e3]
+- Updated dependencies [98e3163]
+- Updated dependencies [200551b]
+- Updated dependencies [018a494]
+- Updated dependencies [9e91683]
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [eac8722]
+- Updated dependencies [05377a1]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [cd4302f]
+- Updated dependencies [eac8722]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [89c33e2]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [67e148d]
+- Updated dependencies [9e91683]
+  - @nocobase/app-plugin-agents@3.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.3
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/document-extractor@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/markdown-mermaid@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/app-plugin-file@3.0.0-beta.2
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- bae9564: Show built-in maintenance schedules as read-only tasks, keep API key maintenance running without the Scheduler plugin, and enable run history settings in the default template.
+- a51c513: Assign explicit default main-menu `navigation.order` values (`Approvals`: 100, `Mailboxes`: 110, `Knowledge`: 120) so built-in collaboration workspaces appear in a consistent order below application business pages (`0`) and platform entry pages (`10`/`20`).
+- Updated dependencies [2ffe2ab]
+- Updated dependencies [4e41770]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [27f5398]
+- Updated dependencies [bae9564]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/app-plugin-authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-agents@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/jobs@3.0.0-beta.2
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+  - @nocobase/app-plugin-file@3.0.0-beta.1
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- fbd0875: `nocobase openapi check` reports a route whose derived CLI command would form a group of its own beside the groups the other routes of its tag name with `cliRoute({ command })`, as `users get` did beside `user list`, and says which `cliRoute({ command })` to add. The app and plugin development Skills describe the rule. The Knowledge index settings commands move from the separate `knowledge` group into `kb`: `kb indexing settings get|set`, `kb indexing status`, `kb indexing rebuild`, `kb indexing retry`, `kb indexing instance list` and `kb embedding-model list`.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- a9d710d: Show required fields in the user form, the invitation dialog, the knowledge change proposal and the realtime example's new task form with the red required mark, and announce them as required to assistive technology.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [9c18e9b]
+- Updated dependencies [ec289b2]
+- Updated dependencies [d6bb34f]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [91b804a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-plugin-agents@3.0.0-beta.1
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-file@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/document-extractor@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/markdown-mermaid@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [0934a71]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [a98ba37]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/app-plugin-agents@2.0.0-beta.34
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.42
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
 ## 0.1.0-beta.31
 
 ### Patch Changes

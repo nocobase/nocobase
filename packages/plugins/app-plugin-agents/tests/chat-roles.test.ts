@@ -22,6 +22,17 @@ describe('who may chat with an agent', () => {
     await h?.close();
   });
 
+  it('lists only visible roles for chat readers', async () => {
+    h = await createHarness();
+    const response = await h.request('GET', '/agents/chatRoles', {
+      user: 'admin',
+      can: ['agents.agents/read'],
+    });
+    expect(response.body).toMatchObject({
+      data: [{ key: 'staff' }],
+      meta: { total: 1 },
+    });
+  });
   const limit = async (id: string, chatRoles: string[] | null) => {
     const current = await h.services.agents.get(id);
     return h.request('PATCH', `/agents/${id}`, {
@@ -75,6 +86,14 @@ describe('who may chat with an agent', () => {
       ['/messages', 'sent'],
       ['/queue', 'queued'],
     ] as const) {
+      const blank = await h.request('POST', `${base}${path}`, {
+        user: 'bob',
+        body: message(id, '   '),
+      });
+      expect(blank.status).toBe(400);
+      expect(blank.body.error.message).toBe(
+        'A message or attachment is required.',
+      );
       const refused = await h.request('POST', `${base}${path}`, {
         user: 'bob',
         body: message(id, 'Still here?'),

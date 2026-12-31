@@ -587,6 +587,8 @@ export function AgentComposer({
   const [preparing, setPreparing] = useState(false);
   const [contextError, setContextError] = useState(false);
   const submissionRef = useRef(false);
+  // Handed to `onSend`, its answer not in yet: no longer an unsent message to keep.
+  const dispatchedRef = useRef(false);
   const mountedRef = useRef(false);
   const latestRef = useRef({ disabled, sending, onSend, context });
   useLayoutEffect(() => {
@@ -626,7 +628,9 @@ export function AgentComposer({
 
   // A draft fills the box once (while rendering), then takes the focus: an empty box, or one that still holds the
   // previous draft as it was put there; never what the person wrote.
-  const [seenDraft, setSeenDraft] = useState<AgentComposerDraft | null>(null);
+  const [seenDraft, setSeenDraft] = useState<AgentComposerDraft | null>(
+    restored?.prefill ?? null,
+  );
   if (draft && draft.nonce !== seenDraft?.nonce) {
     setSeenDraft(draft);
     if (!content.trim() || content === seenDraft?.text) setContent(draft.text);
@@ -750,21 +754,24 @@ export function AgentComposer({
   const handedOverRef = useRef(new Set<MessageAttachment>());
   useLayoutEffect(() => {
     if (!store) return;
-    return store.register('editor', () => {
-      if (submissionRef.current || sending) return null;
+    return store.register('editor', (read) => {
+      if (sending || dispatchedRef.current) return null;
+      // One still waiting for its files or its context was not sent: leaving keeps it, moving waits for it.
+      if (read === 'move' && submissionRef.current) return null;
       const uploaded = new Map<File, MessageAttachment>();
       for (const item of filesRef.current)
         if (item.attachment) {
           uploaded.set(item.file, item.attachment);
-          handedOverRef.current.add(item.attachment);
+          if (read !== 'peek') handedOverRef.current.add(item.attachment);
         }
       return {
         text: content,
         files: filesRef.current.map((item) => item.file),
         uploaded,
+        prefill: seenDraft,
       };
     });
-  }, [store, content, sending]);
+  }, [store, content, sending, seenDraft]);
 
   const removeFile = useCallback((key: string): void => {
     const file = filesRef.current.find((entry) => entry.key === key);
@@ -794,7 +801,7 @@ export function AgentComposer({
     [],
   );
 
-  // The panel's header keeps its full-page button disabled while a message is on its way.
+  // The header keeps the button that moves the conversation disabled while a message is on its way.
   const busy = sending || preparing || waiting;
   useLayoutEffect(() => {
     if (!store) return undefined;
@@ -858,6 +865,7 @@ export function AgentComposer({
     setPreparing(true);
     const finish = (ok: boolean, failed = false): void => {
       submissionRef.current = false;
+      dispatchedRef.current = false;
       if (!mountedRef.current) return;
       setPreparing(false);
       setContextError(failed);
@@ -881,6 +889,7 @@ export function AgentComposer({
         return;
       }
       try {
+        dispatchedRef.current = true;
         const taken = latestRef.current.onSend(sent, snapshot, uploaded);
         if (typeof taken === 'boolean') finish(taken);
         else

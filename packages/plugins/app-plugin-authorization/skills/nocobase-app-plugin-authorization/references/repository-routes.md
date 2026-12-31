@@ -20,7 +20,7 @@ routes.use(
 routes.route('/', await orderRoutes.createRouter(app));
 ```
 
-Here `orderRoutes` is the generated contribution. Map every exposed method to an action with the right database operation. The middleware narrows the static policy. Never expose system tables or mix in a human-only method behind a shared scoped-key opt-in.
+Here `orderRoutes` is the generated contribution. Map every exposed method to an action with the right database operation. The middleware narrows the static policy. Never expose system tables, and give each method behind a shared scoped-key opt-in its own action, with the `risk` it deserves.
 
 ## Use custom handlers for workflows
 

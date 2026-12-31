@@ -11,7 +11,10 @@ import {
   DELIVERY_OUTCOMES,
   type NotificationDeliveryOutcome,
 } from '../routes/settings-schemas.js';
-import { templateSchema } from '../routes/template-schemas.js';
+import {
+  kindChannelQuery,
+  templateSchema,
+} from '../routes/template-schemas.js';
 /** Reusable SettingsEnv for this plugin's API routes. */
 export type SettingsEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
@@ -28,7 +31,9 @@ export const readAccess =
 export const manageAccess =
   'Requires the `manage` action of the `notification` settings item.';
 
-/** Reusable kindParams for this plugin's API routes. */
+export { kindChannelQuery };
+
+/** @deprecated Retained for ejected routes. kindParams for this plugin's API routes. */
 export const kindParams: z.ZodObject<{ kindId: z.ZodString }> = z.object({
   kindId: z.string().min(1).max(200),
 });
@@ -58,7 +63,7 @@ export const deliveryListQuery: z.ZodObject<{
   kind: z.string().min(1).max(200).optional(),
   q: z.string().trim().min(1).max(200).optional().meta({
     description:
-      'An exact recipient (user id, address or device id), source reference id or idempotency key.',
+      'An exact recipient (user id, address or device id), notification id, source reference id, source label or idempotency key.',
   }),
   from: z.iso
     .datetime({ offset: true })
@@ -87,12 +92,14 @@ export const deliveryListQuery: z.ZodObject<{
 /** The body of `PUT /notifications/kinds/:kindId/template`; text is trimmed, and blank text is refused. */
 export const templateUpdateInput: z.ZodObject<{
   locale: z.ZodString;
+  channelType: z.ZodOptional<z.ZodString>;
   revision: z.ZodNumber;
   overrides: z.ZodObject<{
     title: z.ZodOptional<z.ZodString>;
     body: z.ZodOptional<z.ZodString>;
   }>;
 }> = z.strictObject({
+  ...kindChannelQuery.shape,
   locale: z.string().trim().min(1).max(50),
   revision: z.number().int().nonnegative(),
   overrides: z.strictObject({
@@ -108,7 +115,7 @@ export const retryInput: z.ZodObject<{ reason: z.ZodString }> = z.strictObject({
   }),
 });
 
-/** Reusable kindSchema for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. kindSchema for this plugin's API routes. */
 export const kindSchema: z.ZodIntersection<
   z.ZodObject<{ sentLast7Days: z.ZodNumber }>,
   typeof templateSchema
@@ -152,11 +159,14 @@ export { notificationText } from '../http-errors.js';
 /** Adds the recipient user's name to delivery log entries filed under a user id. */
 export { withRecipientNames } from '../recipient-names.js';
 
+/** Adds the cause and the fix of each failure, in the request's language, to what the delivery log shows. */
+export { testDelivery, withErrorGuidance } from '../error-guidance.js';
+
 /** Resolves text a channel type or plugin supplied in the request's language. */
 export { resolveRequestText } from '../http-errors.js';
 
 /** Reusable NotificationChannelTestError for this plugin's API routes. */
-export { NotificationChannelTestError } from '../manager.js';
+export { NotificationChannelTestError } from '@nocobase/notification';
 
 /** Reusable channelParams for this plugin's API routes. */
 export { channelParams } from '../routes/settings-schemas.js';
@@ -167,7 +177,7 @@ export { testResultSchema } from '../routes/settings-schemas.js';
 /** Reusable notificationTemplateDefaultText for this plugin's API routes. */
 export { notificationTemplateDefaultText } from '../templates.js';
 
-/** Reusable notificationTemplateRegistryToken for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. notificationTemplateRegistryToken for this plugin's API routes. */
 export { notificationTemplateRegistryToken } from '../templates.js';
 
 /** Reusable NotificationTemplateInvalidError for this plugin's API routes. */
@@ -186,7 +196,7 @@ export { previewInput } from '../routes/template-schemas.js';
 export { previewSchema } from '../routes/template-schemas.js';
 
 /** Reusable NotificationDeliveryStatus for this plugin's API routes. */
-export { type NotificationDeliveryStatus } from '../store.js';
+export { type NotificationDeliveryStatus } from '@nocobase/notification';
 
 /** Reusable encodePageToken for this plugin's API routes. */
 export { encodePageToken } from '../routes/page-token.js';
@@ -216,10 +226,48 @@ export { deliveryLogDetailsSchema } from '../routes/settings-schemas.js';
 export { deliveryParams } from '../routes/settings-schemas.js';
 
 /** Reusable NotificationDeliveryRetryError for this plugin's API routes. */
-export { NotificationDeliveryRetryError } from '../manager.js';
+export { NotificationDeliveryRetryError } from '@nocobase/notification';
 
 /** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
 export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';
 
 /** Reusable NotificationTransportUnavailableError for this plugin's API routes. */
-export { NotificationTransportUnavailableError } from '../manager.js';
+export { NotificationTransportUnavailableError } from '@nocobase/notification';
+
+/** Requirement text of the routes that change channels and runtime settings. */
+export const configureAccess =
+  'Requires the `configure` action of the `notification` settings item.';
+
+/** Whether the caller may change channels and runtime settings. */
+export const canConfigure = (context: {
+  get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
+}): Promise<boolean> =>
+  context.get('authz').can(notificationAccess('configure'));
+
+/** Schemas of the routes that read and change channels and runtime settings. */
+export {
+  createChannelInput,
+  runtimeSettingsSchema,
+  settingsChangeSchema,
+  settingsConfigurationSchema,
+  updateChannelInput,
+  updateRuntimeSettingsInput,
+} from '../routes/settings-schemas.js';
+
+/** Reads and changes channels and runtime settings through the application's configuration. */
+export {
+  addableChannelTypes,
+  channelConfigViews,
+  configuredChannels,
+  createNotificationChannel,
+  deleteNotificationChannel,
+  fieldView,
+  NOTIFICATION_RUNTIME_SETTINGS,
+  notificationSettingsErrorHandler,
+  readRuntimeSettings,
+  settingsConfiguration,
+  toNotificationSettingsError,
+  unattachedEntries,
+  updateNotificationChannel,
+  updateRuntimeSettings,
+} from '../settings-configuration.js';

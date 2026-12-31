@@ -56,6 +56,7 @@ export function RunnerSheet({
   // Escape, the backdrop, the close button and Cancel ask before dropping settings that were not saved. Inside the
   // application the open runtime is in the address, so closing is navigation: one navigation guard asks for every way
   // out, the browser's back and forward included; elsewhere the close asks itself.
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const guard = useUnsavedChangesGuard();
   const guarded = useContext(NavigationGuardContext) !== null;
   const guardedClose = useGuardedClose(guard, onClose);
@@ -84,7 +85,7 @@ export function RunnerSheet({
               onClose={guarded ? undefined : onClose}
             />
           ) : (
-            <SheetTitle className='sr-only'>Runtime</SheetTitle>
+            <SheetTitle className='sr-only'>{t('chat.runtime')}</SheetTitle>
           )}
         </UnsavedChangesBoundary>
       </SheetContent>

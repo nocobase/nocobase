@@ -8,6 +8,8 @@ import skillsZhCN from './skills.zh-CN.js';
 import servicesZhCN from './services.zh-CN.js';
 import runtimesZhCN from './runtimes.zh-CN.js';
 import runWaitZhCN from './runWait.zh-CN.js';
+import mcpZhCN from './mcp.zh-CN.js';
+import cliSettingsZhCN from './cli-settings.zh-CN.js';
 import type { AgentsResource } from './en-US.js';
 
 const zhCN: AgentsResource = {
@@ -20,7 +22,7 @@ const zhCN: AgentsResource = {
       callerBusiness: {
         title: '跟随当前用户（仅业务操作）',
         description:
-          '动态跟随当前对话用户的业务权限（不包含系统设置与仅限人工操作）；新增业务模块无需逐个修改 Agent。',
+          '动态跟随当前对话用户的业务权限（不包含系统设置与高危操作）；新增业务模块无需逐个修改 Agent。',
       },
       custom: {
         title: '自定义范围',
@@ -46,8 +48,9 @@ const zhCN: AgentsResource = {
     empty: '没有匹配的操作',
     hidden: '已隐藏的仅限人工操作',
   },
-  myConversations: '我的会话',
-  fileUsage: '会话附件',
+  myConversations: '我的对话',
+  fileUsage: '对话附件',
+  skillFileUsage: '技能文件',
   modelSuggestions: {
     design:
       '推理最强：方案设计、架构、疑难排查、重要改动的代码评审；也能做常规实现、跨包改动、写方案',
@@ -73,11 +76,13 @@ const zhCN: AgentsResource = {
     back: '返回',
     cancel: '取消',
     close: '关闭',
+    done: '完成',
     delete: '删除',
     edit: '编辑',
     save: '保存',
   },
   common: {
+    filters: '筛选',
     refresh: '刷新',
     cancel: '取消',
     copy: '复制',
@@ -120,8 +125,41 @@ const zhCN: AgentsResource = {
     INVALID_INPUT: '部分内容无效。',
     SECRETS_KEY_MISSING:
       '无法保存或查看变量：服务器未配置密钥。请联系管理员在应用配置中设置 secrets.keys。',
+    details: {
+      AGENT_EXISTS: '这个模型已有 Agent。',
+      AGENT_CHAT_LIMITED: '团队默认 Agent 必须是所有人都可以对话的 Agent。',
+      AGENT_MANAGED: '这个 Agent 不支持此操作。',
+      CHAT_AGENT_UNAVAILABLE: '这个 Chat Agent 不可用。',
+      EFFORT_UNSUPPORTED: '这个 Agent 不支持所选的推理强度，请选择其他选项。',
+      MODEL_KEY_REQUIRED:
+        '更换服务商、协议、主机或端口后，请重新填写 API 密钥。',
+      MODEL_UNAVAILABLE: '这个模型不可用。',
+      NO_CHAT_AGENT: '没有你可以使用的 Chat Agent。',
+      SERVICE_UNAVAILABLE: '这个模型服务不存在或已停用。',
+      NO_CHAT_MODEL: '没有配置已启用的对话模型。',
+      SKILL_ARCHIVE_INVALID: '这个文件不是可读取的 zip 压缩包。',
+      SKILL_FILE_MISSING: '压缩包的根目录或唯一的顶层文件夹里没有 SKILL.md。',
+      SKILL_TOO_LARGE: '技能的总大小超过上限。',
+      SKILL_TOO_MANY_FILES: '技能的文件数量超过上限。',
+      tooLarge: '技能中有文件超过大小上限。',
+    },
     AGENT_TEAM_DEFAULT:
       '这个 Agent 是团队默认 Agent，请先在上方选择其他团队默认 Agent。',
+  },
+  modelChecks: {
+    timeout: '请求超时',
+    unreachable: '无法连接到服务商',
+    httpStatus: '服务商返回 HTTP {{status}}',
+    noApiKey: '模型服务没有设置 API Key',
+    baseUrlRequired: '需要填写 Base URL',
+    invalidModelList: '服务商返回的模型列表不是有效的 JSON',
+    badResponse: '无法解析服务商的响应',
+    noVector: '模型没有返回向量',
+    wrongDimensions: '模型返回的向量是 {{size}} 维，不是 {{dimensions}} 维',
+    providerUnavailable:
+      '服务商“{{provider}}”不可用：提供它的插件未安装或未启用',
+    kindUnsupported: '{{provider}} 不提供这类模型',
+    unexpected: '原因未知',
   },
   command: {
     copy: '复制',
@@ -170,7 +208,8 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载 Agent',
     loadMore: '加载更多',
     emptyTitle: '还没有 Agent',
-    noneInFilter: '这里没有 Agent。',
+    noneEnabled: '没有启用的 Agent',
+    noneEnabledHint: '所有 Agent 都已停用。切换状态筛选即可查看。',
     columns: {
       agent: 'Agent',
       goodAt: '擅长什么',
@@ -198,6 +237,7 @@ const zhCN: AgentsResource = {
     effort: {
       default: '工具默认',
       off: '关',
+      none: '关',
       minimal: '最低',
       low: '低',
       medium: '中',
@@ -354,7 +394,7 @@ const zhCN: AgentsResource = {
     legacyChat: {
       title: '升级前的 Chat 对话',
       description:
-        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或会话。',
+        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或对话。',
       turns: '轮次',
       origins: {
         panel: '对话面板',
@@ -411,7 +451,9 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载用量',
     groupBy: '汇总方式',
     groupByValue: '按 {{group}} 汇总',
-    empty: '这段时间没有用量。',
+    empty: '这段时间没有用量',
+    emptyHint: '选择更长的时间范围，可以查看更早的用量。',
+    noMatch: '这段时间没有符合筛选条件的用量。',
     total: '合计',
     noGroup: '无',
     unknown: '未知',
@@ -419,6 +461,7 @@ const zhCN: AgentsResource = {
     setPrices: '设置价格',
     chart: {
       title: '每日趋势',
+      loadFailed: '图表加载失败',
       metric: '显示',
       cost: '费用',
       tokens: 'Token',
@@ -608,6 +651,8 @@ const zhCN: AgentsResource = {
   ...skillsZhCN,
   ...runWaitZhCN,
   access: accessZhCN.access,
+  mcp: mcpZhCN.mcp,
+  cliSettings: cliSettingsZhCN.cliSettings,
   format: {
     accountWindow: '账户',
     days: '{{count}}天',
@@ -622,46 +667,6 @@ const zhCN: AgentsResource = {
     next: '下一页',
     page: '第 {{page}} / {{pages}} 页',
     total: '共 {{count}} 项',
-  },
-  configForms: {
-    section: {
-      title: 'AI 智能体',
-      description: '智能体运行和对话保留多久，以及运行器如何连接本应用',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: '运行记录保留天数',
-        description: '已结束的运行保留多久，0 表示永久保留。',
-      },
-      runsRetryBaseDelayMs: {
-        title: '重试延迟（毫秒）',
-        description: '运行失败后第一次重试前等待的时间，之后的重试等待更久。',
-      },
-      archivedRetentionDays: {
-        title: '已归档对话保留天数',
-        description: '已归档的对话保留多久，0 表示永久保留。',
-      },
-      runnersSweepIntervalMs: {
-        title: '运行器检查间隔（毫秒）',
-        description: '多久检查一次停止上报的运行器。',
-      },
-      appId: {
-        title: '应用 ID',
-        description: '运行器注册本应用时使用的标识。',
-      },
-      appName: {
-        title: '应用名称',
-        description: '运行器显示的本应用名称。',
-      },
-      cliName: {
-        title: '命令行名称',
-        description: '运行器运行本应用 CLI 时使用的命令。',
-      },
-      cliPackageKind: {
-        title: '命令行包',
-        description: '运行器从哪里安装命令行。',
-      },
-    },
   },
 };
 

@@ -67,8 +67,9 @@ const masked = '******';
 const arrayIndexSegment = /^(?:0|[1-9]\d*)(?:\.|$)/u;
 /** A dedicated marker, so a business object's own `truncated` field is never mistaken for it. */
 const truncated = Object.freeze({ $auditTruncated: true });
-// A business status, such as an order's state, is kept; OAuth's `state` parameter is a one-time CSRF value.
-const auditedBusinessNames = new Set(['state']);
+// Unlike query parameters, snapshot fields often name a permission set's key or an order's state.
+const auditedBusinessNames = new Set(['key', 'state']);
+const credentialKey = /(?:access|signing)[-_ ]?key/iu;
 // Any value after the bearer or basic scheme name; the whole string is masked, never cut at a guessed boundary.
 const credentialPrefix = /\b(?:bearer|basic)\s+\S/iu;
 const jsonWebToken = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/u;
@@ -233,7 +234,7 @@ export function auditSnapshot(
         const lower = name.toLowerCase();
         const location = trusted.size ? `${at}${lower}` : '';
         result[name] =
-          (sensitiveParameterName.test(name) &&
+          ((sensitiveParameterName.test(name) || credentialKey.test(name)) &&
             !auditedBusinessNames.has(lower) &&
             !trusted.has(location)) ||
           fields.has(lower) ||

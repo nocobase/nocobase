@@ -1,5 +1,113 @@
 # @nocobase/app-plugin-notification-example
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [65b6632]
+- Updated dependencies [1d01ef7]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [958bd4c]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/app-plugin-notification@3.0.0-beta.6
+  - @nocobase/i18n@3.0.0-beta.3
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 45c135f: Let senders name the record a notification is about. `notify()` and `send()` accept an optional `source.label`, such as an order number, and `source.path`, a route of the application; the delivery log shows the label in the list and the drawer, links it to the record's page, and finds deliveries by it. Sends without a label, including earlier ones, still show the source type and ID.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [35873b0]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [3900b4a]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [45c135f]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [9e91683]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/app-plugin-notification@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [5879c10]
+- Updated dependencies [02ed71b]
+- Updated dependencies [94a6905]
+- Updated dependencies [42944f8]
+- Updated dependencies [0530f63]
+- Updated dependencies [fbd0875]
+- Updated dependencies [ebf826a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-notification@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.24
+
+### Patch Changes
+
+- a8b2720: Customize notification templates by channel and language. Notification templates receive a validated public URL and decide whether to include it in email. The task example links to the task in email and keeps the inbox and Web Push summaries concise. The Channels tab explains how to enable links when the public origin is missing or invalid.
+- Updated dependencies [a8b2720]
+  - @nocobase/app-plugin-notification@2.0.0-beta.21
+
 ## 1.0.0-beta.23
 
 ### Patch Changes

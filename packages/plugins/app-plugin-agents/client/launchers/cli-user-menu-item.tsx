@@ -7,6 +7,7 @@ import { lazy, Suspense, type ReactElement } from 'react';
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import { DropdownMenuItem } from '../components/ui/dropdown-menu.js';
 import {
+  offersCli,
   openCliDialog,
   useCliDialogOpen,
   useCliInfo,
@@ -15,7 +16,7 @@ import {
 const LazyCliInstallDialog = lazy(() => import('./cli-install-dialog.js'));
 
 /**
- * Signed-in account menu entry ("Use <App> in agent"). Uses Base UI `DropdownMenuItem` so it participates in the
+ * Signed-in account menu entry ("Use <App> in Agent"). Uses Base UI `DropdownMenuItem` so it participates in the
  * account dropdown's roving keyboard navigation; clicking it opens the lazily loaded onboarding dialog mounted by
  * `CliUserMenuOverlay`.
  */
@@ -25,7 +26,7 @@ export function CliUserMenuItem({
   const { info } = useCliInfo();
   const { t } = useTranslation(ACCESS_NAMESPACE);
 
-  if (!info || !info.allowed || (!info.available && !info.canManage)) {
+  if (!offersCli(info)) {
     return null;
   }
 

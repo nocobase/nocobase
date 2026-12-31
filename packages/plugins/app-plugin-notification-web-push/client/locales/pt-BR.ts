@@ -4,25 +4,25 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   'push.deviceCount': 'Registrados: {{total}} · Ativos: {{active}}',
-  'push.active': 'Enabled',
-  'push.paused': 'Paused',
-  'push.pause': 'Pause',
-  'push.resume': 'Resume',
-  'push.title': 'Notificações push',
+  'push.active': 'Ativo',
+  'push.paused': 'Pausado',
+  'push.pause': 'Pausar',
+  'push.resume': 'Retomar',
+  'push.title': 'Dispositivos com notificações push',
   'push.name': 'Nome do dispositivo',
-  'push.empty': 'Nenhum dispositivo assinado',
+  'push.empty': 'Nenhum dispositivo inscrito',
   'push.unavailable':
-    'Push não está configurado. Peça a um administrador para configurar o VAPID e a chave secreta.',
+    'O push não está configurado. Peça a um administrador para configurar o VAPID e a chave de criptografia dos segredos.',
   'push.current': 'Este dispositivo',
   'push.more': 'Ações do dispositivo',
   'push.remove': 'Remover',
-  'push.removeTitle': 'Remover dispositivo “{{name}}”?',
+  'push.removeTitle': 'Remover o dispositivo “{{name}}”?',
   'push.removeHint':
     'Este dispositivo deixará de receber notificações push. Você pode se inscrever novamente nesse dispositivo.',
   'push.cancel': 'Cancelar',
   'push.saved': 'Configurações do dispositivo salvas',
   'push.saving': 'Salvando configurações do dispositivo',
-  'push.testSent': 'O serviço push aceitou a notificação de teste.',
+  'push.testSent': 'O serviço push aceitou a notificação de teste',
   'push.invalid':
     'O navegador retornou dados de inscrição inválidos. Tente se inscrever novamente.',
   'push.endpoint':
@@ -47,18 +47,19 @@ const ptBR: LocaleResource<typeof enUS> = {
   'push.deviceLimit':
     'Você atingiu o número máximo de dispositivos. Remova um dispositivo que não usa mais e tente novamente.',
   'push.failed':
-    'Não foi possível atualizar as notificações push. Por favor, tente novamente.',
+    'Não foi possível atualizar as notificações push. Tente novamente.',
   'push.loadingFailed':
-    'Não é possível carregar dispositivos. Por favor, tente novamente.',
+    'Não foi possível carregar os dispositivos. Tente novamente.',
   'push.retry': 'Tentar novamente',
   'push.description':
-    'Ative o push separadamente em cada dispositivo que deve recebê-lo. Depois de ativado, os lembretes chegam mesmo com o aplicativo fechado.',
+    'Ative o push separadamente em cada dispositivo que deve recebê-lo. Depois de ativado, as notificações chegam mesmo com o aplicativo fechado.',
   'push.subscribe': 'Ativar push neste dispositivo',
   'push.test': 'Enviar teste',
   'push.emptyHint':
     'Ative este dispositivo acima ou abra esta página em outro dispositivo para ativá-lo lá.',
-  'push.nameHint': 'Sem nome, o navegador e o sistema são usados como nome.',
-  'push.subscribed': 'O push está ativado neste dispositivo.',
+  'push.nameHint':
+    'Se o nome ficar vazio, são usados os nomes do navegador e do sistema.',
+  'push.subscribed': 'O push está ativado neste dispositivo',
   'push.removed': 'Dispositivo removido',
   'push.subscribedAt': 'Inscrito em {{date}}',
   'push.emptyBlocked':
@@ -66,7 +67,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   'push.recheck': 'Verificar de novo',
   'push.blocked.unconfigured.title': 'O push não está configurado',
   'push.blocked.unconfigured.hint':
-    'Peça a um administrador para configurar o canal de push do navegador (VAPID e chaves) no config.yml.',
+    'Peça a um administrador para configurar o canal de push do navegador (VAPID e a chave de criptografia dos segredos) no config.yml.',
   'push.blocked.unsupported.title': 'Este navegador não pode receber push',
   'push.blocked.unsupported.hint':
     'O push precisa de HTTPS e de um navegador com suporte a Web Push. Abra esta página por HTTPS em um navegador atual.',
@@ -77,16 +78,15 @@ const ptBR: LocaleResource<typeof enUS> = {
   'push.blocked.denied.hint':
     'Permita notificações nas configurações do site do navegador e recarregue a página. No iPhone ou iPad, adicione o aplicativo à Tela de Início e abra-o por lá primeiro.',
   'push.status.unavailable': 'Indisponível',
-  'push.status.unavailableDetail':
-    'O push não foi configurado por um administrador',
+  'push.status.unavailableDetail': 'Nenhum administrador configurou o push',
   'push.status.denied': 'Este navegador bloqueia notificações',
   'push.status.unsupported': 'Este navegador não suporta push',
-  'push.status.otherDevices': 'Outros dispositivos continuam recebendo',
+  'push.status.otherDevices': 'Não afeta outros dispositivos com push ativado',
   'push.status.active': 'Dispositivos ativados: {{n}}',
   'push.status.none': 'Nenhum dispositivo ativado',
   'push.status.thisDevice': 'Incluindo este dispositivo',
-  'push.status.notThisDevice': 'Não ativado neste dispositivo',
-  'push.status.notOnThisBrowser': 'Não neste navegador',
+  'push.status.notThisDevice': 'Desativado neste dispositivo',
+  'push.status.notOnThisBrowser': 'Indisponível neste navegador',
   'channelType.title': 'Push do navegador',
   'channelType.testHint':
     'Envia uma notificação de teste para os navegadores em que você ativou o push. Ative primeiro em Configurações pessoais › Notificações.',

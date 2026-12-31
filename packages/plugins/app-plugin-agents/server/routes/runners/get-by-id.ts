@@ -16,13 +16,13 @@ import {
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { workspaceSummary, tags, RunnerSummarySchema } = runnerAdminRoutes;
+const { tags, RunnerSummarySchema } = runnerAdminRoutes;
 
 /** GET /api/settings/agents/runners/:runnerId. */
 const agentsGetRunner: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runnerParam, notVisible, takesOf, summarizeRunner, visibleRunner } =
+    const { runnerParam, notVisible, runnerDetail, visibleRunner } =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
@@ -50,24 +50,7 @@ const agentsGetRunner: AppApiRouteContribution<AppPluginApplication> =
       runnerParam,
       async (context) => {
         const runner = await visibleRunner(context);
-        return context.json({
-          data: {
-            ...(await summarizeRunner(
-              context,
-              {
-                ...runner,
-                workspaceUsage: runner.workspaceUsage
-                  ? {
-                      ...workspaceSummary(runner.workspaceUsage),
-                      workspaces: [],
-                    }
-                  : null,
-              },
-              await takesOf([runner]),
-            )),
-            recentRunsCount: await services.runnerView.recentCount(runner.id),
-          },
-        });
+        return context.json({ data: await runnerDetail(context, runner) });
       },
     );
   });

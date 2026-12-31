@@ -1,5 +1,47 @@
 # @nocobase/app-plugin-service-provider-example
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- Updated dependencies [820f016]
+- Updated dependencies [1952789]
+  - @nocobase/app-server@5.0.0-beta.29
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.15
 
 ### Patch Changes

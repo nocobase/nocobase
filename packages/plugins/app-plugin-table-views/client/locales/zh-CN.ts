@@ -48,7 +48,6 @@ const zhCN: TableViewsResource = {
     drawer: {
       title: '表格设置',
       description: '只对你自己生效，改动立即应用并自动保存。',
-      saving: '正在保存…',
       saved: '已保存',
       tabs: {
         columns: '列',
@@ -90,7 +89,7 @@ const zhCN: TableViewsResource = {
       },
       pageSize: '每页条数',
       reset: '恢复默认',
-      done: '完成',
+      close: '关闭',
       cancel: '取消',
       setEveryoneDefault: '设为所有人默认',
       publishTitle: '将当前设置设为所有人的默认设置？',

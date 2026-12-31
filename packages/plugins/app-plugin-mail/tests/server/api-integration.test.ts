@@ -551,17 +551,27 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
     },
   );
 
-  it('connects a private mailbox without any workspace grant and isolates it from another user', async () => {
-    const owner = client('alice', false);
-    const account = await owner.connectAccount({
+  it('refuses a mailbox without the workspace grant and isolates a connected one from another user', async () => {
+    const connect = {
       type: 'fixture',
       name: 'fixture',
       address: 'alice@example.com',
       password: 'password',
       initialSyncReceivedAfter: '2026-01-01T00:00:00.000Z',
-    });
+    };
+    const denied = client('alice', false);
+    for (const call of [
+      () => denied.connectAccount(connect),
+      () => denied.listAccounts(),
+      () => denied.listMessages({}),
+    ])
+      await expect(call()).rejects.toMatchObject({
+        status: 403,
+        reason: 'MAIL_ACCESS_DENIED',
+      });
+    const owner = client('alice');
+    const account = await owner.connectAccount(connect);
     expect(await owner.listAccounts()).toMatchObject([{ id: account.id }]);
-    await expect(owner.listMessages({})).rejects.toMatchObject({ status: 403 });
     expect(await bob.listAccounts()).toEqual([]);
     await expect(bob.listIdentities(account.id)).rejects.toMatchObject({
       status: 404,

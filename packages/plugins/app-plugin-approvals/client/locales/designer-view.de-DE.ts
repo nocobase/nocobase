@@ -1,0 +1,88 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+import type admin from './admin.en-US.js';
+
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
+  errors: 'Fehler',
+  listFilterAll: 'Alle ({{count}})',
+  listFilterMissing: 'Personen fehlen ({{count}})',
+  listModeCol: 'Bearbeitungsart',
+  listNoMatches: 'Keine Schritte entsprechen dem aktuellen Filter.',
+  listPeopleCol: 'Personen',
+  listSearch: 'Schritt, Zweig, Rolle oder Person suchen',
+  unreadable:
+    'flow.json kann nicht gelesen werden. Korrigieren Sie sie in der flow.json-Ansicht.',
+  close: 'Schließen',
+  done: 'Fertig',
+  changed: 'Anders als die verwendete Version',
+  access: {
+    hide: 'Ausgeblendet',
+    read: 'Lesen',
+    edit: 'Bearbeiten',
+    req: 'Pflicht',
+  },
+  accessHint: {
+    hide: 'In diesem Schritt nicht angezeigt',
+    read: 'Angezeigt, nicht änderbar',
+    edit: 'Kann ausgefüllt oder geändert werden',
+    req: 'Muss ausgefüllt werden, um fortzufahren',
+  },
+  state_missing: 'Personen fehlen',
+  state_roleEmpty: 'Rolle hat keine Mitglieder',
+  versionActive: 'Aktiv',
+  versionCurrent: 'Aktuelle Version',
+  versionFrozen: 'Bereits verwendet',
+  versionDraft: 'Entwurf',
+  revision: 'Interne Revision {{revision}}',
+  tabSettings: 'Einstellungen',
+  tabFields: 'Felder',
+  missing: 'Dieser Schritt existiert nicht mehr',
+  missingHint:
+    'Er wurde aus dem Entwurf entfernt. Wählen Sie einen anderen Schritt.',
+  graph: 'Diagramm',
+  list: 'Schrittliste',
+  listHint: 'Personen und Feldberechtigungen aller Schritte im Überblick',
+  counts: '{{handling}} Bearbeitungsschritte, {{branches}} Bedingungen',
+  systemSteps:
+    'Wird ein Antrag an den Antragsteller zurückgegeben, wechselt er zu „Überarbeiten“ und beginnt nach dem erneuten Einreichen von vorn. Wird er abgelehnt, endet er sofort. Die Systemschritte haben eigene Feldberechtigungen.',
+  settings: {
+    rules: 'Regeln der gesamten Genehmigung',
+    withdraw: 'Zurückziehen',
+    withdraw_beforeFirstAction: 'Bevor der erste Schritt bearbeitet wird',
+    withdraw_beforeEnd: 'Bevor der Ablauf endet',
+    withdraw_never: 'Nicht erlaubt',
+    onEmpty: 'Wenn niemand gefunden wird',
+    onEmpty_fail: 'Anhalten und Konfigurationsfehler melden',
+    onEmpty_admin: 'Ein Administrator wählt aus',
+    onEmpty_autoApprove: 'Automatisch genehmigen',
+    onApplicant: 'Wenn der Bearbeiter der Antragsteller ist',
+    onApplicant_normal: 'Normal bearbeiten',
+    onApplicant_autoApprove: 'Automatisch genehmigen',
+    mode: 'Genehmigungsart',
+    handlingMode: 'Bearbeitungsart',
+    method_any: 'Eine Person',
+    method_all: 'Alle',
+    methodHint_any: 'Die erste Antwort entscheidet',
+    methodHint_all: 'Alle müssen reagieren; eine Ablehnung beendet den Antrag',
+    actions: 'Zulässige Aktionen',
+    reject: 'Ablehnen zulassen',
+    rejectHint: 'Ein abgelehnter Antrag endet sofort.',
+    return: 'Zurückgeben zulassen',
+    returnHint: 'Zur Änderung an einen bestimmten Schritt zurückgeben',
+    return_applicant: 'An den Antragsteller',
+    return_previous: 'An den vorherigen Bearbeitungsschritt',
+    return_visited: 'An jeden bereits durchlaufenen Schritt',
+    comments: 'Kommentare',
+    approveNeedsComment: 'Kommentar zum Genehmigen erforderlich',
+    rejectNeedsComment: 'Kommentar zum Ablehnen erforderlich',
+    doneNeedsComment: 'Notiz zum Erledigen erforderlich',
+    ccTo: 'Senden an',
+    ccApplicant: 'Auch den Antragsteller in Kopie setzen',
+    ccHint:
+      'Kopien werden gesendet, sobald der Antrag diesen Schritt erreicht: am Ende des Ablaufs erst nach der Genehmigung, dazwischen gleich nach Abschluss der vorherigen Schritte, auch wenn der Antrag später abgelehnt wird. Empfänger können ihn unter „In Kopie an mich“ ansehen und kommentieren, ohne das Ergebnis zu beeinflussen.',
+    fallbackHint:
+      'Bedingungen werden nach Priorität geprüft; trifft keine zu, gilt der Standardzweig. Ein Zweig darf ohne Schritte sein.',
+  },
+};
+
+export default designerView;

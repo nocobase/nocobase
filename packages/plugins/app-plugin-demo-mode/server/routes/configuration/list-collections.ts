@@ -1,9 +1,11 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
+  cliRoute,
   apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
@@ -37,6 +39,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       container.resolve(authorizationToken).middleware(),
       configurationAccess(service, 'read'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'demoMode.configuration/read' }),
         tags: ['DemoMode'],
         summary: 'List selectable collections in the default database',
         operationId: 'demoModeListCollections',

@@ -1,4 +1,4 @@
-export type BackupDialect = 'sqlite' | 'postgres' | 'mysql';
+export type BackupDialect = 'sqlite' | 'postgres' | 'kingbase' | 'mysql';
 export type BackupServerType = BackupDialect | 'mariadb';
 
 export interface MigrationFingerprint {
@@ -65,14 +65,28 @@ export interface PostgresBackupConnection extends ServerConnection {
   tls?: { mode: 'require' | 'verify-full'; caFile?: string };
 }
 
+export interface KingbaseBackupConnection extends Omit<
+  PostgresBackupConnection,
+  'dialect'
+> {
+  dialect: 'kingbase';
+  /** KingbaseES always uses a single schema. Omitted or blank means public. */
+  schema?: string;
+}
+
 export interface MysqlBackupConnection extends ServerConnection {
   dialect: 'mysql';
   socketPath?: string;
+  /** Opt in only on trusted networks when TLS is unavailable. */
+  allowPublicKeyRetrieval?: boolean;
   tls?: { mode: 'require' | 'verify-full'; caFile?: string };
 }
 
 export type BackupConnection =
-  SqliteBackupConnection | PostgresBackupConnection | MysqlBackupConnection;
+  | SqliteBackupConnection
+  | PostgresBackupConnection
+  | KingbaseBackupConnection
+  | MysqlBackupConnection;
 
 export type BackupDisk =
   | {
@@ -84,6 +98,9 @@ export type BackupDisk =
   | { name: string; driver: 's3' | 'oss'; bucket: string; prefix?: string };
 
 export interface BackupTools {
+  sysDump?: string;
+  sysRestore?: string;
+  ksql?: string;
   pgDump?: string;
   pgRestore?: string;
   psql?: string;
@@ -154,7 +171,7 @@ export interface ServerInfo {
   majorVersion: number;
   charset: string;
   lowerCaseTableNames?: number;
-  /** Present only for a schema-scoped PostgreSQL dump. */
+  /** Present only for a schema-scoped PostgreSQL or KingbaseES dump. */
   schema?: string;
 }
 

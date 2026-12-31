@@ -15,6 +15,7 @@ import {
   isSecretsError,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
+import type { ConfigSensitivityContext } from '@nocobase/app-server/config';
 import type { DatabaseConnection } from '@nocobase/db';
 
 export const configEntriesTable = 'configEntries';
@@ -33,7 +34,11 @@ interface StoreOptions {
    * Whether a value is sealed. Writes seal by it and reads expect a sealed value by it, so the two always agree: a
    * sensitive path or a connection string with a credential, never a mere copy of a secret held elsewhere.
    */
-  readonly isSensitive: (path: string, value?: unknown) => boolean;
+  readonly isSensitive: (
+    path: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ) => boolean;
 }
 
 export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
@@ -68,9 +73,17 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
       );
     }
     const entries: Record<string, ConfigStoreValue> = {};
+    const plainEntries = Object.fromEntries(
+      rows
+        .filter((row) => row.sealedValue === null)
+        .map((row) => [row.path, row.value]),
+    );
     const unsealable: ConfigStoreUnsealableEntry[] = [];
     for (const { path, value, sealedValue } of rows) {
-      if (sealedValue === null && !options.isSensitive(path, value)) {
+      if (
+        sealedValue === null &&
+        !options.isSensitive(path, value, { entries: plainEntries })
+      ) {
         // A damaged plain row, such as one edited by hand, falls back alone so startup and its removal still work.
         try {
           entries[path] = configStoreValue(value);
@@ -167,7 +180,9 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
               continue;
             }
             const value = next[path];
-            const sensitive = options.isSensitive(path, value);
+            const sensitive = options.isSensitive(path, value, {
+              entries: next,
+            });
             const secrets = sensitive ? options.secrets() : undefined;
             if (sensitive && !secrets?.ready) throw sealedStoreError();
             const data = {

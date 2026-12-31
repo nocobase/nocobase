@@ -27,12 +27,15 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Bot } from 'lucide-react';
 
-import { AgentsConfigFormsProvider } from './config-forms.js';
 import { AgentHeaderButton } from './launchers/agent-header-button.js';
 import {
   CliUserMenuItem,
   CliUserMenuOverlay,
 } from './launchers/cli-user-menu-item.js';
+import {
+  McpUserMenuItem,
+  McpUserMenuOverlay,
+} from './launchers/mcp-user-menu-item.js';
 import locales from './locales/index.js';
 import { agentsSettingsRoutes } from './routes.js';
 import { useAgentAttention } from './shell/attention.js';
@@ -41,6 +44,7 @@ import {
   resolveAgentsOptions,
   type AgentsClientOptions,
 } from './shell/options.js';
+import { UnsentMessagesCleanup } from './shell/unsent-cleanup.js';
 import { agentsUi, type AgentsUi } from './ui-registry.js';
 
 export type { AgentsClientOptions } from './shell/options.js';
@@ -76,7 +80,11 @@ const preferencesRoutes = definePersonalSettingsRoutes([
 const factory = defineClientPlugin<AgentsClientOptions>({
   packageName: '@nocobase/app-plugin-agents',
   locales,
-  serviceProviders: [AgentsConfigFormsProvider],
+  reactProviders: [
+    // Under authentication's provider, because applications register that plugin first. No `after`: it would refuse an
+    // application, or a test of one, that registers no authentication.
+    { name: 'unsentMessages', component: UnsentMessagesCleanup },
+  ],
   routes: (options) => {
     const { chatPath } = resolveAgentsOptions(options);
     return [
@@ -91,6 +99,11 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             authz: 'skip',
             // The list, the conversation and its details use the whole content column.
             layout: 'fullWidth',
+            navigation: {
+              title: 'myConversations',
+              icon: Bot,
+              visibility: 'optional',
+            },
             breadcrumb: { title: 'myConversations' },
             componentLoader: () => import('./pages/chat/sessions.js'),
           },
@@ -112,8 +125,8 @@ const factory = defineClientPlugin<AgentsClientOptions>({
           },
         ]
       : [],
-  userMenuItems: (options) =>
-    resolveAgentsOptions(options).cliEntry
+  userMenuItems: (options) => [
+    ...(resolveAgentsOptions(options).cliEntry
       ? [
           {
             name: 'agents.cli',
@@ -122,7 +135,14 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             overlay: CliUserMenuOverlay,
           },
         ]
-      : [],
+      : []),
+    {
+      name: 'agents.mcp',
+      order: 110,
+      component: McpUserMenuItem,
+      overlay: McpUserMenuOverlay,
+    },
+  ],
   layoutExtensions: (options) => [
     agentsLayoutExtension(resolveAgentsOptions(options)),
   ],

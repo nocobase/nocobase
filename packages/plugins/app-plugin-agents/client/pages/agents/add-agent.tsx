@@ -96,7 +96,12 @@ export function AddAgent({
   // Checked models and the add-source forms' input are lost on close: Escape, the backdrop, the close button and
   // Cancel ask first.
   const guard = useUnsavedChangesGuard();
-  const close = useGuardedClose(guard, onClose);
+  const ask = useGuardedClose(guard, onClose);
+  // Nothing closes the drawer while the checked models are being added: a failed add still needs them.
+  const [adding, setAdding] = useState(false);
+  const close = (): void => {
+    if (!adding) ask();
+  };
   return (
     <Sheet
       open={open}
@@ -105,7 +110,7 @@ export function AddAgent({
       }}
     >
       <SheetContent
-        className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[640px]'
+        className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
         data-testid='add-agent'
       >
         <SheetHeader className='shrink-0 border-b'>
@@ -115,6 +120,8 @@ export function AddAgent({
           {open ? (
             <AddFlow
               agents={agents}
+              adding={adding}
+              onAdding={setAdding}
               onCancel={close}
               onClose={onClose}
               onEdit={(agent) => {
@@ -134,11 +141,16 @@ export function AddAgent({
 
 function AddFlow({
   agents,
+  adding,
+  onAdding,
   onCancel,
   onClose,
   onEdit,
 }: {
   readonly agents: readonly AgentView[];
+  /** Whether the checked models are being added, which keeps the drawer open. */
+  readonly adding: boolean;
+  readonly onAdding: (adding: boolean) => void;
   /** Closes after asking about checked models and typed input. */
   readonly onCancel: () => void;
   /** Closes at once, after adding. */
@@ -168,7 +180,6 @@ function AddFlow({
   const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
   // Remounting the add-source form clears it.
   const [formKey, setFormKey] = useState(0);
-  const [adding, setAdding] = useState(false);
   const markAdded = useUnsavedChanges(
     selected.chat.size + selected.coding.size > 0,
   );
@@ -315,7 +326,7 @@ function AddFlow({
 
   async function submit(): Promise<void> {
     if (adding || picked.size === 0) return;
-    setAdding(true);
+    onAdding(true);
     try {
       const outcome = await current.add([...picked]);
       await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -363,11 +374,11 @@ function AddFlow({
             ? t('agents.add.notOfferedNow')
             : reason instanceof ServiceManageRequired
               ? t('agents.add.serviceManageRequired')
-              : errorText(t, reason, '')
+              : errorText(t, reason, t('common.requestFailed'))
         }`.trim(),
       );
     } finally {
-      setAdding(false);
+      onAdding(false);
     }
   }
 
@@ -736,7 +747,8 @@ function SourceSection({
         <>
           <span
             className={cn(
-              'min-w-0 break-words',
+              // On a phone the counts wrap before the name breaks letter by letter.
+              'min-w-0 break-words max-sm:min-w-20',
               source.problem || done ? 'font-normal' : 'font-medium',
             )}
           >
@@ -747,7 +759,7 @@ function SourceSection({
             {source.subtitle}
           </span>
           <span className='flex-1' />
-          <span className='shrink-0 text-xs text-muted-foreground'>
+          <span className='text-xs text-muted-foreground max-sm:text-right sm:shrink-0'>
             {chosen > 0 && !searching ? (
               <b className='font-medium text-primary'>
                 {t('agents.add.chosen', { count: chosen })}

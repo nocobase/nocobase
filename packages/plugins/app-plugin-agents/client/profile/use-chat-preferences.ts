@@ -12,7 +12,7 @@ import type {
   ChatPreferencesPatch,
 } from '../../shared/conversations.js';
 import { chatKeys } from '../chat/keys.js';
-import { useChatApi } from '../chat/use-chat.js';
+import { useChatApi } from '../chat/use-chat-api.js';
 import { useNotify } from '../hooks/use-notify.js';
 
 /** The person's chat preferences. */

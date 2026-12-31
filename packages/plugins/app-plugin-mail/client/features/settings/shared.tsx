@@ -1,12 +1,10 @@
-import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, Server } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { CopyButton } from '../../components/mail-copy-button.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { useMailExtensions } from '../../extensions.js';
 import { cn } from '../../lib/utils.js';
-import type { MailSettingSource } from '../../mail-client.js';
-import { MAIL_PLUGIN_NS } from '../../namespace.js';
 
 /** A value shown in code with a copy button beside it, wrapping on a narrow screen. */
 export function CopyField({
@@ -22,38 +20,6 @@ export function CopyField({
         {value}
       </code>
       <CopyButton label={label} value={value} />
-    </span>
-  );
-}
-
-/** Where a value comes from; an environment variable is named. */
-export function SourceBadge({
-  source,
-  variable,
-}: {
-  readonly source: MailSettingSource;
-  readonly variable?: string;
-}): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const label = t(`pages.settings.sources.${source}`, {
-    defaultValue: source,
-  });
-  return (
-    <span
-      className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
-        source === 'environment'
-          ? 'border-primary/30 bg-primary/10 text-primary'
-          : source === 'default'
-            ? 'border-transparent bg-muted text-muted-foreground'
-            : 'border-border text-muted-foreground',
-      )}
-      data-slot='mail-setting-source'
-    >
-      {label}
-      {source === 'environment' && variable ? (
-        <code className='break-all font-mono'>{variable}</code>
-      ) : null}
     </span>
   );
 }
@@ -112,5 +78,51 @@ export function DefinitionRows({
         </div>
       ))}
     </dl>
+  );
+}
+
+const ALL = 'all';
+
+/** A list's status filter as segments, scrolling sideways on a narrow screen. The value of "All" is `''`. */
+export function StatusFilter({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly count?: number;
+  }[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <Tabs
+      className='min-w-0'
+      onValueChange={(next) => onChange(next === ALL ? '' : String(next))}
+      value={value || ALL}
+    >
+      <div className='max-w-full overflow-x-auto'>
+        <TabsList aria-label={label}>
+          {options.map((option) => (
+            <TabsTrigger
+              className='flex-none px-2.5'
+              key={option.value}
+              value={option.value || ALL}
+            >
+              {option.label}
+              {option.count === undefined ? null : (
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {option.count}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </Tabs>
   );
 }

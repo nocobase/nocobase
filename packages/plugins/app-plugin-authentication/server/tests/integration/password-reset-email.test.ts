@@ -7,6 +7,7 @@ import * as mailer from '@nocobase/mailer';
 import * as appMailers from '@nocobase/app-server/mailers';
 import { MailSenderFactory } from '@nocobase/app-server/mailers';
 import { Auth } from '../../auth.js';
+import { PasswordResetPolicy } from '../../password-reset.js';
 import { createPasswordResetSender } from '../../reset-sender.js';
 import type { AuditEvent } from '@nocobase/audit';
 import {
@@ -53,7 +54,7 @@ it.each([undefined, false, true])(
       new MailSenderFactory({ selected: email }),
       {
         email,
-        passwordReset: { enabled, mailer: 'selected', emailChannel: 'legacy' },
+        passwordReset: { enabled, mailer: 'selected' },
         legacyChannels: { legacy: { ...email, apiKey: 'legacy-key' } },
       },
     );
@@ -61,7 +62,7 @@ it.each([undefined, false, true])(
     callerOwnedSenders.push(selection.sender);
     const fixture = await setup({
       email,
-      passwordReset: { enabled, mailer: 'selected', emailChannel: 'legacy' },
+      passwordReset: { enabled, mailer: 'selected' },
       emailAndPassword: { enabled: true, sendResetPassword: custom },
       passwordResetServices: {
         sender: selection.sender,
@@ -78,7 +79,7 @@ it.each([undefined, false, true])(
     expect(response.status).toBe(enabled === false ? 400 : 200);
     if (enabled !== false) {
       await vi.waitFor(() => expect(custom).toHaveBeenCalledOnce());
-      expect(warning).toHaveBeenCalledTimes(3);
+      expect(warning).toHaveBeenCalledTimes(2);
     } else expect(custom).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     expect(JSON.stringify(warning.mock.calls)).not.toContain('synthetic-key');
@@ -160,7 +161,7 @@ it.each(
       ...(legacy ? {} : { email }),
       passwordReset: {
         enabled: true,
-        emailChannel: 'legacy',
+        ...(legacy === true ? { emailChannel: 'legacy' } : {}),
         ...(legacy === 'direct' ? { mailer: 'selected' } : {}),
         template: (data) => ({
           to: data.user.email,
@@ -193,13 +194,11 @@ it.each(
     expect(await response.json()).toEqual(await missing.json());
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(executions.inFlight).toBe(0));
-    expect(warning).toHaveBeenCalledWith(
-      legacy === 'direct'
-        ? 'auth.passwordReset.emailChannel is unused; auth.passwordReset.mailer takes precedence.'
-        : legacy
-          ? expect.stringContaining('deprecated. Migrate to mailers')
-          : 'auth.passwordReset.emailChannel is unused; auth.email takes precedence.',
-    );
+    if (legacy === true)
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining('deprecated. Migrate to mailers'),
+      );
+    else expect(warning).not.toHaveBeenCalled();
     expect(
       new Headers(fetch.mock.calls[0]![1].headers as HeadersInit).get(
         'authorization',
@@ -329,7 +328,11 @@ it.each([false, true])(
         ? createStandaloneServer
         : resetServerFactory({
             write(event) {
-              if (event.action === 'auth:resetPassword') events.push(event);
+              if (
+                event.action === 'auth:resetPassword' ||
+                event.action === 'auth:signIn'
+              )
+                events.push(event);
             },
           }),
       config: legacy
@@ -430,10 +433,11 @@ it.each([false, true])(
         expect(serialized).not.toContain(token!);
         expect(serialized).not.toContain('replacement-password');
       }
+      // A trailing slash reaches the same endpoint and must not escape its audit record.
       expect(
         (
           await app.request(
-            '/auth/sign-in/email',
+            '/auth/sign-in/email/',
             json({
               email: 'synthetic@example.test',
               password: 'replacement-password',
@@ -441,6 +445,18 @@ it.each([false, true])(
           )
         ).status,
       ).toBe(200);
+      if (!legacy)
+        expect(
+          events.filter((event) => event.action === 'auth:signIn'),
+        ).toMatchObject([
+          {
+            action: 'auth:signIn',
+            operationNameI18n: { key: 'audit.operations.signInWithEmail' },
+            actor: { type: 'user', userId: user.id },
+            outcome: 'success',
+            status: 200,
+          },
+        ]);
       expect(
         await app.connection.collections.get('notifications'),
       ).toBeUndefined();
@@ -669,7 +685,7 @@ it.each(['legacy', 'email', 'custom'] as const)(
     const messages = warning.mock.calls.map(([message]) => message as string);
     expect(messages).toHaveLength(source === 'custom' ? 2 : 1);
     expect(messages[0]).toContain(
-      source === 'legacy' ? 'deprecated' : 'unused',
+      source === 'custom' ? 'unused' : 'deprecated',
     );
     await fixture.connection.transaction(async (transaction) => {
       const bound = fixture.auth.forConnection(transaction);
@@ -741,4 +757,35 @@ it('preserves the bounded shutdown wait for custom callbacks that ignore cancell
     completion.resolve();
     vi.useRealTimers();
   }
+});
+
+it('closes a replaced reset policy only once the reset email it was sending is sent', async () => {
+  const pending = Promise.withResolvers<mailer.MailResult>();
+  const signals: AbortSignal[] = [];
+  const send = vi.fn(
+    (_message: unknown, options?: { signal?: AbortSignal }) => {
+      if (options?.signal) signals.push(options.signal);
+      return pending.promise;
+    },
+  );
+  const close = vi.spyOn(PasswordResetPolicy.prototype, 'close');
+  const fixture = await setup({
+    emailAndPassword: { enabled: true },
+    passwordReset: { enabled: true },
+    passwordResetServices: { sender: { send } },
+  });
+  await fixture.signUp();
+  const response = await fixture.router.request(
+    '/api/auth/request-password-reset',
+    json({ email: 'alice@example.com' }),
+  );
+  expect(response.status).toBe(200);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  // Saving a setting builds Auth again while the email is still on its way.
+  fixture.auth.reconfigure(fixture.settings);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(close).not.toHaveBeenCalled();
+  expect(signals[0]?.aborted).toBe(false);
+  pending.resolve({ status: 'accepted', id: 'sent' });
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 });

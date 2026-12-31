@@ -10,10 +10,11 @@ const messages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     firstPage: 'Go to first page',
     hideColumn: 'Hide',
     lastPage: 'Go to last page',
@@ -31,6 +32,8 @@ const messages = {
     view: 'View',
   },
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     denied:
       'You cannot submit this form with your current access. Your input has been kept.',
     failed: 'Unable to save. Your input has been kept. Try again.',
@@ -46,11 +49,8 @@ const messages = {
     retry: 'Retry',
     retrying: 'Retrying…',
     signIn: 'Sign in',
-    empty: 'No data yet',
-    noResults: 'No results',
     forbidden: 'Access denied',
     unauthenticated: 'Session expired',
-    failed: 'Unable to load list',
   },
   pendingFeedback: {
     longWait: 'This is taking longer than usual. You can keep waiting.',
@@ -64,6 +64,10 @@ const messages = {
     refreshing: 'Refreshing',
   },
   management: {
+    noMatch: 'No user matches the search or filters.',
+    loadFailed: 'Unable to load users',
+    outcomeRetryRefused:
+      'Retrying the last save was refused for the reason below, so whether the earlier save went through is still unknown. Check the Users list for it. If it is not there, choose Not saved to edit the form and save again.',
     assignRoleRequired:
       'Creating a user also sets their roles, and you do not have permission to assign roles. Ask an administrator for that permission.',
     createdAt: 'Created',
@@ -87,6 +91,11 @@ const messages = {
     resetPasswordTitle: 'Reset the password of "{{name}}"?',
     showPassword: 'Show password',
     errors: {
+      roleScopeRequired: 'Choose a role for each required role scope.',
+      invalidRoleScopeValue:
+        'One of the selected roles cannot be given here. Refresh the page and choose again.',
+      roleScopeNotFound:
+        'A role scope no longer exists. Refresh the page and try again.',
       deletionNotConfigured:
         'This application does not support deleting users. Disable the account instead.',
       emailConflict: 'This email is already used by another account.',
@@ -119,7 +128,6 @@ const messages = {
     assignedRoles: 'Assigned roles',
     backToSource: 'Return to previous page',
     cancel: 'Cancel',
-    clear: 'Clear filters',
     confirm: 'Confirm',
     conflict:
       'The request conflicts with current data. Review the latest record before trying again.',
@@ -133,7 +141,11 @@ const messages = {
     disabled: 'Disabled',
     discardHint: 'Your unsaved changes will be lost.',
     discardTitle: 'Discard changes?',
+    keepEditing: 'Keep editing',
+    discardChanges: 'Discard changes',
     editUser: 'Edit user',
+    userDetails: 'User details',
+    close: 'Close',
     email: 'Email',
     enable: 'Enable',
     enableHint: 'This user will be able to sign in again.',
@@ -157,7 +169,8 @@ const messages = {
     passwordPolicy: 'Password does not meet the current password policy.',
     required: 'Enter a value for this field',
     retry: 'Retry',
-    revokeHint: 'This user will need to sign in again.',
+    revokeHint:
+      'This account will be signed out on every browser and device. The user must sign in again to continue.',
     revokeRoleHint: 'Access granted by the listed roles will be removed.',
     revokeRoleTitle: 'Revoke roles from "{{name}}"?',
     revokeSessions: 'Revoke sessions',
@@ -183,6 +196,7 @@ const messages = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    clearSearch: 'Clear search',
     outcomeUnresolved:
       'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
     outcomeNotSaved: 'Not saved, continue',
@@ -195,6 +209,9 @@ const messages = {
     usersDescription: 'Manage accounts, access and active sessions.',
   },
   invitations: {
+    tooManyEmails: 'Invite at most {{max}} addresses at once.',
+    assignRoleRequired:
+      'New accounts must get a role, and you do not have permission to assign roles. Ask an administrator for that permission.',
     actionFailed: 'The invitation could not be updated',
     actionsFor: 'Actions for the invitation to {{email}}',
     copyLink: 'Copy link',
@@ -241,10 +258,6 @@ const messages = {
     send: 'Send invitations',
     title: 'Invitations ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Only signed-in people can change accounts. API keys can read the directory only with explicit permission.',
-  },
   page: {
     roles: 'Roles',
     loading: 'Loading',
@@ -252,7 +265,6 @@ const messages = {
   notificationTemplates: {
     invitation: {
       contributor: 'Users',
-      category: 'Accounts',
       name: 'User invitation',
       trigger:
         'An administrator invites someone, or resends an invitation, with email selected.',
@@ -274,25 +286,39 @@ const messages = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Some selected people could not be loaded.',
     types: {
       users: 'Specific users',
       role: 'Users with a role',
     },
-    conditions: 'Conditions',
-    conditionLabel: 'Condition {{position}}: {{title}}',
-    empty: 'No conditions yet. Add one to choose who is included.',
-    addCondition: 'Add condition',
-    anyCondition:
-      'Anyone who matches any condition is included; people who match several are counted once.',
+    conditions: 'Selected people',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      'No people selected yet. Choose specific users, or add people by role, department and more.',
+    addCondition: 'Add people',
+    anyCondition: 'Everyone below is included; duplicates are counted once.',
     reorder: 'Reorder {{label}}',
     remove: 'Remove {{label}}',
     unknownType:
-      'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
+      'The way of choosing people “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
     preview: 'Preview users',
     previewing: 'Previewing…',
     previewResult: 'Preview result',
+    subject: 'the person concerned',
+    previewFor: 'Preview for',
+    previewForPlaceholder: 'Search people by name',
+    trace: {
+      title: 'How they were found',
+      separator: ', ',
+      more: 'and {{count}} more',
+      nobody: 'nobody',
+      withheld:
+        'You may preview for this person, but not see the people this condition reached.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'A condition could not be resolved. Fix the marked condition and preview again.',
+      'A selection could not be resolved. Fix the marked selection and preview again.',
     resolvedCount_one: '{{count}} user',
     resolvedCount_other: '{{count}} users',
     andMore_one: 'and {{count}} more',
@@ -314,20 +340,29 @@ const messages = {
     missingRole: 'Deleted role: {{role}}',
     missingRoleScope: 'The role type “{{scope}}” no longer exists.',
     invalidCondition:
-      "This condition's saved settings are invalid. Reset it or remove it.",
-    resetCondition: 'Reset condition',
+      "This selection's saved settings are invalid. Reset it or remove it.",
+    resetCondition: 'Reset selection',
     errors: {
-      incomplete: 'Complete this condition or remove it.',
-      typeNotFound: 'This condition type is not available on the server.',
+      incomplete: 'Complete this selection or remove it.',
+      unavailable: 'This way of choosing people is unavailable here.',
+      typeNotFound:
+        'This way of choosing people is not available on the server.',
       subjectRequired:
-        'This condition depends on who starts the work, and there is no such person to preview it for.',
+        'This selection depends on the person it is worked out for, and nobody was chosen.',
       referenceNotFound:
-        'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
-      invalidParams: 'This condition is incomplete or invalid.',
+        'Something this selection refers to no longer exists, such as a deleted role. Update or remove it.',
+      invalidParams: 'This selection is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
+      previewForbidden: 'Previewing users needs permission to view users.',
+      previewForForbidden:
+        'Previewing for someone else needs permission to edit that user.',
+      previewSubjectMissing: 'This user no longer exists. Choose someone else.',
     },
   },
   accept: {
+    passwordTooLong: 'The password can have at most {{max}} characters.',
+    signInFailed: 'Your account was created, but signing in failed.',
+    summarySeparator: ', ',
     title: 'Accept the invitation',
     language: 'Language',
     description: '{{inviter}} invited you.',
@@ -354,6 +389,12 @@ const messages = {
       'This address already has an account. Sign in with it to continue.',
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
+    signOutAndSignIn: 'Sign out and go to sign in',
+    verifyEmail:
+      'Your account has been created. A verification email has been sent to {{email}}. Open the link in it, then sign in.',
+    resendVerification: 'Resend verification email',
+    verificationResent:
+      'The verification email has been sent again to {{email}}. Open the link in it, then sign in.',
     accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',

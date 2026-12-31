@@ -7,8 +7,12 @@
 // The sections come from the root CHANGELOG.md, CHANGELOG.zh-CN.md and CHANGELOG.ja-JP.md, read out of the tagged commit
 // with `git show` exactly as release-notes.mjs reads the English one, so an entry for any past release can be rendered
 // at any later time. A language without a section has no file (the site falls back to English), and a release with no
-// English section, or one whose section only says it has no user-facing changes, has no files at all. The ` by @login`
-// credits older sections still carry after each pull request link are dropped.
+// English section, or one whose section only says it has no user-facing changes, has no files at all. The pull request
+// links, which only the root changelogs keep, are dropped, and so are the ` by @login` credits older sections carry after
+// them.
+//
+// Pro's changes are not here: scripts/pro-website-changelog.mjs writes them to files of their own, which the website
+// merges into this entry when it is built, so publishing either side again never touches the other's files.
 //
 // `publishedAt` is when the entry was first written. Rewriting an entry keeps the `publishedAt` of its English file, so
 // resending a release whose changelog did not change leaves every file byte for byte the same and there is nothing to
@@ -25,18 +29,25 @@
 // left unchanged or removed, one per line, so the caller can stage exactly that set; stdout is empty when the release
 // has no entry. Exits 0 when there is no entry; non-zero only on bad usage or when the tag cannot be read.
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
-import { CHANGELOG_FILES, EMPTY, parseTag, releaseUrl } from './changelog.mjs';
+import {
+  existingField,
+  now,
+  readEntry,
+  serializeEntry,
+  writeEntries,
+} from './website-entry.mjs';
+
+import {
+  CHANGELOG_FILES,
+  EMPTY,
+  parseTag,
+  releaseUrl,
+  stripPullRequestLinks,
+} from './changelog.mjs';
 import { findReleaseSection } from './release-notes.mjs';
 
 /** The locale of each changelog language, which names its entry file and keys the entry's `notes`. */
@@ -54,7 +65,7 @@ const FIELDS = [
   'url',
 ];
 
-const REPO = 'nocobase/nocobase';
+export const REPO = 'nocobase/nocobase';
 
 /**
  * The parts of an aggregate tag the entry is named and titled by.
@@ -69,7 +80,7 @@ export function describeRelease(tag) {
     channel: parsed.channel,
     version,
     date: parsed.date,
-    title: `NocoBase Core · ${version}`,
+    title: `NocoBase · ${version}`,
     id: `${parsed.channel}-${version}`,
   };
 }
@@ -93,7 +104,7 @@ export function stripAuthorCredits(markdown) {
 }
 
 /**
- * The notes of each language that has a section for the tag. A section that only says the release has no user-facing
+ * The notes of each language that has a section for the tag, without pull request links or authors. A section that only says the release has no user-facing
  * changes counts as none.
  * @param {Partial<Record<keyof typeof CHANGELOG_FILES, string | undefined>>} changelogs the files' contents by language
  * @param {string} tag
@@ -104,7 +115,9 @@ export function collectNotes(changelogs, tag) {
   for (const language of Object.keys(CHANGELOG_FILES)) {
     const section = findReleaseSection(changelogs[language], tag);
     if (!section || section === EMPTY[language].trim()) continue;
-    notes[NOTE_LOCALES[language]] = stripAuthorCredits(section);
+    notes[NOTE_LOCALES[language]] = stripPullRequestLinks(
+      stripAuthorCredits(section),
+    );
   }
   return notes;
 }
@@ -150,11 +163,7 @@ export function buildReleaseEntry({ tag, changelogs, publishedAt }) {
  * @param {string} locale
  */
 export function serializeEntryFile(entry, locale) {
-  // A JSON string is a valid YAML double-quoted scalar, so no value can break the front matter or change type.
-  const matter = FIELDS.map(
-    (field) => `${field}: ${JSON.stringify(entry[field])}`,
-  );
-  return `---\n${matter.join('\n')}\n---\n\n${entry.notes[locale].trimEnd()}\n`;
+  return serializeEntry(entry, locale, FIELDS);
 }
 
 /**
@@ -176,26 +185,10 @@ export function renderEntryFiles(entry) {
  * @param {string | undefined} content
  */
 export function existingPublishedAt(content) {
-  const matter =
-    content && /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(content);
-  if (!matter) return undefined;
-  const line = /^publishedAt:[ \t]*(.+?)[ \t]*$/mu.exec(matter[1]);
-  if (!line) return undefined;
-  let value = line[1];
-  try {
-    if (value.startsWith('"')) value = JSON.parse(value);
-    else if (value.startsWith("'"))
-      value = value.slice(1, -1).replaceAll("''", "'");
-  } catch {
-    return undefined;
-  }
-  return typeof value === 'string' && value ? value : undefined;
+  return existingField(content, 'publishedAt');
 }
 
-/** The current time in the contract's format, `2026-11-12T08:31:00Z`. */
-export function now() {
-  return new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z');
-}
+export { now };
 
 /**
  * The three root changelogs at the tagged commit, each undefined when the commit has no such file.
@@ -247,14 +240,10 @@ function main(argv) {
   const changelogs = readChangelogs(tag, path.resolve(values.root));
 
   const outDir = values['out-dir'];
-  const read = (name) => {
-    const file = outDir && path.join(outDir, name);
-    return file && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  };
   const entry = buildReleaseEntry({
     tag,
     changelogs,
-    publishedAt: existingPublishedAt(read(names.en)) ?? now(),
+    publishedAt: existingPublishedAt(readEntry(outDir, names.en)) ?? now(),
   });
   if (!entry) {
     console.error(
@@ -264,32 +253,11 @@ function main(argv) {
   }
 
   const files = renderEntryFiles(entry);
-  if (!outDir) {
-    process.stdout.write(files[names.en]);
-    return;
-  }
-  mkdirSync(outDir, { recursive: true });
-  const touched = [];
-  for (const name of Object.values(names)) {
-    const file = path.join(outDir, name);
-    const content = files[name];
-    const previous = read(name);
-    if (content === undefined) {
-      if (previous === undefined) continue;
-      rmSync(file);
-      console.error(`Removed ${file}: its language has no section.`);
-    } else if (content === previous) {
-      console.error(`${file} is already up to date.`);
-    } else {
-      writeFileSync(file, content);
-      console.error(`Wrote ${file}.`);
-    }
-    touched.push(file);
-  }
-  process.stdout.write(`${touched.join('\n')}\n`);
+  writeEntries(outDir, names, files, 'its language has no section.');
 }
 
-const isMain = process.argv[1]?.endsWith('website-changelog.mjs');
+// The whole name: pro-website-changelog.mjs, which imports this file, ends the same way.
+const isMain = path.basename(process.argv[1] ?? '') === 'website-changelog.mjs';
 if (isMain) {
   try {
     main(process.argv.slice(2));

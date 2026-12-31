@@ -671,7 +671,7 @@ export function inspectSource(parser, text, file, root) {
       report(
         node,
         sourceText(node.name),
-        'DataTable with renderCard for record lists (see ui-reference/list.tsx)',
+        'DataTable for record lists (see ui-reference/list.tsx)',
       );
   }
 

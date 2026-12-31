@@ -3,9 +3,26 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Skill-Dateien bereinigen',
+      description:
+        'Nicht referenzierte Skill-Dateien nach der Schonfrist löschen.',
+    },
+    runs: {
+      title: 'Laufdaten bereinigen',
+      description:
+        'Abgelaufene Prozessdaten abgeschlossener Agentenläufe löschen.',
+    },
+    archived: {
+      title: 'Archivierte Gespräche löschen',
+      description:
+        'Archivierte Gespräche nach Ablauf der Aufbewahrungsfrist löschen.',
+    },
+  },
   access: {
-    section: 'Agententeam',
-    businessSection: 'Agententeam',
+    section: 'KI',
+    businessSection: 'KI',
     businesses: {
       agents: {
         title: 'Agenten und Fähigkeiten',
@@ -16,13 +33,14 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Change Agents und Fähigkeiten',
             description:
               'Ändern Sie die Einstellungen, Fähigkeiten und Variablen eines Agent, archivieren, wiederherstellen und löschen Sie ihn und bearbeiten Sie Fähigkeiten. Einem Agent werden keine Befugnisse eingeräumt, die über die des Herausgebers hinausgehen',
-            related:
-              'Agents und Fähigkeiten ändern (Agents, die sie besitzen, und Fähigkeiten, die sie erstellt haben)',
+            related: 'Verwalten (eigene)',
+            relatedDescription:
+              'Gilt für eigene Agents und selbst erstellte Fähigkeiten. Ändern Sie die Einstellungen, Fähigkeiten und Variablen eines Agent, archivieren, wiederherstellen und löschen Sie ihn und bearbeiten Sie Fähigkeiten. Einem Agent werden keine Befugnisse eingeräumt, die über die des Herausgebers hinausgehen.',
             relatedLabel:
               'Agenten, die ich besitze, und Fähigkeiten, die ich erstellt habe',
             relatedHint:
               'Agenten, deren Eigentümer ich bin, und von mir erstellte Fähigkeiten',
-            all: 'Change Agents und Fähigkeiten (alle)',
+            all: 'Verwalten (alle)',
           },
         },
       },
@@ -39,43 +57,56 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP-Clients',
+        description: 'Externe KI-Clients mit einem API-Schlüssel verbinden.',
+        actions: {
+          use: {
+            title: 'MCP verwenden',
+            description:
+              'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+            all: 'MCP verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
         agents: 'Agenten',
         runners: 'Laufzeitumgebungen',
-        prices: 'Modellpreise',
-        services: 'Musterdienste',
+        prices: 'Nutzung',
+        services: 'Modelldienste',
         skills: 'Fähigkeiten',
+        mcp: 'MCP-Zugriff',
+        cliAccess: 'CLI-Zugriff',
       },
     },
-    actions: {
-      read: 'Anzeigen',
-      manage: 'Verwalten',
+    mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
     },
-    humanOnly: {
-      servicesManage:
-        'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
-      cliUse:
-        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
+    cliSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
     },
+    actions: { read: 'Anzeigen', manage: 'Verwalten' },
     keyScopes: {
       agents: {
         title: 'Agenten',
         description:
-          'Siehe Agents, Fähigkeiten und Läufe; Agents und Fähigkeiten ändern, Läufe abbrechen und wiederholen.',
+          'Agents, Skills und Läufe ansehen; Agents und Skills ändern, Läufe abbrechen und wiederholen.',
       },
       runners: {
         title: 'Laufzeitumgebungen',
         description: 'Siehe Runner und Registrierungsmarken; Runner verwalten.',
       },
       prices: {
-        title: 'Modellpreise',
+        title: 'Nutzung',
         description:
-          'Siehe die Modellpreise, anhand derer die Kosten geschätzt werden; ändere sie.',
+          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
-        title: 'Musterdienste',
+        title: 'Modelldienste',
         description:
           'Sehen Sie sich die Modeldienste und die von ihnen angebotenen Models an, niemals deren Schlüssel.',
       },

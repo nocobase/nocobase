@@ -193,10 +193,10 @@ async function show(
   embedded = true,
   directory?: KnowledgeDirectorySource,
   viewSpace = space,
-): ReturnType<typeof renderWithApp> {
-  const client = new QueryClient({
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+): ReturnType<typeof renderWithApp> {
   const tree: ReactElement = (
     <QueryClientProvider client={client}>
       <KnowledgeView
@@ -388,6 +388,11 @@ describe('the knowledge view', () => {
         fireEvent.change(within(dialog).getByLabelText('File'), {
           target: { files: [new File(['text'], 'reference.txt')] },
         });
+      if (kind === 'article')
+        expect(within(dialog).getByLabelText(/Reason/)).toHaveAttribute(
+          'aria-required',
+          'true',
+        );
       fireEvent.change(within(dialog).getByLabelText(/Reason/), {
         target: { value: 'Add reference' },
       });
@@ -883,11 +888,15 @@ describe('the knowledge view', () => {
     expect(
       await screen.findByText('No documents in Acme yet'),
     ).toBeInTheDocument();
+    // The New beside the search is the view's primary action, so the one offered here is not a second.
     expect(
       within(screen.getByTestId('knowledge-home')).getByRole('button', {
         name: 'New article',
       }),
-    ).toBeInTheDocument();
+    ).not.toHaveClass('bg-primary');
+    expect(screen.getByRole('button', { name: 'New' })).toHaveClass(
+      'bg-primary',
+    );
   });
 
   const searchRow = () =>
@@ -984,7 +993,7 @@ describe('the knowledge view', () => {
     const tree = await screen.findByRole('tree', { name: 'Acme' });
     expect(
       within(tree).getByRole('img', {
-        name: 'Restricted: only the people listed may access it',
+        name: 'Restricted: only the people listed and the space’s managers may access it',
       }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId('knowledge-restricted')).toHaveTextContent(
@@ -1048,6 +1057,168 @@ describe('the knowledge view', () => {
       ).toHaveTextContent('You can manage · Source: you manage Acme'),
     );
     expect(await within(dialog).findByText('Operations')).toBeInTheDocument();
+  });
+
+  describe('reopened after its permissions changed', () => {
+    const alice = { type: 'user', id: 'alice', label: 'Alice' };
+    const operations = permissionsOf('d1').entries[0]!;
+    let stored: KnowledgePermissions;
+    /** Holds the answers of the permission reads that follow, so a test decides when they arrive. */
+    let hold: boolean;
+    let release: (() => void)[];
+    let saves: unknown[];
+
+    beforeEach(() => {
+      hold = false;
+      release = [];
+      saves = [];
+      extra = ({ path, method, json }) => {
+        if (path !== 'knowledge/docs/d1/permissions') return undefined;
+        if (method === 'PUT') {
+          saves.push(json);
+          const next = json as Pick<KnowledgePermissions, 'mode' | 'entries'>;
+          stored = {
+            ...stored,
+            mode: next.mode,
+            entries: next.entries.map((entry) => ({
+              ...entry,
+              subject: entry.subject.id === 'alice' ? alice : entry.subject,
+            })),
+          };
+          return { data: stored };
+        }
+        const answer = { data: stored };
+        if (!hold) return answer;
+        return new Promise((resolve) => release.push(() => resolve(answer)));
+      };
+    });
+
+    async function open(): Promise<HTMLElement> {
+      const article = await screen.findByTestId('knowledge-doc');
+      await press(
+        within(article).getByRole('button', { name: 'More actions' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: 'Permissions' }),
+      );
+      return screen.findByTestId('knowledge-permissions');
+    }
+    async function choose(
+      dialog: HTMLElement,
+      select: string,
+      option: string,
+    ): Promise<void> {
+      await press(
+        await within(dialog).findByRole('combobox', { name: select }),
+      );
+      await press(await screen.findByRole('option', { name: option }));
+    }
+    async function save(dialog: HTMLElement): Promise<void> {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.queryByTestId('knowledge-permissions')).toBeNull(),
+      );
+    }
+
+    it.each([
+      {
+        change: 'restricting it to an empty list',
+        before: { mode: 'inherit', entries: [] },
+        select: 'Access',
+        option: 'Only the people listed',
+        after: { mode: 'custom', entries: [] },
+      },
+      {
+        change: 'inheriting again',
+        before: { mode: 'custom', entries: [] },
+        select: 'Access',
+        option: 'Inherit from its parent',
+        after: { mode: 'inherit', entries: [] },
+      },
+      {
+        change: 'lowering one person from propose to read',
+        before: {
+          mode: 'inherit',
+          entries: [{ subject: alice, level: 'propose' }],
+        },
+        select: 'Level of Alice',
+        option: 'Can read',
+        after: {
+          mode: 'inherit',
+          entries: [{ subject: { type: 'user', id: 'alice' }, level: 'read' }],
+        },
+      },
+    ] as const)(
+      'shows and saves the latest settings after $change',
+      async ({ before, select, option, after }) => {
+        stored = { ...permissionsOf('d1'), ...before };
+        serve([summary('d1', 'Release flow')]);
+        await show('/?doc=d1');
+        const first = await open();
+        await choose(first, select, option);
+        hold = true;
+        await save(first);
+
+        // Until the latest settings arrive, there is nothing to submit.
+        release = [];
+        const again = await open();
+        await waitFor(() => expect(release).toHaveLength(1));
+        expect(
+          within(again).queryByRole('button', { name: 'Save' }),
+        ).toBeNull();
+        expect(within(again).queryByRole('combobox')).toBeNull();
+        act(() => release[0]!());
+        expect(
+          await within(again).findByRole('combobox', { name: select }),
+        ).toHaveTextContent(option);
+        await save(again);
+        expect(saves).toEqual([after, after]);
+      },
+    );
+
+    it('offers nothing to save when the latest settings cannot be read', async () => {
+      stored = permissionsOf('d1');
+      serve([summary('d1', 'Release flow')]);
+      await show('/?doc=d1');
+      const first = await open();
+      fireEvent.click(
+        await within(first).findByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(first).not.toBeInTheDocument());
+      const answer = extra;
+      extra = (request) => {
+        if (request.path === 'knowledge/docs/d1/permissions')
+          throw new Error('offline');
+        return answer(request);
+      };
+      const again = await open();
+      expect(
+        await within(again).findByText(enUS.knowledge.permissions.loadFailed),
+      ).toBeInTheDocument();
+      expect(within(again).queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+
+    it('keeps what is being edited when the settings are read again', async () => {
+      stored = { ...permissionsOf('d1'), mode: 'inherit' };
+      serve([summary('d1', 'Release flow')]);
+      const client = new QueryClient();
+      await show('/?doc=d1', true, undefined, space, client);
+      const dialog = await open();
+      await choose(dialog, 'Access', 'Only the people listed');
+      stored = { ...stored, entries: [{ ...operations, level: 'read' }] };
+      hold = true;
+      await act(() => {
+        void client.invalidateQueries({ queryKey: ['knowledge'] });
+      });
+      await waitFor(() => expect(release).toHaveLength(1));
+      await act(async () => release[0]!());
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Access', exact: true }),
+      ).toHaveTextContent('Only the people listed');
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Level of Operations' }),
+      ).toHaveTextContent('Can edit');
+    });
   });
 
   it('offers no permissions to someone who may only read an entry', async () => {
@@ -1745,6 +1916,7 @@ describe('a file entry', () => {
         mimeType: 'application/pdf',
       },
     };
+    vi.stubGlobal('fetch', async () => new Response('%PDF-1.7\n'));
     serve([pdf]);
     await show('/?doc=f1');
     const article = await header();

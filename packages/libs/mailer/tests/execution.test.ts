@@ -226,3 +226,8 @@ describe('mail execution queue', () => {
     executions.stop();
   });
 });
+
+it.each([Infinity, 1.5, 2147483648])('rejects invalid timer delay %s', (ms) => {
+  expect(() => new MailExecutions(1, ms)).toThrow();
+  expect(() => new MailExecutions(1, 1, { timeoutMs: ms })).toThrow();
+});

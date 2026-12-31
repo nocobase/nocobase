@@ -33,7 +33,7 @@ export interface UserScopeChoiceFieldProps {
   /** Turning `multiple` off keeps only the first chosen value. */
   readonly onChange: (value: string[], multiple: boolean) => void;
   readonly disabled?: boolean | undefined;
-  /** The accessible name of the search field, such as "Search roles for Condition 1: Users with a role". */
+  /** The accessible name of the search field, such as "Search roles for 1. Users with a role". */
   readonly searchLabel: string;
   readonly placeholder: string;
   readonly emptyText: string;

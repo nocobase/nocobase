@@ -3,6 +3,7 @@ import {
   InvitationLanguageSelect,
   InvitationLoginLink,
   InvitationProblem,
+  InvitationSignInAgain,
   useInvitationPage,
 } from '@nocobase/app-plugin-users/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -42,13 +43,27 @@ export default function AcceptInvitationPage(): ReactElement {
     body = (
       <div className='space-y-5'>
         <InvitationProblem>
-          {t(`accept.errors.${lookup.error}`)}
+          {/* Accepted here, but the session that followed was not the new account's. */}
+          {lookup.error === 'accepted' && page.signInFailed
+            ? t('accept.signInFailed')
+            : t(`accept.errors.${lookup.error}`)}
         </InvitationProblem>
-        {lookup.error === 'accepted' ? <InvitationLoginLink /> : null}
+        {lookup.error !== 'accepted' ? null : page.signInFailed ? (
+          <InvitationSignInAgain />
+        ) : (
+          <InvitationLoginLink />
+        )}
       </div>
     );
   else
-    body = <InvitationAcceptForm page={page} invitation={lookup.invitation} />;
+    body = (
+      // Keyed by the link, so another link's form never keeps this one's input or state.
+      <InvitationAcceptForm
+        key={page.token}
+        page={page}
+        invitation={lookup.invitation}
+      />
+    );
 
   return (
     <main className='flex min-h-svh items-center justify-center p-4'>
@@ -68,7 +83,9 @@ export default function AcceptInvitationPage(): ReactElement {
               {lookup.invitation.summary.length ? (
                 <p className='text-sm text-muted-foreground'>
                   {t('accept.summary', {
-                    items: lookup.invitation.summary.join(', '),
+                    items: lookup.invitation.summary.join(
+                      t('accept.summarySeparator'),
+                    ),
                   })}
                 </p>
               ) : null}

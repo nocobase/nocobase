@@ -8,16 +8,19 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   ChannelConfig,
   ChannelContext,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelInstance,
   ChannelPreparationInput,
   ChannelSendInput,
   ChannelSendResult,
   ChannelTypeClass,
+  NotificationContent,
   ValidatedChannelMessage,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
-import type { NotificationConfigInput } from '../server/types.js';
+import type { NotificationConfigInput } from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
@@ -34,7 +37,17 @@ interface Config extends ChannelConfig {
 }
 const dependency = createServiceToken<string>('channel-test');
 
-function harness(channels: NotificationConfigInput['channels']) {
+/** Accepts jobs and never runs them, as while no worker is free. */
+class IdleJobExecutor extends InlineJobExecutor {
+  override async addJob(): ReturnType<InlineJobExecutor['addJob']> {
+    return { jobId: '1', jobName: 'idle', enqueuedAt: new Date() };
+  }
+}
+
+function harness(
+  channels: NotificationConfigInput['channels'],
+  options: Partial<Parameters<typeof createNotificationManager>[0]> = {},
+) {
   const initialized = vi.fn(async (_channel: string): Promise<void> => {});
   const closed = vi.fn(async (_channel: string): Promise<void> => {});
   const sent = vi.fn(
@@ -45,6 +58,10 @@ function harness(channels: NotificationConfigInput['channels']) {
   const constructed = vi.fn();
   class CustomChannel implements ChannelInstance<Message, Recipient, Message> {
     static readonly type = 'custom';
+    static describeError({ code }: ChannelErrorInput): ChannelErrorGuidance {
+      if (code !== 'E_KNOWN') throw new Error('Not described');
+      return { summary: 'Known cause', action: 'Known fix' };
+    }
     static validateConfig(config: Config): void {
       if (!config.prefix) throw new Error('prefix is required');
     }
@@ -64,6 +81,9 @@ function harness(channels: NotificationConfigInput['channels']) {
       const message = input as Message;
       if (!message?.to || !message.text) throw new Error('Invalid message');
       return { message, recipients: [{ address: message.to }] };
+    }
+    compose(content: NotificationContent): Message {
+      return { to: 'team', text: content.title };
     }
     async prepare(
       input: ChannelPreparationInput<Message, Recipient>,
@@ -91,9 +111,12 @@ function harness(channels: NotificationConfigInput['channels']) {
     executor: new InlineJobExecutor(),
     logger: createLogger({ level: 'silent' }),
     config: { channels },
+    publicOrigin: 'https://apps.example.test',
+    publicBasePath: '/team',
     registry,
     container,
     store,
+    ...options,
   });
   return {
     manager,
@@ -131,6 +154,10 @@ describe('class channel types', () => {
       expect(
         result.deliveries.every((delivery) => delivery.status === 'accepted'),
       ).toBe(true);
+      expect(h.constructed.mock.calls[0][0]).toMatchObject({
+        publicOrigin: 'https://apps.example.test',
+        publicBasePath: '/team',
+      });
       expect(h.sent.mock.calls.map(([input]) => input.message.text)).toEqual([
         'A:hello',
         'B:hello',
@@ -271,6 +298,64 @@ describe('class channel types', () => {
     } finally {
       await h.manager.close();
     }
+  });
+
+  it('answers a channel test with the result of its first attempt, and describes a failure by the type it was sent with', async () => {
+    const channels = {
+      first: { type: 'custom', prefix: 'A:' },
+    } as NotificationConfigInput['channels'];
+    const input = { userId: 'admin', title: 'Test', body: '' };
+    const h = harness(channels);
+    h.sent.mockResolvedValueOnce({
+      status: 'failed',
+      disposition: 'never',
+      error: { code: 'E_KNOWN', message: 'Rejected' },
+    });
+    expect((await h.manager.testChannel('first', input)).deliveries).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        error: expect.objectContaining({ code: 'E_KNOWN' }),
+      }),
+    ]);
+    expect(h.manager.describeError('custom', { code: 'E_KNOWN' })).toEqual({
+      summary: 'Known cause',
+      action: 'Known fix',
+    });
+    // Guidance that throws, or a type no longer registered, only loses the guidance.
+    expect(
+      h.manager.describeError('custom', { code: 'E_OTHER' }),
+    ).toBeUndefined();
+    expect(
+      h.manager.describeError('gone', { code: 'E_KNOWN' }),
+    ).toBeUndefined();
+    await h.manager.close();
+
+    // A test nothing picks up in time is answered as still pending, not as sent.
+    const idle = harness(channels, {
+      executor: new IdleJobExecutor(),
+      testResultWaitMs: 1,
+    });
+    const pending = await idle.manager.testChannel('first', input);
+    expect(pending.deliveries[0]?.status).toBe('pending');
+    expect(idle.sent).not.toHaveBeenCalled();
+    await idle.manager.close();
+  });
+
+  it('answers a channel test with what it knows when the service closes while the test waits', async () => {
+    const h = harness({ first: { type: 'custom', prefix: 'A:' } } as never, {
+      executor: new IdleJobExecutor(),
+    });
+    const getLog = vi.spyOn(h.store, 'getLog');
+    const tested = h.manager.testChannel('first', {
+      userId: 'admin',
+      title: 'Test',
+      body: '',
+    });
+    // The first attempt is being waited for.
+    await vi.waitFor(() => expect(getLog).toHaveBeenCalled());
+    await h.manager.close();
+    getLog.mockRejectedValue(new Error('The store is closed.'));
+    expect((await tested).deliveries[0]?.status).toBe('pending');
   });
 
   it('rejects invalid aliases and registration collisions before initialization', () => {

@@ -11,7 +11,7 @@ import {
 } from '@nocobase/app-server/database';
 import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
-import { valueAt } from './config-edit.ts';
+import { valueAt } from './config-value.ts';
 
 export async function inspectConfigStore(
   runtime: AppCommandRuntime,

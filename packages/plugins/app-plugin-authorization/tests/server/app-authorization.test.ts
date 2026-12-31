@@ -19,6 +19,7 @@ import {
   AuthorizationProvider,
   authorizationToken,
 } from '../../server/index.js';
+import { storedGrantIssues } from '../../server/stored-grants.js';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { migratePlugins } from '../helpers/database-fixture.js';
 import { mountedRouter } from '../helpers/mounted-router.js';
@@ -394,6 +395,24 @@ describe('stored write grants at startup', () => {
       ).toEqual([
         'Authorization: Permission set stale grants composite:test.counters.edit, whose database grants name what a write cannot use: Field "gone" is not a writable scalar field of "counters".',
         'Authorization: Permission set stale has a write grant that no longer applies at grants.0.actions.1.policy.fields.1: Field "amount" is not a writable scalar field of "counters".',
+      ]);
+      expect(await storedGrantIssues(authorization)).toEqual([
+        expect.objectContaining({
+          code: 'INVALID_WRITE_GRANT',
+          problem: {
+            code: 'FIELD_NOT_WRITABLE',
+            field: 'gone',
+            collection: 'counters',
+          },
+        }),
+        expect.objectContaining({
+          field: 'grants.0.actions.1.policy.fields.1',
+          problem: {
+            code: 'FIELD_NOT_WRITABLE',
+            field: 'amount',
+            collection: 'counters',
+          },
+        }),
       ]);
     } finally {
       vi.unstubAllEnvs();

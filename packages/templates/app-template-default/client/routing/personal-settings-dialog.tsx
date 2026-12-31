@@ -1,6 +1,7 @@
 import {
   PageBreadcrumbProvider,
   PersonalSettingsDialogRoutes,
+  resolveSettingsMenu,
   usePersonalSettingsNavigation,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,7 +14,7 @@ import {
   SidebarHeader,
   SidebarSeparator,
 } from '#components/ui/sidebar';
-import { useShellConfig } from '#lib/shell-config';
+import { personalSettingsMenu } from '../config/settings-menu.js';
 import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
 import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
 import { PersonalSettingsIdentity } from '../layouts/components/personal-settings-identity.js';
@@ -37,12 +38,14 @@ export function PersonalSettingsDialog() {
   if (!isOpen) return null;
   return (
     <Dialog
+      backDismiss={false}
       open
       onOpenChange={(open) => {
         if (!open) close();
       }}
     >
-      <DialogContent className='flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(44rem,85dvh)] sm:max-w-[min(64rem,95vw)] sm:flex-row sm:rounded-xl'>
+      {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
+      <DialogContent className='flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 max-sm:pb-[env(safe-area-inset-bottom)] sm:h-[min(44rem,85dvh)] sm:max-w-[min(64rem,95vw)] sm:flex-row sm:rounded-xl'>
         <PersonalSettingsDialogRoutes>
           <DialogBody title={t('settings.personal.title')} />
         </PersonalSettingsDialogRoutes>
@@ -55,14 +58,16 @@ function DialogBody({ title }: { readonly title: string }) {
   const routes = useRouteTree();
   const access = useRouteAccess();
   const { pathname } = useLocation();
-  // The same menu style as the personal settings pages' sidebar.
-  const { settingsMenuStyle } = useShellConfig();
   const items = useMemo(
     () =>
       access.loading
         ? []
         : buildPersonalSettingsNavigation(routes, access.denied),
     [access, routes],
+  );
+  const menuNodes = useMemo(
+    () => resolveSettingsMenu(items, personalSettingsMenu),
+    [items],
   );
   const personalRoutes = useMemo(
     () => renderRouteTree(routes.filter(isPersonalSettingsShell)),
@@ -87,17 +92,18 @@ function DialogBody({ title }: { readonly title: string }) {
                 </SidebarHeader>
                 {/* The primitive's full width plus its side margins would overflow the column; keep equal margins. */}
                 <SidebarSeparator className='data-horizontal:w-auto' />
-                <SettingsNavigation
-                  items={items}
-                  label={title}
-                  menuStyle={settingsMenuStyle}
-                  selectedKey={selectedNavigationId(
-                    routes,
-                    pathname,
-                    access.denied,
-                    items,
-                  )}
-                />
+                <div className='app-navigation'>
+                  <SettingsNavigation
+                    nodes={menuNodes}
+                    label={title}
+                    selectedKey={selectedNavigationId(
+                      routes,
+                      pathname,
+                      access.denied,
+                      items,
+                    )}
+                  />
+                </div>
               </SidebarExpandedScope>
             </div>
             <section className='relative isolate min-w-0 flex-1 sm:min-h-0 sm:overflow-hidden'>

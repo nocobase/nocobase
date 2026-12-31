@@ -20,7 +20,12 @@ describe('the businesses on the authorization plugin', () => {
       });
       registerBusinesses(authz);
       const type = authz.resourceTypes.get(RESOURCE_TYPE);
-      for (const { business, key } of BUSINESS_KEYS) {
+      for (const { business, key, action } of BUSINESS_KEYS) {
+        expect(
+          authz.resources.get(business)?.actions[action + '.all']?.description,
+        ).toMatchObject({
+          key: `access.businesses.knowledge.actions.${action}.allDescription`,
+        });
         const names = type.items?.get(business)?.actions.map((a) => a.name);
         for (const { name } of levelActionsOf(key))
           expect(names).toContain(name);
@@ -31,6 +36,13 @@ describe('the businesses on the authorization plugin', () => {
       expect(
         type.items?.get('kb.knowledge')?.actions.map((a) => a.name),
       ).toEqual(expect.arrayContaining(['read.related', 'read.all']));
+      expect(
+        authz.resources.get('kb.knowledge')?.actions['read.related'],
+      ).toMatchObject({
+        description: expect.objectContaining({
+          key: 'access.businesses.knowledge.actions.read.description',
+        }),
+      });
     } finally {
       await testDatabase.destroy();
     }

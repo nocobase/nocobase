@@ -6,6 +6,7 @@ import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
 import { webPushServiceToken } from '../../server/tokens.js';
 import { appPath, type AfterSubscribe } from '../../server/service.js';
+import { notificationServiceToken as coreService } from '@nocobase/notification';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { Hono } from 'hono';
 import deviceRoutes from '../../server/routes/index.js';
@@ -17,6 +18,8 @@ import {
 
 const transport = vi.hoisted(() => ({
   requests: [] as string[],
+  /** The VAPID `Authorization` header of each request, by endpoint. */
+  authorization: new Map<string, string>(),
   outcome: new Map<string, number | Error>(),
 }));
 vi.mock('node:https', () => ({
@@ -25,12 +28,14 @@ vi.mock('node:https', () => ({
   },
   request: (
     url: URL,
-    _options: unknown,
+    options: { readonly headers?: Record<string, string> },
     callback: (response: object) => void,
   ) => {
     const req = new EventEmitter() as EventEmitter & { end: () => void };
     req.end = () => {
       transport.requests.push(url.href);
+      const authorization = options.headers?.Authorization;
+      if (authorization) transport.authorization.set(url.href, authorization);
       const outcome = transport.outcome.get(url.href) ?? 201;
       if (outcome instanceof Error) req.emit('error', outcome);
       else
@@ -48,6 +53,7 @@ vi.mock('node:https', () => ({
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
+    config: { store: { type: 'memory' } },
     push: {
       privateKey: 'b'.repeat(64),
       contact: 'mailto:test@example.com',
@@ -334,6 +340,81 @@ test('keeps a device renewed in place when its old endpoint reports gone afterwa
   ).toMatchObject({ status: 'failed', error: { category: 'recipient' } });
   expect(transport.requests).toContain(old.subscription.endpoint);
   expect(await service.subscriptions.get(userId, device.id)).not.toBeNull();
+});
+
+test('signs with a saved VAPID key and contact at once, and renews a device subscribed with the old key', async ({
+  app,
+  testApp,
+}) => {
+  const alice = await account(testApp, 'key-change');
+  const service = app.container.resolve(webPushServiceToken);
+  const save = (body: object) =>
+    alice.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const publicKey = async () =>
+    (
+      (await (await alice.fetch('/webPush/key')).json()) as {
+        data: { publicKey: string };
+      }
+    ).data.publicKey;
+  const deliver = (deviceId: string, userId: string) =>
+    service.deliver(
+      {
+        device: { id: deviceId, userId },
+        message: {
+          title: 'Key change',
+          body: '',
+          url: appPath(app.config.get<string>('app.publicBasePath') ?? '/'),
+          dedupeKey: `key-change:${randomBytes(4).toString('hex')}`,
+        },
+      },
+      new AbortController().signal,
+    );
+  const old = subscription('key-change-old');
+  const device = (await (await save(old)).json()).data;
+  const userId = (await service.subscriptions.enabled()).find(
+    (row) => row.id === device.id,
+  )!.userId;
+  const before = await publicKey();
+
+  // Saved the way Settings › Notifications › Runtime settings saves them: through the configuration store.
+  const change = await app.config.update!(
+    [
+      { op: 'set', path: 'push.privateKey', value: 'c'.repeat(64) },
+      { op: 'set', path: 'push.contact', value: 'mailto:ops@example.org' },
+    ],
+    { expectedRevision: app.config.revisions!().store },
+  );
+  expect(change).toMatchObject({ takesEffect: 'now' });
+  const after = await publicKey();
+  expect(after).not.toBe(before);
+
+  // The old subscription is refused without asking the push service, and kept for its browser to renew.
+  await expect(deliver(device.id, userId)).resolves.toMatchObject({
+    status: 'failed',
+    disposition: 'never',
+    error: { category: 'recipient' },
+  });
+  expect(transport.requests).not.toContain(old.subscription.endpoint);
+  expect(await service.subscriptions.get(userId, device.id)).not.toBeNull();
+
+  const renewed = subscription('key-change-new');
+  expect((await save({ ...renewed, replaces: device.id })).status).toBe(200);
+  await expect(deliver(device.id, userId)).resolves.toMatchObject({
+    status: 'accepted',
+  });
+  const header = transport.authorization.get(renewed.subscription.endpoint)!;
+  expect(header).toContain(`k=${after}`);
+  const token = /t=([^,\s]+)/u.exec(header)![1]!;
+  expect(
+    JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()),
+  ).toMatchObject({ sub: 'mailto:ops@example.org' });
 });
 
 test('retains a saved device when subscription initialization fails and reuses its identity on retry', async ({
@@ -656,13 +737,37 @@ test('subscribes, manages and submits an encrypted test push in a standalone app
   });
   expect(saved.id).toBe(device.id);
   expect(subscribed).toHaveBeenCalledTimes(2);
+  const legacy = app.container.resolve(notificationServiceToken);
+  const forwarded = vi.spyOn(app.container.resolve(coreService), 'sendDirect');
+  const message = {
+    to: [{ id: device.id, userId: ownerId }],
+    title: 'Legacy notification',
+    body: 'Test',
+    url: '/main/',
+    dedupeKey: 'legacy-test',
+    requireDelivery: true,
+  };
+  try {
+    const before = transport.requests.length;
+    expect(
+      await legacy.sendTransient({ channel: 'webPush', message }),
+    ).toMatchObject([{ status: 'accepted' }]);
+    expect(forwarded).toHaveBeenCalledWith({
+      to: { channel: 'webPush' },
+      message,
+    });
+    expect(transport.requests.slice(before)).toEqual([endpoint]);
+  } finally {
+    forwarded.mockRestore();
+  }
   const post = () =>
     browser.fetch(`/webPush/subscriptions/${device.id}/test`, {
       method: 'POST',
       headers: { origin: 'http://localhost' },
     });
+  const beforeTest = transport.requests.length;
   expect((await post()).status).toBe(202);
-  expect(transport.requests).toContain(endpoint);
+  expect(transport.requests.slice(beforeTest)).toEqual([endpoint]);
   expect((await post()).status).toBe(429);
   expect(
     (
@@ -749,10 +854,10 @@ for (const change of ['paused', 'removed'] as const) {
     expect(saved.status).toBe(200);
     const { id } = (await saved.json()).data;
     const path = `/webPush/subscriptions/${id}`;
-    const notifications = app.container.resolve(notificationServiceToken);
-    const sendTransient = notifications.sendTransient.bind(notifications);
+    const notifications = app.container.resolve(coreService);
+    const sendDirect = notifications.sendDirect.bind(notifications);
     const intercept = vi
-      .spyOn(notifications, 'sendTransient')
+      .spyOn(notifications, 'sendDirect')
       .mockImplementationOnce(async (message) => {
         const response =
           change === 'paused'
@@ -763,7 +868,7 @@ for (const change of ['paused', 'removed'] as const) {
               })
             : await browser.fetch(path, { method: 'DELETE', headers });
         expect(response.status).toBe(change === 'paused' ? 200 : 204);
-        return sendTransient(message);
+        return sendDirect(message);
       });
     try {
       const tested = await browser.fetch(`${path}/test`, {

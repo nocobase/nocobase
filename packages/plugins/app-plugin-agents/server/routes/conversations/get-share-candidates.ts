@@ -40,10 +40,13 @@ const agentsConversationShareCandidates: AppApiRouteContribution<AppPluginApplic
         },
       }),
       conversationParam,
-      async (c) =>
-        c.json({
-          data: await conversations.shares.candidates(me(c), conversationId(c)),
-        }),
+      async (c) => {
+        const data = await conversations.shares.candidates(
+          me(c),
+          conversationId(c),
+        );
+        return c.json({ data, meta: { total: data.length } });
+      },
     );
   });
 

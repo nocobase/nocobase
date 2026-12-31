@@ -12,7 +12,7 @@
       "zh-CN": "将按需加载的前端页面连接到服务端路由。"
     }
   },
-  "version": "1.0.0-beta.30",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",
@@ -112,6 +112,8 @@
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "react": "^19.0.0",
-    "@nocobase/i18n": "workspace:^"
+    "@nocobase/i18n": "workspace:^",
+    "lucide-react": "catalog:",
+    "react-router": "catalog:"
   }
 }

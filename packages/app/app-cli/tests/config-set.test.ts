@@ -17,6 +17,7 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
   envInteger,
   envString,
   type ConfigNodeStatus,
@@ -1466,6 +1467,213 @@ describe('configuration store commands', () => {
     argv: readonly string[],
   ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
 
+  async function variantApplication() {
+    const fixture = await storeApplication(
+      {},
+      'config: {store: {type: memory}, locked: [delivery.providers.fixed]}\ndelivery: {providers: {work: {type: alpha, token: public-label, pin: v7}}}\n',
+      {
+        sections: {
+          delivery: defineAppConfig({
+            defaults: {},
+            writable: ['providers.*.type'],
+            dynamicEntries: { 'providers.*': { keyPattern: '^[a-z-]+$' } },
+            variants: { 'providers.*': { by: 'type', fields: {} } },
+          }),
+        },
+      },
+    );
+    return {
+      ...fixture,
+      loadRuntime: async () => {
+        const runtime = await fixture.loadRuntime();
+        runtime.config.registerConfigVariants([
+          defineConfigVariant({
+            section: 'delivery',
+            group: 'providers.*',
+            variant: 'alpha',
+            fields: {
+              token: { secret: false, writable: true },
+              pin: { secret: true, writable: true },
+            },
+          }),
+          defineConfigVariant({
+            section: 'delivery',
+            group: 'providers.*',
+            variant: 'beta',
+            fields: {
+              token: { secret: true, writable: true },
+              pin: { secret: false, writable: true },
+            },
+          }),
+        ]);
+        return runtime;
+      },
+    };
+  }
+
+  it('shows the settings of an entry whose name reads like a secret, except its secrets', async () => {
+    const context = await variantApplication();
+    const root = 'delivery.providers.corp-token';
+    const saved = await run(AppConfigSet, context, [
+      root,
+      '--json-value',
+      JSON.stringify({
+        type: 'alpha',
+        token: 'public-text',
+        pin: 'pin-marker',
+      }),
+      '--target',
+      'file',
+    ]);
+    expect(saved.json()).toMatchObject({ ok: true });
+    const shown = await run(AppConfigGet, context, [root]);
+    expect(shown.stdout).not.toContain('pin-marker');
+    expect(shown.json()).toMatchObject({
+      result: {
+        data: {
+          items: expect.arrayContaining([
+            expect.objectContaining({ path: root + '.type', value: 'alpha' }),
+            expect.objectContaining({
+              path: root + '.token',
+              value: 'public-text',
+            }),
+            expect.objectContaining({
+              path: root + '.pin',
+              value: '[redacted]',
+            }),
+          ]),
+        },
+      },
+    });
+  });
+
+  it.each(['scalar', 'json'])(
+    'protects newly sensitive settings on a %s type switch',
+    async (format) => {
+      const context = await variantApplication();
+      const root = 'delivery.providers.work';
+      const args = (token: string) =>
+        format === 'scalar'
+          ? [root + '.token=' + token, root + '.type=beta']
+          : [root, '--json-value', JSON.stringify({ type: 'beta', token })];
+      const preview = await run(AppConfigSet, context, [
+        ...args('private-marker'),
+        '--target',
+        'file',
+        '--dry-run',
+      ]);
+      expect(preview.json()).toMatchObject({
+        ok: true,
+        warnings: expect.arrayContaining([
+          expect.stringMatching(/shell history.*--from-env/u),
+        ]),
+      });
+      expect(preview.stdout + preview.stderr).not.toContain('private-marker');
+      vi.stubEnv('DELIVERY_VALUE', 'fixture-value');
+      for (const target of ['file', 'store', 'auto']) {
+        const refused = await run(AppConfigSet, context, [
+          ...args('DELIVERY_VALUE'),
+          '--target',
+          target,
+        ]);
+        expect(refused.json()).toMatchObject({
+          error: {
+            code: 'INVALID_ASSIGNMENT',
+            message: expect.stringContaining('--from-env'),
+          },
+        });
+      }
+    },
+  );
+
+  it('checks batched entries against the new type without a shell history warning', async () => {
+    const context = await variantApplication();
+    const file = path.join(context.rootDir, 'changes.json');
+    const args = ['--from-file', file, '--target', 'file', '--dry-run'];
+    vi.stubEnv('DELIVERY_VALUE', 'fixture-value');
+    const batch = (field: string) =>
+      writeFile(
+        file,
+        JSON.stringify({
+          'delivery.providers.work': {
+            type: 'beta',
+            [field]: 'DELIVERY_VALUE',
+          },
+        }),
+      );
+    await batch('token');
+    expect((await run(AppConfigSet, context, args)).json()).toMatchObject({
+      error: { code: 'INVALID_ASSIGNMENT' },
+    });
+    await batch('pin');
+    const allowed = await run(AppConfigSet, context, args);
+    expect(allowed.json()).toMatchObject({ ok: true });
+    expect(allowed.stdout + allowed.stderr).not.toContain('shell history');
+  });
+
+  it('probes dynamic groups and new names, preserving scoped redaction and deployment locks', async () => {
+    const context = await variantApplication();
+    const output = await run(AppConfigGet, context, [
+      'delivery.providers',
+      'delivery.providers.new-name',
+      'delivery.providers.fixed',
+      '--explain',
+    ]);
+    expect(output.stdout + output.stderr).not.toContain('v7');
+    expect(output.json()).toMatchObject({
+      result: {
+        data: {
+          missing: [],
+          revisions: { store: context.snapshot().revision },
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              path: 'delivery.providers.work.token',
+              value: 'public-label',
+            }),
+            expect.objectContaining({
+              path: 'delivery.providers.work.pin',
+              value: '[redacted]',
+              secret: true,
+            }),
+          ]),
+          namedEntries: [
+            {
+              path: 'delivery.providers',
+              recommendedTarget: 'store',
+              keyPattern: '^[a-z-]+$',
+              discriminator: 'type',
+              variants: ['alpha', 'beta'],
+              locked: false,
+            },
+            {
+              path: 'delivery.providers.new-name',
+              recommendedTarget: 'store',
+              locked: false,
+            },
+            {
+              path: 'delivery.providers.fixed',
+              recommendedTarget: 'file',
+              locked: true,
+            },
+          ],
+        },
+      },
+    });
+    const created = await run(AppConfigSet, context, [
+      'delivery.providers.new-name',
+      '--json-value',
+      JSON.stringify({ type: 'alpha', token: 'plain' }),
+    ]);
+    expect(created.json()).toMatchObject({
+      result: { data: { target: 'store', revision: '1' } },
+    });
+    expect(
+      (
+        await run(AppConfigUnset, context, ['delivery.providers.new-name'])
+      ).json(),
+    ).toMatchObject({ result: { data: { target: 'store', revision: '2' } } });
+  });
+
   it('routes named JSON, leaf edits and resets to the store before a deployment entry exists', async () => {
     const context = await storeApplication({}, undefined, {
       sections: { mailers: defineMailersConfig() },
@@ -1483,7 +1691,7 @@ describe('configuration store commands', () => {
       (await run(AppConfigSet, context, [...create, '--dry-run'])).json(),
     ).toMatchObject({ result: { data: { target: 'store', dryRun: true } } });
     expect((await run(AppConfigSet, context, create)).json()).toMatchObject({
-      result: { data: { revision: '1', takesEffect: 'restart' } },
+      result: { data: { revision: '1', takesEffect: 'now' } },
     });
     const update = await run(AppConfigSet, context, [
       root + '.port=465',

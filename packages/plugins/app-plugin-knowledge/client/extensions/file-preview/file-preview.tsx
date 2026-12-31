@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { FilePreviewContent } from './components/previewers/file-preview-content.js';
 import {
+  pdfBlob,
   resolveFilePreviewKind,
   type FilePreviewKind,
 } from './lib/file-preview.js';
@@ -45,18 +46,16 @@ export function FilePreview({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load the PDF preview.');
-        const blob = await response.blob();
+        const blob = pdfBlob(await response.arrayBuffer());
         if (controller.signal.aborted) return;
+        if (!blob) throw new Error('The file is not a PDF.');
         objectUrl = URL.createObjectURL(blob);
         setBlobUrl(objectUrl);
       })
-      .catch((cause: unknown) => {
+      .catch(() => {
+        // One of the messages `messageKey` translates, never the browser's own.
         if (!controller.signal.aborted)
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Unable to load the PDF preview.',
-          );
+          setError('Unable to load the PDF preview.');
       });
     return () => {
       controller.abort();
@@ -79,11 +78,7 @@ export function FilePreview({
       .then(setText)
       .catch((cause: unknown) => {
         if (!(cause instanceof DOMException && cause.name === 'AbortError'))
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Unable to load the file preview.',
-          );
+          setError('Unable to load the file preview.');
       });
     return () => controller.abort();
   }, [file, kind, url]);

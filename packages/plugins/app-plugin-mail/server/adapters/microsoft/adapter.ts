@@ -87,6 +87,29 @@ import {
   tokenEndpointError,
 } from './auth.js';
 
+function skipDeletedFolder(
+  cursor: InitialCursor,
+  folderId: string,
+): MailProviderResult<MailProviderMessagePage> {
+  const folders = cursor.folders.filter((id) => id !== folderId);
+  const checkpoints = { ...cursor.checkpoints };
+  delete checkpoints[folderId];
+  return {
+    ok: true,
+    value: {
+      messages: [],
+      historyReady: cursor.phase === 'history',
+      nextCursor: encode({
+        ...cursor,
+        folders,
+        checkpoints,
+        nextLink: undefined,
+      }),
+      syncCursor: graphCursor({ folders, checkpoints }),
+    },
+  };
+}
+
 export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
   public readonly identity: MailProviderAccount['provider'];
   public readonly capabilities: MailProviderAdapter['capabilities'] =
@@ -352,10 +375,15 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
         cursor.nextLink ?? this.latestDeltaUrl(folderId),
         { signal: input.signal },
       );
-      if (!page.ok)
-        return page.error.code === 'MICROSOFT_HTTP_410'
+      if (!page.ok) {
+        if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND')
+          return skipDeletedFolder(cursor, folderId);
+        return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+          page.error.code,
+        )
           ? invalidSyncCursor()
           : page;
+      }
       const nextLink = page.value['@odata.nextLink'];
       if (nextLink) {
         return {
@@ -426,10 +454,15 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     const page = await this.request<GraphPage<GraphMessage>>(url, {
       signal: input.signal,
     });
-    if (!page.ok)
-      return page.error.code === 'MICROSOFT_HTTP_410'
+    if (!page.ok) {
+      if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND')
+        return skipDeletedFolder(cursor, folderId);
+      return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+        page.error.code,
+      )
         ? invalidSyncCursor()
         : page;
+    }
     const normalized = await this.normalizePage(
       page.value.value ?? [],
       input.signal,
@@ -520,15 +553,32 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     const page = await this.request<GraphPage<GraphMessage>>(requestUrl, {
       signal: input.signal,
     });
-    if (!page.ok)
-      return page.error.code === 'MICROSOFT_HTTP_410'
-        ? failure(
-            'MICROSOFT_SYNC_CURSOR_INVALID',
-            'Microsoft delta cursor expired; a new initial sync is required.',
-            'provider',
-            false,
-          )
+    if (!page.ok) {
+      if (page.error.code === 'MICROSOFT_FOLDER_NOT_FOUND') {
+        const remaining = folders.filter((id) => id !== folderId);
+        const checkpoints = { ...cursor.checkpoints };
+        delete checkpoints[folderId];
+        const hasMore = index < remaining.length;
+        return {
+          ok: true,
+          value: {
+            messages: [],
+            deletedProviderMessageIds: [],
+            hasMore,
+            nextCursor: graphCursor({
+              folders: remaining,
+              checkpoints,
+              folderIndex: hasMore ? index : 0,
+            }),
+          },
+        };
+      }
+      return ['MICROSOFT_SYNC_CURSOR_INVALID', 'MICROSOFT_HTTP_410'].includes(
+        page.error.code,
+      )
+        ? invalidSyncCursor()
         : page;
+    }
     const normalized = await this.normalizePage(
       page.value.value ?? [],
       input.signal,
@@ -635,13 +685,20 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
       { signal },
     );
     if (!result.ok) return result;
-    const bytes = Buffer.from(result.value.contentBytes ?? '', 'base64');
+    if (typeof result.value.contentBytes !== 'string')
+      return failure(
+        'MICROSOFT_ATTACHMENT_UNSUPPORTED',
+        'This attachment is not a downloadable file.',
+        'content',
+        false,
+      );
+    const bytes = Buffer.from(result.value.contentBytes, 'base64');
     return {
       ok: true,
       value: {
         fileName: result.value.name ?? providerAttachmentId,
         contentType: result.value.contentType ?? 'application/octet-stream',
-        size: result.value.size ?? bytes.byteLength,
+        size: bytes.byteLength,
         stream: new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(bytes);
@@ -686,6 +743,7 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
           {
             method: 'POST',
             headers: {
+              Prefer: 'IdType="ImmutableId"',
               authorization: `Bearer ${token}`,
               'client-request-id': input.trackingId,
             },
@@ -701,44 +759,13 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
       }
       if (
         input.message.replyToProviderMessageId ||
-        input.message.forwardOfProviderMessageId
-      ) {
-        return await this.sendRelatedMessage(token, input);
-      }
-      if (
+        input.message.forwardOfProviderMessageId ||
         input.message.attachments.reduce(
           (total, attachment) => total + attachment.size,
           0,
         ) >= SIMPLE_ATTACHMENT_LIMIT
       ) {
-        let draft: MailProviderResult<NormalizedMailMessage>;
-        try {
-          draft = await this.saveDraft(input);
-        } catch (error) {
-          return {
-            status: 'failed',
-            error: contentPreparationError(
-              error,
-              'MICROSOFT_MESSAGE_PREPARATION_FAILED',
-            ),
-          };
-        }
-        if (!draft.ok) return { status: 'failed', error: draft.error };
-        const draftId = draft.value.providerMessageId;
-        const sent = await this.fetch(
-          `${graphBase(this.config)}/me/messages/${encodeURIComponent(draftId)}/send`,
-          {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${token}`,
-              'client-request-id': input.trackingId,
-            },
-            signal: input.signal,
-          },
-        );
-        return sent.ok
-          ? { status: 'accepted', providerMessageId: draftId }
-          : submissionResponse(sent);
+        return await this.sendViaDraft(token, input);
       }
       let attachments: readonly GraphFileAttachment[];
       try {
@@ -800,78 +827,54 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     ) {
       return this.saveRelatedDraft(input);
     }
-    const result = await this.request<GraphMessage>('/me/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'client-request-id': input.trackingId,
-      },
-      body: JSON.stringify({
-        subject: input.message.subject,
-        from: graphRecipient(input.identity),
-        body: {
-          contentType: input.message.html ? 'HTML' : 'Text',
-          content: input.message.html ?? input.message.text,
-        },
-        toRecipients: input.message.to.map(graphRecipient),
-        ccRecipients: input.message.cc.map(graphRecipient),
-        bccRecipients: input.message.bcc.map(graphRecipient),
-      }),
-      signal: input.signal,
-    });
+    const result = await this.request<GraphMessage>(
+      '/me/messages',
+      draftRequest(input, 'POST'),
+    );
     if (!result.ok) return result;
     const providerMessageId = required(
       result.value.id,
       'Microsoft draft message ID',
     );
-    for (const attachment of input.message.attachments) {
-      const added = await this.addAttachment(
-        providerMessageId,
-        attachment,
-        input.trackingId,
-        input.signal,
+    let complete = false;
+    try {
+      for (const attachment of input.message.attachments) {
+        const added = await this.addAttachment(
+          providerMessageId,
+          attachment,
+          input.trackingId,
+          input.signal,
+        );
+        if (!added.ok) return added;
+      }
+      const attachments = input.message.attachments.length
+        ? await this.attachments(providerMessageId, input.signal)
+        : {
+            ok: true as const,
+            value: [] as readonly NormalizedMailAttachment[],
+          };
+      if (!attachments.ok) return attachments;
+      const normalized = normalizeGraphMessage(
+        {
+          ...result.value,
+          isDraft: true,
+          parentFolderId: result.value.parentFolderId ?? 'drafts',
+        },
+        attachments.value,
       );
-      if (!added.ok) return added;
+      complete = normalized.ok;
+      return normalized;
+    } finally {
+      if (!complete) await this.deleteMessage(providerMessageId, true);
     }
-    const attachments = input.message.attachments.length
-      ? await this.attachments(providerMessageId, input.signal)
-      : { ok: true as const, value: [] as readonly NormalizedMailAttachment[] };
-    if (!attachments.ok) return attachments;
-    return normalizeGraphMessage(
-      {
-        ...result.value,
-        isDraft: true,
-        parentFolderId: result.value.parentFolderId ?? 'drafts',
-      },
-      attachments.value,
-    );
   }
-
   public async updateDraft(
     providerMessageId: string,
     input: MailProviderSendInput,
   ): Promise<MailProviderResult<NormalizedMailMessage>> {
     const result = await this.request<GraphMessage>(
       `/me/messages/${encodeURIComponent(providerMessageId)}`,
-      {
-        method: 'PATCH',
-        headers: {
-          'content-type': 'application/json',
-          'client-request-id': input.trackingId,
-        },
-        body: JSON.stringify({
-          subject: input.message.subject,
-          from: graphRecipient(input.identity),
-          body: {
-            contentType: input.message.html ? 'HTML' : 'Text',
-            content: input.message.html ?? input.message.text,
-          },
-          toRecipients: input.message.to.map(graphRecipient),
-          ccRecipients: input.message.cc.map(graphRecipient),
-          bccRecipients: input.message.bcc.map(graphRecipient),
-        }),
-        signal: input.signal,
-      },
+      draftRequest(input, 'PATCH'),
     );
     if (!result.ok) return result;
     const shouldUpdateAttachments =
@@ -1038,13 +1041,17 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     return result.ok ? { ok: true, value: undefined } : result;
   }
 
-  private async sendRelatedMessage(
+  private async sendViaDraft(
     token: string,
     input: MailProviderSendInput,
   ): Promise<MailProviderSendResult> {
     let prepared: MailProviderResult<NormalizedMailMessage>;
     try {
-      prepared = await this.saveRelatedDraft(input);
+      prepared =
+        input.message.replyToProviderMessageId ||
+        input.message.forwardOfProviderMessageId
+          ? await this.saveRelatedDraft(input)
+          : await this.saveDraft(input);
     } catch (error) {
       return {
         status: 'failed',
@@ -1061,15 +1068,18 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
       {
         method: 'POST',
         headers: {
+          Prefer: 'IdType="ImmutableId"',
           authorization: `Bearer ${token}`,
           'client-request-id': input.trackingId,
         },
         signal: input.signal,
       },
     );
-    return sent.ok
-      ? { status: 'accepted', providerMessageId: draftId }
-      : submissionResponse(sent);
+    if (sent.ok) return { status: 'accepted', providerMessageId: draftId };
+    const failureResult = await submissionResponse(sent);
+    if (failureResult.status === 'failed')
+      await this.deleteMessage(draftId, true);
+    return failureResult;
   }
 
   private async saveRelatedDraft(
@@ -1096,62 +1106,68 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     if (!created.ok) return created;
     const draft = created.value;
     const draftId = required(draft.id, 'Microsoft reply or forward draft ID');
-    const updated = await this.request<GraphMessage>(
-      `/me/messages/${encodeURIComponent(draftId)}`,
-      {
-        method: 'PATCH',
-        headers: {
-          'content-type': 'application/json',
-          'client-request-id': input.trackingId,
+    let complete = false;
+    try {
+      const updated = await this.request<GraphMessage>(
+        `/me/messages/${encodeURIComponent(draftId)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            'client-request-id': input.trackingId,
+          },
+          body: JSON.stringify({
+            subject: input.message.subject,
+            from: graphRecipient(input.identity),
+            body: relatedBody(input, draft),
+            toRecipients: input.message.to.map(graphRecipient),
+            ccRecipients: input.message.cc.map(graphRecipient),
+            bccRecipients: input.message.bcc.map(graphRecipient),
+          }),
+          signal: input.signal,
         },
-        body: JSON.stringify({
-          subject: input.message.subject,
+      );
+      if (!updated.ok) return updated;
+      for (const attachment of input.message.attachments) {
+        const added = await this.addAttachment(
+          draftId,
+          attachment,
+          input.trackingId,
+          input.signal,
+        );
+        if (!added.ok) return added;
+      }
+      const attachments =
+        input.message.forwardOfProviderMessageId ||
+        input.message.attachments.length > 0
+          ? await this.attachments(draftId, input.signal)
+          : {
+              ok: true as const,
+              value: [] as readonly NormalizedMailAttachment[],
+            };
+      if (!attachments.ok) return attachments;
+      const normalized = normalizeGraphMessage(
+        {
+          ...draft,
+          ...updated.value,
+          id: draftId,
+          isDraft: true,
+          parentFolderId: updated.value.parentFolderId ?? 'drafts',
           from: graphRecipient(input.identity),
-          body: relatedBody(input, draft),
           toRecipients: input.message.to.map(graphRecipient),
           ccRecipients: input.message.cc.map(graphRecipient),
           bccRecipients: input.message.bcc.map(graphRecipient),
-        }),
-        signal: input.signal,
-      },
-    );
-    if (!updated.ok) return updated;
-    for (const attachment of input.message.attachments) {
-      const added = await this.addAttachment(
-        draftId,
-        attachment,
-        input.trackingId,
-        input.signal,
+          subject: input.message.subject,
+          body: relatedBody(input, draft),
+        },
+        attachments.value,
       );
-      if (!added.ok) return added;
+      complete = normalized.ok;
+      return normalized;
+    } finally {
+      if (!complete) await this.deleteMessage(draftId, true);
     }
-    const attachments =
-      input.message.forwardOfProviderMessageId ||
-      input.message.attachments.length > 0
-        ? await this.attachments(draftId, input.signal)
-        : {
-            ok: true as const,
-            value: [] as readonly NormalizedMailAttachment[],
-          };
-    if (!attachments.ok) return attachments;
-    return normalizeGraphMessage(
-      {
-        ...draft,
-        ...updated.value,
-        id: draftId,
-        isDraft: true,
-        parentFolderId: updated.value.parentFolderId ?? 'drafts',
-        from: graphRecipient(input.identity),
-        toRecipients: input.message.to.map(graphRecipient),
-        ccRecipients: input.message.cc.map(graphRecipient),
-        bccRecipients: input.message.bcc.map(graphRecipient),
-        subject: input.message.subject,
-        body: relatedBody(input, draft),
-      },
-      attachments.value,
-    );
   }
-
   private async deleteDraftAttachment(
     providerMessageId: string,
     providerAttachmentId: string,
@@ -1364,15 +1380,28 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
     messageId: string,
     signal?: AbortSignal,
   ): Promise<MailProviderResult<readonly NormalizedMailAttachment[]>> {
-    // contentId belongs to fileAttachment, not the attachment base type.
-    const result = await this.request<GraphPage<GraphAttachment>>(
-      `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId`,
-      { signal },
-    );
-    if (!result.ok) return result;
+    const items: GraphAttachment[] = [];
+    const seen = new Set<string>();
+    let url: string | undefined =
+      `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId&$top=100`;
+    while (url) {
+      if (seen.has(url))
+        return failure(
+          'MICROSOFT_ATTACHMENT_PAGE_INVALID',
+          'Repeated attachment page.',
+          'provider',
+          false,
+        );
+      seen.add(url);
+      const result: MailProviderResult<GraphPage<GraphAttachment>> =
+        await this.request<GraphPage<GraphAttachment>>(url, { signal });
+      if (!result.ok) return result;
+      items.push(...(result.value.value ?? []));
+      url = result.value['@odata.nextLink'];
+    }
     return {
       ok: true,
-      value: (result.value.value ?? []).flatMap((item) =>
+      value: items.flatMap((item) =>
         item.id
           ? [
               {
@@ -1403,7 +1432,10 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
   }
 
   private latestDeltaUrl(folderId: string): string {
-    const query = new URLSearchParams({ $deltatoken: 'latest' });
+    const query = new URLSearchParams({
+      $deltatoken: 'latest',
+      $select: MESSAGE_SELECT,
+    });
     return `/me/mailFolders/${encodeURIComponent(folderId)}/messages/delta?${query.toString()}`;
   }
 
@@ -1526,4 +1558,29 @@ export class MicrosoftMailProviderAdapter implements MailProviderAdapter {
       );
     return credential.accessToken;
   }
+}
+
+function draftRequest(
+  input: MailProviderSendInput,
+  method: 'POST' | 'PATCH',
+): RequestInit {
+  return {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      'client-request-id': input.trackingId,
+    },
+    body: JSON.stringify({
+      subject: input.message.subject,
+      from: graphRecipient(input.identity),
+      body: {
+        contentType: input.message.html ? 'HTML' : 'Text',
+        content: input.message.html ?? input.message.text,
+      },
+      toRecipients: input.message.to.map(graphRecipient),
+      ccRecipients: input.message.cc.map(graphRecipient),
+      bccRecipients: input.message.bcc.map(graphRecipient),
+    }),
+    signal: input.signal,
+  };
 }

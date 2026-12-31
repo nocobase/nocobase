@@ -1,5 +1,9 @@
-import type { NotificationTarget } from '@nocobase/app-plugin-notification/client';
+import type { NotificationTarget } from '@nocobase/notification/shared';
 import type { ApiClient } from '@nocobase/app-client';
+
+import { MESSAGES_PATH } from './unread-count.js';
+
+export { fetchUnreadCount } from './unread-count.js';
 
 export type InboxMutationAction = 'read' | 'unread' | 'delete';
 
@@ -10,7 +14,7 @@ export interface InboxItem {
   readonly title: string;
   readonly body: string;
   readonly target?: NotificationTarget;
-  /** The notification kind it was sent as with `notify()`, such as `approval.requested`; absent on older items. */
+  /** The template ID used by `send()`, such as `approval.requested`. Older items may omit it. */
   readonly kind?: string;
   /** The kind's category key, such as `approvals`, which the inbox filters by. */
   readonly category?: string;
@@ -35,8 +39,6 @@ export interface InboxListResponse {
   /** Present while more messages follow; pass it back as `pageToken`. */
   readonly nextPageToken?: string;
 }
-
-const MESSAGES_PATH = 'notificationInApp/messages';
 
 export async function fetchInbox(
   client: ApiClient,
@@ -63,19 +65,6 @@ export async function fetchInbox(
     };
   }
   throw new Error('Inbox returned an invalid response.');
-}
-
-export async function fetchUnreadCount(
-  client: ApiClient,
-  signal?: AbortSignal,
-): Promise<number> {
-  const response = await client.request<{
-    readonly data: { readonly count: number };
-  }>({
-    path: `${MESSAGES_PATH}/unreadCount`,
-    signal,
-  });
-  return response.data.count;
 }
 
 /** Unread items per category key; items sent without a category are counted under `undefined`. */

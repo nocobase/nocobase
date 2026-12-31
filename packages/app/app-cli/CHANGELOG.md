@@ -1,5 +1,148 @@
 # @nocobase/app-cli
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+- f04a12b: A named configuration entry whose name ends in a word such as `key`, `token`, `secret` or `password`, for example the authenticator `api-key` or `corp-token`, is no longer treated as a secret as a whole. Its settings are listed, changed and deleted like those of any other entry, and only its secret fields are masked and sealed.
+- Updated dependencies [f04a12b]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/db@3.0.0-beta.3
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 23d57bf: Tell a project's own plugins from official and third-party ones: the plugins page marks and filters them, `GET /api/foundation/plugins` and `plugin inspect` return `source`, and `pnpm build` records it for deployments.
+
+### Patch Changes
+
+- e15894b: Let a plugin list exported entries it has deprecated in `nocobase.deprecatedEntries`. The plugins page and `plugin inspect` no longer report such an entry as missing, `plugin register` no longer writes it, and applications that still register it keep working. The Scheduled jobs plugin declares its `./cli` entry deprecated, so new applications no longer see it reported as only partly enabled.
+- e3fd0f2: Fix production builds of dev-local applications that use both local packages and framework dependencies from the enclosing workspace.
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [3900b4a]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [c3c9b2a]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/dev-config@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/backup@3.0.0-beta.2
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 9f3a395: Create versioned approval forms, route requests to reviewers in sequence or in parallel, and track progress in the approval center. Reviewers receive notifications when a request needs their attention.
+- dacd417: Mark `@nocobase/app-plugin-organization` as `deprecated` (`nocobase.pluginPolicy: "deprecated"`) in its package manifest, README, and Agent Skill, update application development and upgrade Skills to recommend `@nocobase/app-plugin-department` for new applications, and add a Department replacement hint when `nocobase plugin register` rejects first-time registration of `@nocobase/app-plugin-organization` or `@nocobase/app-plugin-organization-pro`.
+- 1ae63e1: Exclude local link: and workspace: overrides from standalone deployments so dependencies can install outside the source workspace.
+- 3dac135: Require --allow-deprecated to register a deprecated plugin for the first time and suggest a supported replacement.
+- Updated dependencies [98d78bc]
+- Updated dependencies [f45dcee]
+  - @nocobase/app-server@5.0.0-beta.25
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [29323f4]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [8b26c0e]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/backup@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/dev-config@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/secrets@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.55
+
+### Patch Changes
+
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- 3965d60: CLI plugins can add commands to another plugin's topic with `extendsTopic`. The CLI reports mismatched manifest and entry declarations and skips extensions with a warning when their target plugin is missing, keeping help and other commands available. Client plugins can use `parent` to add children to layout routes that declare both `componentLoader` and `children`.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/backup@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
+## 1.0.0-beta.54
+
+### Minor Changes
+
+- eb4004e: Allow server plugins to declare configuration variants with isolated validation, redaction and storage policies. Add named entry helpers for settings routes and expose variant fields and write targets in configuration manifest and explain output.
+
+### Patch Changes
+
+- 56e12f7: Check secrets against the proposed provider type in `config set` so the CLI warns about shell history and catches environment variable names before saving. Document how to replace an entire entry when switching types in settings routes.
+- 4c6ce56: Show the NocoBase Pro registry URL in `config init` and `config check` when the KingbaseES, Dameng, or OceanBase driver is missing.
+- 998cdd5: Mark `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` as deprecated in the application development Skill (existing applications can continue using them, while new applications are no longer guided to probe or install them). Emit deprecation warnings from `nocobase plugin register` and `nocobase plugin inspect` when a plugin declares `nocobase.pluginPolicy: "deprecated"`, and include optional `plugin.pluginPolicy` in `plugin inspect --json` output.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/db@1.0.0-beta.35
+
+## 1.0.0-beta.53
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
+- Updated dependencies [2a91b6b]
+  - @nocobase/backup@0.1.0-beta.3
+
 ## 1.0.0-beta.52
 
 ### Minor Changes

@@ -2,7 +2,7 @@ import type {
   NotificationProviderErrorCategory,
   NotificationProviderSendError,
   ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { providerErrorCode } from './error.js';
 

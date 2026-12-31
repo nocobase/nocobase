@@ -12,6 +12,7 @@ import type { FileProviderOptions } from '@nocobase/config/providers/file';
 import type { ConfigManifest } from './config-manifest.js';
 import type { ApiError } from '../router/api-error.js';
 import type { ConfigReadonlyReason } from './config-rules.js';
+import type { AppConfigRules } from './define-app-config.js';
 import type { ConfigRestartRequest, ConfigRestartResult } from './restart.js';
 import type {
   ConfigNamedEntryGroup,
@@ -40,6 +41,10 @@ export type AppConfigChangeListener<TValue> = (
 
 export interface AppConfigReloadResult {
   readonly changedNamespaces: readonly string[];
+}
+
+export interface ConfigSensitivityContext {
+  readonly entries?: Readonly<Record<string, unknown>>;
 }
 
 export interface AppConfigAccessor {
@@ -78,16 +83,26 @@ export interface AppConfigAccessor {
   items?(): readonly AppConfigItem[];
   sectionMetadata?(): readonly ConfigSectionMeta[];
   namedEntries?(): readonly ConfigNamedEntryGroup[];
+  /** The rules each section declares, by section name. */
+  sectionRules?(): ReadonlyMap<string, AppConfigRules>;
   /** The store revision and hashes of the deployment and environment layers. */
   revisions?(): AppConfigRevisions;
   /** Records a configuration operation, such as a restart request, in the audit log. Never pass values. */
   recordAudit?(event: AppConfigAuditEvent): Promise<void>;
   manifest?(): ConfigManifest;
   preview?(filePath: string): Promise<AppConfigPreview>;
-  isSensitive?(path: string, value?: unknown): boolean;
+  isSensitive?(
+    path: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean;
   conceals?(path: string, value: unknown): boolean;
   /** Whether a stored value must be sealed: a sensitive path or a connection string with a credential. */
-  requiresSealing?(path: string, value?: unknown): boolean;
+  requiresSealing?(
+    path: string,
+    value?: unknown,
+    context?: ConfigSensitivityContext,
+  ): boolean;
   /** The part of a path that may be shown, up to the nearest secret parent. */
   publicPath?(path: string): string;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
@@ -181,7 +196,7 @@ export type AppConfigBaseSource =
   | { readonly source: 'defaults' }
   | { readonly source: 'deployment'; readonly sourceName: string };
 
-/** One configuration leaf as the configuration API and CLI report it. Every value is redacted. */
+/** One configuration leaf as `app.config.items()` reports it. Every value is redacted. */
 export interface AppConfigItem {
   readonly path: string;
   /** `object` is a mapping masked as a whole, because its keys may themselves be credentials. */

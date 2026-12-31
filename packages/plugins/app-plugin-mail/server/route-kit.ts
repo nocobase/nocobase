@@ -21,9 +21,11 @@ import {
   type DescribeRouteOptions,
   type ApiResponseObject,
 } from '@nocobase/app-server/router';
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import { getRequestLocale, getRequestTranslator } from '@nocobase/i18n/server';
 import { type Context, type MiddlewareHandler, type ErrorHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { toMailSettingsError } from './settings-configuration.js';
 import { MailIdempotencyConflictError } from './operations/send-mail.js';
 import {
   MAIL_ACCESS,
@@ -59,9 +61,14 @@ interface MailRouteOptions {
   readonly errors?: Partial<Record<ApiErrorResponseCode, true | string>>;
   readonly requestBody?: DescribeRouteOptions['requestBody'];
   readonly cli?: false;
+  /** Why the built-in Agent may not read this route, whose run token it then refuses. */
+  readonly agentReadOptOut?: string;
 }
 
-/** Documents the Mail operation and the permission the CLI requires. */
+/**
+ * Documents the Mail operation and the permission the CLI requires. `personal` and `session` routes act on the caller's
+ * own mailboxes, and their guard requires `mail.workspace/use` like the Mail pages do; they stay off the command line.
+ */
 export function describeMailRoute(
   access: MailAccessRequirement | 'personal' | 'session',
   operationId: string,
@@ -77,21 +84,27 @@ export function describeMailRoute(
         ? apiErrorResponse(status)
         : apiErrorResponse(status, description);
   }
-  const interactive =
-    access === 'session' || access === MAIL_ACCESS.settingsManage;
+  const interactive = access === 'session';
+  // A personal route acts on the caller's own mailboxes, which the Mail workspace permission guards.
   const requirement =
     typeof access === 'string'
-      ? interactive
-        ? 'Requires a sign-in session for the current user.'
-        : 'Requires authentication as the current user.'
-      : `Requires the \`${mailAccessKey(access)}\` permission.${interactive ? ' Requires a sign-in session.' : ''}`;
+      ? `Requires the \`${mailAccessKey(MAIL_ACCESS.workspace)}\` permission${interactive ? ' and a sign-in session' : ''} for the current user.`
+      : `Requires the \`${mailAccessKey(access)}\` permission.`;
   return describeRoute({
     tags: ['Mail'],
     security: interactive
       ? [{ cookieAuth: [] }]
       : typeof access === 'string'
         ? [{ cookieAuth: [] }, { apiKeyAuth: [] }]
-        : [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
+        : [
+            { cookieAuth: [] },
+            { apiKeyAuth: [] },
+            // The authentication accepts an Agent's run token only where the route names it.
+            ...(options.agentReadOptOut ? [] : [{ runToken: [] }]),
+          ],
+    ...(options.agentReadOptOut
+      ? { 'x-agent-read-opt-out': options.agentReadOptOut }
+      : {}),
     ...cliRoute(
       typeof access === 'string' || interactive
         ? false
@@ -161,16 +174,6 @@ export const attachmentUploadBody: DescribeRouteOptions['requestBody'] = {
   },
 };
 
-/** The configuration's layers, when the application's configuration keeps them apart (`AppConfig.layers()`). */
-export function configLayers(
-  config: object,
-): import('./settings-overview.js').MailSettingsOverviewInput['layers'] {
-  const layers = (config as { layers?: unknown }).layers;
-  return typeof layers === 'function'
-    ? (layers.call(config) as ReturnType<typeof configLayers>)
-    : undefined;
-}
-
 /**
  * The settings logs page by `pageToken`; they took `page` before. A request still sending `page` would otherwise be
  * answered the first page whatever page it asked for, so it is refused with a hint instead.
@@ -190,7 +193,12 @@ export function logPage<T>(
   page: import('../shared/mail.js').MailPage<T>,
 ): {
   data: readonly T[];
-  meta: { pageSize: number; nextPageToken?: string; total: number };
+  meta: {
+    pageSize: number;
+    nextPageToken?: string;
+    total: number;
+    latestUpdatedAt?: string;
+  };
 } {
   return {
     data: page.items,
@@ -198,7 +206,33 @@ export function logPage<T>(
       pageSize,
       ...(page.nextCursor ? { nextPageToken: page.nextCursor } : {}),
       total: page.total ?? page.items.length,
+      ...(page.latestUpdatedAt
+        ? { latestUpdatedAt: page.latestUpdatedAt }
+        : {}),
     },
+  };
+}
+
+/** The filter of a caller's message list, from its query. */
+export function messageFilter(query: {
+  readonly accountId?: string;
+  readonly folderId?: string;
+  readonly labelId?: string;
+  readonly conversationId?: string;
+  readonly q?: string;
+  readonly participant?: string;
+  readonly unread?: boolean;
+  readonly starred?: boolean;
+}): import('../shared/mail.js').MailMessageFilter {
+  return {
+    accountIds: query.accountId ? [query.accountId] : undefined,
+    folderIds: query.folderId ? [query.folderId] : undefined,
+    labelIds: query.labelId ? [query.labelId] : undefined,
+    conversationId: query.conversationId,
+    query: query.q,
+    participant: query.participant,
+    unread: query.unread,
+    starred: query.starred,
   };
 }
 
@@ -359,9 +393,10 @@ function toMailApiError(error: unknown, context: Context): unknown {
   }
   if (error instanceof MailError) {
     if (error.status === 'INVALID_ARGUMENT') {
+      const tooLarge = error.reason === 'MAIL_ATTACHMENTS_TOO_LARGE';
       return new ApiError({
         status: 'INVALID_ARGUMENT',
-        reason: error.reason,
+        reason: tooLarge ? 'INVALID_MAIL_REQUEST' : error.reason,
         domain: MAIL_DOMAIN,
         message: error.message,
         ...(error.field
@@ -373,11 +408,15 @@ function toMailApiError(error: unknown, context: Context): unknown {
           : {}),
         ...localized(
           context,
-          error.reason === 'MAIL_ACCOUNT_CREDENTIALS_INVALID'
-            ? 'errors.accountCredentialsInvalid'
-            : /^(?:to|cc|bcc|recipients)(?:\.|$)/u.test(error.field ?? '')
-              ? 'errors.invalidRecipient'
-              : 'errors.invalidRequest',
+          tooLarge
+            ? 'errors.attachmentsTooLarge'
+            : error.field === 'forwardOfMessageId'
+              ? 'errors.forwardAttachmentUnavailable'
+              : error.reason === 'MAIL_ACCOUNT_CREDENTIALS_INVALID'
+                ? 'errors.accountCredentialsInvalid'
+                : /^(?:to|cc|bcc|recipients)(?:\.|$)/u.test(error.field ?? '')
+                  ? 'errors.invalidRecipient'
+                  : 'errors.invalidRequest',
         ),
         ...connectionLocalized(context, error),
         cause: error,
@@ -395,7 +434,12 @@ function toMailApiError(error: unknown, context: Context): unknown {
         domain: MAIL_DOMAIN,
         message: error.message,
         fieldViolations: [{ field: error.field, description: error.message }],
-        ...localized(context, 'errors.invalidRequest'),
+        ...localized(
+          context,
+          error.field === 'forwardOfMessageId'
+            ? 'errors.originalNotFound'
+            : 'errors.invalidRequest',
+        ),
         cause: error,
       });
     }
@@ -408,6 +452,7 @@ function toMailApiError(error: unknown, context: Context): unknown {
         context,
         originalMessageLocale(error.reason) ??
           imapMoveLocale(error.reason) ??
+          settingsLocale(error.reason) ??
           (error.reason === 'MAIL_MESSAGE_NOT_FOUND'
             ? 'errors.messageNotFound'
             : error.reason === 'MAIL_SYNC_RUN_NOT_FOUND'
@@ -530,7 +575,8 @@ export function attachmentDisposition(fileName: string): string {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-function safeContentType(value: string): string {
+/** The media type to answer a stored file with: its own when well-formed, otherwise a generic binary type. */
+export function safeContentType(value: string): string {
   return /^[\w!#$&^_.+-]+\/[\w!#$&^_.+-]+(?:\s*;[^\r\n]*)?$/u.test(value)
     ? value
     : 'application/octet-stream';
@@ -562,6 +608,18 @@ function imapMoveLocale(reason: string): string | undefined {
   )[reason];
 }
 
+function settingsLocale(reason: string): string | undefined {
+  return (
+    {
+      MAIL_PROVIDER_NAME_TAKEN: 'errors.providerNameTaken',
+      MAIL_PROVIDER_IN_USE: 'errors.providerInUse',
+      MAIL_PROVIDER_NOT_DELETABLE: 'errors.providerNotDeletable',
+      MAIL_PROVIDER_NOT_FOUND: 'errors.providerNotFound',
+      MAIL_SETTINGS_READ_ONLY: 'errors.settingsStoreDisabled',
+    } as Record<string, string>
+  )[reason];
+}
+
 /** Bounds the body of a JSON mutation before validation. */
 export const mailJsonBodyLimit = bodyLimit({
   maxSize: MAX_JSON_REQUEST_BYTES,
@@ -585,6 +643,17 @@ export const handleMailApiError: ErrorHandler = (error, context) => {
   return withRetryAfter(apiErrorHandler(apiError, context), apiError);
 };
 
+/** Answers the errors of a route that changes the configuration, its refusals included. */
+export const handleMailSettingsError =
+  (config: AppConfigAccessor): ErrorHandler =>
+  async (error, context) =>
+    handleMailApiError(
+      (await toMailSettingsError(config, error, (key) =>
+        localized(context, key),
+      )) as Error,
+      context,
+    );
+
 /** The request and response schemas of the Mail API. */
 export * from './route-schemas.js';
 /** Mail permission requirements used by the route guards. */
@@ -593,11 +662,27 @@ export { MAIL_ACCESS } from '../shared/access.js';
 export { mailAssemblyInfoToken, mailServiceToken } from './tokens.js';
 /** Configuration and public URL resolution used for Mail OAuth. */
 export {
+  resolveMailConfig,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   type MailConfig,
 } from './config.js';
+/** Binds a Mail OAuth authorization to the browser that started it. */
+export {
+  createMailOAuthBrowserBinding,
+  isHttpsOrigin,
+  setMailOAuthBrowserBindingCookie,
+} from './oauth-browser-binding.js';
 /** Builds the settings overview for administrators. */
 export { buildMailSettingsOverview } from './settings-overview.js';
+/** Reads and changes the settings administrators manage at runtime. */
+export {
+  createMailSettingsProvider,
+  deleteMailSettingsProvider,
+  readMailSettingsOverview,
+  readMailSettingsProvider,
+  updateMailRuntimeSettings,
+  updateMailSettingsProvider,
+} from './settings-configuration.js';
 /** The status the Mail settings account list files an account under. */
 export { mailAdminAccountStatus } from '../shared/mail.js';

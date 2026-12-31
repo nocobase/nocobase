@@ -40,6 +40,28 @@ describe('account menu sign out', () => {
     await openAccountMenu();
     expect(screen.queryByText(view.session.user.email)).not.toBeInTheDocument();
   });
+  it('leaves the signed-in page once the server confirms the sign-out, even when the next session read fails', async () => {
+    let signedOutOnServer = false;
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        beforeRequest(request) {
+          // The server is unreachable for every session read after the sign-out it confirmed.
+          if (signedOutOnServer && request.url.includes('/get-session'))
+            throw new TypeError('Failed to fetch');
+        },
+        afterResponse(request, response) {
+          if (request.url.endsWith('/sign-out') && response.ok)
+            signedOutOnServer = true;
+        },
+      },
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    expect(view.toasts()).toHaveLength(0);
+  });
   it('removes this browser’s push device first and still signs out when the server no longer has it', async () => {
     const requests: string[] = [];
     let removal: number | undefined;
@@ -74,6 +96,36 @@ describe('account menu sign out', () => {
     expect(removed).toBeLessThan(
       requests.findIndex((request) => request.endsWith('/sign-out')),
     );
+    expect(view.toasts()).toHaveLength(0);
+  });
+  it('keeps Sign out disabled when the menu is reopened before the server answers', async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    let signOutRequests = 0;
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        async beforeRequest(request) {
+          if (!request.url.endsWith('/sign-out')) return;
+          signOutRequests += 1;
+          await answered;
+        },
+      },
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(signOutRequests).toBe(1));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await openAccountMenu();
+    const pending = await screen.findByRole('menuitem', {
+      name: 'Signing out…',
+    });
+    expect(pending).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(pending);
+    release();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    expect(signOutRequests).toBe(1);
     expect(view.toasts()).toHaveLength(0);
   });
   it('reports a rejected origin without pretending the session ended', async () => {

@@ -25,6 +25,37 @@ describe('admin API', () => {
     await h?.close();
   });
 
+  it('pages active people, searches beyond the first page and resolves only listed IDs', async () => {
+    h = await createHarness();
+    const users = [
+      { id: 'a', name: 'Alice' },
+      { id: 'b', name: 'Bob' },
+    ];
+    h.services.people.provide({
+      names: async () => new Map([['removed', 'Former member']]),
+      list: async () => users,
+    });
+    const get = (query: string) =>
+      h.request('GET', '/agents/users' + query, {
+        user: 'admin',
+        can: ['agents.agents/read'],
+      });
+    expect((await get('')).body).toMatchObject({
+      data: users,
+      meta: { total: 2 },
+    });
+    const first = await get('?pageSize=1');
+    expect(first.body.data).toEqual([users[0]]);
+    const next = await get(
+      '?pageSize=1&pageToken=' + first.body.meta.nextPageToken,
+    );
+    expect(next.body.data).toEqual([users[1]]);
+    expect((await get('?q=BO')).body.data).toEqual([users[1]]);
+    expect((await get('?id=b')).body.data).toEqual([users[1]]);
+    expect((await get('?id=removed')).body.data).toEqual([]);
+    expect((await get('?pageSize=101')).status).toBe(400);
+  });
+
   it('protects scopes in ejected routes that only required a signed-in person', async () => {
     h = await createHarness();
     const agentId = await h.createAgent();
@@ -981,6 +1012,29 @@ describe('admin API', () => {
       ).status,
     ).toBe(404);
 
+    const reader = { user: 'bob', can: ['agents.agents/read'] };
+    const personal = await h.request(
+      'GET',
+      '/me/agents/runs?subjectKind=sample',
+      reader,
+    );
+    expect(personal.body.data.map((run: { id: string }) => run.id)).toEqual([
+      mine,
+    ]);
+    expect(
+      (await h.request('GET', '/settings/agents/runs', { user: 'bob' })).status,
+    ).toBe(403);
+    expect(
+      (await h.request('POST', `/settings/agents/runs/${theirs}/retry`, reader))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await h.request('POST', `/me/agents/runs/${theirs}/retry`, {
+          user: 'bob',
+        })
+      ).status,
+    ).toBe(404);
     const all = await h.request(
       'GET',
       '/settings/agents/runs?subjectKind=sample',
@@ -1196,6 +1250,9 @@ describe('admin API', () => {
       user: 'bob',
     });
     expect(empty.body).toEqual({ data: [], meta: { lastSeq: 6 } });
+    await expect(h.services.runs.events('missing', 0, 1)).rejects.toMatchObject(
+      { code: 'RUN_NOT_FOUND' },
+    );
     const single = await h.request('GET', `${base}?type=permission`, {
       user: 'bob',
     });
@@ -1598,6 +1655,8 @@ describe('admin API', () => {
     expect(
       versions.body.data.map((version: { version: number }) => version.version),
     ).toEqual([2, 1]);
+    expect(versions.body.meta).toEqual({ total: 2 });
+    expect(versions.body.data[0]).not.toHaveProperty('content');
     const restored = await h.request(
       'POST',
       `/agents/skills/${id}/versions/1/restore`,

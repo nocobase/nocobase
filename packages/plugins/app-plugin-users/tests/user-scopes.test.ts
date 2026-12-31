@@ -24,13 +24,15 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createPluginRouter } from './helpers/plugin-router.js';
 import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
 import { createUserRoleScopeRegistry } from '../server/services/users.js';
 import {
+  declaredUserScopes,
+  declareUserScope,
   UserScopeError,
   userManagementServiceToken,
   userScopeServiceToken,
@@ -105,6 +107,27 @@ describe('user scopes', () => {
     resolved.map((id) => Object.keys(ids).find((name) => ids[name] === id));
 
   describe('service', () => {
+    it('looks up repeated roles once per resolution', async () => {
+      const roleScopes = createUserRoleScopeRegistry();
+      const scope = createApplicationUserRoleScope(
+        authorization.permissionSets,
+      );
+      const options = vi.fn(scope.options);
+      const findUserIds = vi.fn(scope.findUserIds);
+      roleScopes.register({ ...scope, options, findUserIds });
+      const resolver = createUserScopeService({
+        database: fixture.database,
+        users,
+        roleScopes,
+      });
+      const conditions = Array.from({ length: 50 }, () => ({
+        type: 'role',
+        params: { scope: 'app', roles: Array<string>(100).fill('reviewer') },
+      }));
+      expect(await resolver.resolve(conditions)).toHaveLength(2);
+      expect(options).toHaveBeenCalledTimes(1);
+      expect(findUserIds).toHaveBeenCalledTimes(1);
+    });
     it('merges specific users and a role without duplicates, in first-appearance order, leaving disabled accounts out', async () => {
       const resolved = await scopes.resolve([
         { type: 'users', params: { userIds: [ids.Bob, ids.Alice] } },
@@ -125,6 +148,66 @@ describe('user scopes', () => {
           ])
           .then(names),
       ).resolves.toEqual(['Erin']);
+    });
+
+    it('checks normalized dependencies before resolving and accepts an unset optional field', async () => {
+      const resolve = vi.fn(async () => [ids.Alice!]);
+      scopes.register({
+        key: 'fixed',
+        title: 'Fixed',
+        params: z.strictObject({}),
+        resolve,
+      });
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({ field: z.string().trim().min(1) }),
+        needs: ({ field }) => ({
+          subject: true,
+          variables: [`values.${field}`],
+        }),
+        resolve: async ({ field }, { variables, subjectId }) => {
+          const value = (variables!.values as Record<string, string>)[field];
+          return value ? [subjectId!, value] : [];
+        },
+      });
+      const conditions = [
+        { type: 'fixed' },
+        { type: 'field', params: { field: ' owner ' } },
+      ];
+      expect(() => scopes.validate([{ type: 'field' }])).toThrow(
+        expect.objectContaining({ index: 0, field: 'params.field' }),
+      );
+      expect(() => scopes.validate(conditions)).toThrow(
+        expect.objectContaining({
+          code: 'USER_SCOPE_SUBJECT_REQUIRED',
+          index: 1,
+          field: 'subjectId',
+        }),
+      );
+      expect(
+        scopes.validate(conditions, { subject: true, variables: true }),
+      ).toEqual([{}, { subject: true, variables: ['values.owner'] }]);
+      await expect(
+        scopes.resolve(conditions, { subjectId: ids.Bob }),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_VARIABLES_REQUIRED',
+        index: 1,
+        field: 'variables',
+      });
+      expect(resolve).not.toHaveBeenCalled();
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: {} },
+        }),
+      ).resolves.toEqual([ids.Alice]);
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: { owner: ids.Carol } },
+        }),
+      ).resolves.toEqual([ids.Alice, ids.Bob, ids.Carol]);
     });
 
     it('resolves a type another plugin registers, in its place in the order', async () => {
@@ -548,6 +631,7 @@ describe('user scopes', () => {
   describe('HTTP API', () => {
     function application(
       mode: 'anonymous' | 'forbidden' | 'allowed' | 'manager',
+      visible: true | string[] = true,
     ): AppPluginApplication {
       const deny = () =>
         Promise.reject(
@@ -578,7 +662,40 @@ describe('user scopes', () => {
                 ? deny()
                 : request.action === 'view'
                   ? Promise.resolve({
-                      read: true,
+                      read:
+                        visible === true
+                          ? true
+                          : {
+                              fields: [
+                                'id',
+                                'name',
+                                'username',
+                                'email',
+                                'emailVerified',
+                                'disabledAt',
+                                'kind',
+                                'description',
+                                'createdAt',
+                                'updatedAt',
+                                'deletedAt',
+                              ],
+                              scope: {
+                                kind: 'filter' as const,
+                                version: 1 as const,
+                                root: {
+                                  kind: 'group' as const,
+                                  logic: 'and' as const,
+                                  items: [
+                                    {
+                                      kind: 'condition' as const,
+                                      path: ['id'],
+                                      operator: '$in' as const,
+                                      value: visible,
+                                    },
+                                  ],
+                                },
+                              },
+                            },
                       update: true,
                       create: true,
                       delete: true,
@@ -690,6 +807,37 @@ describe('user scopes', () => {
       });
     });
 
+    it('refuses variable-dependent conditions even when a preview request supplies values', async () => {
+      const resolve = vi.fn(async () => []);
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({}),
+        needs: () => ({ variables: ['values.owner'] }),
+        resolve,
+      });
+      const router = await createPluginRouter(application('allowed'));
+      const conditions = [{ type: 'field' }];
+      for (const body of [
+        { conditions },
+        { conditions, variables: { values: { owner: ids.Alice } } },
+      ]) {
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post(body),
+        );
+        expect(response.status).toBe(400);
+        if (!('variables' in body))
+          expect(await response.json()).toMatchObject({
+            error: {
+              reason: 'USER_SCOPE_VARIABLES_REQUIRED',
+              fieldViolations: [{ field: 'conditions.0.variables' }],
+            },
+          });
+      }
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
     it('previews a condition relative to a person for the signed-in user, and for someone else only with update on that user', async () => {
       scopes.register({
         key: 'self',
@@ -728,6 +876,58 @@ describe('user scopes', () => {
         status: 200,
         userIds: [ids.Erin],
       });
+    });
+
+    it('says how a condition found its people, naming only those the viewer may see', async () => {
+      let found: string[] = [ids.Bob!];
+      scopes.register({
+        key: 'chain',
+        title: 'By steps',
+        params: z.strictObject({}),
+        resolve: () =>
+          Promise.resolve({
+            userIds: found,
+            trace: [
+              { label: { text: 'Sales' }, userIds: [ids.Carol!] },
+              { label: { text: 'Head office' }, note: { text: 'vacant' } },
+            ],
+          }),
+      });
+      const ask = async (viewer?: 'restricted') => {
+        const router = await createPluginRouter(
+          application('allowed', viewer === 'restricted' ? [ids.Bob!] : true),
+        );
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post({
+            conditions: [
+              { type: 'users', params: { userIds: [ids.Alice] } },
+              { type: 'chain', params: {} },
+            ],
+          }),
+        );
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { data: { traces: unknown } }).data
+          .traces;
+      };
+      const trace = (carol: object[]) => [
+        {
+          condition: 1,
+          steps: [
+            { label: { text: 'Sales' }, users: carol },
+            { label: { text: 'Head office' }, note: { text: 'vacant' } },
+          ],
+          total: 1,
+          users: [{ id: ids.Bob, name: 'Bob' }],
+        },
+      ];
+      expect(await ask()).toEqual(trace([{ id: ids.Carol, name: 'Carol' }]));
+      expect(await ask('restricted')).toEqual(trace([]));
+      // Finding nobody could mean a leader the viewer may not see, so how it went stays unsaid.
+      found = [];
+      expect(await ask('restricted')).toEqual([
+        { condition: 1, steps: [], total: 0, users: [], withheld: true },
+      ]);
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {
@@ -795,7 +995,7 @@ describe('user scopes', () => {
       expect(disabled.data).toEqual([]);
       const saved = (await (
         await router.request(
-          `/users/scopes/candidates?ids=${ids.Carol},${ids.Dave},${ids.Alice}`,
+          `/users/scopes/candidates?ids=${ids.Carol},${ids.Carol},${ids.Dave},${ids.Alice}`,
         )
       ).json()) as { data: { name: string }[] };
       expect(saved.data.map((user) => user.name)).toEqual(['Carol', 'Alice']);
@@ -868,5 +1068,27 @@ describe('user scopes', () => {
         'user:scope:types',
       ]);
     });
+  });
+});
+
+describe('declared user scopes', () => {
+  it('checks conditions declared in register() without any service', () => {
+    const container = new ServiceContainer();
+    const declaration = {
+      key: 'team.members',
+      title: { key: 'team.members', defaultMessage: 'Team members' },
+      params: z.strictObject({ team: z.string() }),
+    };
+    declareUserScope(container, declaration);
+    const scopes = declaredUserScopes(container);
+    expect(scopes.has('users')).toBe(true);
+    expect(scopes.has('team.members')).toBe(true);
+    expect(scopes.has('team.leaders')).toBe(false);
+    expect(() =>
+      scopes.validate([{ type: 'team.members', params: { team: 1 } }]),
+    ).toThrow(UserScopeError);
+    expect(() => declareUserScope(container, declaration)).toThrow(
+      'already declared',
+    );
   });
 });

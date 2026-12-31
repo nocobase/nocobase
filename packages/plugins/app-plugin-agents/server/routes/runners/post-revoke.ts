@@ -9,6 +9,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   runnerAdminRoutes,
   runnerAdminOptions,
@@ -33,6 +34,7 @@ const agentsRevokeRunner: AppApiRouteContribution<AppPluginApplication> =
       '/settings/agents/runners/:runnerId/revoke',
       requireRunnerAdmin(container, 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Revoke a runner',
         operationId: 'agentsRevokeRunner',

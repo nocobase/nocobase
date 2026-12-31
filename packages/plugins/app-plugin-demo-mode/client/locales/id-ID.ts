@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Mode demo',
+    shortLabel: 'Demo',
     switchAccount: 'Ganti akun',
     title: 'Ini adalah lingkungan demo',
     description:
@@ -49,6 +50,16 @@ const resource: DemoModeResource = {
       denied: 'Anda tidak memiliki izin untuk melihat pengaturan demo.',
     },
     data: {
+      reset: 'Atur ulang data demo',
+      warning: 'Semua data demo saat ini akan diganti dengan data contoh awal.',
+      passphrase: 'Frasa sandi pengaturan ulang',
+      passphraseRequired: 'Masukkan frasa sandi pengaturan ulang.',
+      confirm: 'Konfirmasi pengaturan ulang',
+      cancel: 'Batal',
+      invalid: 'Frasa sandi salah.',
+      locked:
+        'Terlalu banyak percobaan. Pengaturan ulang dengan frasa sandi dikunci di seluruh situs selama 15 menit.',
+      viewOnly: 'Hanya lihat',
       title: 'Data demo',
       state: {
         importing: 'Sedang dibuat',
@@ -69,6 +80,11 @@ const resource: DemoModeResource = {
       failed: 'Proses terakhir tidak selesai',
       unavailable: 'Tidak ada data demo',
       unavailableHelp: 'Aplikasi ini tidak mendaftarkan kumpulan data demo.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'Operasi terhenti. Jalankan lagi.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Data demo belum terhapus seluruhnya. Coba lagi untuk menyelesaikannya.',
+      },
     },
     visitors: {
       unavailable: 'Tidak ada akun yang tersedia saat ini.',

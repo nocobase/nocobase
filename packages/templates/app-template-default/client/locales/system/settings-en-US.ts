@@ -28,7 +28,7 @@ const settings = {
   navigation: 'Settings navigation',
   open: 'Open system settings',
   leave: 'Leave system settings',
-  search: 'Find a setting',
+  search: 'Search settings',
   clearSearch: 'Clear search',
   noMatches: 'No matching settings',
   personal: {
@@ -37,13 +37,13 @@ const settings = {
     empty: 'There are no personal settings yet.',
     appearance: {
       title: 'Preferences',
-      description: 'Choose your interface language, color mode and theme.',
-      languageSection: 'Language and region',
+      description: 'Choose your interface language, color scheme and theme.',
+      pageDescription:
+        'Choose your own interface language, color scheme and theme. Changes apply to your account only.',
+      languageSection: 'Language',
       language: 'Interface language',
-      searchLanguages: 'Search languages',
-      noLanguages: 'No languages found',
-      appearanceSection: 'Appearance and density',
-      preset: 'Theme preset',
+      appearanceSection: 'Color scheme and theme',
+      preset: 'Theme',
     },
   },
   home: {

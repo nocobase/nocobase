@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createJobExecutorService } from '@nocobase/jobs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   defineEffect,
@@ -176,4 +176,21 @@ describe('lifecycle jobs', () => {
       (record) => record?.status === 'done',
     );
   });
+});
+
+it('splits long waits and rejects delayed work after shutdown', async () => {
+  await jobs.start(runtime);
+  vi.useFakeTimers();
+  try {
+    const runAfter = new Date(now + 2147483648).toISOString();
+    await jobs.dispatch('future', { runAfter });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(vi.getTimerCount()).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+  await jobs.shutdown();
+  await expect(
+    jobs.dispatch('late', { runAfter: new Date(now + 1000).toISOString() }),
+  ).rejects.toThrow(/not started/u);
 });

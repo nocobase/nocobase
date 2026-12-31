@@ -47,18 +47,6 @@ describe('ALLOWED_BUILDS', () => {
   });
 
   /**
-   * A package left out entirely is what produces `ERR_PNPM_IGNORED_BUILDS` on a first install. `tesseract.js` arrives
-   * through `officeparser` and its postinstall only prints a donation notice, so it is recorded as a deliberate skip
-   * rather than allowed to run.
-   */
-  it('records a deliberate skip rather than omitting the package', () => {
-    expect(names()).toContain('tesseract.js');
-    expect(
-      ALLOWED_BUILDS.find((entry) => entry.name === 'tesseract.js')?.allowed,
-    ).toBe(false);
-  });
-
-  /**
    * `better-sqlite3` loads the prebuilt binary it ships before looking for a compiled one, so its implicit
    * `node-gyp rebuild` compiles nothing on a supported platform — yet still needs `make`, and fails the install on a
    * machine without a C++ toolchain. Skipping it keeps the install working there without losing anything.
@@ -87,7 +75,6 @@ describe('buildAllowBuildsYaml', () => {
     const yaml = buildAllowBuildsYaml();
 
     expect(yaml).toContain('  better-sqlite3: false');
-    expect(yaml).toContain('  tesseract.js: false');
     expect(yaml).toContain("  '@mongodb-js/zstd': false");
     expect(yaml).toContain('  node-liblzma: false');
   });

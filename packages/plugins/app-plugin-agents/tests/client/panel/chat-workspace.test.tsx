@@ -16,7 +16,7 @@ import {
   useChatWorkspace,
 } from '../../../client/panel/workspace-layout.js';
 import enUS from '../../../client/locales/en-US.js';
-import { resetChatDemo } from './fixtures/chat-client.js';
+import { patchConversation, resetChatDemo } from './fixtures/chat-client.js';
 
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
 vi.mock('@nocobase/app-client', async (original) => ({
@@ -206,6 +206,72 @@ describe('chat workspace layout by its own width', () => {
     expect(panelButtons.slice(-1)).toEqual(['Close']);
   });
 
+  it('marks an unread reply with one dot after the title, keeping every title aligned', async () => {
+    width = 1300;
+    // The agent's finished turn waits for the owner as a new reply; another conversation's run failed.
+    patchConversation('flaky-test', (item) => ({
+      ...item,
+      needsYou: { reason: 'reply', seq: 1 },
+    }));
+    patchConversation('release-plan', (item) => ({
+      ...item,
+      needsYou: { reason: 'failed', seq: 1 },
+    }));
+    render(
+      <Shell>
+        <ChatWorkspace
+          conversationId='release-plan'
+          view='conversation'
+          onOpen={() => undefined}
+          onNew={() => undefined}
+          onBack={() => undefined}
+        />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    const unread = await vi.waitFor(() => {
+      const row = list.querySelector<HTMLElement>(
+        '[data-conversation="flaky-test"]',
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    });
+    const dot = within(unread).getByTestId('session-unread');
+    // The title comes first, the dot after it, never before.
+    expect(dot.previousElementSibling).toHaveTextContent(
+      'Fix the flaky sign-in test',
+    );
+    expect(list).not.toHaveTextContent('New reply');
+    // The row's status still says the agent is at work.
+    expect(unread).toHaveTextContent('In progress');
+    // What else waits for the owner keeps its warning status.
+    const failed = list.querySelector<HTMLElement>(
+      '[data-conversation="release-plan"]',
+    )!;
+    expect(
+      within(failed).getByTestId('session-status-warning'),
+    ).toHaveTextContent('Failed');
+  });
+
+  it('counts what needs the viewer and what is in progress on its tabs, without a zero', async () => {
+    width = 1300;
+    render(
+      <Shell>
+        <Page />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    await within(list).findAllByTestId('session-row');
+    const tab = (name: RegExp): HTMLElement =>
+      within(list).getByRole('button', { name });
+    expect(tab(/^All$/u)).toHaveAttribute('aria-pressed', 'true');
+    expect(tab(/^Needs me/u)).toHaveTextContent(/^Needs me[1-9]\d*$/u);
+    fireEvent.click(tab(/^Needs me/u));
+    expect(tab(/^Needs me/u)).toHaveAttribute('aria-pressed', 'true');
+    const waiting = Number(/\d+/u.exec(tab(/^Needs me/u).textContent)?.[0]);
+    expect(within(list).getAllByTestId('session-row')).toHaveLength(waiting);
+  });
+
   it('searches on the server, switches to archived and back from its foot, and leaves a conversation deleted from its row', async () => {
     width = 1300;
     const onDeleted = vi.fn();
@@ -222,6 +288,12 @@ describe('chat workspace layout by its own width', () => {
       </Shell>,
     );
     const list = await screen.findByTestId('session-list');
+    // An icon until it is opened over the title's row; left empty, it closes again.
+    expect(within(list).queryByTestId('session-list-search')).toBeNull();
+    fireEvent.click(within(list).getByTestId('session-list-search-open'));
+    fireEvent.blur(within(list).getByTestId('session-list-search'));
+    expect(within(list).queryByTestId('session-list-search')).toBeNull();
+    fireEvent.click(within(list).getByTestId('session-list-search-open'));
     // Messages match too: the search goes to the server once typing pauses.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.change(within(list).getByTestId('session-list-search'), {

@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -5,6 +6,7 @@ import {
   SHARING_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -36,10 +38,12 @@ const authorizationResolveSharingRuleSubjects: AppApiRouteContribution<AppPlugin
       '/authorization/sharingRules/subjects/:type/resolve',
       requireRuleAccess(container, SHARING_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/view` }),
         tags,
         summary: `Resolve subjects by id for sharing rule settings`,
         operationId: 'authorizationResolveSharingRuleSubjects',
-        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires a signed-in session with \`resource:authorization.sharingRules\` \`view\`.`,
+        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires \`resource:authorization.sharingRules\` \`view\`.`,
         responses: {
           200: dataResponse(z.array(SubjectOptionSchema)),
           ...apiErrorResponses,

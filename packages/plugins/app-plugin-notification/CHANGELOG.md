@@ -1,5 +1,311 @@
 # @nocobase/app-plugin-notification
 
+## 3.0.0-beta.7
+
+### Patch Changes
+
+- cc64f90: Fix installation and rollback on SQL Server by rebuilding the notification and inbox indexes around timestamp conversions. This edits released migrations 202609130001 and 202609180001 because SQL Server could not complete them or reach a later fix.
+
+  On any database, applications that already ran either migration will see a checksum mismatch for that migration. Completed migrations stay applied. Fresh installations need no checksum repair.
+
+  - **Application startup and `nocobase db apply`** warn and continue by default. With `onChecksumMismatch: 'error'`, the migration run stops. Review all changes with `nocobase db repair --dry-run`, then run `nocobase db repair` to update the recorded checksums without rerunning migrations. Retry any blocked operation.
+  - **`app-installer upgrade`** stops during preflight with `CHECKSUM_REPAIR_REQUIRED`, even with `--yes`. The running application and database remain unchanged. Review every migration and seed in the repair plan. If all changes are expected, repeat the same upgrade command once with `--repair-checksums <token>`, replacing `<token>` with the value from that preflight. After backup, the installer rechecks the plan and repairs the approved checksums before applying pending migrations.
+
+- 832550a: Every settings list shows the same table heading as Users. The personal, system and member API key lists use the standard data table, become cards on phones, and mark expiring, expired and disabled keys with the standard status badges.
+- 0760761: Reorganize long functions and duplicated or unused code without changing behavior.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
+## 3.0.0-beta.6
+
+### Minor Changes
+
+- 1d01ef7: Failed notification deliveries now say what went wrong and how to fix it, in the delivery log, the delivery details and the result of a test send. A test send waits for its first attempt, so a failed test no longer shows as sent. A channel type explains its own error codes with an optional static `describeError({ code, category })`; SMS, email, group bot and browser push channels provide it in all 12 languages. Failed browser pushes now carry stable `PUSH_*` codes.
+- ceeebd2: Every settings list now tells an empty list, a search or filter without matches and a failed first load apart, with one centered message on the page instead of an empty table, a zero count or a bordered box. Search and filters give way to the message only when there are no records at all. Clear filters and Retry sit under the message. Create buttons wait until the list has loaded; data rules, job titles, the first department and the first role now offer theirs in the page header.
+
+  Mail settings no longer reports zero accounts, templates, labels or signatures, or offers to connect a first mailbox, when they could not be loaded.
+
+  An application that ejected one of these pages keeps its own copy. The plugin list's `empty` content now replaces the whole list instead of a row inside its frame.
+
+### Patch Changes
+
+- 958bd4c: A failed delivery whose channel type gives a link but no steps now shows the link. A channel test that will be retried shows as a warning, as it does in the delivery details, and a test whose service shuts down while it waits is answered with the last known result instead of an error.
+- 1952789: Require Hono 4.13.28 or later to address a security advisory in the HTTP server.
+- fc6a48b: Show page titles in System settings and Personal settings at 20px instead of 24px on phones; the desktop size is unchanged.
+- fc6a48b: Show the same required asterisk in every form, after the label with one size, weight and gap. `@nocobase/app-client` exports it as `RequiredMark`, and `Label` and `FieldLabel` draw it with their new `required` prop. The Transfer to field of Delete department has it after its label, and Add price for a coding tool marks its model and prices.
+- e9fb740: On a touch screen, side drawers and bottom panels now follow a finger toward their edge and close past half their size or on a quick flick. Unsaved input still asks to discard, a running save keeps the panel open, and a drag over a stacked picker closes only the picker. `@nocobase/app-client` exports this as `useSwipeDismiss` and `OverlayActionsContext`, and route dialogs docked to the bottom take `swipeSide='bottom'`. On a phone, choosing Discard after closing a route drawer now closes it.
+- Updated dependencies [0b6afc3]
+- Updated dependencies [95224fb]
+- Updated dependencies [820f016]
+- Updated dependencies [3aa7d9f]
+- Updated dependencies [65b6632]
+- Updated dependencies [6ee5d95]
+- Updated dependencies [e1c7a62]
+- Updated dependencies [e9fb740]
+- Updated dependencies [1952789]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [cba3b38]
+- Updated dependencies [bb5954b]
+- Updated dependencies [ceeebd2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [fe92a09]
+- Updated dependencies [e9fb740]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.6
+  - @nocobase/app-client@4.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.29
+  - @nocobase/jobs@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+  - @nocobase/audit@3.0.0-beta.5
+  - @nocobase/authorization@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.3
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- ac0b4d7: Require administrators to re-enter the password when changing an SMTP host, port, or TLS setting.
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+- 89b4fcd: Show the column headings of the sign-in methods, notification channels, notification templates, delivery log, plugins and database fields lists in the same size, weight, height, padding and color as the other settings lists. Notification templates marks a channel type without a configured channel with a warning icon and tooltip instead of a second heading line, and shows its categories as lighter, shorter rows. The plugins list no longer repeats the enabled and not-enabled counts as bars inside the table.
+- ea6cc25: Remove circular imports from inbox components, notification channel settings and organization read routes.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- f04a12b: Send notifications to WeCom groups through a group bot, and name Feishu, DingTalk and WeCom group bots as such in every language. The WeCom group bot takes only a webhook address: remove `secret` from an existing `wecom-webhook` provider. A channel type can now limit the entries an option offers with `optionsWhere`, and a channel's reported problem can link to another page of the application.
+
+### Patch Changes
+
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- 062ab88: Show fixed names for the twelve supported languages in language menus, so Simplified and Traditional Chinese read 简体中文 and 繁體中文 instead of naming a region, and name them by script in notification template previews. Add `getLocaleDisplayName` to `@nocobase/i18n` for naming a language in the interface language.
+- 41becc5: Translate the Roles & permissions, API keys and Notifications pages in full into all twelve languages, including the inbox, browser push and channel setup, and revise the Japanese, Korean and Russian wording. The dialog for rotating a personal key now says that its lifetime starts over and may be shorter, and the hint of the bulk permission buttons says that sensitive and app-managed operations are left as they are. Delivery errors and the reasons in Permission check are shown in the reader's language. The reason a stored grant no longer applies is translated too: the core adds `explainGrant` and a `problem` with a code and the names involved, next to the unchanged English text. So is the reason a stored write grant no longer applies, such as a field that cannot be written: `writePolicyProblems` in `@nocobase/db` returns the same kind of `problem` beside each `message`. The role editor's hint now says that permission changes take effect after saving, and the browser push summary no longer counts a paused device as one that is on. Reminders about idle and expiring API keys now arrive in the recipient's own language. The breadcrumbs of the data rule pages now match the names of their tabs. The plugin development Skill gains a translation guide with a glossary and tone rules for each language.
+
+  Approvals and its task center are translated in full into all twelve languages too, now including Korean and Russian: every page, dialog, error and validation message, the default notification templates, and the sample shown in their preview. A shortened list of people now counts only those it leaves out: "A, B and 2 more" for four people, not "and 4 more". The summary fields of an approval flow name their type exactly as Form fields does, the preview of a notification template shows its sample words in the template's language, and filters and summary cards no longer cut off longer wording.
+
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [0059b6b]
+- Updated dependencies [5c95324]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f5a6c74]
+- Updated dependencies [4238cb0]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/jobs@3.0.0-beta.4
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 45c135f: Let senders name the record a notification is about. `notify()` and `send()` accept an optional `source.label`, such as an order number, and `source.path`, a route of the application; the delivery log shows the label in the list and the drawer, links it to the record's page, and finds deliveries by it. Sends without a label, including earlier ones, still show the source type and ID.
+
+### Patch Changes
+
+- 35873b0: Center every cell vertically in the channel, notification template and delivery log tables of the notification settings page.
+- fc6a48b: Unify mobile filter sheets across `DataTableFilterSheet` and system settings plugins into a swipeable bottom `Drawer` with a rounded top, drag handle, centered title without a top-right close button, and a persistent two-button footer (`Clear filters` resetting in place when active, paired with a primary `Done` button).
+- c377b0f: Unify System settings page headers, refresh buttons, and mobile filter toolbars across core plugins and the Default template: keep `PageHeader` actions aligned on the right on every viewport with icon-only action buttons below `sm`, place one consistent outline icon Refresh button at the far right of non-form settings headers, inline the Personal API keys link into the API keys header note, remove Scheduler's disabled placeholder New task button, and collapse mobile (`< 768px`) list filter bars into a single row with a search input (or primary range selector) and a bottom filter sheet.
+- 9e91683: Point the comments of page, list and overlay components at the current frontend rules (`ui-rules.md`) instead of two removed documents. Behaviour is unchanged.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [05377a1]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [eac8722]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [67e148d]
+- Updated dependencies [9e91683]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.3
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 33b859f: Clarify the Chinese copy of the invitation dialog, Account and security, Notifications and My mailboxes, and show a pointer cursor on the "Go to Preferences" and "Show runs" links.
+- Updated dependencies [5964de1]
+- Updated dependencies [2ffe2ab]
+- Updated dependencies [4e41770]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [27f5398]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/jobs@3.0.0-beta.2
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 02ed71b: Let people dismiss the failed deliveries banner of the notification settings page with its close button or by opening the failed deliveries; it stays hidden on every tab and visit until a delivery fails again. The channel list reports when the latest failure of the last 24 hours happened (`last24h.lastFailedAt`), and the banner counts one failed delivery in the singular.
+- 94a6905: Configure notification channels and runtime settings on System settings › Notifications, with the look and behaviour of Mail.
+
+  - Channels are a table with search, type and status filters and pagination. Each row shows the channel's name, type, status (Normal or Needs attention) and deliveries in the last 24 hours, and offers Test, Edit and Delete. A channel's problems and how to fix them appear in its edit dialog.
+  - Channels can be added, changed, turned off and deleted on the page, and the change applies at once, without a restart: the next delivery starts a new channel or rebuilds a changed one, sends already running finish on the instance they started with, and a turned-off or deleted channel takes no new deliveries. The values are saved to `notification.channels` through the application configuration, with a revision: when someone else saved first, the page says so and loads the latest values. Each channel type declares its own fields, and secrets are masked and left unchanged when empty.
+  - A new Runtime settings tab edits retries, rate limits and browser push (`push.privateKey`, which can be generated, and `push.contact`) in one form with a save bar that appears once something changed. Only changed values are sent, and leaving with unsaved changes asks first. It also shows the job queue backend deliveries run on, which the deployment chooses through `notification.jobs` and `jobs.default`. Retries, rate limits and the browser push key and contact apply as soon as they are saved, without a restart: browsers subscribed with an earlier key are no longer pushed to and subscribe again when they next open the application.
+  - A new email channel is backed by an application mailer: the type list offers one Email type, whose form chooses SMTP or Resend and fills in its settings, and saving creates the mailer under `mailers` with the channel's name and the channel in one update. The first mailer becomes `mailers.default`, and the edit dialog can make another one the default. Password reset, user invitations and other channels can send through the same mailer: the dialog says what else uses it, and deleting the channel is refused, on the page and by the API, while anything does; otherwise the channel and its mailer are deleted together. Mailers defined in `config.yml` or the environment that no channel uses are listed too; saving one adds its channel. Channels and mailers from `config.yml` can be changed on the page like any other: the values saved here override `config.yml`, fields an environment variable sets stay read only and name the variable, and instead of Delete they offer Restore config.yml values, which removes what was saved here in one update. Existing SMTP and Resend channels with inline settings keep working and can still be edited, but are no longer offered for new channels.
+  - When the configuration store is disabled, a value is set by an environment variable or the user may not configure notifications, values are read-only and the page says where they come from; the guide to changing `config.yml` remains for that case.
+  - The Notification templates tab has an Add notification template button. Templates are added in code by the plugin that owns the business event, so it opens a dialog with a prompt for a development agent, in the interface language, ready to copy.
+  - A channel problem that a setting elsewhere on the page fixes links to it: the browser push contact and key warnings link to Runtime settings › Browser push, which opens that tab and focuses the field.
+  - A Feishu group bot's secret is labelled after Feishu's own "signature verification" option in Chinese, so it matches what Feishu shows; DingTalk keeps its "signing" label.
+  - Tabs no longer show counts, "Notification types" is called "Notification templates" in the interface, and the delivery log's status filter is a segmented control. The API and the `kind` field are unchanged.
+  - The page no longer hints at `SECRETS_KEYS`, and an unready key store no longer marks the browser push channel as needing attention.
+  - New routes: `POST /api/notifications/channels`, `PATCH` and `DELETE /api/notifications/channels/{name}`, `GET` and `PATCH /api/notifications/runtimeSettings`.
+  - `@nocobase/app-server`: a stored notification channel can be deleted even though the configuration derives a `provider` alias for it.
+
+### Patch Changes
+
+- 5879c10: System settings › Notifications opens the dialog adding a channel at a given type from a link, such as `?add=email` from Authentication when no mailer sends its emails. An email channel's mail server sign-in needs both a user name and a password, or neither, and the dialog says which one is missing before saving. When the server refuses the configuration, its reasons show under the fields they name, and any other reason is listed in the dialog's alert instead of only saying that saving failed. An email channel's dialog names required email verification among what uses its mailer, and the channel cannot be deleted while it does. A stored email channel whose mailer password equals the mailer's name, such as `test`, is no longer shown as read only, defined by code and without its settings: the channel's mailer and the default mailer are read as the names they are, not as hidden secrets.
+- 42944f8: Show Refresh on the Notifications settings page as one outline icon button with a "Refresh" tooltip that ends the header actions, spins while the channels, notification templates and the open tab reload, and ignores repeated presses until they finish.
+- 0530f63: Keep notification channel and delivery log table columns stable across re-renders so rows and open row menus are not unmounted when the settings page refreshes or updates loading state.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 2.0.0-beta.22
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- 05117b1: Insert variables by their display names from separate grouped menus for the notification title and body.
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
+## 2.0.0-beta.21
+
+### Minor Changes
+
+- a8b2720: Customize notification templates by channel and language. Notification templates receive a validated public URL and decide whether to include it in email. The task example links to the task in email and keeps the inbox and Web Push summaries concise. The Channels tab explains how to enable links when the public origin is missing or invalid.
+
+### Patch Changes
+
+- Updated dependencies [584aa2c]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.50
+
 ## 2.0.0-beta.20
 
 ### Patch Changes

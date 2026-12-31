@@ -7,7 +7,7 @@ import { Database } from 'lucide-react';
 
 export default defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    parent: SYSTEM_SETTINGS_CATEGORIES.data,
     name: 'databaseExplorer',
     path: '/database-explorer',
     auth: 'required',
@@ -16,7 +16,7 @@ export default defineSystemSettingsRoutes([
       title: 'databaseExplorer.title',
       description: 'databaseExplorer.description',
       icon: Database,
-      order: 10,
+      order: 200,
     },
     breadcrumb: { title: 'databaseExplorer.title' },
     componentLoader: () => import('./index.js'),

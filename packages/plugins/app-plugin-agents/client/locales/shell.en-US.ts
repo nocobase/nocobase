@@ -59,13 +59,13 @@ const shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Answers directly through a model service. Suited to questions, looking up data and handling business within your permissions. Needs no runtime.',
+        'Answers questions, looks up data and handles business within your permissions. Needs no runtime.',
       codingHint:
-        'Works with a coding tool such as Codex or Claude Code on a runtime: reads and writes project files, runs commands and runs tests. Needs a connected runtime first.',
+        'Uses a coding tool to read and write project files, run commands and run tests. Connect a runtime first.',
     },
     search: 'Search agents',
     pageDescription:
-      'A Chat Agent answers directly through a model service: questions, looking up data and handling business within your permissions. A Coding Agent uses a coding tool such as Codex or Claude Code on a runtime: changing code, running commands and running tests.',
+      'A Chat Agent answers questions and handles business within the user’s permissions. A Coding Agent can change code and run tests.',
     goodAtHint:
       'Say what this agent suits and what it does not: it is read when an agent is chosen.',
     unusable: {
@@ -158,7 +158,7 @@ const shellEnUS = {
         empty: 'Enter a model ID.',
         added: '{{title}} already has this model, added as {{agent}}.',
         listed: '{{title}} already has this model; it is checked in the list.',
-        done: 'Added {{id}} to {{title}} and checked it.',
+        done: 'Selected {{id}} for {{title}}. It will be added to the service when you add the agent.',
         tag: 'Added by ID',
         remove: 'Remove',
         onSubmit: 'Joins the models of {{title}} with an agent when you add',
@@ -211,6 +211,11 @@ const shellEnUS = {
         'No model service you can use yet. Ask an administrator to add one.',
       askAdminRuntime:
         'No runtime you can use yet. Ask an administrator to add one.',
+      unreachable: {
+        title: 'Could not reach {{title}}',
+        hint: 'The application server got no answer, so the API key was not checked. Check the server’s network or proxy, or the base URL, then try again. Nothing was saved.',
+        detail: 'Details: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Model service {{title}} added through {{id}}, which is checked below.',
@@ -219,7 +224,7 @@ const shellEnUS = {
         byIdHint:
           'The model is asked a short question with this key; nothing is saved unless it answers.',
         addedNoModels:
-          'Model service {{title}} added: no models fetched. Add them by ID.',
+          'Model service {{title}} added. No chat models were found. Add a chat model by ID.',
         intro:
           'No model service yet. Choose a provider and enter its API key; once it connects, its chat models appear below.',
         provider: 'Provider',
@@ -234,7 +239,7 @@ const shellEnUS = {
         connect: 'Connect and fetch models',
         connecting: 'Connecting and fetching models…',
         savedAs:
-          'Saved as “{{title}}”, turned on. Change its name and other settings under Model services.',
+          'It will be saved as “{{title}}” and turned on. You can change its name and other settings under Model services.',
         failed: 'Connection failed: {{message}}. Nothing was saved.',
         added: 'Model service {{title}} added: {{count}} chat models found.',
       },
@@ -382,7 +387,7 @@ const shellEnUS = {
     teamDefault: {
       label: 'Team default Agent',
       none: 'None (the first available Chat Agent)',
-      hint: 'New conversations go to it unless a person chose a default of their own. Only an enabled agent all members may chat with can be the team default.',
+      hint: 'New chats use this agent if there is no current or remembered selection and no personal default. Only an enabled agent all members may chat with can be the team default.',
       saved: 'Team default Agent saved',
       badge: 'Team default',
       stale: 'No longer eligible',
@@ -394,7 +399,7 @@ const shellEnUS = {
     navigation: 'Agent',
     title: 'Agent',
     description:
-      'Your own Agent settings: where your new conversations go, the runtimes you added and what your runs used.',
+      'Set your default chat Agent and run preferences, manage your own runtimes and see your usage.',
     refreshFailed: 'Could not refresh. Showing what loaded earlier.',
     preferences: { title: 'Preferences' },
     defaultAgent: {
@@ -405,7 +410,7 @@ const shellEnUS = {
     effort: {
       title: 'Reasoning effort',
       description:
-        'How hard the agent thinks in the conversations you start, unless you choose otherwise in the conversation. An agent whose coding tool does not offer it uses its own default.',
+        'Your default reasoning effort; a single conversation can override it. When a tool does not support it, the agent uses its own default.',
       label: 'My reasoning effort',
       default: "Each agent's default",
       saved: 'Reasoning effort saved',
@@ -413,7 +418,7 @@ const shellEnUS = {
     runner: {
       label: 'Runtime preference',
       description:
-        'Which runtimes your Coding Agent runs go to first. When those are busy, offline or cannot run it, the other kind takes the run. Applies to runs queued from now on.',
+        'The kind of runtime new runs go to first. When it is busy or unavailable, the other kind is tried.',
       auto: 'Automatic',
       personal: 'My runtimes first',
       team: 'Team runtimes first',
@@ -425,7 +430,8 @@ const shellEnUS = {
         'A personal runtime runs only your own work; one you shared with the team runs its work too.',
       askAdmin: 'To add a runtime, ask an administrator.',
       add: 'Add a runtime',
-      none: 'You have not added a runtime.',
+      none: 'You have not added a runtime',
+      noneHint: 'Add a runtime to have agents work on your own device.',
       shared: 'Shared with team',
       loadFailed: 'Could not load your runtimes',
       status: {
@@ -449,15 +455,25 @@ const shellEnUS = {
       unknownAgent: 'Deleted agent',
       unpriced:
         'The estimated cost covers {{priced}} of {{total}} runs; the others used models without a price.',
-      none: 'You have no runs in the last 30 days.',
+      none: 'You have no runs in the last 30 days',
+      noneHint: 'What your runs use appears here once you work with an agent.',
       loadFailed: 'Could not load your usage',
     },
   },
   cli: {
-    menuLabel: 'Use {{appName}} in agent',
-    dialogTitle: 'Use {{appName}} in agent',
+    menuLabel: 'Use {{appName}} in Agent',
+    dialogTitle: 'Use {{appName}} in Agent',
     dialogDescription:
       'Install the {{bin}} CLI to let your local coding agent (Claude Code, Codex, T3 Code, etc.) access {{appName}} with your permissions.',
+    readOnlyBadge: 'Read-only calls only',
+    disabledTitle: 'CLI access is not enabled',
+    disabledDescription:
+      'This application has not turned on external CLI access yet. Once it is on, members can install and sign in to the CLI from external coding agents.',
+    later: 'Later',
+    enableNow: 'Enable CLI access now',
+    enabledToast: 'CLI access enabled',
+    usePermissionHint:
+      'Your role does not include “Use in external agents”, so a temporary download token is not generated here. Grant it to use browser device login, or connect with an API key below.',
     unavailableDescription:
       'No distributable {{bin}} CLI package is available on this instance yet.',
     unavailableTitle: 'Application CLI package not built yet',
@@ -473,9 +489,13 @@ const shellEnUS = {
     tabs: {
       agent: 'Prompt for agent',
       manual: 'Manual setup',
+      apiKey: 'API key mode',
     },
     agentTabHint:
       'Paste this prompt into Claude Code, Codex, or T3 Code to install, link skills, and sign in:',
+    apiKeyTabHint:
+      'For headless servers, CI pipelines, or scoped automation, authenticate with an API key using {{prefix}}_SERVER and {{prefix}}_API_KEY.',
+    manageKeys: 'Manage API keys',
     promptIntro:
       'Set up the {{appName}} CLI (`{{bin}}`) on this machine so you can work with {{appName}} at {{serverUrl}}.',
     promptSteps: {
@@ -497,8 +517,6 @@ const shellEnUS = {
     steps: {
       install: 'Install the CLI',
       login: 'Sign in through your browser',
-      apiKeyHint:
-        'Or authenticate in headless / CI environments with an API key ({{prefix}}_API_KEY):',
       skills: 'Install bundled agent skills',
       verify: 'Verify your session and list commands',
     },

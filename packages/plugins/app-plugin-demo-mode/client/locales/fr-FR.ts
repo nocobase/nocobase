@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Mode démo',
+    shortLabel: 'Démo',
     switchAccount: 'Changer de compte',
     title: 'Ceci est un environnement de démonstration',
     description:
@@ -52,6 +53,17 @@ const resource: DemoModeResource = {
         'Vous n’avez pas l’autorisation de consulter les paramètres de démonstration.',
     },
     data: {
+      reset: 'Réinitialiser les données de démo',
+      warning:
+        'Toutes les données de démo seront remplacées par les données initiales.',
+      passphrase: 'Phrase secrète',
+      passphraseRequired: 'Saisissez la phrase secrète.',
+      confirm: 'Confirmer la réinitialisation',
+      cancel: 'Annuler',
+      invalid: 'Phrase secrète incorrecte.',
+      locked:
+        'Trop de tentatives. La réinitialisation par phrase secrète est bloquée sur tout le site pendant 15 minutes.',
+      viewOnly: 'Lecture seule',
       title: 'Données de démonstration',
       state: {
         importing: 'Génération',
@@ -73,6 +85,11 @@ const resource: DemoModeResource = {
       unavailable: 'Aucune donnée de démonstration',
       unavailableHelp:
         'Cette application n’enregistre pas de jeu de données de démonstration.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'L’opération a été interrompue. Relancez-la.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Les données de démonstration n’ont pas été entièrement effacées. Réessayez pour terminer.',
+      },
     },
     visitors: {
       unavailable: 'Aucun compte n’est disponible pour le moment.',

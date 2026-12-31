@@ -47,6 +47,7 @@ defineModuleWorker<WorkerTaskInput, undefined, object, number>(
       self,
       {
         jobId,
+        trigger: input.trigger,
         scheduledAt,
         runAt,
         ...(nextRunAt ? { nextRunAt } : {}),

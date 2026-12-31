@@ -26,18 +26,65 @@ import type { Agents } from '../../server/composition.js';
 import {
   agentsAccessToken,
   agentsToken,
+  cliAccessServiceToken,
+  mcpServiceToken,
   skillPolicyToken,
   usagePolicyToken,
+  type CliAccessConfig,
   type SkillPolicy,
   type UsagePolicy,
 } from '../../server/tokens.js';
 import type { Scope } from '../../shared/access.js';
+import { createCliAccessService } from '../../server/cli-access/service.js';
+import { createMcpService } from '../../server/mcp/service.js';
+
+/** A disabled MCP Server with nothing to offer; its routes are covered in tests/mcp.test.ts. */
+function disabledMcpService(app: AppPluginApplication) {
+  return createMcpService({
+    config: () => undefined,
+    document: () =>
+      Promise.resolve({
+        openapi: '3.1.0',
+        info: { title: 'Test', version: '0.0.0' },
+      }),
+    commandsOf: () => [],
+    offeredTo: () => [],
+    callerOf: () => Promise.resolve(undefined),
+    dispatch: () => Promise.resolve(new Response(null, { status: 404 })),
+    basePath: app.publicBasePath ?? '',
+  });
+}
+
+/** A CLI access service for test routers that do not bind `AgentsProvider`; defaults enabled for distribution tests. */
+function defaultTestCliAccessService(
+  app: AppPluginApplication,
+  cliConfig: CliAccessConfig = { enabled: true },
+) {
+  return createCliAccessService({
+    config: () => cliConfig,
+    agents: () => app.container.resolve(agentsToken),
+    document: () =>
+      Promise.resolve({
+        openapi: '3.1.0',
+        info: { title: 'Test', version: '0.0.0' },
+      }),
+    commandsOf: () => [],
+    basePath: app.publicBasePath ?? '',
+  });
+}
 
 export async function createAgentsRouter(
   app: AppPluginApplication,
   contributions = routes,
   router = new Hono(),
 ): Promise<Hono> {
+  if (!app.container.has(mcpServiceToken))
+    app.container.instance(mcpServiceToken, disabledMcpService(app));
+  if (!app.container.has(cliAccessServiceToken))
+    app.container.instance(
+      cliAccessServiceToken,
+      defaultTestCliAccessService(app),
+    );
   for (const contribution of contributions)
     router.route('/', await contribution.createRouter(app));
   return router;
@@ -121,10 +168,13 @@ export function createAgentsTestApplication(
       await next();
     },
     permissionSets: {
-      list: async () => [],
+      list: async () => [{ key: 'staff' }, { key: 'internal' }],
       getEffective: async ({ subjects }: AuthorizationIdentity) =>
         (subjects ?? []).map(({ id: key }) => ({ key })),
-      protection: (key: string) => ({ unrestricted: key === unrestricted }),
+      protection: (key: string) => ({
+        hidden: key === 'internal',
+        unrestricted: key === unrestricted,
+      }),
     },
   } as unknown as AppAuthorization);
   container.instance(agentsAccessToken, {

@@ -1,6 +1,8 @@
 import { useClientApplication } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import { useSessionIdentity } from './auth-provider.js';
+
 import {
   authenticationPermissionCheckToken,
   type AuthenticationPermissionRequirement,
@@ -9,7 +11,8 @@ import {
 /**
  * Whether the signed-in person holds a permission, through `authenticationPermissionCheckToken`. `false` while the
  * check runs, when it fails and when nothing binds the token, so what depends on the permission only appears once it
- * is known to be held.
+ * is known to be held. Another requirement or another session checks again, and the earlier answer is not shown
+ * meanwhile.
  */
 export function usePermission(
   requirement: AuthenticationPermissionRequirement,
@@ -20,21 +23,26 @@ export function usePermission(
     : undefined;
   const { type, id } = requirement.resource;
   const { action } = requirement;
-  const [allowed, setAllowed] = useState(false);
+  const session = useSessionIdentity();
+  const key = JSON.stringify([type, id, action, session]);
+  const [answer, setAnswer] = useState<{
+    readonly key: string;
+    readonly allowed: boolean;
+  }>();
   useEffect(() => {
     if (!check) return;
     let active = true;
     check({ resource: { type, id }, action }).then(
       (value) => {
-        if (active) setAllowed(value);
+        if (active) setAnswer({ key, allowed: value });
       },
       () => {
-        if (active) setAllowed(false);
+        if (active) setAnswer({ key, allowed: false });
       },
     );
     return () => {
       active = false;
     };
-  }, [check, type, id, action]);
-  return check ? allowed : false;
+  }, [check, type, id, action, key]);
+  return check !== undefined && answer?.key === key && answer.allowed;
 }

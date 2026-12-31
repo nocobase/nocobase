@@ -15,7 +15,10 @@ import {
 } from '@nocobase/i18n/testing';
 import { ApiClientError } from '@nocobase/app-client';
 import webPushEn from '../../client/locales/en-US.js';
-import { PushPreferences } from '../../client/components/preferences.js';
+import {
+  PushMethodStatus,
+  PushPreferences,
+} from '../../client/components/preferences.js';
 import { deviceKey, rememberDevice } from '../../client/browser.js';
 
 const CHROME_MAC =
@@ -48,6 +51,8 @@ interface Setup {
   readonly publicKey?: string | null;
   readonly permission?: NotificationPermission;
   readonly granted?: boolean;
+  /** Renders the status tile instead of the devices section. */
+  readonly status?: boolean;
 }
 
 /** A browser that can subscribe: `granted` answers the permission prompt with `granted`, else `denied`. */
@@ -57,6 +62,7 @@ async function show({
   publicKey = 'AQAB',
   permission = 'default',
   granted = false,
+  status = false,
 }: Setup = {}) {
   vi.stubGlobal(
     'matchMedia',
@@ -112,7 +118,7 @@ async function show({
     >
       <TestI18nProvider runtime={runtime} namespace='application'>
         <MemoryRouter>
-          <PushPreferences />
+          {status ? <PushMethodStatus /> : <PushPreferences />}
         </MemoryRouter>
       </TestI18nProvider>
     </QueryClientProvider>,
@@ -305,3 +311,22 @@ it('reports the test push network failure with its request ID', async () => {
     }),
   );
 });
+
+it.each([
+  { enabled: true, value: 'Devices on: 2', detail: 'Including this device' },
+  { enabled: false, value: 'Devices on: 1', detail: 'Not on for this device' },
+])(
+  'counts this device as on only while it is enabled: $enabled',
+  async ({ enabled, value, detail }) => {
+    rememberDevice('/', 'alice', 'device1');
+    await show({
+      status: true,
+      rows: [
+        device('device1', 'This laptop', enabled),
+        device('device2', 'Phone'),
+      ],
+    });
+    expect(await screen.findByText(value)).toBeInTheDocument();
+    expect(screen.getByText(detail)).toBeInTheDocument();
+  },
+);

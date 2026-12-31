@@ -4,8 +4,8 @@ import {
 } from '@nocobase/app-client';
 import { useContext, useMemo } from 'react';
 
+import { allowsCustomSidebarFooter, appEdition } from './edition.js';
 import type {
-  SettingsMenuStyle,
   SidebarFooterConfig,
   SidebarFooterText,
   SystemSettingsConfig,
@@ -23,7 +23,6 @@ export interface ShellConfig {
   readonly brand: AppBranding;
   readonly systemSettings: SystemSettingsConfig;
   readonly sidebarFooter: SidebarFooterConfig;
-  readonly settingsMenuStyle: SettingsMenuStyle;
   readonly sidebarVariant: SidebarVariant;
 }
 
@@ -40,8 +39,13 @@ export interface AppBranding {
   readonly logo: AppLogo;
   /** Whether the application configured its own logo: a white label, which drops the NocoBase marketing as well. */
   readonly customLogo: boolean;
-  readonly watermark: boolean;
+  /** What is drawn behind the content: the NocoBase geometry, an image of the application's own, or nothing. */
+  readonly watermark: AppWatermark | undefined;
 }
+
+export type AppWatermark =
+  | { readonly kind: 'builtin' }
+  | { readonly kind: 'image'; readonly url: string };
 
 type ConfigReader = Pick<AppClientConfig, 'get'>;
 
@@ -56,19 +60,16 @@ export const DEFAULT_LOGO: AppLogo = Object.freeze({
 });
 
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
-const MENU_STYLES: readonly SettingsMenuStyle[] = [
-  'collapsible',
-  'grouped',
-  'submenu',
-];
 const VARIANTS: readonly SidebarVariant[] = ['sidebar', 'floating', 'inset'];
 
-export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
+export function readShellConfig(
+  config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
+): ShellConfig {
   return {
     brand: readAppBranding(config),
     systemSettings: readSystemSettings(config),
-    sidebarFooter: readSidebarFooter(config),
-    settingsMenuStyle: readSettingsMenuStyle(config),
+    sidebarFooter: readSidebarFooter(config, customFooterAllowed),
     sidebarVariant: readSidebarVariant(config),
   };
 }
@@ -82,10 +83,19 @@ export function readAppBranding(config: ConfigReader | undefined): AppBranding {
       typeof title === 'string' && title.trim() ? title.trim() : DEFAULT_TITLE,
     logo: logo ?? DEFAULT_LOGO,
     customLogo: logo !== undefined,
-    // A custom logo next to the NocoBase geometry would give the white label away, so it turns the watermark off
-    // unless the application asks for it.
-    watermark: typeof watermark === 'boolean' ? watermark : logo === undefined,
+    watermark: readWatermark(watermark),
   };
+}
+
+/**
+ * `client.app.watermark`: left out, the NocoBase geometry; an image address, that image; empty, none. `true` and
+ * `false` show or hide the geometry, as earlier versions stored them. An address that cannot be shown draws none.
+ */
+export function readWatermark(value: unknown): AppWatermark | undefined {
+  if (value === undefined || value === null || value === true)
+    return { kind: 'builtin' };
+  const url = imageUrl(value);
+  return url ? { kind: 'image', url } : undefined;
 }
 
 /**
@@ -124,12 +134,18 @@ export function readSystemSettings(
   };
 }
 
+/**
+ * `client.layout.sidebarFooter`: `default` unless valid. The application's own text is a Professional and Enterprise
+ * feature; elsewhere it gives the NocoBase footer.
+ */
 export function readSidebarFooter(
   config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
 ): SidebarFooterConfig {
   const value = config?.get<unknown>('layout.sidebarFooter');
   if (value === false || value === 'compact') return value;
   if (
+    customFooterAllowed &&
     isRecord(value) &&
     typeof value.title === 'string' &&
     value.title.trim()
@@ -147,16 +163,6 @@ export function readSidebarFooter(
   return 'default';
 }
 
-/** `client.layout.settingsMenuStyle`: how the settings menus group their categories, `collapsible` unless valid. */
-export function readSettingsMenuStyle(
-  config: ConfigReader | undefined,
-): SettingsMenuStyle {
-  const value = config?.get<unknown>('layout.settingsMenuStyle');
-  return MENU_STYLES.includes(value as SettingsMenuStyle)
-    ? (value as SettingsMenuStyle)
-    : 'collapsible';
-}
-
 /** `client.layout.sidebarVariant`: the sidebar's container, `sidebar` unless valid. */
 export function readSidebarVariant(
   config: ConfigReader | undefined,
@@ -165,49 +171,6 @@ export function readSidebarVariant(
   return VARIANTS.includes(value as SidebarVariant)
     ? (value as SidebarVariant)
     : 'sidebar';
-}
-
-export type ProductEdition = 'ce' | 'pro' | 'ee';
-
-const EXPLICIT_EDITIONS: Readonly<Record<string, ProductEdition>> = {
-  ce: 'ce',
-  community: 'ce',
-  pro: 'pro',
-  professional: 'pro',
-  ee: 'ee',
-  enterprise: 'ee',
-};
-
-const OFFICIAL_TEMPLATE_PREFIX = '@nocobase/app-template-';
-
-const TEMPLATE_SUFFIX_EDITIONS: Readonly<Record<string, ProductEdition>> = {
-  default: 'ce',
-  pro: 'pro',
-  enterprise: 'ee',
-  'multi-app': 'ee',
-  'sub-app': 'ee',
-  'multi-portal': 'ee',
-};
-
-/**
- * Resolves the NocoBase product edition badge (`ce` / `pro` / `ee`) from an explicit `nocobase.edition` declaration or
- * the recorded official template package. Custom third-party templates without an edition declaration return undefined.
- */
-export function resolveSidebarEdition(
-  declaredEdition: unknown,
-  templatePackage: string | undefined,
-): ProductEdition | undefined {
-  if (typeof declaredEdition === 'string') {
-    const normalized = declaredEdition.trim().toLowerCase();
-    if (Object.hasOwn(EXPLICIT_EDITIONS, normalized)) {
-      return EXPLICIT_EDITIONS[normalized];
-    }
-  }
-  if (!templatePackage?.startsWith(OFFICIAL_TEMPLATE_PREFIX)) return undefined;
-  const suffix = templatePackage.slice(OFFICIAL_TEMPLATE_PREFIX.length);
-  return Object.hasOwn(TEMPLATE_SUFFIX_EDITIONS, suffix)
-    ? TEMPLATE_SUFFIX_EDITIONS[suffix]
-    : undefined;
 }
 
 /** The shell's settings; the defaults where no application is mounted, as in a focused component test. */
@@ -247,3 +210,10 @@ function httpUrl(value: unknown): string | undefined {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+export {
+  allowsCustomSidebarFooter,
+  appEdition,
+  resolveSidebarEdition,
+  type ProductEdition,
+} from './edition.js';

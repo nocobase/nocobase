@@ -6,6 +6,13 @@ import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
 import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
+import {
+  chatAudienceOf,
+  mayChat,
+  type ChatAudience,
+} from '../shared/agents.js';
+import { forbidden, invalid } from './kernel/errors.js';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { usableChatAgents } from './core/agents/chat-agents.js';
 import { RunnerOnlineAgentAdapter } from './online/agent/runner/backend.js';
 import type { ServiceResolver } from '@nocobase/service-provider';
@@ -207,10 +214,12 @@ export interface AgentsDeps {
   /** How a runner's claim waits its turn for a run (`claimPace`); real timers when left out. */
   readonly claimPause?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /**
-   * Where the contents of skills' files are stored: the application's drive, asked on each use. Memory when absent,
-   * which only tests and a throwaway application should rely on.
+   * Where the contents of skills' files are stored: the application's drive, asked on each use, with the name of the
+   * disk a stored file's record holds. Memory when absent, which only tests and a throwaway application should rely on.
    */
-  readonly skillDisk?: () => SkillDisk;
+  readonly skillDisk?: (recorded?: string) => SkillDisk | Promise<SkillDisk>;
+  /** The name of the disk new contents go to, recorded with each. */
+  readonly skillDiskName?: () => string | undefined;
   /**
    * Where the files people send in chat are stored: the file plugin's repository and Drive in an application. Without
    * it an upload answers 503 `NOT_IMPLEMENTED`.
@@ -438,6 +447,7 @@ export function createAgents(deps: AgentsDeps): Agents {
       tx,
       clock,
       disk: deps.skillDisk ?? (() => fallbackDisk!),
+      diskName: deps.skillDiskName,
     }),
   });
   const agents: AgentService = createAgentService({
@@ -568,11 +578,14 @@ export function createAgents(deps: AgentsDeps): Agents {
   });
   const nativeAvailable = async () =>
     Boolean((await modelServices.defaults()).effectiveChat);
+  const chatAgentsFor = async (audience: ChatAudience) =>
+    usableChatAgents(await agents.list(), await modelServices.list(), audience);
   const chat = createChatSettingsService({
     tx,
     clock,
     agents,
     nativeAvailable,
+    chatAgents: () => chatAgentsFor('all'),
   });
   const basePath = deps.basePath ?? (() => '');
   const chatAttachments = createChatAttachments({
@@ -600,12 +613,8 @@ export function createAgents(deps: AgentsDeps): Agents {
     people,
     settings: chat,
     nativeAvailable,
-    chatAgents: async (audience) =>
-      usableChatAgents(
-        await agents.list(),
-        await modelServices.list(),
-        audience,
-      ),
+    onlineAgent: () => onlineAgent,
+    chatAgents: chatAgentsFor,
     modelServiceTitles: async () =>
       new Map(
         (await modelServices.list()).map((service) => [
@@ -660,6 +669,34 @@ export function createAgents(deps: AgentsDeps): Agents {
     onWarning: (message) => onError(message, new Error(message)),
   });
   const onlineAgent = new OnlineAgentService({
+    linkFirstMessage: conversations.links.linkFirstMessage,
+    async chatAgent(context, id) {
+      const agent = await findAgent(tx.read(), id);
+      if (agent?.source !== 'service' || !agent.chat) return null;
+      if (agent.chatRoles?.length) {
+        const sets = deps.resolver?.resolve(authorizationToken).permissionSets;
+        const identity = context.authorization.identity;
+        if (
+          !sets ||
+          !mayChat(
+            agent,
+            chatAudienceOf(
+              await sets.getEffective(identity),
+              (key) => sets.protection(key)?.unrestricted === true,
+            ),
+          )
+        )
+          throw forbidden('You may not chat with this agent.');
+      }
+      if (
+        !modelServicesEnabled ||
+        !usableChatAgents([agent], await modelServices.list(), 'all').length
+      )
+        throw invalid('This Chat Agent is unavailable.', {
+          reason: 'CHAT_AGENT_UNAVAILABLE',
+        });
+      return agent.chat;
+    },
     nativeEnabled: modelServicesEnabled,
     configurator,
     sandboxProvider: createSandboxProvider({

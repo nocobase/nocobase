@@ -52,6 +52,9 @@ const config = () => [
         options: [
           { value: 'one', name: 'Model One' },
           { value: 'two', name: 'Model Two' },
+          ...(process.env.ACP_FIXTURE_TURNS
+            ? [{ value: 'gemini-4-neon', name: 'Gemini 4 Neon' }]
+            : []),
         ],
       },
     ],
@@ -209,6 +212,51 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       mode !== 'bypass'
     )
       return error(-32603, 'Expected bypass mode before prompting');
+    if (process.env.ACP_FIXTURE_TURNS) {
+      for (const turnUsage of JSON.parse(process.env.ACP_FIXTURE_TURNS)) {
+        send({
+          method: 'session/update',
+          params: {
+            sessionId: 'fixture-session',
+            update: {
+              sessionUpdate: 'usage_update',
+              used: 9208,
+              size: 1048576,
+              _meta: { antigravity: { turnUsage } },
+            },
+          },
+        });
+      }
+    }
+    if (process.env.ACP_FIXTURE_ERROR)
+      return send({ id, error: JSON.parse(process.env.ACP_FIXTURE_ERROR) });
+    if (variant === 'quota')
+      return error(429, 'RESOURCE_EXHAUSTED: quota exhausted');
+    if (variant === 'notice') {
+      send({
+        method: 'session/update',
+        params: {
+          sessionId: 'fixture-session',
+          update: {
+            sessionUpdate: 'notice',
+            severity: 'error',
+            title: 'QUOTA_EXHAUSTED',
+          },
+        },
+      });
+      return;
+    }
+    if (variant === 'explanation') {
+      update(
+        'Example: RESOURCE_EXHAUSTED means quota reached, not a network error.',
+      );
+      return result({ stopReason: 'end_turn' });
+    }
+    if (variant === 'usageWarning') {
+      update('⚠ Individual quota reached. Please upgrade your subscription ');
+      update('to increase your limits. Resets in 4h33m33s.');
+      return;
+    }
     if (variant === 'promptAuth') return error(-32000);
     if (variant === 'hang') {
       pending = id;
@@ -219,6 +267,14 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       update('Partial safe answer.');
       if (variant === 'crash') return error(-32603);
       return result({ stopReason: variant });
+    }
+    if (process.env.ACP_FIXTURE_UPDATES) {
+      for (const update of JSON.parse(process.env.ACP_FIXTURE_UPDATES))
+        send({
+          method: 'session/update',
+          params: { sessionId: 'fixture-session', update },
+        });
+      return result({ stopReason: 'end_turn' });
     }
     if (variant === 'chunky') {
       for (let i = 0; i < 30; i++) update(`chunk-${i} `);

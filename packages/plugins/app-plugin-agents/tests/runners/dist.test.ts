@@ -293,15 +293,18 @@ describe('distribution routes', () => {
     expect(cliInfoDenied.status).toBe(200);
     expect(cliInfoDenied.body).toEqual({
       data: {
+        enabled: true,
+        readOnly: false,
         allowed: false,
         available: false,
         source: null,
         bin: 'acme',
         displayName: 'Acme',
-        envPrefix: null,
+        envPrefix: 'ACME',
         version: null,
         hasSkills: false,
         canManage: false,
+        canManageAccess: false,
       },
     });
     // Direct permission grants (authz.can) succeed even when a host binds agentsAccessToken without agents.cli/use.
@@ -312,15 +315,18 @@ describe('distribution routes', () => {
     expect(cliInfoAllowed.status).toBe(200);
     expect(cliInfoAllowed.body).toEqual({
       data: {
+        enabled: true,
+        readOnly: false,
         allowed: true,
         available: true,
         source: 'tarball',
         bin: 'acme',
         displayName: 'Acme',
-        envPrefix: null,
+        envPrefix: 'ACME',
         version: '0.5.0',
         hasSkills: false,
         canManage: false,
+        canManageAccess: false,
       },
     });
     const minted = await harness.request(
@@ -438,10 +444,13 @@ describe('distribution routes', () => {
     expect((await get('/agents/dist/manifest', auth)).status).toBe(200);
   });
 
-  it('answers the universal tarball with universal set, and lets a download token bound to a platform fetch it', async () => {
+  it('lets a token correct a platform typo when resolving a universal tarball', async () => {
     writeDist(dir, { acme: { '0.6.0': ['universal'] } });
     const { token } = await harness.services.downloadTokens.create('someone');
     const auth = { [HEADERS.downloadToken]: token };
+    expect(
+      (await get('/agents/dist/products/acme/targets/linx-x64', auth)).status,
+    ).toBe(200);
     const { data: json } = await (
       await get('/agents/dist/products/acme/targets/linux-x64', auth)
     ).json();
@@ -456,7 +465,7 @@ describe('distribution routes', () => {
     ).text();
     expect(env).toContain('target=linux-x64\n');
     expect(env).toContain('universal=true\n');
-    // Bound to linux-x64 by its first request, it still downloads the one tarball every platform gets, counted.
+    // Universal downloads count toward the same limit without claiming a platform.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const response = await get(json.url.replace(/^\/api/u, ''), auth);
       expect(response.status).toBe(200);

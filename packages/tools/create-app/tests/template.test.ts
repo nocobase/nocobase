@@ -64,6 +64,16 @@ describe('TEMPLATE_ALIASES', () => {
     },
   );
 
+  it.each(['multi-app', 'multi-portal', 'sub-app'])(
+    'keeps the standalone %s preset',
+    (name) => {
+      expect(TEMPLATE_ALIASES[name]).toEqual({
+        packageName: '@nocobase/app-template-enterprise',
+        preset: name,
+      });
+    },
+  );
+
   it('resolves multi-portal at the selected channel without rewriting explicit versions', () => {
     expect(resolveTemplateSource('multi-portal')).toBe(
       '@nocobase/app-template-enterprise@latest',
@@ -311,77 +321,93 @@ describe('downloadTemplate', () => {
     },
   );
 
-  it('downloads the original scenario on the same channel when Enterprise predates presets', async () => {
-    const directory = await mkdtemp(
-      path.join(os.tmpdir(), 'create-app-old-edition-'),
-    );
-    created.push(directory);
-    const packageDir = path.join(directory, 'package');
-    await mkdir(packageDir);
-    const archives = new Map<string, Buffer>();
-    for (const suffix of ['enterprise', 'sub-app']) {
-      const name = '@nocobase/app-template-' + suffix;
-      await writeFile(
-        path.join(packageDir, 'package.json'),
-        JSON.stringify({ name, version: '1.0.0' }),
+  it.each([
+    'sub-app',
+    'sub-app+tenant',
+    'sub-app+tenant+multi-portal',
+  ] as const)(
+    'uses a legacy package only when one exists for %s',
+    async (preset) => {
+      const directory = await mkdtemp(
+        path.join(os.tmpdir(), 'create-app-old-edition-'),
       );
-      archives.set(
-        name,
-        execFileSync('tar', ['-czf', '-', '-C', directory, 'package']),
-      );
-    }
-    const registry = createServer((request, response) => {
-      const target = decodeURIComponent(request.url ?? '');
-      const name = target.slice(1).replace(/\.tgz$/u, '');
-      const archive = archives.get(name);
-      if (!archive) {
-        response.writeHead(404);
-        response.end();
-        return;
-      }
-      if (target.endsWith('.tgz')) {
-        response.end(archive);
-        return;
-      }
-      const url =
-        'http://127.0.0.1:' +
-        (registry.address() as AddressInfo).port +
-        target +
-        '.tgz';
-      response.setHeader('content-type', 'application/json');
-      response.end(
-        JSON.stringify({
+      created.push(directory);
+      const packageDir = path.join(directory, 'package');
+      await mkdir(packageDir);
+      const archives = new Map<string, Buffer>();
+      for (const suffix of ['enterprise', 'sub-app']) {
+        const name = '@nocobase/app-template-' + suffix;
+        await writeFile(
+          path.join(packageDir, 'package.json'),
+          JSON.stringify({ name, version: '1.0.0' }),
+        );
+        archives.set(
           name,
-          'dist-tags': { beta: '1.0.0' },
-          versions: {
-            '1.0.0': {
-              name,
-              version: '1.0.0',
-              dist: {
-                tarball: url,
-                shasum: createHash('sha1').update(archive).digest('hex'),
+          execFileSync('tar', ['-czf', '-', '-C', directory, 'package']),
+        );
+      }
+      const registry = createServer((request, response) => {
+        const target = decodeURIComponent(request.url ?? '');
+        const name = target.slice(1).replace(/\.tgz$/u, '');
+        const archive = archives.get(name);
+        if (!archive) {
+          response.writeHead(404);
+          response.end();
+          return;
+        }
+        if (target.endsWith('.tgz')) {
+          response.end(archive);
+          return;
+        }
+        const url =
+          'http://127.0.0.1:' +
+          (registry.address() as AddressInfo).port +
+          target +
+          '.tgz';
+        response.setHeader('content-type', 'application/json');
+        response.end(
+          JSON.stringify({
+            name,
+            'dist-tags': { beta: '1.0.0' },
+            versions: {
+              '1.0.0': {
+                name,
+                version: '1.0.0',
+                dist: {
+                  tarball: url,
+                  shasum: createHash('sha1').update(archive).digest('hex'),
+                },
               },
             },
-          },
-        }),
-      );
-    });
-    await new Promise<void>((resolve) =>
-      registry.listen(0, '127.0.0.1', resolve),
-    );
-    try {
-      const result = await downloadTemplate({
-        source: '@nocobase/app-template-enterprise@beta',
-        preset: 'sub-app',
-        nocobaseRegistry:
-          'http://127.0.0.1:' + (registry.address() as AddressInfo).port + '/',
+          }),
+        );
       });
-      created.push(result.directory);
-      expect(result.name).toBe('@nocobase/app-template-sub-app');
-    } finally {
-      await new Promise<void>((resolve) => registry.close(() => resolve()));
-    }
-  });
+      await new Promise<void>((resolve) =>
+        registry.listen(0, '127.0.0.1', resolve),
+      );
+      try {
+        const download = downloadTemplate({
+          source: '@nocobase/app-template-enterprise@beta',
+          preset,
+          nocobaseRegistry:
+            'http://127.0.0.1:' +
+            (registry.address() as AddressInfo).port +
+            '/',
+        });
+        if (preset !== 'sub-app') {
+          await expect(download).rejects.toThrow(
+            `does not provide the "${preset}" preset`,
+          );
+          return;
+        }
+        const result = await download;
+        created.push(result.directory);
+        expect(result.name).toBe('@nocobase/app-template-sub-app');
+      } finally {
+        await new Promise<void>((resolve) => registry.close(() => resolve()));
+      }
+    },
+  );
 
   it('leaves no extract directory behind when it fails', async () => {
     const notAPackage = await mkdtemp(
@@ -414,6 +440,51 @@ async function countTempDirectories(): Promise<number> {
 }
 
 describe('Enterprise presets', () => {
+  it.each([
+    ['tenant', 'sub-app+tenant'],
+    ['tenant+multi-portal', 'sub-app+tenant+multi-portal'],
+  ] as const)(
+    'applies %s with its required capabilities and edition metadata',
+    async (alias, key) => {
+      expect(resolveTemplateSource(alias, { tag: 'beta' })).toBe(
+        '@nocobase/app-template-enterprise@beta',
+      );
+      const preset = TEMPLATE_ALIASES[alias]?.preset;
+      if (!preset) throw new Error('Expected a preset');
+      const root = await mkdtemp(path.join(os.tmpdir(), 'enterprise-preset-'));
+      created.push(root);
+      await mkdir(path.join(root, 'presets'));
+      await writeFile(
+        path.join(root, 'package.json'),
+        JSON.stringify({
+          nocobase: { edition: 'enterprise', presets: [key] },
+          dependencies: {},
+          devDependencies: {},
+        }),
+      );
+      await writeFile(
+        path.join(root, 'presets', key + '.json'),
+        JSON.stringify({
+          format: 1,
+          files: {},
+          dependencies: {},
+          devDependencies: {},
+          nocobase: { portalEntitlements: 2 },
+        }),
+      );
+      expect(await applyTemplatePreset(root, preset)).toBe(true);
+      expect(
+        JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+          .nocobase,
+      ).toEqual({
+        edition: 'enterprise',
+        presets: [key],
+        capabilities: key.split('+'),
+        portalEntitlements: 2,
+      });
+    },
+  );
+
   it('materializes only the selected source and runtime plugins before scaffolding', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'enterprise-preset-'));
     created.push(root);

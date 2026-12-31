@@ -6,7 +6,7 @@ import type {
   NotificationProviderErrorCategory,
   NotificationService,
   ProviderSendResult,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import { z } from 'zod';
 import {
   PushError,
@@ -242,6 +242,41 @@ export interface WebPushService {
     signal: AbortSignal,
   ): Promise<ProviderSendResult>;
 }
+/** The stable code of a push that did not reach the browser, kept in the delivery log. */
+export type PushErrorCode =
+  | 'PUSH_ABORTED'
+  | 'PUSH_AUTH_REJECTED'
+  | 'PUSH_DEVICE_UNAVAILABLE'
+  | 'PUSH_HOOK_UNAVAILABLE'
+  | 'PUSH_KEY_CHANGED'
+  | 'PUSH_NOT_CONFIGURED'
+  | 'PUSH_PAYLOAD_INVALID'
+  | 'PUSH_RATE_LIMITED'
+  | 'PUSH_REJECTED'
+  | 'PUSH_SERVICE_UNAVAILABLE'
+  | 'PUSH_SUBSCRIPTION_EXPIRED'
+  | 'PUSH_UNCONFIRMED'
+  | 'PUSH_UNREACHABLE';
+
+/** What the push service's HTTP status says about a push it refused. */
+function rejection(status: number): {
+  readonly code: PushErrorCode;
+  readonly category: NotificationProviderErrorCategory;
+} {
+  if (status === 404 || status === 410)
+    return { code: 'PUSH_SUBSCRIPTION_EXPIRED', category: 'recipient' };
+  if (status === 401 || status === 403)
+    return { code: 'PUSH_AUTH_REJECTED', category: 'authentication' };
+  if (status === 413)
+    return { code: 'PUSH_PAYLOAD_INVALID', category: 'provider' };
+  if (status === 429)
+    return { code: 'PUSH_RATE_LIMITED', category: 'rate_limit' };
+  return {
+    code: status >= 500 ? 'PUSH_SERVICE_UNAVAILABLE' : 'PUSH_REJECTED',
+    category: 'provider',
+  };
+}
+
 function testFailure(
   category?: NotificationProviderErrorCategory,
 ): PushError['code'] {
@@ -335,8 +370,10 @@ export function createWebPushService(
           title = resource.default.testNotification;
         }
         const dedupeKey = `test:${randomUUID()}`;
-        const [result] = await deps.notifications().sendTransient({
-          channel: channel(),
+        const {
+          results: [result],
+        } = await deps.notifications().sendDirect({
+          to: { channel: channel() },
           message: {
             to: [{ id, userId }],
             title,
@@ -373,11 +410,25 @@ export function createWebPushService(
           status: 'failed',
           disposition: 'never',
           error: {
+            code: 'PUSH_DEVICE_UNAVAILABLE',
             category: 'recipient',
             message: 'Web Push device is paused or removed.',
           },
         };
       }
+      // Made for an earlier VAPID key: the push service would refuse it. The device stays for its browser to renew in
+      // place the next time it opens the application.
+      if (deps.subscriptions.stale?.(row))
+        return {
+          status: 'failed',
+          disposition: 'never',
+          error: {
+            code: 'PUSH_KEY_CHANGED',
+            category: 'recipient',
+            message:
+              'Web Push device subscribed with an earlier VAPID key and must subscribe again.',
+          },
+        };
       let message = input.message;
       if (message.beforeSend) {
         const hook = hooks.get(message.beforeSend.name);
@@ -386,6 +437,7 @@ export function createWebPushService(
             status: 'failed',
             disposition: 'never',
             error: {
+              code: 'PUSH_HOOK_UNAVAILABLE',
               category: 'provider',
               message: 'Web Push authorization hook unavailable.',
             },
@@ -398,7 +450,11 @@ export function createWebPushService(
         return {
           status: 'failed',
           disposition: 'never',
-          error: { category: 'timeout', message: 'Web Push send cancelled.' },
+          error: {
+            code: 'PUSH_ABORTED',
+            category: 'timeout',
+            message: 'Web Push send cancelled.',
+          },
         };
       let payload: WebPushPayload;
       try {
@@ -408,6 +464,7 @@ export function createWebPushService(
           status: 'failed',
           disposition: 'never',
           error: {
+            code: 'PUSH_PAYLOAD_INVALID',
             category: 'provider',
             message: 'Web Push payload or click URL is invalid.',
           },
@@ -433,14 +490,7 @@ export function createWebPushService(
           disposition:
             status === 429 || status >= 500 ? 'same_provider' : 'never',
           error: {
-            category:
-              status === 404 || status === 410
-                ? 'recipient'
-                : status === 401 || status === 403
-                  ? 'authentication'
-                  : status === 429
-                    ? 'rate_limit'
-                    : 'provider',
+            ...rejection(status),
             message: `Web Push service rejected the request (${status}).`,
           },
         };
@@ -450,6 +500,7 @@ export function createWebPushService(
             status: 'failed',
             disposition: 'never',
             error: {
+              code: 'PUSH_NOT_CONFIGURED',
               category: 'configuration',
               message: 'Web Push is not configured.',
             },
@@ -460,6 +511,7 @@ export function createWebPushService(
             status: 'failed',
             disposition: 'same_provider',
             error: {
+              code: 'PUSH_UNREACHABLE',
               category: 'network',
               message: 'Web Push service could not be reached.',
             },
@@ -467,6 +519,7 @@ export function createWebPushService(
         return {
           status: 'submission_unknown',
           error: {
+            code: 'PUSH_UNCONFIRMED',
             category: 'network',
             message: 'Web Push delivery could not be confirmed.',
           },

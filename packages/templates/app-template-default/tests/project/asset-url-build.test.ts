@@ -36,10 +36,13 @@ beforeAll(async () => {
   await writeFile(
     path.join(root, 'entry.js'),
     `import { resolveAssetUrl, resolveAppUrl } from '@nocobase/app-client';
+import { brandImageSrc } from ${JSON.stringify(path.join(appRoot, 'client/lib/brand-image.ts'))};
 globalThis.resolvedUrls = {
   asset: resolveAssetUrl('/assets/logo.png?size=2#preview'),
   external: resolveAssetUrl('https://images.example.com/logo.png'),
   api: resolveAppUrl('/api'),
+  staticLogo: brandImageSrc('/logo.svg'),
+  uploadedLogo: brandImageSrc('/api/config/appearance/assets/a.svg'),
 };`,
   );
 });
@@ -90,13 +93,16 @@ describe('asset URLs in the application build', () => {
           URL,
           window: { location: { origin: 'https://app.example.com' } },
           document: { getElementById: () => config },
-          resolvedUrls: { asset: '', external: '', api: '' },
+          resolvedUrls: {},
         };
         runInNewContext(chunk.code, browser);
         expect(browser.resolvedUrls).toEqual({
           asset: `${cdn ?? `${mount}/`}assets/logo.png?size=2#preview`,
           external: 'https://images.example.com/logo.png',
           api: `${mount}/api`,
+          // A logo from public/ ships with the build; an uploaded one is served by the application.
+          staticLogo: `${cdn ?? `${mount}/`}logo.svg`,
+          uploadedLogo: `${mount}/api/config/appearance/assets/a.svg`,
         });
       }
     },

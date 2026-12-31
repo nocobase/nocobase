@@ -33,6 +33,7 @@ async function withClient<T>(
     user: username,
     password: password ?? '',
     socketPath,
+    allowPublicKeyRetrieval: target.allowPublicKeyRetrieval,
     host: host ?? '127.0.0.1',
     port: port ?? 3306,
     charset: 'UTF8MB4_UNICODE_CI',
@@ -87,6 +88,9 @@ async function credentials(
     );
   } else {
     lines.push(
+      ...(target.allowPublicKeyRetrieval && !tls && !socketPath
+        ? ['get-server-public-key']
+        : []),
       'ssl-mode=' +
         (tls
           ? tls.mode === 'verify-full'

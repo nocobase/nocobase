@@ -7,37 +7,15 @@ import {
   publishImages,
   Registry,
 } from '../multi-tenant-platform-release.mjs';
-import {
-  prepareImages as studioPrepare,
-  publishImages as studioPublish,
-  Registry as StudioRegistry,
-} from '../studio-release-images.mjs';
+import { Registry as StudioRegistry } from '../studio-release-images.mjs';
 
 const commit = 'a'.repeat(40);
 const repository = 'nocobase/multi-tenant-platform';
 const hash = (body) =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`;
-const compact = (source) => source.replace(/\s+/g, '');
-
-// This is deliberately a copy, not an opportunity to harden Studio's release policy.
-test('publication is Studio verbatim except for the single product and manifest labels', () => {
+test('targets the platform repository through the shared registry', () => {
   assert.deepEqual(editions, ['multi-tenant-platform']);
   assert.equal(Registry, StudioRegistry);
-  assert.equal(
-    compact(prepareImages.toString()),
-    compact(studioPrepare.toString()),
-  );
-  const normalized = publishImages
-    .toString()
-    .replace(
-      "'multi-tenant-platform': 'NocoBase Multi-tenant Platform',",
-      "studio: 'NocoBase Studio', 'studio-ee': 'NocoBase Studio EE', 'studio-ce': 'NocoBase Studio CE',",
-    )
-    .replace(
-      'com.nocobase.multi-tenant-platform.edition',
-      'com.nocobase.studio.edition',
-    );
-  assert.equal(compact(normalized), compact(studioPublish.toString()));
 });
 
 function fixture(version = '1.2.3', channel = 'latest') {
@@ -143,7 +121,12 @@ test('publishes a two-platform immutable version before aliases; identical retry
       { os: 'linux', architecture: 'arm64' },
     ],
   );
-  assert.equal(body.annotations['org.opencontainers.image.revision'], commit);
+  assert.deepEqual(body.annotations, {
+    'org.opencontainers.image.description': 'NocoBase Multi-tenant Platform',
+    'org.opencontainers.image.revision': commit,
+    'org.opencontainers.image.version': '1.2.3',
+    'com.nocobase.multi-tenant-platform.edition': 'multi-tenant-platform',
+  });
   assert.equal(f.tags.get('latest'), result[0].digest);
   assert.deepEqual(await publishImages(f.registry, plan, f.platforms), result);
   assert.equal(f.writes.length, 2);

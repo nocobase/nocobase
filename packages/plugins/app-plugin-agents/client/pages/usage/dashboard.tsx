@@ -16,12 +16,17 @@ import { actionAccess } from '@nocobase/authorization/core';
  * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
  * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
-import { useHasRoute } from '@nocobase/app-client';
+import {
+  ListNoResults,
+  useHasRoute,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   keepPreviousData,
   useQuery,
+  useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
@@ -32,7 +37,6 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type { AgentName } from '../../../shared/agents.js';
 import {
@@ -47,8 +51,24 @@ import {
   type UsageRow,
 } from '../../../shared/reports.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  AgListError,
+  AgListSkeleton,
+  AgLoadError,
+} from '../../components/ag-states.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
+import {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+} from '../../components/ui/combobox.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -64,14 +84,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.js';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart.js';
+import type { ChartConfig } from '../../components/ui/chart.js';
 import {
   Select,
   SelectContent,
@@ -96,6 +109,7 @@ import {
   TabsTrigger,
 } from '../../components/ui/tabs.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { useAgentsMount } from '../../mount.js';
 import { useText, useVocabulary } from '../../hooks/use-vocabulary.js';
 import {
@@ -115,6 +129,7 @@ import {
   usageCsv,
   type ChartMetric,
 } from './model.js';
+import { ChartArea } from './chart-area.js';
 import { DateRangePicker } from './date-range-picker.js';
 import { LegacyChatUse, OtherModelUse } from './other-use.js';
 import { PricesPanel } from './prices/index.js';
@@ -140,6 +155,9 @@ interface Option {
 
 /** The URL parameters of the filters `Reset filters` clears. */
 const FILTERS = ['type', 'agent', 'person', 'group'] as const;
+const NO_FILTERS: Readonly<Record<string, null>> = Object.fromEntries(
+  FILTERS.map((name) => [name, null]),
+);
 
 function useParams(): [
   UsageQuery & { readonly from: string; readonly to: string },
@@ -173,18 +191,111 @@ function useParams(): [
   return [value, update];
 }
 
+function PersonFilter({
+  value,
+  onChange,
+  className,
+}: {
+  readonly value: string | undefined;
+  readonly onChange: (value: string | null) => void;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const selected = useQuery({
+    queryKey: [...agentsKeys.users, 'selection', value],
+    enabled: !!value,
+    queryFn: () => api.userPage({ id: value! }),
+  });
+  const people = useInfiniteQuery({
+    queryKey: [...agentsKeys.users, 'search', q],
+    enabled: open,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.userPage({ q, ...(pageParam ? { pageToken: pageParam } : {}) }),
+    getNextPageParam: (last) =>
+      typeof last.meta?.nextPageToken === 'string'
+        ? last.meta.nextPageToken
+        : undefined,
+  });
+  const all = t('usage.filters.allPeople');
+  const label = t('usage.filters.person');
+  const items = [
+    { id: ALL, name: all },
+    ...(people.data?.pages.flatMap((page) => page.data) ?? []),
+  ];
+  return (
+    <Combobox<string>
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQ('');
+      }}
+      value={value ?? ALL}
+      onValueChange={(next) => onChange(next === ALL ? null : next)}
+      filter={null}
+      onInputValueChange={setQ}
+    >
+      <ComboboxTrigger
+        aria-label={label}
+        render={
+          <Button
+            variant='outline'
+            className={
+              className ??
+              'w-full justify-between font-normal sm:w-fit sm:max-w-64 sm:min-w-44'
+            }
+          />
+        }
+      >
+        <span className='truncate'>
+          {value ? (selected.data?.data[0]?.name ?? value) : all}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent>
+        <ComboboxInput
+          aria-label={label}
+          placeholder={label}
+          showTrigger={false}
+        />
+        <ComboboxList>
+          {items.map((item) => (
+            <ComboboxItem key={item.id} value={item.id}>
+              {item.name}
+            </ComboboxItem>
+          ))}
+        </ComboboxList>
+        {people.hasNextPage && (
+          <Button
+            className='w-full'
+            variant='ghost'
+            disabled={people.isFetchingNextPage}
+            onClick={() => void people.fetchNextPage()}
+          >
+            {t('agents.loadMore')}
+          </Button>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
 function OptionSelect({
   label,
   allLabel,
   options,
   value,
   onChange,
+  className,
 }: {
   readonly label: string;
   readonly allLabel: string;
   readonly options: readonly Option[];
   readonly value: string | undefined;
   readonly onChange: (value: string | null) => void;
+  readonly className?: string;
 }): ReactElement {
   const items: { value: string; label: string; badges?: readonly string[] }[] =
     [
@@ -205,7 +316,10 @@ function OptionSelect({
         onChange(!next || next === ALL ? null : next)
       }
     >
-      <SelectTrigger className='w-full sm:w-44' aria-label={label}>
+      <SelectTrigger
+        className={className ?? 'w-full sm:w-fit sm:max-w-64 sm:min-w-44'}
+        aria-label={label}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
@@ -253,6 +367,7 @@ function Toolbar({
   groupTitle,
   groupLabel,
   fetching,
+  unmatched,
   exportReport,
 }: {
   readonly params: ReturnType<typeof useParams>[0];
@@ -260,11 +375,14 @@ function Toolbar({
   readonly groupTitle: string;
   readonly groupLabel: (group: UsageGroupBy) => string;
   readonly fetching: boolean;
+  /** No use matches the filters: the message below offers to clear them. */
+  readonly unmatched: boolean;
   readonly exportReport: ((format: 'csv' | 'json') => void) | null;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const badges = useAgentBadges();
+  const isPhone = useIsPhone();
   const groups = useQuery({
     queryKey: agentsKeys.usageGroups(params.from, params.to),
     queryFn: () => api.usageGroups({ from: params.from, to: params.to }),
@@ -272,10 +390,6 @@ function Toolbar({
   const agents = useQuery({
     queryKey: agentsKeys.agentNames,
     queryFn: () => api.agentNames(),
-  });
-  const people = useQuery({
-    queryKey: agentsKeys.users,
-    queryFn: () => api.users(),
   });
   const groupBy = params.groupBy ?? 'agent';
   const groupings = USAGE_GROUP_BYS.map((group) => ({
@@ -297,10 +411,122 @@ function Toolbar({
       name: agent.name,
       badges: badges(agent),
     }));
-  const filtered = Boolean(
-    params.agentType || params.agentId || params.userId || params.groupId,
-  );
+  const filterCount =
+    (params.agentType ? 1 : 0) +
+    (params.agentId ? 1 : 0) +
+    (params.userId ? 1 : 0) +
+    (params.groupId ? 1 : 0);
+  const filtered = filterCount > 0;
   const hasGroups = (groups.data?.length ?? 0) > 0 || Boolean(params.groupId);
+  const resetFilters = () => update(NO_FILTERS);
+  if (isPhone) {
+    return (
+      <div className='flex items-center gap-2'>
+        <div className='min-w-0 flex-1'>
+          <DateRangePicker
+            from={params.from}
+            to={params.to}
+            onChange={(range) => update(range)}
+          />
+        </div>
+        {fetching ? (
+          <Spinner
+            className='size-4 shrink-0 text-muted-foreground'
+            aria-label={t('common.loading')}
+          />
+        ) : null}
+        <MobileFilterSheet
+          title={t('common.filters')}
+          count={filterCount}
+          clearLabel={t('usage.filters.reset')}
+          onClear={resetFilters}
+        >
+          <MobileFilterField label={t('usage.filters.agentType')}>
+            <OptionSelect
+              label={t('usage.filters.agentType')}
+              allLabel={t('usage.filters.allTypes')}
+              options={types}
+              value={params.agentType}
+              className='w-full'
+              onChange={(value) => update({ type: value, agent: null })}
+            />
+          </MobileFilterField>
+          <MobileFilterField label={t('usage.filters.agent')}>
+            <OptionSelect
+              label={t('usage.filters.agent')}
+              allLabel={t('usage.filters.allAgents')}
+              options={agentOptions}
+              value={params.agentId}
+              className='w-full'
+              onChange={(value) => update({ agent: value })}
+            />
+          </MobileFilterField>
+          <MobileFilterField label={t('usage.filters.person')}>
+            <PersonFilter
+              value={params.userId}
+              className='w-full'
+              onChange={(value) => update({ person: value })}
+            />
+          </MobileFilterField>
+          {hasGroups ? (
+            <MobileFilterField label={groupTitle}>
+              <OptionSelect
+                label={groupTitle}
+                allLabel={t('usage.filters.allGroups', { group: groupTitle })}
+                options={groups.data ?? []}
+                value={params.groupId}
+                className='w-full'
+                onChange={(value) => update({ group: value })}
+              />
+            </MobileFilterField>
+          ) : null}
+          <MobileFilterField label={t('usage.groupBy')}>
+            <Select
+              items={groupings}
+              value={groupBy}
+              onValueChange={(next: string | null) => {
+                if (next) update({ groupBy: next === 'agent' ? null : next });
+              }}
+            >
+              <SelectTrigger className='w-full' aria-label={t('usage.groupBy')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                {USAGE_GROUP_BYS.map((group) => (
+                  <SelectItem key={group} value={group}>
+                    {groupLabel(group)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </MobileFilterField>
+        </MobileFilterSheet>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!exportReport}
+            render={
+              <Button
+                variant='outline'
+                size='icon'
+                className='shrink-0'
+                aria-label={t('usage.export.label')}
+              />
+            }
+          >
+            <DownloadIcon aria-hidden='true' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem onClick={() => exportReport?.('csv')}>
+              {t('usage.export.csv')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => exportReport?.('json')}>
+              {t('usage.export.json')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  }
   return (
     <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center'>
       <div className='col-span-2 sm:col-auto'>
@@ -324,10 +550,7 @@ function Toolbar({
         value={params.agentId}
         onChange={(value) => update({ agent: value })}
       />
-      <OptionSelect
-        label={t('usage.filters.person')}
-        allLabel={t('usage.filters.allPeople')}
-        options={people.data ?? []}
+      <PersonFilter
         value={params.userId}
         onChange={(value) => update({ person: value })}
       />
@@ -340,13 +563,12 @@ function Toolbar({
           onChange={(value) => update({ group: value })}
         />
       ) : null}
-      {filtered ? (
+      {/* Without a match the message below the filters clears them. */}
+      {filtered && !unmatched ? (
         <Button
           variant='ghost'
           className='justify-start sm:justify-center'
-          onClick={() =>
-            update(Object.fromEntries(FILTERS.map((name) => [name, null])))
-          }
+          onClick={resetFilters}
         >
           <RotateCcwIcon data-icon='inline-start' />
           {t('usage.filters.reset')}
@@ -367,7 +589,7 @@ function Toolbar({
           }}
         >
           <SelectTrigger
-            className='min-w-0 flex-1 sm:w-44 sm:flex-none'
+            className='min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-44 sm:flex-none'
             aria-label={t('usage.groupBy')}
           >
             <SelectValue />
@@ -482,7 +704,6 @@ function TrendChart({
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(`${day}T00:00:00Z`));
-  const stacked = chart.series.length > 1;
   return (
     <Card size='sm' className='min-w-0'>
       <CardHeader>
@@ -504,55 +725,16 @@ function TrendChart({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={config} className='aspect-auto h-48 w-full'>
-          <BarChart accessibilityLayer data={[...chart.points]}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey='day'
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={16}
-              tickFormatter={dayLabel}
+        <ChartArea className='h-48'>
+          {(charts) => (
+            <charts.TrendBars
+              chart={chart}
+              config={config}
+              format={format}
+              dayLabel={dayLabel}
             />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width='auto'
-              tickFormatter={format}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(label) =>
-                    typeof label === 'string' ? dayLabel(label) : label
-                  }
-                  formatter={(value, name) => (
-                    <span className='flex w-full justify-between gap-3'>
-                      <span className='text-muted-foreground'>
-                        {config[String(name)]?.label}
-                      </span>
-                      <span className='font-mono tabular-nums'>
-                        {format(Number(value))}
-                      </span>
-                    </span>
-                  )}
-                />
-              }
-            />
-            {stacked ? <ChartLegend content={<ChartLegendContent />} /> : null}
-            {chart.series.map((series, index) => (
-              <Bar
-                key={series.id}
-                dataKey={series.id}
-                stackId='day'
-                fill={`var(--color-${series.id})`}
-                radius={index === chart.series.length - 1 ? [3, 3, 0, 0] : 0}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
+          )}
+        </ChartArea>
       </CardContent>
     </Card>
   );
@@ -633,7 +815,7 @@ function UsageTable({
     </>
   );
   return (
-    <div className='overflow-x-auto rounded-lg border bg-card'>
+    <div className='overflow-x-auto rounded-lg border'>
       <Table>
         <TableHeader>
           <TableRow>
@@ -646,36 +828,21 @@ function UsageTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {report.rows.length === 0 ? (
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length + 1}
-                className='h-20 text-center text-muted-foreground'
-              >
-                {t('usage.empty')}
+          {report.rows.map((row) => (
+            <TableRow key={row.key || 'none'}>
+              <TableCell className='max-w-72 font-medium'>
+                {label(row)}
               </TableCell>
+              {cells(row)}
             </TableRow>
-          ) : (
-            report.rows.map((row) => (
-              <TableRow key={row.key || 'none'}>
-                <TableCell className='max-w-72 font-medium'>
-                  {label(row)}
-                </TableCell>
-                {cells(row)}
-              </TableRow>
-            ))
-          )}
+          ))}
         </TableBody>
-        {report.rows.length > 0 ? (
-          <TableFooter>
-            <TableRow>
-              <TableCell className='font-semibold'>
-                {t('usage.total')}
-              </TableCell>
-              {cells(report.totals)}
-            </TableRow>
-          </TableFooter>
-        ) : null}
+        <TableFooter>
+          <TableRow>
+            <TableCell className='font-semibold'>{t('usage.total')}</TableCell>
+            {cells(report.totals)}
+          </TableRow>
+        </TableFooter>
       </Table>
     </div>
   );
@@ -762,7 +929,7 @@ function KeyFigures({
               {figure.value}
             </span>
             {figure.note ? (
-              <span className='truncate text-xs text-muted-foreground'>
+              <span className='text-xs text-muted-foreground'>
                 {figure.note}
               </span>
             ) : null}
@@ -834,26 +1001,20 @@ export function UsageDashboard({
         <Tabs
           value={tab}
           onValueChange={(next: string) => showTab(next)}
-          className='gap-4'
+          className='gap-6'
         >
-          <TabsList variant='line' className='w-full justify-start border-b'>
-            <TabsTrigger
-              value='usage'
-              className='flex-none'
-              data-testid='usage-tab-usage'
-            >
-              <ChartColumnIcon />
-              {t('usage.tabs.usage')}
-            </TabsTrigger>
-            <TabsTrigger
-              value='prices'
-              className='flex-none'
-              data-testid='usage-tab-prices'
-            >
-              <CircleDollarSignIcon />
-              {t('usage.tabs.prices')}
-            </TabsTrigger>
-          </TabsList>
+          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+            <TabsList variant='line' aria-label={t('usage.title')}>
+              <TabsTrigger value='usage' data-testid='usage-tab-usage'>
+                <ChartColumnIcon />
+                {t('usage.tabs.usage')}
+              </TabsTrigger>
+              <TabsTrigger value='prices' data-testid='usage-tab-prices'>
+                <CircleDollarSignIcon />
+                {t('usage.tabs.prices')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
           <TabsContent value='usage'>
             <UsageView onSetPrices={setPrices} />
           </TabsContent>
@@ -956,55 +1117,72 @@ function UsageView({
         }
       : null;
 
+  const failure = useFirstLoadFailure(usage, JSON.stringify(params));
+  const filtered = Boolean(
+    params.agentType || params.agentId || params.userId || params.groupId,
+  );
   let content: ReactElement;
-  if (usage.isError && !current)
-    content = (
-      <AgLoadError
-        title={t('usage.loadFailed')}
-        error={usage.error}
-        onRetry={() => void usage.refetch()}
-      />
-    );
-  else if (!usage.data) content = <AgListSkeleton rows={4} />;
+  if (failure)
+    content = <AgListError title={t('usage.loadFailed')} failure={failure} />;
+  else if (!usage.data)
+    content = <AgListSkeleton rows={4} className='bg-transparent' />;
   else {
     const report = usage.data;
     content = (
       <>
-        <KeyFigures report={report} otherUse={otherCurrent} />
-        {report.rows.length > 0 ? (
-          <TrendChart report={report} groupBy={report.groupBy} />
+        {report.rows.length > 0 || otherCurrent?.rows.length ? (
+          <KeyFigures report={report} otherUse={otherCurrent} />
         ) : null}
-        <div className='flex flex-col gap-2'>
-          <UsageTable
-            report={report}
-            groupBy={report.groupBy}
-            groupLabel={groupLabel(report.groupBy)}
-            agents={agentsById}
-          />
-          {report.totals.pricedRuns < report.totals.runs ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('usage.pricedNote', {
-                priced: report.totals.pricedRuns,
-                total: report.totals.runs,
-                models: report.unpricedModels
-                  .map((model) => model || t('usage.unknown'))
-                  .join(', '),
-              })}
-              {onSetPrices ? (
-                <>
-                  {' '}
-                  <Button
-                    variant='link'
-                    className='h-auto p-0 text-xs'
-                    onClick={onSetPrices}
-                  >
-                    {t('usage.setPrices')}
-                  </Button>
-                </>
+        {report.rows.length === 0 ? (
+          // The range always applies, so no row never means nothing was ever used: the toolbar stays.
+          filtered ? (
+            <ListNoResults
+              description={t('usage.noMatch')}
+              onClear={() => update(NO_FILTERS)}
+            />
+          ) : (
+            <ListNoResults
+              icon={<ChartColumnIcon />}
+              title={t('usage.empty')}
+              description={t('usage.emptyHint')}
+            />
+          )
+        ) : (
+          <>
+            <TrendChart report={report} groupBy={report.groupBy} />
+            <div className='flex flex-col gap-2'>
+              <UsageTable
+                report={report}
+                groupBy={report.groupBy}
+                groupLabel={groupLabel(report.groupBy)}
+                agents={agentsById}
+              />
+              {report.totals.pricedRuns < report.totals.runs ? (
+                <p className='text-xs text-muted-foreground'>
+                  {t('usage.pricedNote', {
+                    priced: report.totals.pricedRuns,
+                    total: report.totals.runs,
+                    models: report.unpricedModels
+                      .map((model) => model || t('usage.unknown'))
+                      .join(', '),
+                  })}
+                  {onSetPrices ? (
+                    <>
+                      {' '}
+                      <Button
+                        variant='link'
+                        className='h-auto p-0 text-xs'
+                        onClick={onSetPrices}
+                      >
+                        {t('usage.setPrices')}
+                      </Button>
+                    </>
+                  ) : null}
+                </p>
               ) : null}
-            </p>
-          ) : null}
-        </div>
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -1017,6 +1195,7 @@ function UsageView({
         groupTitle={groupTitle}
         groupLabel={groupLabel}
         fetching={usage.isFetching && Boolean(usage.data)}
+        unmatched={!failure && usage.data?.rows.length === 0}
         exportReport={exportReport}
       />
       {usage.isError && current ? (

@@ -25,6 +25,11 @@ function: App Host capacity policy
     "expected": "The host reports the new policy immediately and continues to report it after restart."
   },
   {
+    "key": "app-host-capacity.file-cache",
+    "title": "An operator starts an application after heavy file activity in a memory-limited container",
+    "expected": "The application starts when reclaimable inactive file cache covers the shortfall and all other budgets permit the start."
+  },
+  {
     "key": "app-host-capacity.check-start",
     "title": "A control plane checks whether a managed host can start another application",
     "expected": "The status reports whether one additional cold start fits, the blocking resource when it cannot fit, and the remaining memory headroom."

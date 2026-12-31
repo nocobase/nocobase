@@ -137,6 +137,7 @@ export interface AgentChatLocale {
     readonly restoreSize: string;
     readonly openPage: string;
     readonly openInPanel: string;
+    readonly openInPanelSending: string;
     readonly openPageSending: string;
     readonly focusPageComposer: string;
     readonly pageReadOnly: string;
@@ -406,6 +407,7 @@ export interface AgentChatLocale {
       readonly finished: string;
     };
     readonly pending: {
+      readonly attachmentsGone: string;
       readonly sending: string;
       readonly failed: string;
       readonly retry: string;
@@ -520,7 +522,6 @@ export interface AgentChatLocale {
       readonly offline: string;
       readonly needsMe: string;
       readonly working: string;
-      readonly reply: string;
       readonly failed: string;
       readonly confirm: string;
     };
@@ -555,6 +556,7 @@ export interface AgentChatLocale {
       };
     };
     readonly backToList: string;
+    readonly backToConversation: string;
     readonly showDetails: string;
     readonly hideDetails: string;
     readonly detailsTitle: string;
@@ -738,13 +740,14 @@ const agentChatEnUS: AgentChatLocale = {
     refreshHistory: 'Refresh history',
     title: 'Agent chat',
     ask: 'Ask Agent',
-    launcher: 'Open Agent',
-    closeLauncher: 'Close Agent',
+    launcher: 'Open chat',
+    closeLauncher: 'Close chat',
     close: 'Close',
     expand: 'Full width',
     restoreSize: 'Back to side panel',
     openPage: 'Open full screen',
     openInPanel: 'Open in side panel',
+    openInPanelSending: 'Opens in the side panel once the message is sent',
     openPageSending: 'Opens full screen once the message is sent',
     focusPageComposer: 'Go to the message box',
     pageReadOnly: 'This shared conversation is read-only',
@@ -852,7 +855,7 @@ const agentChatEnUS: AgentChatLocale = {
         truncated: 'Output exceeded 64 KB and was truncated.',
         unavailable: 'Could not read the saved output.',
         loading: 'Loading saved output…',
-        omitted: '… {{count}} earlier lines omitted',
+        omitted: '… Earlier lines omitted: {{count}}',
         tail: '{{total}} lines · showing the last {{shown}}',
       },
       input: 'Input',
@@ -1047,6 +1050,8 @@ const agentChatEnUS: AgentChatLocale = {
       failed: 'Not sent',
       retry: 'Send again',
       discard: 'Discard',
+      attachmentsGone:
+        'Some files are no longer available: files not sent are kept for one day. Copy the text you need, discard this message, then add the files again.',
     },
     composer: {
       label: 'Message to the agent',
@@ -1161,7 +1166,6 @@ const agentChatEnUS: AgentChatLocale = {
       offline: 'Runtime offline',
       needsMe: 'Needs me',
       working: 'In progress',
-      reply: 'New reply',
       failed: 'Failed',
       confirm: 'Question for you',
     },
@@ -1196,6 +1200,7 @@ const agentChatEnUS: AgentChatLocale = {
       },
     },
     backToList: 'Back to list',
+    backToConversation: 'Back to conversation',
     showDetails: 'Show details',
     hideDetails: 'Hide details',
     detailsTitle: 'Session details',

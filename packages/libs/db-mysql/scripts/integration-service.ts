@@ -13,6 +13,8 @@ export const integrationService: DatabaseServiceOptions = {
   name: 'mysql',
   composeFile,
   service: 'mysql',
+  // The disposable MySQL 8 container uses a self-signed certificate and caching_sha2_password.
+  testEnvironment: { NOCOBASE_TEST_MYSQL_TLS: '1' },
   containerPort: 3306,
   hostEnvironmentVariable: 'MYSQL_HOST',
   portEnvironmentVariable: 'MYSQL_PORT',
@@ -28,4 +30,5 @@ export const mariadbIntegrationService: DatabaseServiceOptions = {
   ...integrationService,
   name: 'mariadb',
   service: 'mariadb',
+  testEnvironment: {},
 };

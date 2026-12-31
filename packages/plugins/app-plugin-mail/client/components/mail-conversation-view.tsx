@@ -1,5 +1,7 @@
 import { getAvatarInitials } from '@nocobase/app-client';
 import { isVisibleMailAttachment } from '../../shared/inline-images.js';
+import { cn } from '../lib/utils.js';
+import { MailAttachmentItem } from './mail-attachment-item.js';
 import { MailScheduledStatus } from './mail-scheduled-status.js';
 import {
   Archive,
@@ -36,10 +38,16 @@ import {
 import { Button, type ButtonProps } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { MailNoteDialog } from './mail-note-dialog.js';
+import { MailAccountDot } from './mail-account-dot.js';
+import {
+  isOwnMailAddress,
+  type MailAccountMark,
+} from '../lib/mail-account-mark.js';
+import { parseInertHtml } from '../lib/mail-html-safety.js';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from './ui/dialog.js';
@@ -48,15 +56,24 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from './ui/empty.js';
+import { Skeleton } from './ui/skeleton.js';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from './ui/tooltip.js';
-import { Textarea } from './ui/textarea.js';
 
 export interface MailConversationViewLabels {
   readonly attachmentCount: (count: number) => string;
@@ -89,10 +106,16 @@ export interface MailConversationViewProps {
   readonly messages: readonly MailMessage[];
   readonly nextCursor?: string;
   readonly onLoadMore: () => void;
+  /** Receives a message whose body a retry downloaded, so the conversation shows its attachments and forwards it whole. */
+  readonly onMessageLoaded?: (message: MailMessage) => void;
   readonly subject?: string;
   /** Offered under the empty state, such as a Compose button. */
   readonly emptyAction?: ReactNode;
   readonly availableLabels?: readonly MailLabel[];
+  /** How each account is marked, by account id, as `mailAccountMarks()` makes them: an open message names its account. */
+  readonly accountMarks?: ReadonlyMap<string, MailAccountMark>;
+  /** The user's own addresses, in lowercase: a message from one of them names its account as the one it was sent from. */
+  readonly ownAddresses?: ReadonlySet<string>;
   readonly actions?: {
     readonly archive?: (message: MailMessage) => void;
     readonly delete: (message: MailMessage) => void;
@@ -113,7 +136,11 @@ export interface MailConversationViewProps {
     readonly toggleRead: (message: MailMessage) => void;
     readonly toggleStarred: (message: MailMessage) => void;
     readonly toggleTodo?: (message: MailMessage) => void;
-    readonly saveNote?: (message: MailMessage, note: string) => void;
+    /** The note's dialog stays open until a returned promise resolves, and shows why it was rejected. */
+    readonly saveNote?: (
+      message: MailMessage,
+      note: string,
+    ) => void | Promise<void>;
     readonly toggleLabel?: (
       message: MailMessage,
       labelId: string,
@@ -136,38 +163,72 @@ export interface MailConversationViewProps {
   };
 }
 
-export function MailConversationView({
+const CJK_TEXT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+export function MailConversationView(
+  props: MailConversationViewProps,
+): ReactElement {
+  const noteTriggerRef = useRef<HTMLButtonElement>(null);
+  // Kept here with its message and action, so the text being written outlives a conversation that reloads or closes
+  // behind it, which takes `actions` away, and can still be saved.
+  const [editedNote, setEditedNote] = useState<{
+    readonly message: MailMessage;
+    readonly save: NonNullable<
+      MailConversationViewProps['actions']
+    >['saveNote'];
+  }>();
+  return (
+    <>
+      <Conversation
+        {...props}
+        noteMessageId={editedNote?.message.id}
+        onEditNote={(message, trigger) => {
+          noteTriggerRef.current = trigger;
+          setEditedNote({ message, save: props.actions?.saveNote });
+        }}
+      />
+      {editedNote ? (
+        <MailNoteDialog
+          finalFocus={noteTriggerRef}
+          labels={props.labels}
+          note={editedNote.message.note ?? ''}
+          onClose={() => setEditedNote(undefined)}
+          onSave={(note) => editedNote.save?.(editedNote.message, note)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Conversation({
   labels,
   loading = false,
   messages,
   nextCursor,
   onLoadMore,
+  onMessageLoaded,
   subject,
   actions,
   actionLabels,
   availableLabels = [],
   emptyAction,
-}: MailConversationViewProps): ReactElement {
+  accountMarks,
+  ownAddresses,
+  noteMessageId,
+  onEditNote,
+}: MailConversationViewProps & {
+  readonly noteMessageId: string | undefined;
+  readonly onEditNote: (
+    message: MailMessage,
+    trigger: HTMLButtonElement | null,
+  ) => void;
+}): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
-  const noteTriggerRef = useRef<HTMLButtonElement>(null);
-  const [noteEditor, setNoteEditor] = useState<{
-    readonly messageId: string;
-    readonly value: string;
-  }>();
-  const noteMessage = messages.find(
-    (message) => message.id === noteEditor?.messageId,
-  );
   const editNoteLabel =
     labels.editNote ?? t('workspace.editNote', { defaultValue: 'Edit note' });
   const addLabelText =
     labels.addLabel ?? t('workspace.addLabel', { defaultValue: 'Add label' });
-  const openNoteEditor = (
-    message: MailMessage,
-    trigger: HTMLButtonElement | null,
-  ): void => {
-    noteTriggerRef.current = trigger;
-    setNoteEditor({ messageId: message.id, value: message.note ?? '' });
-  };
   const conversationKey = JSON.stringify([
     subject,
     messages[0]?.accountId,
@@ -229,49 +290,41 @@ export function MailConversationView({
               defaultValue: 'Loading the conversation…',
             })}
           </span>
-          <div
-            aria-hidden='true'
-            className='space-y-5 motion-safe:animate-pulse'
-          >
-            <div className='h-6 w-2/3 rounded bg-muted' />
+          <div aria-hidden='true' className='space-y-5'>
+            <Skeleton className='h-6 w-2/3' />
             <div className='flex items-center gap-3'>
-              <span className='size-9 shrink-0 rounded-full bg-muted' />
-              <span className='grid flex-1 gap-2'>
-                <span className='h-3.5 w-1/3 rounded bg-muted' />
-                <span className='h-3 w-1/2 rounded bg-muted' />
-              </span>
+              <Skeleton className='size-9 shrink-0 rounded-full' />
+              <div className='grid flex-1 gap-2'>
+                <Skeleton className='h-3.5 w-1/3' />
+                <Skeleton className='h-3 w-1/2' />
+              </div>
             </div>
             <div className='space-y-2.5'>
-              <div className='h-3 w-full rounded bg-muted' />
-              <div className='h-3 w-11/12 rounded bg-muted' />
-              <div className='h-3 w-4/5 rounded bg-muted' />
-              <div className='h-3 w-2/3 rounded bg-muted' />
+              <Skeleton className='h-3 w-full' />
+              <Skeleton className='h-3 w-11/12' />
+              <Skeleton className='h-3 w-4/5' />
+              <Skeleton className='h-3 w-2/3' />
             </div>
           </div>
         </section>
       );
     return (
       <section
-        className='grid h-full min-h-0 flex-1 place-items-center overflow-y-auto p-8'
+        className='flex h-full min-h-0 flex-1 overflow-y-auto'
         data-slot='mail-conversation-empty'
       >
-        <div className='max-w-xs space-y-3 text-center'>
-          <span className='mx-auto grid size-12 place-items-center rounded-2xl bg-muted'>
-            <Inbox
-              aria-hidden='true'
-              className='size-5 text-muted-foreground'
-            />
-          </span>
-          <p className='text-sm font-medium text-foreground'>
-            {labels.selectMessage}
-          </p>
-          {labels.selectMessageHint ? (
-            <p className='text-sm text-muted-foreground'>
-              {labels.selectMessageHint}
-            </p>
-          ) : null}
-          {emptyAction ? <div className='pt-1'>{emptyAction}</div> : null}
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <Inbox aria-hidden='true' />
+            </EmptyMedia>
+            <EmptyTitle>{labels.selectMessage}</EmptyTitle>
+            {labels.selectMessageHint ? (
+              <EmptyDescription>{labels.selectMessageHint}</EmptyDescription>
+            ) : null}
+          </EmptyHeader>
+          {emptyAction ? <EmptyContent>{emptyAction}</EmptyContent> : null}
+        </Empty>
       </section>
     );
   }
@@ -282,7 +335,7 @@ export function MailConversationView({
       className='@container/conversation h-full min-h-0 flex-1 overflow-y-auto bg-card text-card-foreground'
     >
       <header className='flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-5 pb-4'>
-        <h2 className='min-w-0 text-xl leading-snug font-semibold wrap-anywhere'>
+        <h2 className='min-w-0 font-heading text-lg leading-snug font-semibold tracking-tight wrap-anywhere'>
           {subject || labels.noSubject}
         </h2>
         {messages.length > 1 ? (
@@ -307,6 +360,13 @@ export function MailConversationView({
             isVisibleMailAttachment,
           );
           const sender = mailAddressName(message.from);
+          const initials = getAvatarInitials(sender, {
+            cjk: Boolean(
+              message.from?.name && sender !== message.from.address.trim(),
+            ),
+            fallback: sender.trim().charAt(0).toUpperCase() || '?',
+          });
+          const accountMark = accountMarks?.get(message.accountId);
           const messageLabels = availableLabels.filter((label) =>
             message.labelIds.includes(label.id),
           );
@@ -327,8 +387,8 @@ export function MailConversationView({
                   ) &&
                   actions?.cancelScheduled ? (
                     <Button
-                      className='shrink-0 text-primary'
-                      variant='ghost'
+                      size='sm'
+                      variant='outline'
                       onClick={() => actions.cancelScheduled?.(message)}
                     >
                       {t('workspace.cancelScheduled', {
@@ -351,7 +411,7 @@ export function MailConversationView({
                           labels.collapseMessage ??
                           'Collapse message')
                     }
-                    className='absolute -inset-2 z-0 block h-auto w-auto cursor-pointer rounded-md border-0 bg-transparent p-0 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+                    className='absolute -inset-2 z-0 block h-auto w-auto cursor-pointer border-0 p-0 hover:bg-muted/50 active:not-aria-[haspopup]:translate-y-0 aria-expanded:bg-transparent aria-expanded:hover:bg-muted/50'
                     onClick={() =>
                       setCollapseState((current) => {
                         const next = new Map(current.messages);
@@ -372,14 +432,14 @@ export function MailConversationView({
                     )}
                   </span>
                 ) : null}
-                <span className='pointer-events-none relative grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary'>
-                  {getAvatarInitials(sender, {
-                    cjk: Boolean(
-                      message.from?.name &&
-                      sender !== message.from.address.trim(),
-                    ),
-                    fallback: sender.trim().charAt(0).toUpperCase() || '?',
-                  })}
+                <span
+                  className={cn(
+                    'pointer-events-none relative grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary',
+                    // Two CJK characters fill the circle at the size that suits Latin initials.
+                    CJK_TEXT.test(initials) ? 'text-xs' : 'text-sm',
+                  )}
+                >
+                  {initials}
                 </span>
                 <div className='pointer-events-none relative min-w-0 flex-1'>
                   <p
@@ -433,7 +493,7 @@ export function MailConversationView({
                                     })
                                   : actionLabels.editDraft
                               }
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.editDraft?.(message)}
                               variant='ghost'
                             >
@@ -444,7 +504,7 @@ export function MailConversationView({
                             <MessageActionButton
                               aria-label={actionLabels.reply}
                               title={actionLabels.reply}
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.reply?.(message)}
                               variant='ghost'
                             >
@@ -455,7 +515,7 @@ export function MailConversationView({
                             <MessageActionButton
                               aria-label={actionLabels.forward}
                               title={actionLabels.forward}
-                              className='size-9 p-0 [&_svg]:size-4'
+                              size='icon-sm'
                               onClick={() => actions.forward?.(message)}
                               variant='ghost'
                             >
@@ -473,13 +533,17 @@ export function MailConversationView({
                                 ? actionLabels.unstar
                                 : actionLabels.star
                             }
-                            className='size-9 p-0 [&_svg]:size-4'
+                            size='icon-sm'
                             onClick={() => actions.toggleStarred(message)}
                             variant='ghost'
                           >
                             <Star
                               aria-hidden='true'
-                              fill={message.starred ? 'currentColor' : 'none'}
+                              className={
+                                message.starred
+                                  ? 'fill-amber-400 text-amber-500'
+                                  : undefined
+                              }
                             />
                           </MessageActionButton>
                         </>
@@ -491,7 +555,7 @@ export function MailConversationView({
                               <MessageActionButton
                                 aria-label={addLabelText}
                                 title={addLabelText}
-                                className='size-9 p-0 [&_svg]:size-4'
+                                size='icon-sm'
                                 variant='ghost'
                               />
                             }
@@ -530,10 +594,8 @@ export function MailConversationView({
                         key={`${message.id}:${message.note ?? ''}`}
                         labels={labels}
                         message={message}
-                        noteOpen={noteMessage?.id === message.id}
-                        onEditNote={(trigger) =>
-                          openNoteEditor(message, trigger)
-                        }
+                        noteOpen={noteMessageId === message.id}
+                        onEditNote={(trigger) => onEditNote(message, trigger)}
                       />
                     </div>
                   ) : null}
@@ -558,6 +620,33 @@ export function MailConversationView({
                       </p>
                     ) : null;
                   })}
+                  {accountMark ? (
+                    <p
+                      className='flex min-w-0 items-center gap-1.5'
+                      data-slot='mail-message-account'
+                    >
+                      <span className='shrink-0'>
+                        {message.draft ||
+                        isOwnMailAddress(message.from, ownAddresses)
+                          ? t('workspace.sentFromAccount', {
+                              defaultValue: 'Sent from',
+                            })
+                          : t('workspace.receivedInAccount', {
+                              defaultValue: 'Received in',
+                            })}
+                        :
+                      </span>
+                      <MailAccountDot mark={accountMark} />
+                      <span
+                        className='min-w-0 truncate'
+                        title={accountMark.address}
+                      >
+                        {accountMark.displayName
+                          ? `${accountMark.displayName} <${accountMark.address}>`
+                          : accountMark.address}
+                      </span>
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {collapsedMessageIds.has(message.id) ? (
@@ -596,7 +685,7 @@ export function MailConversationView({
                 </div>
               ) : null}
               {message.note ? (
-                <div className='mt-3 flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm'>
+                <div className='mt-3 flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm'>
                   <StickyNote
                     aria-hidden='true'
                     className='mt-0.5 size-4 shrink-0 text-muted-foreground'
@@ -615,9 +704,10 @@ export function MailConversationView({
                     <MessageActionButton
                       aria-label={editNoteLabel}
                       title={editNoteLabel}
-                      className='size-7 shrink-0 self-center p-0 text-muted-foreground [&_svg]:size-4'
+                      className='self-center text-muted-foreground'
+                      size='icon-sm'
                       onClick={(event) =>
-                        openNoteEditor(message, event.currentTarget)
+                        onEditNote(message, event.currentTarget)
                       }
                       variant='ghost'
                     >
@@ -629,6 +719,7 @@ export function MailConversationView({
               {!collapsedMessageIds.has(message.id) ? (
                 <MessageBody
                   message={message}
+                  onLoaded={onMessageLoaded}
                   title={message.subject || labels.noSubject}
                 />
               ) : null}
@@ -639,36 +730,29 @@ export function MailConversationView({
                     <Paperclip aria-hidden='true' className='size-3.5' />
                     {labels.attachmentCount(visibleAttachments.length)}
                   </div>
-                  <div className='flex flex-wrap gap-2'>
-                    {visibleAttachments.map((attachment) =>
-                      actions?.downloadAttachment && actionLabels ? (
-                        <Button
-                          aria-label={`${actionLabels.download} ${attachment.fileName}`}
-                          className='h-auto max-w-full justify-start gap-2 px-3 py-2'
-                          key={attachment.id}
-                          onClick={() =>
-                            actions.downloadAttachment?.(message, attachment)
-                          }
-                          variant='outline'
-                        >
-                          <Download className='size-3.5 shrink-0' />
-                          <span className='truncate'>
-                            {attachment.fileName}
-                          </span>
-                        </Button>
-                      ) : (
-                        <span
-                          className='inline-flex max-w-full items-center gap-2 rounded-md border px-3 py-2'
-                          key={attachment.id}
-                        >
-                          <Paperclip className='size-3.5 shrink-0' />
-                          <span className='truncate'>
-                            {attachment.fileName}
-                          </span>
-                        </span>
-                      ),
-                    )}
-                  </div>
+                  <ul className='flex min-w-0 flex-wrap gap-2'>
+                    {visibleAttachments.map((attachment) => (
+                      <MailAttachmentItem
+                        downloadLabel={
+                          actionLabels
+                            ? `${actionLabels.download} ${attachment.fileName}`
+                            : undefined
+                        }
+                        fileName={attachment.fileName}
+                        key={attachment.id}
+                        onDownload={
+                          actions?.downloadAttachment && actionLabels
+                            ? () =>
+                                actions.downloadAttachment?.(
+                                  message,
+                                  attachment,
+                                )
+                            : undefined
+                        }
+                        size={attachment.size}
+                      />
+                    ))}
+                  </ul>
                 </div>
               ) : null}
             </article>
@@ -687,7 +771,7 @@ export function MailConversationView({
               type='button'
               variant='outline'
             >
-              <Reply aria-hidden='true' className='size-4' />
+              <Reply aria-hidden='true' />
               {actionLabels.reply}
             </Button>
           ) : null}
@@ -701,55 +785,12 @@ export function MailConversationView({
               type='button'
               variant='outline'
             >
-              <Forward aria-hidden='true' className='size-4' />
+              <Forward aria-hidden='true' />
               {actionLabels.forward}
             </Button>
           ) : null}
         </footer>
       ) : null}
-      <Dialog
-        open={Boolean(noteMessage)}
-        onOpenChange={(open) => {
-          if (!open) setNoteEditor(undefined);
-        }}
-      >
-        <DialogContent
-          className='max-w-lg'
-          finalFocus={noteTriggerRef}
-          closeLabel={labels.close ?? 'Close'}
-        >
-          <DialogHeader>
-            <DialogTitle>{labels.note}</DialogTitle>
-          </DialogHeader>
-          <Textarea
-            aria-label={labels.note}
-            autoFocus
-            className='mt-4 min-h-28'
-            onChange={(event) => {
-              const value = event.target.value;
-              setNoteEditor((current) =>
-                current ? { ...current, value } : current,
-              );
-            }}
-            placeholder={labels.notePlaceholder}
-            value={noteEditor?.value ?? ''}
-          />
-          <DialogFooter>
-            <Button
-              disabled={noteEditor?.value === (noteMessage?.note ?? '')}
-              onClick={() => {
-                if (noteMessage && noteEditor) {
-                  actions?.saveNote?.(noteMessage, noteEditor.value);
-                  setNoteEditor(undefined);
-                }
-              }}
-              type='button'
-            >
-              {labels.saveNote}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }
@@ -802,7 +843,7 @@ function MessageMoreActions({
             <MessageActionButton
               aria-label={labels.more ?? 'More actions'}
               title={labels.more ?? 'More actions'}
-              className='size-9 p-0 [&_svg]:size-4'
+              size='icon-sm'
               variant='ghost'
             />
           }
@@ -812,7 +853,7 @@ function MessageMoreActions({
         <DropdownMenuContent
           align='end'
           finalFocus={!(noteOpen || labelsOpen)}
-          className='[&_svg]:size-4 [&_svg]:shrink-0'
+          className='w-auto min-w-40'
         >
           {actions.saveNote ? (
             <DropdownMenuItem onClick={() => onEditNote(moreButtonRef.current)}>
@@ -871,7 +912,7 @@ function MessageMoreActions({
               {actions.saveNote ||
               actions.toggleTodo ||
               (availableLabels.length > 0 && actions.toggleLabel) ? (
-                <div role='separator' className='my-1 h-px bg-border' />
+                <DropdownMenuSeparator />
               ) : null}
               <DropdownMenuItem onClick={() => actions.toggleRead(message)}>
                 {message.read ? (
@@ -894,15 +935,15 @@ function MessageMoreActions({
                 disabled={
                   actions.canDelete ? !actions.canDelete(message) : false
                 }
-                className='text-destructive focus:text-destructive'
                 onClick={() => actions.delete(message)}
+                variant='destructive'
               >
                 <Trash2 aria-hidden='true' />
                 {actionLabels.delete}
               </DropdownMenuItem>
               {deleteDisabledReason ? (
                 <p
-                  className='max-w-64 px-2 py-1 text-xs text-muted-foreground'
+                  className='max-w-64 px-1.5 py-1 text-xs text-muted-foreground'
                   role='status'
                   id={deleteReasonId}
                 >
@@ -914,14 +955,11 @@ function MessageMoreActions({
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={labelsOpen} onOpenChange={setLabelsOpen}>
-        <DialogContent
-          finalFocus={moreButtonRef}
-          closeLabel={labels.close ?? 'Close'}
-        >
+        <DialogContent finalFocus={moreButtonRef} closeLabel={labels.close}>
           <DialogHeader>
             <DialogTitle>{labels.labels}</DialogTitle>
           </DialogHeader>
-          <fieldset className='mt-4 grid gap-2'>
+          <fieldset className='grid gap-2'>
             <legend className='sr-only'>{labels.labels}</legend>
             {availableLabels.map((label) => {
               const assigned = message.labelIds.includes(label.id);
@@ -950,11 +988,15 @@ function MessageMoreActions({
 function MessageBody({
   message,
   title,
+  onLoaded,
 }: {
   readonly message: MailMessage;
   readonly title: string;
+  readonly onLoaded?: (message: MailMessage) => void;
 }): ReactElement {
-  return <MailMessageContent message={message} title={title} />;
+  return (
+    <MailMessageContent message={message} onLoaded={onLoaded} title={title} />
+  );
 }
 
 function plainMessageBody(message: MailMessage): string {
@@ -968,8 +1010,8 @@ function plainMessageBody(message: MailMessage): string {
       .replace(/\s+/g, ' ')
       .trim();
   }
-  const document = new DOMParser().parseFromString(message.html, 'text/html');
-  for (const element of document.querySelectorAll('script, style')) {
+  const document = parseInertHtml(message.html);
+  for (const element of document.querySelectorAll('style')) {
     element.remove();
   }
   return document.body.textContent?.trim() ?? '';

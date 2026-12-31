@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -6,6 +7,7 @@ import {
   SHARING_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -33,11 +35,13 @@ const authorizationListSharingRules: AppApiRouteContribution<AppPluginApplicatio
       '/authorization/sharingRules',
       requireRuleAccess(container, SHARING_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/view` }),
         tags,
         summary: 'List sharing rules',
         operationId: 'authorizationListSharingRules',
         description:
-          'Every sharing rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.sharingRules` `view`.',
+          'Every sharing rule. A bounded configuration list: it is not paged. Requires `resource:authorization.sharingRules` `view`.',
         responses: {
           200: listResponse(RuleSchema, TotalMetaSchema),
           ...apiErrorResponses,

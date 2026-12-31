@@ -18,10 +18,8 @@ import {
   type ResolvedPageContextItem,
 } from '../../../shared/conversations.js';
 
-import {
-  clonePageUIContext,
-  pageUIContextSchema,
-} from '../../../shared/page-ui-context.js';
+import { clonePageUIContext } from '../../../shared/page-ui-context.js';
+import { pageUIContextSchema } from '../../../shared/page-ui-context-schema.js';
 
 const HISTORICAL_PAGE_TITLE_MAX = 2000;
 

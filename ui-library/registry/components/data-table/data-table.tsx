@@ -1,4 +1,4 @@
-import type { ListState } from '@nocobase/app-client';
+import type { ListPlaceholderOptions, ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { RefreshIndicator } from '#components/loading';
@@ -81,14 +81,20 @@ export interface DataTableProps<TData, TValue = unknown> {
    * The host's own search or filters are applied, such as `hasFilters` for a
    * list that filters through the URL. With `onClearFilters`, the toolbar then
    * shows "Clear filters" beside the page's controls while results are shown,
-   * not only when nothing matched (mobile.md M4.2).
+   * not only when nothing matched (ui-rules.md T1.2).
    */
   readonly filtered?: boolean;
   readonly emptyAction?: ReactNode;
+  /**
+   * How the table looks with no records, no matching records or a failed first load. Those states replace the whole
+   * frame, header and pagination: `density` is `page` by default, or `inline` for a table inside a card, drawer or
+   * panel, and `empty`, `noResults` and `error` take the page's own icon, title and description.
+   */
+  readonly placeholder?: ListPlaceholderOptions;
   readonly className?: string;
   /**
    * The list's search box. It leads the toolbar row and takes its remaining width, on phones as on desktop
-   * (mobile.md M4.1).
+   * (ui-rules.md T1.13).
    */
   readonly search?: ReactNode;
   /** A search box the table renders itself, in place of `search`, for a host that supplies only its state. */
@@ -101,14 +107,14 @@ export interface DataTableProps<TData, TValue = unknown> {
   /**
    * The list's filters, each a `DataTableFilter` with its label. From the `md` breakpoint up they sit inline after
    * the search box; on a phone they collapse into one icon "Filters" button on the search row that opens a bottom
-   * sheet, named and badged with `filterCount` (mobile.md M4.2). Do not also render filters in `toolbar`.
+   * sheet, named and badged with `filterCount` (ui-rules.md T1.13). Do not also render filters in `toolbar`.
    */
   readonly filters?: ReactNode;
-  /** How many of `filters` are applied, for the phone's "Filters · 2" name and badge. */
+  /** How many of `filters` are applied, for the phone's "Filters (2)" name and badge. */
   readonly filterCount?: number;
   /**
    * A short note about the results, such as "37 repairs". It ends the toolbar row from the `md` breakpoint up and sits
-   * above the pagination on a phone, so it never takes a row of its own above the first card (mobile.md M1.1).
+   * above the pagination on a phone, so it never takes a row of its own above the first card (ui-rules.md M1.1).
    */
   readonly summary?: ReactNode;
   /**
@@ -122,7 +128,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
    */
   readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
-  /** Shown in the table body when no row survives filtering. */
+  /** One sentence shown when the list has no records at all. */
   readonly emptyMessage?: ReactNode;
   /** Set to `false` to render every row and hide the pagination footer. */
   readonly pagination?: boolean;
@@ -145,7 +151,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    *
    * The second argument holds the row's actions: the cell of the
    * `actionsColumnId` column, the same "…" menu the desktop row shows
-   * (mobile.md M3.1). Place `card.actions` where the card's layout wants it;
+   * (ui-rules.md M3.2). Place `card.actions` where the card's layout wants it;
    * a card that does not read it gets it in its top-right corner, so a card
    * never silently drops the row's actions.
    */
@@ -156,8 +162,9 @@ export interface DataTableProps<TData, TValue = unknown> {
   /**
    * The id of the row actions column, `'actions'` by default, whose cell each
    * phone card shows as well (see `renderCard`). `null` leaves the cards
-   * without it, for a list whose cards deliberately carry none (case (a), (b)
-   * or (c) of mobile.md M3.1).
+   * without it, for a list whose cards deliberately carry none: the viewer
+   * has no action on its records, every action needs the record's details
+   * first, or records are changed through selection and batch actions.
    */
   readonly actionsColumnId?: string | null;
   /**
@@ -376,6 +383,7 @@ export function DataTable<TData, TValue = unknown>({
   onClearFilters,
   filtered = false,
   emptyAction,
+  placeholder,
   search,
   searchBox,
   conditions,
@@ -563,12 +571,16 @@ export function DataTable<TData, TValue = unknown>({
   };
   const frozen = 'z-10 bg-background';
   const lastFrozen = frozenColumns.at(-1);
+  const cancelResize = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelResize.current?.(), []);
   const startResize = (id: string, event: ReactPointerEvent<HTMLElement>) => {
     const setWidth = views?.setColumnWidth;
     const cell = event.currentTarget.closest('th');
     if (!setWidth || !cell) return;
     event.preventDefault();
     event.stopPropagation();
+    cancelResize.current?.();
+    setDragging(undefined);
     const startX = event.clientX;
     const startWidth = cell.offsetWidth;
     let width = startWidth;
@@ -581,13 +593,18 @@ export function DataTable<TData, TValue = unknown>({
       );
       setDragging({ id, width });
     };
-    const end = () => {
+    const cleanup = () => {
+      cancelResize.current = undefined;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+    };
+    const end = () => {
+      cleanup();
       setDragging(undefined);
       if (width !== startWidth) setWidth(id, width);
     };
+    cancelResize.current = cleanup;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -603,19 +620,20 @@ export function DataTable<TData, TValue = unknown>({
             header.column.getIsVisible(),
         )
     : undefined;
+  // Zero rows under any applied condition mean nothing matched, never that the collection is empty.
+  const noRows =
+    columnFilters.length > 0 || filtered || conditions?.value.length
+      ? 'no-results'
+      : 'empty';
   const requestedState =
-    (listState === 'ready' && rows.length === 0
-      ? columnFilters.length > 0
-        ? 'no-results'
-        : 'empty'
-      : listState) ??
-    (loading && data.length === 0
-      ? 'loading'
-      : rows.length
-        ? 'ready'
-        : columnFilters.length
-          ? 'no-results'
-          : 'empty');
+    listState === 'empty' || (listState === 'ready' && rows.length === 0)
+      ? noRows
+      : (listState ??
+        (loading && data.length === 0
+          ? 'loading'
+          : rows.length
+            ? 'ready'
+            : noRows));
   const state =
     (requestedState === 'empty' || requestedState === 'no-results') &&
     ((manualPagination && columnFilters.length === 0 && (rowCount ?? 0) > 0) ||
@@ -630,14 +648,18 @@ export function DataTable<TData, TValue = unknown>({
   // The host's applied search or filters keep "Clear filters" beside its controls while rows show.
   const clearsWithResults = filtered && onClearFilters !== undefined;
   const hasStateActions =
-    (state === 'no-results' &&
-      (columnFilters.length > 0 || onClearFilters !== undefined)) ||
     (clearsWithResults &&
+      state !== 'no-results' &&
       state !== 'forbidden' &&
       state !== 'unauthenticated') ||
-    ((state === 'failed' || state === 'refresh-failed') &&
-      onRetry !== undefined) ||
+    (state === 'refresh-failed' && onRetry !== undefined) ||
     state === 'unauthenticated';
+  // These states replace the table and carry their own Clear filters or Retry.
+  const replaced =
+    state === 'empty' || state === 'no-results' || state === 'failed';
+  // Nothing to search in a list its host reports as truly empty. A state the table derived itself may hide a search
+  // the host never declared, so the controls stay then.
+  const hideControls = state === 'empty' && listState === 'empty';
   const showRows =
     rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
   const showFeedback = !showRows || state === 'refresh-failed';
@@ -675,21 +697,22 @@ export function DataTable<TData, TValue = unknown>({
   }, [showRows, showPagination, cards]);
   const reserving = state === 'loading' && reserved !== undefined;
   const extension = views?.renderToolbar({ phone });
-  const searchNode =
-    search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined);
+  const searchNode = hideControls
+    ? undefined
+    : (search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined));
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       {toolbar ||
       hasStateActions ||
       searchNode !== undefined ||
-      filters !== undefined ||
-      conditions !== undefined ||
+      (filters !== undefined && !hideControls) ||
+      (conditions !== undefined && !hideControls) ||
       extension?.start != null ||
       extension?.end != null ||
-      summary != null ||
-      phoneSort ? (
-        // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
+      (summary != null && !replaced) ||
+      (phoneSort && !hideControls) ? (
+        // One row on every width (ui-rules.md T1.13): the search box takes the remaining width, then the filters (or the
         // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
         <div
           data-slot='data-table-toolbar'
@@ -700,18 +723,26 @@ export function DataTable<TData, TValue = unknown>({
               {searchNode}
             </div>
           ) : null}
-          {conditions ? (
+          {conditions && !hideControls ? (
             <DataTableConditionFilter conditions={conditions} compact={phone} />
           ) : null}
           {extension?.start}
-          {filters === undefined ? null : phone ? (
-            <DataTableFilterSheet count={filterCount}>
+          {filters === undefined || hideControls ? null : phone ? (
+            <DataTableFilterSheet
+              count={filterCount}
+              onClear={
+                columnFilters.length > 0 || onClearFilters
+                  ? clearFilters
+                  : undefined
+              }
+              showClear={clearsWithResults || filterCount > 0}
+            >
               {filters}
             </DataTableFilterSheet>
           ) : (
             <DataTableInlineFilters>{filters}</DataTableInlineFilters>
           )}
-          {phoneSort ? (
+          {phoneSort && !hideControls ? (
             <DataTableSortMenu
               table={table}
               compact
@@ -719,7 +750,7 @@ export function DataTable<TData, TValue = unknown>({
             />
           ) : null}
           {toolbar?.(table)}
-          {summary != null ? (
+          {summary != null && !replaced ? (
             <span
               data-slot='data-table-summary'
               className='ml-auto hidden text-sm text-muted-foreground md:inline'
@@ -741,17 +772,36 @@ export function DataTable<TData, TValue = unknown>({
           <ListFeedbackActions
             state={state}
             onClear={
-              columnFilters.length > 0 || onClearFilters
+              state !== 'no-results' &&
+              (columnFilters.length > 0 || onClearFilters)
                 ? clearFilters
                 : undefined
             }
-            filtered={clearsWithResults}
-            onRetry={onRetry}
+            filtered={
+              phone && filters !== undefined && showRows
+                ? false
+                : clearsWithResults
+            }
+            onRetry={state === 'failed' ? undefined : onRetry}
             busy={loading}
           />
         </div>
       ) : null}
-      {cards ? (
+      {replaced ? (
+        <ListFeedback
+          state={state}
+          empty={emptyMessage}
+          emptyAction={emptyAction}
+          placeholder={placeholder}
+          onClear={
+            columnFilters.length > 0 || onClearFilters
+              ? clearFilters
+              : undefined
+          }
+          onRetry={onRetry}
+          busy={loading}
+        />
+      ) : cards ? (
         <div className='relative'>
           <RefreshIndicator
             pending={Boolean(loading && showRows && state !== 'refresh-failed')}
@@ -767,17 +817,12 @@ export function DataTable<TData, TValue = unknown>({
               }
             >
               {state !== 'loading' || loading !== false ? (
-                <ListFeedback
-                  state={state}
-                  identity={loadingIdentity}
-                  empty={emptyMessage}
-                  emptyAction={emptyAction}
-                />
+                <ListFeedback state={state} identity={loadingIdentity} />
               ) : null}
             </div>
           ) : null}
           {showRows && selectionHeader ? (
-            // Select all on this page stays available without the table header (mobile.md M3.2).
+            // Select all on this page stays available without the table header (ui-rules.md M3.2).
             <label
               data-slot='data-table-card-select-all'
               className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
@@ -903,12 +948,7 @@ export function DataTable<TData, TValue = unknown>({
                   >
                     {/* Readiness may stay unresolved while the parent query is paused. */}
                     {state !== 'loading' || loading !== false ? (
-                      <ListFeedback
-                        state={state}
-                        identity={loadingIdentity}
-                        empty={emptyMessage}
-                        emptyAction={emptyAction}
-                      />
+                      <ListFeedback state={state} identity={loadingIdentity} />
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -977,7 +1017,7 @@ export function DataTable<TData, TValue = unknown>({
 }
 
 /**
- * One phone card: the host's `renderCard` and the row's actions cell (mobile.md M3.1). Actions the card does not
+ * One phone card: the host's `renderCard` and the row's actions cell (ui-rules.md M3.2). Actions the card does not
  * place itself go to its top-right corner, with room kept for them so they never cover its text.
  */
 function DataTableCard<TData>({

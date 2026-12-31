@@ -3,7 +3,7 @@ const servicesEnUS = {
   models: {
     title: 'Model services',
     description:
-      'The model services Chat Agents call, and the models each one offers: chat models for Chat Agents, embedding and rerank models for search.',
+      'Manage chat, embedding and rerank models and the services that provide them.',
   },
   defaultModel: {
     title: 'Default chat model',

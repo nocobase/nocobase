@@ -128,6 +128,13 @@ describe('the user subject type this plugin declares', () => {
       { search: 'abc', page: 2, pageSize: 30, status: 'enabled' },
       { userIds: ['one'], pageSize: 100 },
     ]);
+    const ids = Array.from({ length: 200 }, (_, i) => String(i));
+    expect(await selection.resolve([...ids, 'one'], context)).toMatchObject([
+      { id: 'one' },
+    ]);
+    expect(calls.slice(2).map((call) => call.userIds?.length)).toEqual([
+      100, 100, 1,
+    ]);
   });
 
   it('describes people by their email, or by their username when they have no email, in searches and name resolution', async () => {

@@ -1,13 +1,13 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
+  apiBodyLimitMiddleware,
   apiErrorHandler,
   apiValidator,
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import {
   Header,
   SettingsInput,
@@ -35,7 +35,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       '/tableViewDefaults',
       auth.required({ scopedKeys: true }),
       authz.middleware(),
-      bodyLimit({ maxSize: 64 * 1024 }),
+      apiBodyLimitMiddleware(64 * 1024),
       describeRoute({
         tags: ['TableViews'],
         operationId: 'tableViewsSaveDefault',

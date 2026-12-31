@@ -1,52 +1,128 @@
 ---
 name: nocobase-app-plugin-scheduler
-description: Develop scheduled tasks in NocoBase 3 that business administrators need to view and track through the application UI. Define schedules in code, register the target a schedule points at, integrate execution status, and report completion. Do not use Scheduler to manage tasks that do not need UI visibility.
+description: Write recurring jobs in NocoBase 3 with the application's jobs service (`@nocobase/jobs`), and decide whether administrators see them on the Schedules page. Use when adding, changing, testing or reviewing a scheduled job, or migrating one off the deprecated `schedulerServiceToken.defineSchedule()`.
 metadata:
-  short-description: Define scheduled tasks with administrator-facing execution history
+  short-description: Recurring jobs on @nocobase/jobs, shown on the Schedules page when they matter to administrators
 ---
 
-# Develop Scheduled Tasks in an Application
+# Recurring Jobs
 
-Use the installed version's public exports, without importing plugin internals. The application owns business logic, schedule declarations, Providers, permissions, and deployment timing. Scheduler owns scheduling projections, trigger history, and execution state. The plugin's `skills/` directory is the source of truth; do not edit the synchronized application copy under `.agents/skills/`.
+A recurring job is a `ScheduleExecutor` rule from the application's jobs service (`jobExecutorServiceToken` in `@nocobase/app-server/jobs`). The Scheduler plugin adds nothing to write: it records every job registered with `meta.visibility` `system` or `business`, shows it read-only on **Settings → Automation → Schedules**, keeps an overlap-free job to one run across instances, and records each run. Without the plugin the same code runs unchanged; nothing is recorded.
 
-## Decide Whether to Use Scheduler
+## Choose in Three Steps
 
-The primary reason to define tasks through Scheduler is **UI observability for business administrators**. Developers define schedules and execution logic in code. Business administrators use the Schedules System settings page the plugin registers (`/settings/automation/schedules`) to view schedules, track individual executions, check the jobs configuration, and pause or resume tasks when they hold the `manage` permission.
+| Step                   | Question                                                  | Answer                                                                                                                                               |
+| ---------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shape of the work   | Once, now or after a delay, or again and again on a rule? | Once: a `JobExecutor` job (queue `delay` for later). On a rule: a `ScheduleExecutor` job, below.                                                     |
+| 2. Who needs to see it | Should an administrator see the job and its runs?         | No, or it fires every few seconds: leave `meta` out (`internal`). Maintenance: `visibility: 'system'`. A business process: `visibility: 'business'`. |
+| 3. What they may do    | May an administrator pause it or run it by hand?          | Read-only by default. Set `pausable: true` and `manualTrigger: true` only when pausing loses nothing and an extra run is harmless.                   |
 
-Tasks that do not need to be viewed and tracked through the UI must not be managed by the Scheduler plugin. Give recurring ones a `ScheduleExecutor` of their own from the application's jobs service (`jobExecutorServiceToken` in `@nocobase/app-server/jobs`), and one-off background work a `JobExecutor`; the application development Skill describes both. For administrator-visible tasks, deliver Client registration (which adds the Schedules page), the `scheduler.schedules` read and manage permissions for the roles that need them, meaningful task names, and accurate final execution status together; successful server-side dispatch alone is incomplete.
+`overlap` defaults to `'skip'`: a firing that meets a running one of the same job, on any instance, is recorded `skipped`. Use `'allow'` only for work whose runs are independent.
 
-## Then Choose the Execution Model
+## Template 1 — A Visible Job
 
-After deciding to use Scheduler, choose according to business complexity:
+```ts
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import type { ScheduleExecutor } from '@nocobase/jobs';
+import { ServiceProvider } from '@nocobase/service-provider';
 
-| Scenario                                                                                  | Choice          | Implementation boundary                                                                                  |
-| ----------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
-| Periodic cleanup, cache refresh, a single report, or one business Service call            | Own target type | Short operations may complete directly; hand lengthy work to a `JobExecutor`                             |
-| A simple operation that happens hourly                                                    | Own target type | Cron alone is not a reason to introduce a heavier execution system                                       |
-| Immediate asynchronous execution                                                          | `JobExecutor`   | No Cron Schedule is needed                                                                               |
-| A one-time delay, such as ten minutes after a request                                     | Queue `delay`   | No Cron Schedule is needed; `JobExecutor` has no delay                                                   |
-| Another execution system with its own references, status queries, and completion protocol | Own target type | The same `registerTarget()` call, with `inspect()` and completion reporting for work that finishes later |
+export default class ReconcileProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name = '@acme/orders/reconcile';
+  private executor?: ScheduleExecutor;
 
-Every schedule points at a registered target; `registerTarget()` is the target extension surface, and there is no built-in target type. A target does not guarantee exactly-once external business effects; design business idempotency.
+  public override async start(): Promise<void> {
+    const orders = this.app.container.resolve(orderServiceToken);
+    const executor = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('@acme/orders');
+    await executor.addJob({
+      name: 'daily-reconcile',
+      options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
+      meta: {
+        title: { key: 'jobs.dailyReconcile.title', ns: '@acme/orders' },
+        description: {
+          key: 'jobs.dailyReconcile.description',
+          ns: '@acme/orders',
+        },
+        visibility: 'business',
+        pausable: true,
+        manualTrigger: true,
+      },
+      execute: async ({ jobId, scheduledAt, signal }) => {
+        const result = await orders.reconcile({
+          before: scheduledAt,
+          idempotencyKey: jobId,
+          signal,
+        });
+        // Shown in the run's details; values under keys such as password, token or secret are redacted.
+        return { reconciled: result.count };
+      },
+    });
+    await executor.setup();
+    this.executor = executor;
+  }
 
-## Read by Task
+  public override async shutdown(): Promise<void> {
+    await this.executor?.shutdown();
+  }
+}
+```
 
-- To create or change a schedule, read [Definitions, Registration, and Synchronization](references/definitions.md).
-- To register or review a target, hand its work to a `JobExecutor`, report completion, or diagnose a historical occurrence after retargeting, read [Target Extensions and Execution Protocol](references/targets.md).
-- To integrate or review the UI/API and permissions, interpret status, or diagnose missing definitions, read [Operations and Verification](references/operations.md), including the settings page, its replacement with `routeComponentOverrides`, the read and manage permissions, the complete management route table, separate status dimensions, and application identity checks.
+Put the title and description in the plugin's server locales so the page shows them in every language. A job its code stops registering is archived on the next start and its rule removed; its history stays. Dropping `meta.visibility` only hides a job from the page: it keeps running. A `limit` counts scheduled firings, not runs started by hand.
 
-## Development Loop
+## Template 2 — A Job That Hands Long Work to a Queue
 
-1. Establish which tasks and execution records administrators need to see. Check Server/Client/CLI registration, the `scheduler.schedules` permissions, the application's `jobs` configuration (a `redis` adapter for more than one instance; `memory` serves one process) and `JobExecutorServiceProvider` composition and target availability, then choose or register the target type.
-2. Implement business logic and Providers in application source, and call `schedulerServiceToken.defineSchedule(definition)` with an application-wide stable key from that Provider's `register()`/`boot()`.
-3. Validate payload/input, timezone, idempotency, and the full asynchronous chain: submission, actual job execution, terminal notification, and recovery from persisted execution state. Obtain credentials through secure business Service configuration, never `target.config`.
-4. Run application type checks, relevant tests, and build. Synchronize definitions and, in development, use an administrator account to find the task in the UI and track a real execution to its final state. Confirm the business result.
-5. Report the schedule key, execution model, timezone, validation evidence, and unverified runtime boundaries. Use `--finalize` in production only when the complete manifest is visible.
+```ts
+execute: async ({ jobId }) => {
+  const receipt = await jobs.getJobExecutor('@acme/orders').addJob(new ExportOrdersJob({ firingId: jobId }));
+  return { enqueuedJobId: receipt.jobId };
+},
+```
 
-Schedules are defined in code. There is no management API for creating or editing Cron definitions, but the UI and API support enabling and disabling tasks. Do not modify `schedule_definitions`, `schedule_occurrences`, or the schedule backend's rules (BullMQ job schedulers, or the memory adapter's state file) directly, and do not add jobs under Scheduler's `@nocobase/app-plugin-scheduler` scope.
+The run records the hand-off; the queued job reports its own outcome. Pass `jobId` on so logs and the export can be traced back to the run.
 
-## Ejecting pages and API routes
+## Template 3 — A Test Without Waiting for the Clock
 
-Run `pnpm nocobase plugin eject scheduler --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject scheduler schedules schedulerListAllOccurrences`. The application loads its copy in place of the original.
+```ts
+import { createTestJobExecutorService } from '@nocobase/jobs/testing';
 
-Pages: `schedules`.
+const { service, cleanup } = createTestJobExecutorService();
+try {
+  const executor = service.getScheduleExecutor('@acme/orders');
+  await executor.addJob(reconcileJob);
+  await executor.setup();
+  const ended = new Promise((resolve) => {
+    const stop = executor.subscribe((event) => {
+      if (event.name === 'ScheduleEnd' || event.name === 'ScheduleError') {
+        stop();
+        resolve(event);
+      }
+    });
+  });
+  await executor.triggerNow('daily-reconcile');
+  expect(await ended).toMatchObject({
+    name: 'ScheduleEnd',
+    result: { reconciled: 3 },
+  });
+} finally {
+  await cleanup();
+}
+```
+
+## Make Runs Idempotent
+
+Every run must be safe to repeat. The Scheduler keeps an overlap-free job to one running firing with a lease that a running instance renews every 20 seconds; when an instance stops renewing for 60 seconds, for example a process frozen by a long pause, another instance may start the job again. The late instance's result is then discarded and its run shows `interrupted`, but its side effects already happened. A job that writes to another system, sends messages or charges money must therefore be idempotent, for example keyed by the run's `jobId` or by the period it covers.
+
+## Do Not
+
+- Call the deprecated `schedulerServiceToken.defineSchedule()` or `registerTarget()`, or import `@nocobase/app-plugin-scheduler/server/tokens`; they only bridge older code onto the template above.
+- Call `executor.setup()` in `register()` or `boot()`: add jobs and set up in `start()`, once every service the job uses is ready.
+- Call `removeJob()` in `shutdown()`: it deletes the rule for every instance. Call `executor.shutdown()`.
+- Wait for a cron or `sleep` in a test: trigger with `triggerNow()` and wait for the event.
+- Write to `schedule_definitions`, `schedule_occurrences` or the backend's rules directly, or add jobs under the `@nocobase/app-plugin-scheduler` scope.
+- Mark a job that fires more often than once a minute as `system` or `business`; leave its `meta` out.
+
+## Administration and Configuration
+
+`scheduler.schedules/read` shows the page and its API; `scheduler.schedules/manage` allows pausing, running and retrying the jobs whose code allows it, and changing the history settings. The routes live under `/api/scheduler` and are documented under the `Scheduler` tag at `/api/swagger/docs`. History is pruned daily: runs older than `scheduler.retentionDays` (default 90) go, and each job keeps at most `scheduler.maxOccurrencesPerSchedule` runs (default 1000), failed runs inside the retention window kept beyond it. To replace the page, pass a component for the route id `@nocobase/app-plugin-scheduler:schedules` in `routeComponentOverrides`; to copy a page or route into the application, run `pnpm nocobase plugin eject scheduler --list`.

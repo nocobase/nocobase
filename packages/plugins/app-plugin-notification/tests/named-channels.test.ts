@@ -7,13 +7,13 @@ import type {
   ChannelInstance,
   ChannelPreparationInput,
   ChannelSendInput,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import { createNotificationRegistry } from '../server/registry.js';
 import type {
   NotificationConfigInput,
   ProviderSendResult,
-} from '../server/types.js';
+} from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 

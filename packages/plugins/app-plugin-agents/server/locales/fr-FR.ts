@@ -3,9 +3,26 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Nettoyer les fichiers de compétences',
+      description:
+        'Supprimer les fichiers non référencés après le délai de grâce.',
+    },
+    runs: {
+      title: 'Nettoyer les données d’exécution',
+      description:
+        'Supprimer les données de traitement expirées des exécutions d’agents terminées.',
+    },
+    archived: {
+      title: 'Supprimer les conversations archivées',
+      description:
+        'Supprimer les conversations archivées à la fin de la période de conservation.',
+    },
+  },
   access: {
-    section: 'Équipe d’agents',
-    businessSection: 'Équipe d’agents',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agents et compétences',
@@ -16,13 +33,14 @@ const frFR: LocaleResource<typeof enUS> = {
             title: 'Agents de changement et compétences',
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
-            related:
-              "Agents de changement et compétences (Agents qu'ils possèdent et compétences qu'ils ont créées)",
+            related: 'Gérer (les siens)',
+            relatedDescription:
+              "S'applique aux agents possédés et aux compétences créées par l'utilisateur. Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
               "Agents dont je suis propriétaire et compétences que j'ai créées",
-            all: 'Agents de changement et compétences (tous)',
+            all: 'Gérer (tous)',
           },
         },
       },
@@ -39,31 +57,44 @@ const frFR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Clients MCP',
+        description: 'Connectez des clients IA externes avec une clé API.',
+        actions: {
+          use: {
+            title: 'Utiliser MCP',
+            description:
+              "Connecter des clients d'IA externes à l'application via son serveur MCP, dans la limite de ce que l'appelant peut faire.",
+            all: 'Utiliser MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
-        prices: 'Tarifs des modèles',
-        services: 'Services modèles',
+        prices: 'Utilisation',
+        services: 'Services de modèles',
         skills: 'Compétences',
+        mcp: 'Accès MCP',
+        cliAccess: 'Accès CLI',
       },
     },
-    actions: {
-      read: 'Afficher',
-      manage: 'Gérer',
+    mcpSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
     },
-    humanOnly: {
-      servicesManage:
-        'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
-      cliUse:
-        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
+    cliSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
     },
+    actions: { read: 'Afficher', manage: 'Gérer' },
     keyScopes: {
       agents: {
         title: 'Agents',
         description:
-          "Voir Agents, compétences et courses ; changer d'Agent et de compétence, annuler et réessayer les exécutions.",
+          'Voir les agents, les compétences et les exécutions ; modifier les agents et les compétences, annuler et relancer des exécutions.',
       },
       runners: {
         title: 'Environnements d’exécution',
@@ -71,14 +102,14 @@ const frFR: LocaleResource<typeof enUS> = {
           "Voir environnements d’exécution et jetons d'inscription ; gérer les environnements d’exécution.",
       },
       prices: {
-        title: 'Tarifs des modèles',
+        title: 'Utilisation',
         description:
-          'Voir le modèle de prix à partir duquel les coûts sont estimés ; changez-les.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
-        title: 'Services modèles',
+        title: 'Services de modèles',
         description:
-          "Voir les services modèles et les modèles qu'ils proposent, jamais leurs clés.",
+          "Voir les services de modèles et les modèles qu'ils proposent, jamais leurs clés.",
       },
     },
   },

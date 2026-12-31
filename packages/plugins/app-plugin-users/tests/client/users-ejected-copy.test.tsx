@@ -110,16 +110,13 @@ it('shows the phone column from the list response, empty for a user who has no p
 it('sends the phone in the same create request as the other fields', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users/create');
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Bob');
   await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    'Bob',
-  );
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'bob@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
+    screen.getByLabelText(enUS.management.password, { exact: false }),
     'long-enough-password',
   );
   await user.type(
@@ -181,9 +178,13 @@ it('asks before discarding a changed phone', async () => {
   await waitFor(() => expect(phone).toHaveValue('+1 555 0100'));
   await user.type(phone, '9');
   await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+  const question = await screen.findByRole('alertdialog', {
+    name: enUS.management.discardTitle,
+  });
+  // Each answer says what it does, not "Cancel" and "Confirm".
   expect(
-    await screen.findByRole('alertdialog', {
-      name: enUS.management.discardTitle,
-    }),
-  ).toBeVisible();
+    within(question)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual([enUS.management.keepEditing, enUS.management.discardChanges]);
 });

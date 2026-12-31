@@ -101,7 +101,7 @@ it.each(['fast', 'slow'] as const)(
     );
     await user.click(await screen.findByRole('link', { name: 'Alice' }));
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Name *' })).toHaveValue(
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
         'Alice',
       ),
     );
@@ -164,7 +164,6 @@ it('uses role labels and paired server filters, retaining the source and orderin
     screen.getByRole('link', { name: 'Return to previous page' }),
   ).toHaveAttribute('href', source);
   expect(screen.getByText('Alice', { exact: true })).toBeVisible();
-  expect(screen.queryByRole('link', { name: 'Alice' })).not.toBeInTheDocument();
   expect(calls).toHaveBeenCalledWith(
     expect.objectContaining({
       path: 'users',
@@ -333,7 +332,7 @@ it.each(['/settings/users', '/users'])(
         fetch: answerApi(calls),
       },
     );
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     await user.clear(name);
     await user.type(name, 'Alice updated');

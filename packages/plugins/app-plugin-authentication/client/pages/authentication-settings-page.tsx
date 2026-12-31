@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Outlet } from 'react-router';
 import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
@@ -11,16 +10,19 @@ import {
 
 import {
   useAuthenticationSettingsPage,
-  Issues,
-  MethodsTab,
-  RegistrationTab,
-  PasswordTab,
+  AuthenticatorsTab,
   SessionTab,
 } from '@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page';
 
 export default function AuthenticationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authentication');
-  const { settings, tab, select, tabs } = useAuthenticationSettingsPage();
+  const { settings, tab, place, select, show, open, staysOnItem, tabs } =
+    useAuthenticationSettingsPage();
+  const editing = {
+    onSaved: settings.replace,
+    onReload: settings.refetch,
+    reloading: settings.isFetching,
+  };
   return (
     <PageContainer>
       <PageHeader
@@ -33,7 +35,6 @@ export default function AuthenticationSettingsPage(): ReactElement {
         </div>
       ) : settings.data ? (
         <>
-          <Issues settings={settings.data} onOpen={select} />
           <Tabs
             value={tab}
             onValueChange={(value) =>
@@ -49,17 +50,18 @@ export default function AuthenticationSettingsPage(): ReactElement {
                 ))}
               </TabsList>
             </div>
-            <TabsContent value='methods' className='mt-4 space-y-4'>
-              <MethodsTab settings={settings.data} />
-            </TabsContent>
-            <TabsContent value='registration' className='mt-4 space-y-4'>
-              <RegistrationTab settings={settings.data} />
-            </TabsContent>
-            <TabsContent value='password' className='mt-4 space-y-4'>
-              <PasswordTab settings={settings.data} />
+            <TabsContent value='authenticators' className='mt-4 space-y-4'>
+              <AuthenticatorsTab
+                settings={settings.data}
+                place={place}
+                show={show}
+                open={open}
+                staysOnItem={staysOnItem}
+                {...editing}
+              />
             </TabsContent>
             <TabsContent value='session' className='mt-4 space-y-4'>
-              <SessionTab settings={settings.data} />
+              <SessionTab settings={settings.data} {...editing} />
             </TabsContent>
           </Tabs>
         </>
@@ -69,8 +71,6 @@ export default function AuthenticationSettingsPage(): ReactElement {
           retrying={settings.isFetching}
         />
       )}
-      {/* The setup guides are child routes that cover this page. */}
-      <Outlet />
     </PageContainer>
   );
 }

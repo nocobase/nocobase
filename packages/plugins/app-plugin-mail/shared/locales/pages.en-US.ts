@@ -7,36 +7,46 @@ import type { LocaleResource } from '@nocobase/i18n';
  */
 const pagesEnUS = {
   navigation: {
-    mail: 'Mail',
-    mailTeam: 'Team mail',
-    mailAccounts: 'Mail accounts',
+    mail: 'Mailboxes',
+    mailTeam: 'Team mailboxes',
+    mailAccounts: 'Mail settings',
     mailAccountsDescription:
       'Connect your mailboxes and manage signatures, templates and labels.',
-    mailSettings: 'Mailbox connections',
+    mailSettings: 'Mailboxes',
+    mailAdministration: 'Mail administration',
     mailSettingsDescription:
       'Mail Providers, every account’s status, sync and send logs.',
   },
   access: {
     denied: 'You do not have permission to view this mail data.',
     workspace: {
-      title: 'Mail workspace',
+      title: 'Mailboxes',
       actions: { use: 'Use mailbox', send: 'Send mail' },
     },
-    section: 'Mail',
+    section: 'Mailboxes',
     team: {
-      title: 'Team mail',
-      description: "Members' synchronized mail, read only.",
+      title: 'Team mailboxes',
+      description: "Members' synchronized mail, except unsent drafts.",
       actions: {
         view: 'View',
-        process: 'Process (mark read, star, archive)',
+        process: 'Process',
+        processDescription:
+          'Mark read or unread, star, archive; move or delete through the API',
       },
     },
     settings: {
-      sessionRequired: 'Managing mail jobs requires a sign-in session.',
-      title: 'Mailbox connections',
+      title: 'Mailboxes',
       actions: {
         read: 'View',
-        manage: "Manage (retry and cancel members' syncs and sends)",
+        manage: 'Manage',
+        manageDescription: "Retry and cancel members' syncs and sends",
+      },
+    },
+    configuration: {
+      title: 'Mailbox configuration',
+      actions: {
+        manage: 'Change settings',
+        manageDescription: 'Change Providers and runtime settings',
       },
     },
   },
@@ -48,13 +58,13 @@ const pagesEnUS = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} must be reconnected: it does not synchronize or send until then.',
-      reauthorize: 'Reconnect in Mail accounts',
-      needsReauthorization: 'needs reauthorization',
+      reauthorize: 'Reconnect in Mail settings',
+      needsReauthorization: 'Needs reauthorization',
     },
     accounts: {
-      title: 'Mail accounts',
+      title: 'Mail settings',
       description:
-        'Connect your mailboxes to send and receive in Mail. Only you can see your mail; people with Team mail access can read it without changing it.',
+        'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
       reauthorizationNotice:
         'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
       reauthorize: 'Reconnect',
@@ -69,6 +79,12 @@ const pagesEnUS = {
     activity: {
       sends: 'Sends',
       syncs: 'Synchronizations',
+      emptySends: 'No sends yet',
+      emptySendsHint:
+        'Messages you send from this app appear here with their result.',
+      emptySyncs: 'No synchronizations yet',
+      emptySyncsHint:
+        'Each synchronization of your accounts appears here with its result.',
     },
     logs: {
       started: 'Started',
@@ -82,7 +98,8 @@ const pagesEnUS = {
       allResults: 'All results',
       detail: 'Detail',
       reason: 'Reason',
-      processed: '{{count}} messages',
+      processed_one: '{{count}} message',
+      processed_other: '{{count}} messages',
       subject: 'Subject',
       recipients: 'Recipients',
       recipientCount: 'Recipients',
@@ -109,10 +126,12 @@ const pagesEnUS = {
       cancel: 'Cancel',
       cc: 'Cc',
       clearSelection: 'Clear selection',
-      confirmArchive: 'Archive {{count}} messages?',
+      confirmArchive_one: 'Archive {{count}} message?',
+      confirmArchive_other: 'Archive {{count}} messages?',
       confirmDescription:
-        'This changes the members’ own mailboxes, and their mail providers on the next synchronization.',
-      confirmMarkRead: 'Mark {{count}} messages as read?',
+        'This changes the members’ own mailboxes. The changes are sent to their mail providers right away.',
+      confirmMarkRead_one: 'Mark {{count}} message as read?',
+      confirmMarkRead_other: 'Mark {{count}} messages as read?',
       download: 'Download {{name}}',
       folder: 'Folder',
       from: 'From',
@@ -133,7 +152,7 @@ const pagesEnUS = {
       starredOnly: 'Starred only',
       to: 'To',
       unread: 'Unread',
-      title: 'Team mail',
+      title: 'Team mailboxes',
       description:
         'Read the mail members have synchronized, for handovers and compliance checks. Opening a message does not mark it read and you cannot reply.',
       account: 'Account',
@@ -143,7 +162,7 @@ const pagesEnUS = {
       memberAccount: 'Member · account',
       counterpart: 'With',
       selectAll: 'Select all on this page',
-      empty: 'No synchronized mail matches.',
+      empty: 'No synchronized mail matches',
       readOnly: 'Read only. Opening it does not mark it read.',
       applied: '{{succeeded}} updated, {{failed}} failed.',
       actions: {
@@ -155,7 +174,7 @@ const pagesEnUS = {
       },
     },
     settings: {
-      title: 'Mailbox connections',
+      title: 'Mailboxes',
       description:
         'The mail Providers members can connect, and the connection, synchronization and sending status of every account. No message content is shown here.',
       refresh: 'Refresh',
@@ -173,6 +192,8 @@ const pagesEnUS = {
       off: 'Off',
       clearSearch: 'Clear search',
       clearFilters: 'Clear filters',
+      locked:
+        'Set by the deployment, so it can only be changed in its configuration.',
       noMatches: 'No matches',
       tabs: {
         providers: 'Providers',
@@ -181,18 +202,23 @@ const pagesEnUS = {
         submissions: 'Send logs',
         runtime: 'Runtime configuration',
       },
-      sources: {
-        environment: 'Environment variable',
-        config: 'config.yml',
-        default: 'Default',
-        code: 'Code',
-        unknown: 'Unknown',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com and Hotmail no longer accept passwords over IMAP/SMTP. To connect them, choose the Microsoft 365 (OAuth) type instead.',
       alerts: {
         reauthorization_one:
           '{{count}} account needs reauthorization and will not sync or send until its member reconnects',
@@ -209,6 +235,7 @@ const pagesEnUS = {
         showAccounts: 'View accounts',
         showSyncFailures: 'View failed synchronizations',
         showSendFailures: 'View failed sends',
+        dismiss: 'Dismiss failures',
       },
       notes: {
         certificateCheckOff:
@@ -226,37 +253,59 @@ const pagesEnUS = {
           'No pushTopicName: new mail is checked at the sync interval.',
       },
       providers: {
-        attention: 'Needs attention',
         disabled: 'Disabled',
         accountCount_one: '{{count}} account',
         accountCount_other: '{{count}} accounts',
-        reauthorization: '{{count}} need reauthorization',
-        allHealthy: 'All healthy',
         view: 'View',
-        viewNamed: 'View {{name}}',
-        howTo: 'How to add or change Providers',
         howToAdd: 'How to add a Provider',
         emptyTitle: 'No mail Providers yet',
-        emptyDescription:
-          'Members need a Provider before they can connect a mailbox in Personal settings › Mail accounts. Add Providers under mail.providers in config.yml and restart the application.',
+        add: 'Add Provider',
+        search: 'Search Providers',
+        allTypes: 'All types',
+        allStatuses: 'All statuses',
+        actionsFor: 'Actions for {{name}}',
+        edit: 'Edit',
+        enable: 'Enable',
+        disable: 'Disable',
+        delete: 'Delete',
+        saved: '{{name}} saved',
+        enabledDone: '{{name}} enabled',
+        disabledDone: '{{name}} disabled',
+        deleted: '{{name}} deleted',
+        disableTitle: 'Disable {{name}}?',
+        deleteTitle: 'Delete {{name}}?',
+        deleteDescription:
+          'Members can no longer connect mailboxes through it.',
+        inUseTitle: '{{name}} is in use',
+        disableDescription_one:
+          '{{count}} connected account stops synchronizing and sending until you enable it again.',
+        disableDescription_other:
+          '{{count}} connected accounts stop synchronizing and sending until you enable it again.',
+        inUseDescription_one:
+          '{{count}} account is still connected. Its member has to remove it first.',
+        inUseDescription_other:
+          '{{count}} accounts are still connected. Their members have to remove them first.',
+        emptyHint:
+          'Members can connect their mailboxes once a Provider is added.',
       },
       provider: {
         title: 'Provider configuration',
-        description:
-          'Read only. To change it, edit config.yml and restart the application.',
-        name: 'Instance name',
+        name: 'Name',
         type: 'Type',
         status: 'Status',
         enabled: 'Enabled',
-        source: 'Source',
         accounts: 'Connected accounts',
         settings: 'Settings',
         capabilities: 'Capabilities',
+        key: 'Configuration key',
+        copyKey: 'Copy the configuration key',
         sentCopyServer: 'Saved by the mail server',
         sentCopyClient: 'Saved by the application to {{folder}}',
         noPushTopic: 'Not set; new mail is checked at the sync interval',
-        quotaPerUser: '{{count}} units per user per minute',
-        quotaPerProject: '{{count}} units per project per minute',
+        quotaPerUser_one: '{{count}} unit per user per minute',
+        quotaPerUser_other: '{{count}} units per user per minute',
+        quotaPerProject_one: '{{count}} unit per project per minute',
+        quotaPerProject_other: '{{count}} units per project per minute',
         defaultQuota: 'Gmail defaults',
         noSettings: 'This Provider has no settings to show.',
         fields: {
@@ -275,9 +324,9 @@ const pagesEnUS = {
         },
       },
       guide: {
-        title: 'How to add or change Providers',
+        title: 'Configure in config.yml',
         description:
-          'Providers and the runtime configuration are kept only in config.yml and take effect after the application restarts.',
+          'Settings written in config.yml take effect after the application restarts.',
         configYml: 'config.yml',
         environment: 'Environment variables',
         prompt: 'Prompt for a development agent',
@@ -287,7 +336,7 @@ const pagesEnUS = {
           step2:
             'Add an instance under mail.providers in config.yml as below and restart the application.',
           step3:
-            'Members connect with their own mailbox address and password in Personal settings › Mail accounts; no shared secret is stored here.',
+            'Members connect with their own mailbox address and password in Mailboxes › Mail settings; no shared secret is stored here.',
           prompt:
             'Add an IMAP / SMTP mail Provider to this NocoBase 3 application:\n- Add an instance under mail.providers in config.yml with type: imap-smtp\n- Fill in the imap and smtp host, port and secure settings of our mail service; keep certificate verification on\n- If the SMTP server does not keep sent mail, set sentCopyMode: client and sentFolder\nCheck that the configuration passes startup validation afterwards.',
         },
@@ -350,15 +399,15 @@ const pagesEnUS = {
         status: 'Status',
         showRuns: 'Sync logs',
         showRunsOf: 'Sync logs of {{address}}',
-        noMatches: 'No accounts match these filters.',
-        empty: 'No member has connected an account yet.',
-        note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Personal settings › Mail accounts.',
+        empty: 'No member has connected an account yet',
+        note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
+        emptyHint: 'Accounts appear here once members connect their mailboxes.',
       },
       logs: {
         accountFilter: 'Account: {{address}}',
         removeAccountFilter: 'Remove the account filter',
         asOf: 'As of {{time}}; paging keeps it',
-        empty: 'No records in this period.',
+        empty: 'No records in this period',
         keep: 'Back',
         retrySyncTitle: 'Retry this synchronization?',
         retrySyncDescription:
@@ -381,48 +430,119 @@ const pagesEnUS = {
           'The message is not sent. The member can still find it in their send history.',
         cancelSend: 'Cancel send',
         cancelSendDone: 'Send cancelled.',
+        emptyHint: 'Choose a longer time range to see earlier records.',
       },
       runtime: {
         groups: {
           sync: 'Synchronization and logs',
-          oauth: 'OAuth and redirects',
-          push: 'Real-time push and job queue',
+          oauth: 'Connecting Gmail and Microsoft 365',
+          push: 'Instant new mail',
         },
         automaticSyncInterval: 'Automatic sync interval',
         automaticSyncIntervalEffect:
-          'How often accounts without push notifications are checked for new mail.',
+          'How often each mailbox is checked for new mail.',
         syncBatchSize: 'Messages per sync batch',
         syncBatchSizeEffect:
-          'Larger batches finish a first sync sooner but reach Provider rate limits more easily.',
+          'How many messages are fetched at a time. Lower it if a Provider limits your requests.',
         logRetention: 'Log retention',
         logRetentionEffect:
-          'Finished sync runs and sends older than this are deleted automatically.',
+          'How long sync and send logs are kept; 0 keeps them forever. Mail itself is never deleted.',
         oauthCallbackUrl: 'OAuth redirect URL',
         oauthCallbackUrlEffect:
-          'Register it in the Google or Microsoft developer console.',
-        oauthReturnUrl: 'Page after authorization',
+          'Enter it in the Google or Microsoft console when you add a Gmail or Microsoft 365 Provider.',
+        oauthReturnUrl: 'Page after connecting',
         oauthReturnUrlEffect:
-          'Where a person returns after connecting an OAuth account.',
-        pushWebhook: 'Push webhook',
-        pushWebhookEffect:
-          'Without it, Gmail and Microsoft 365 are also checked at the sync interval.',
-        pushSecret: 'Push secret',
-        pushSecretEffect:
-          'The shared secret that verifies push requests; its value is never shown.',
-        jobs: 'Background jobs',
-        jobsEffect: 'Deployments with several instances need a shared queue.',
-        credentialVault: 'Credential storage',
-        credentialVaultEffect:
-          'Where OAuth tokens and passwords of connected accounts are kept.',
-        minutes: '{{count}} minutes',
-        days: '{{count}} days',
+          'Where members land after they connect a mailbox.',
+        minutes_one: '{{count}} minute',
+        minutes_other: '{{count}} minutes',
+        days_one: '{{count}} day',
+        days_other: '{{count}} days',
         keepForever: 'Kept forever',
-        notConfigured: 'Not configured',
-        jobsDefault: 'Follows jobs.default',
-        vaultBuiltin: 'Built in, in the application database',
-        vaultApplication: 'Registered by the application',
-        readOnly:
-          'Read only: these settings come from config.yml and MAIL_* environment variables and apply after a restart.',
+        minutesUnit: 'minutes',
+        messagesUnit: 'messages',
+        daysUnit: 'days',
+        saved: 'Settings saved',
+        push: 'Receive new mail instantly',
+        pushEffect:
+          'Gmail and Microsoft 365 report new mail at once instead of at the next check. Needs a public HTTPS address.',
+        pushAddress: 'Address that receives the notifications',
+        pushGmailAddress: 'Address to enter in Google Cloud',
+        pushGmailTokenHint:
+          'Use it as the endpoint of an authenticated Pub/Sub push subscription that signs as the configured service account.',
+        pushGmailHint:
+          'Copy it into your Pub/Sub push subscription before saving; it is not shown again.',
+        pushGmailTopic:
+          '{{name}} also needs a push topic, under Advanced when you edit it.',
+        pushRegenerate: 'Generate a new address',
+        pushGmailNeedsAddress:
+          'Enter a valid address above to get the address for Google Cloud.',
+        copyPushGmailAddress: 'Copy the address for {{name}}',
+        copyPushAddress: 'Copy the address that receives the notifications',
+        setByEnvironment: 'Set by the environment variable {{name}}',
+      },
+      change: {
+        reverted: 'Emptied fields use the value set by the deployment.',
+        shadowed:
+          'Not in use yet: the environment variable {{name}} still sets it.',
+        overridden: 'Not in use yet: the deployment still sets it.',
+        restart: 'Takes effect after the application restarts.',
+      },
+      form: {
+        addTitle: 'Add Provider',
+        editTitle: 'Edit Provider',
+        save: 'Save',
+        discard: 'Discard changes',
+        unsaved: 'Unsaved changes',
+        cancel: 'Cancel',
+        keepSecret: 'Unchanged',
+        conflict:
+          'Someone else changed the configuration first. It has been loaded again; save once more to apply your changes.',
+        preset: 'Preset',
+        presetCustom: 'Custom',
+        presetHints: {
+          'gmail-imap':
+            'Members turn on 2-Step Verification and connect with an app password. For a team or Google Workspace, prefer the Gmail (OAuth) type.',
+          'yahoo-mail':
+            'Members connect with an app password generated in their Yahoo account security settings.',
+          'icloud-mail':
+            'SMTP works only on port 587 with STARTTLS, already filled in. Members connect with an Apple app-specific password.',
+          'zoho-mail':
+            'These are the servers for US (.com) accounts. For accounts in the EU, India or China, change the host suffix to .eu, .in or .com.cn.',
+          fastmail:
+            'Members connect with an app password created for third-party apps in Fastmail settings.',
+          'tencent-exmail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'aliyun-qiye':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'qq-mail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          custom:
+            'Enter the server addresses, ports and encryption your mail service gives.',
+        },
+        typeFixed: 'The type cannot be changed once added.',
+        advanced: 'Advanced',
+        port: 'Port',
+        encryption: 'Encryption',
+        sentCopyServer: 'Saved by the mail server',
+        sentCopyClient: 'Saved by the application',
+        sentFolder: 'Sent folder',
+        verifyCertificate: 'Verify the server certificate',
+        quotaProject: 'Quota project',
+        quotaPerUser: 'Units per user per minute',
+        quotaPerProject: 'Units per project per minute',
+        errors: {
+          required: 'This field is required.',
+          nameTaken: 'This name is already in use.',
+          port: 'Enter a port from 1 to 65535.',
+          positiveInteger: 'Enter a whole number above 0.',
+          range: 'Enter a whole number from {{min}} to {{max}}.',
+          https: 'Enter a public address starting with https://.',
+          returnPage:
+            'Enter a path such as /main/mailboxes/accounts, or a full address.',
+          tooLong: 'Enter at most {{max}} characters.',
+          secretMissing:
+            'No Client Secret is saved, so members cannot connect. Enter one.',
+        },
       },
     },
   },

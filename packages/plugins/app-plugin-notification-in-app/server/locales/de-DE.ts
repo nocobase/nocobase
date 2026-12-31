@@ -7,13 +7,13 @@ const deDE: LocaleResource<typeof enUS> = {
     inApp: 'In-App',
   },
   providers: {
-    builtIn: 'Eingebaut',
+    builtIn: 'Integriert',
   },
   errors: {
-    authenticationRequired: 'Authentifizierung erforderlich.',
+    authenticationRequired: 'Anmeldung erforderlich.',
     invalidPageToken:
       'pageToken ist kein von dieser Liste zurückgegebenes Token.',
-    notFound: 'Benachrichtigungsnachricht wurde nicht gefunden.',
+    notFound: 'Die Benachrichtigung wurde nicht gefunden.',
   },
 };
 

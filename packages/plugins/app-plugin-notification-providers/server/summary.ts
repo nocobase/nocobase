@@ -1,7 +1,7 @@
 import type {
   ChannelConfigSummaryItem,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 import { notificationProviderText } from './i18n.js';
 
@@ -31,6 +31,7 @@ const LABELS = {
   apiKey: 'API key',
   webhook: 'Webhook',
   signingSecret: 'Signing secret',
+  signatureVerificationSecret: 'Signing secret',
   service: 'Service',
   signName: 'Signature',
   templates: 'Templates',

@@ -1,18 +1,9 @@
 import type { AppClientBadge } from '@nocobase/app-client';
-import { NamespaceScope } from '@nocobase/i18n/client';
-import {
-  createElement,
-  useEffect,
-  useMemo,
-  type ComponentType,
-  type ReactElement,
-} from 'react';
+import { useEffect, useMemo } from 'react';
 
-import { IN_APP_NOTIFICATION_CLIENT_NAMESPACE } from '../i18n.js';
 import { useInboxRefresh, useInboxUnreadCount } from '../inbox/index.js';
 import { useInboxSource } from '../inbox-page/extensions.js';
 import { useInboxPending } from '../inbox-page/source.js';
-import { InboxButton, type InboxButtonOptions } from './inbox-button.js';
 
 /** What waits on the viewer, summed over the registered pending sources' categories. */
 export function usePendingTotal(): number {
@@ -57,16 +48,4 @@ export function createInboxBadge(
     }, [unread]);
     return badge;
   };
-}
-
-/** Builds the header's inbox button for an inbox page at `path`, in the plugin's translation namespace. */
-export function createInboxButton(options: InboxButtonOptions): ComponentType {
-  function InboxHeaderButton(): ReactElement {
-    return createElement(
-      NamespaceScope,
-      { ns: IN_APP_NOTIFICATION_CLIENT_NAMESPACE },
-      createElement(InboxButton, options),
-    );
-  }
-  return InboxHeaderButton;
 }

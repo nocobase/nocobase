@@ -31,8 +31,17 @@ export function applyManagedLogFilter<TQuery extends SelectQuery>(
 ): TQuery {
   let narrowed = query as SelectQuery;
   if (memberAccountIds !== undefined)
-    narrowed = narrowed.where('accountId', 'in', [...memberAccountIds]);
-  else if (filter.accountId !== undefined)
+    narrowed = narrowed.where((builder) =>
+      builder(
+        'accountId',
+        'in',
+        builder
+          .selectFrom('mailAccounts')
+          .select('id')
+          .where('userId', '=', filter.userId!),
+      ),
+    );
+  if (filter.accountId !== undefined)
     narrowed = narrowed.where('accountId', '=', filter.accountId);
   if (filter.statuses?.length)
     narrowed = narrowed.where('status', 'in', [...filter.statuses]);

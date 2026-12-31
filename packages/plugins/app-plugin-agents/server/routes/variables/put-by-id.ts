@@ -11,6 +11,7 @@ import {
 import { Hono } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -22,7 +23,7 @@ const { tags, VariableSchema, VariableValueInput } = adminRoutes;
 const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { scopeOf, variableParam, scopeAccess, noScope } =
+    const { scopeOf, setVariable, variableParam, scopeAccess, noScope } =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).put(
@@ -30,6 +31,7 @@ const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Set a variable',
         operationId: 'agentsSetVariable',
@@ -82,24 +84,14 @@ const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
         const target = context.get('target');
         const { variableName } = context.req.valid('param');
         const body = context.req.valid('json');
-        await services.variables.set(
-          target,
-          variableName,
-          body.value,
-          context.get('caller').userId,
-          {
-            ...(body.teamRunnersOnly === undefined
-              ? {}
-              : { teamRunnersOnly: body.teamRunnersOnly }),
-            ...(body.fromRunner === undefined
-              ? {}
-              : { fromRunner: body.fromRunner }),
-          },
-        );
-        const variable = (await services.variables.list(target)).find(
-          (item) => item.name === variableName,
-        );
-        return context.json({ data: variable ?? null });
+        return context.json({
+          data: await setVariable(
+            target,
+            variableName,
+            body,
+            context.get('caller').userId,
+          ),
+        });
       },
     );
   });

@@ -318,7 +318,10 @@ export interface HostRestoreOptions {
   backupId: string;
   /** The archive checksum to require; the one recorded with the backup by default. */
   sha256?: string;
-  /** Restore local files from a files-only backup without accessing databases. */
+  /**
+   * Restore only local files and leave the databases as they are: required for a files-only backup, and allowed for a
+   * complete one, whose databases are then still checked against the App's but not restored.
+   */
   filesOnly?: boolean;
   /**
    * What the App runs once its data is restored: normally the deployment it ran when the backup was taken, since the

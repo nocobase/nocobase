@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -17,11 +18,14 @@ import {
   operationContext,
   localized,
   handleMailApiError,
+  MAIL_ACCESS,
+  requireMailAccess,
 } from '@nocobase/app-plugin-mail/server/route-kit';
 
 const mailGetSyncRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const authentication = container.resolve(authenticationToken);
+    const authorization = container.resolve(authorizationToken);
     const mail = container.resolve(mailServiceToken);
 
     return new Hono()
@@ -29,6 +33,8 @@ const mailGetSyncRun: AppApiRouteContribution<AppPluginApplication> =
       .get(
         '/me/mail/syncRuns/:syncRunId',
         authentication.required(),
+        authorization.middleware(),
+        requireMailAccess(MAIL_ACCESS.workspace),
         describeMailRoute(
           'personal',
           'mailGetSyncRun',

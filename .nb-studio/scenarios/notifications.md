@@ -5,6 +5,17 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-delivery-failure",
+    "title": "A user assigns a task from Notification examples when delivery is unavailable",
+    "expected": "The saved task opens and a warning confirms that the task was created but the notification could not be sent."
+  },
+  {
+    "key": "notifications.task-assignees",
+    "title": "A member chooses someone to receive a task notification",
+    "expected": "The task example offers active people as assignees and excludes service accounts.",
+    "permission": true
+  },
+  {
     "key": "notifications.inbox",
     "title": "A recipient opens the in-app inbox",
     "expected": "A notification sent to that recipient appears in their inbox with its title and body.",
@@ -93,50 +104,72 @@ function: Notification delivery and inbox
   {
     "key": "notifications.settings",
     "title": "An administrator reviews the configured channels",
-    "expected": "System settings › Notifications lists every channel from config.yml with its type name, whether it reaches users and its last-24-hour results, with no way to add or edit a channel; the channel name opens its settings with each secret shown only as Set or Not set.",
+    "expected": "System settings › Notifications › Channels shows a table with search, type and status filters and pagination; each row shows the channel's name, type, Normal or Needs attention, and its last-24-hour deliveries, and its actions menu offers Test, Edit and Delete. The tabs show no counts, the second tab is called Notification templates, and no hint about SECRETS_KEYS appears anywhere on the page.",
     "permission": true
+  },
+  {
+    "key": "notifications.settings-refresh",
+    "title": "An administrator refreshes the notification settings while the server fails once",
+    "expected": "Refresh is the last icon button in the page header, after Add channel or Add notification template, with a \"Refresh\" tooltip on hover and keyboard focus; while the refresh runs its icon spins and further presses do nothing. When the server fails, the page shows its usual load error and Refresh can be pressed again."
   },
   {
     "key": "notifications.channel-attention",
     "title": "An administrator finds the channels that need fixing",
-    "expected": "A DingTalk channel without a signing secret and an SMS channel without a source of phone numbers are marked Needs attention with a one-line reason, and the SMS channel's Test button is disabled with that reason."
+    "expected": "A DingTalk channel without a signing secret and an SMS channel without a source of phone numbers show Needs attention in the table; their edit dialog lists each problem with how to fix it, and the SMS channel's Test action is unavailable with that reason."
   },
   {
     "key": "notifications.channel-guide",
-    "title": "An administrator copies a config.yml example for a channel type",
-    "expected": "How to add or change a channel offers only the channel types the installed plugins provide plus the retry policy, and each tab's config.yml example and development agent prompt can be copied."
+    "title": "An administrator who cannot change channels on the page copies a config.yml example",
+    "expected": "When the configuration store is disabled, the header offers How to add or change a channel instead of Add channel; it lists only the channel types the installed plugins provide plus the retry policy, and each tab's config.yml example and development agent prompt can be copied."
+  },
+  {
+    "key": "notifications.channel-add",
+    "title": "An administrator adds a notification channel on the page",
+    "expected": "After choosing Add channel, a type, a name and the type's own fields, saving shows a toast that the application must restart for the channel to take effect, and the new channel appears in the table; its secret fields show Unchanged when the channel is opened again.",
+    "permission": true
+  },
+  {
+    "key": "notifications.channel-edit",
+    "title": "An administrator changes a channel's settings",
+    "expected": "Saving sends only edited fields and preserves unchanged secrets. If the configuration fails to load, the mail server stays unchanged and the dialog directs the administrator to check the server logs and fix the configuration. After recovery, changing the SMTP host, port, or TLS setting requires reentering the password. Closing with unsaved changes prompts for confirmation.",
+    "permission": true
+  },
+  {
+    "key": "notifications.channel-delete",
+    "title": "An administrator deletes a channel added on the page",
+    "expected": "After confirming, the channel disappears from the table once the application restarts; a channel that comes from config.yml or an environment variable offers no Delete.",
+    "permission": true
+  },
+  {
+    "key": "notifications.channel-edit-conflict",
+    "title": "Two administrators change the same channel at the same time",
+    "expected": "The second save is refused with a message that the settings changed meanwhile, the form loads the latest values while keeping the fields that administrator edited, and saving again succeeds."
+  },
+  {
+    "key": "notifications.runtime-failure",
+    "title": "An administrator corrects a rejected runtime change",
+    "expected": "A failed save shows an error toast and an inline explanation while the draft remains available for correction."
+  },
+  {
+    "key": "notifications.runtime-save",
+    "title": "An administrator changes the retry policy and rate limits",
+    "expected": "On Runtime settings a save bar appears only after a value changes; saved retry and rate limits apply without a restart, and leaving the page with unsaved changes asks first.",
+    "permission": true
+  },
+  {
+    "key": "notifications.push-key-generate",
+    "title": "An administrator generates a browser push key",
+    "expected": "Generate fills Push private key with a new key, saving stores it masked, and the browser push channel no longer needs attention after a restart."
+  },
+  {
+    "key": "notifications.settings-readonly",
+    "title": "An administrator opens notification settings when values cannot be changed on the page",
+    "expected": "With the configuration store disabled, or a value set by an environment variable, the channel dialog and Runtime settings show the values read-only and say where each one comes from (config.yml, an environment variable or the default), and the guide to changing config.yml remains available."
   },
   {
     "key": "notifications.fresh-setup",
     "title": "An administrator opens notification settings before configuring any channel",
-    "expected": "Only the built-in in-app channel is listed, followed by a note that other channels are added in config.yml with a How to add a channel button, and the retry policy is marked Default."
-  },
-  {
-    "key": "notifications.kinds-columns",
-    "title": "An administrator compares the channel policies of notification kinds",
-    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel as No channel set up, and a disabled channel adds no column of its own."
-  },
-  {
-    "key": "notifications.preview",
-    "title": "An administrator previews a message template",
-    "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable is reported in the preview while the rest of the drawer stays.",
-    "permission": true
-  },
-  {
-    "key": "notifications.kind-text-edit",
-    "title": "An administrator changes the text of a notification kind",
-    "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data.",
-    "permission": true
-  },
-  {
-    "key": "notifications.kind-text-discard",
-    "title": "An administrator leaves a notification kind with unsaved text",
-    "expected": "Closing the drawer or switching its language with unsaved text asks to discard the changes first; Keep editing leaves the text as typed."
-  },
-  {
-    "key": "notifications.kind-text-restore",
-    "title": "An administrator restores the built-in text of a notification kind",
-    "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
+    "expected": "Only the built-in in-app channel is listed and the header offers Add channel; Runtime settings shows the retry attempts and interval at their defaults."
   },
   {
     "key": "notifications.test-channel",
@@ -144,6 +177,35 @@ function: Notification delivery and inbox
     "expected": "The test dialog says who receives the test and cannot be closed while sending; afterwards the channel's last-24-hour counts and the delivery log include the test.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "notifications.test-channel-failed",
+    "title": "An administrator tests a channel that cannot deliver",
+    "expected": "The test dialog shows no success message: it shows the error code, the cause and how to fix it, and View delivery details opens the failed delivery in the delivery log.",
+    "permission": true
+  },
+  {
+    "key": "notifications.email-route",
+    "title": "An assignee opens a task from the assignment email",
+    "expected": "The email's Open task link opens the assigned task under the app's public base path.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-url",
+    "title": "A recipient follows an external link from a notification email",
+    "expected": "The external link appears where the template places it in the text, with no extra link at the end.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-missing-origin",
+    "title": "A recipient receives a notification when the app has no valid public origin",
+    "expected": "The email arrives with its message intact and no link to the internal route.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.email-origin-warning",
+    "title": "An administrator finds out why emails lack links to the app",
+    "expected": "The email channel recommends setting app.publicOrigin or APP_PUBLIC_ORIGIN and its Test button remains available."
   },
   {
     "key": "notifications.email-burst",
@@ -157,20 +219,10 @@ function: Notification delivery and inbox
     "expected": "A message sent with Markdown formatting appears in the group as formatted text, with its title as the heading and its link clickable, rather than as raw Markdown characters."
   },
   {
-    "key": "notifications.retry-delivery",
-    "title": "An administrator retries a failed notification delivery",
-    "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failure count above the tabs and on the Delivery log tab goes down.",
+    "key": "notifications.wecom-group",
+    "title": "An administrator adds a WeCom group bot and tests it",
+    "expected": "The channel types name the group channels Feishu group bot, DingTalk group bot and WeCom group bot. A WeCom group bot asks only for its webhook address, and the test message appears in its group.",
     "permission": true
-  },
-  {
-    "key": "notifications.deliveries-pages",
-    "title": "An administrator pages through the delivery log",
-    "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."
-  },
-  {
-    "key": "notifications.deliveries-recipient-masked",
-    "title": "An administrator looks up an email delivery in the delivery log",
-    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address."
   },
   {
     "key": "notifications.test-channel-rate-limited",
@@ -184,8 +236,8 @@ function: Notification delivery and inbox
   },
   {
     "key": "notifications.settings-read-vs-manage",
-    "title": "Notification settings show channels to readers and test sends to managers",
-    "expected": "A member with page access and Read sees channels with secrets masked, notification kinds, and delivery logs without message contents. Test sends and retries require Manage. A read-only API key can list channels without page access.",
+    "title": "Notification settings show channels to readers, test sends to managers and changes to configurers",
+    "expected": "A member with page access and Read sees channels with secrets masked, notification templates, runtime settings and delivery logs without message contents, and opens a channel only to view it. Test sends and retries require Manage, and adding, changing or deleting a channel or saving runtime settings requires Configure. A read-only API key can list channels without page access.",
     "permission": true
   },
   {

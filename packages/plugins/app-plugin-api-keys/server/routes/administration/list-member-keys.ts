@@ -5,7 +5,8 @@ import {
   memberApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   tags,
   readAccess,
   MemberKeySchema,
@@ -37,10 +38,14 @@ const apiKeysListMemberKeys: AppApiRouteContribution<AppPluginApplication> =
     const members = container.resolve(memberApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/members',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('read'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key member list',
+          action: 'apiKeys/read',
+        }),
         tags,
         summary: "List members' personal keys",
         operationId: 'apiKeysListMemberKeys',

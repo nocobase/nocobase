@@ -73,7 +73,7 @@ const messages = {
   'push.status.unavailableDetail': 'Push is not configured by an administrator',
   'push.status.denied': 'This browser blocks notifications',
   'push.status.unsupported': 'This browser cannot receive push',
-  'push.status.otherDevices': 'Other devices still receive it',
+  'push.status.otherDevices': 'Other devices with push on are not affected',
   'push.status.active': 'Devices on: {{n}}',
   'push.status.none': 'No devices on yet',
   'push.status.thisDevice': 'Including this device',

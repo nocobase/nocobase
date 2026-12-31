@@ -1,6 +1,11 @@
-import { ApiClientError, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListError,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, UsersIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import {
   useCallback,
@@ -11,6 +16,7 @@ import {
 } from 'react';
 
 import { useIsPhone } from '#components/data-table/use-is-phone';
+import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -30,7 +36,13 @@ import {
 } from '#components/ui/table';
 import type { LocalizedText, SubjectOption } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
-import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import {
+  ConfirmAction,
+  LoadMoreButton,
+  SettingsError,
+  SettingsLoading,
+} from './shared.js';
+import { useSubjectPages } from './use-subject-pages.js';
 import {
   SURFACE,
   subjectKey,
@@ -41,8 +53,6 @@ import {
 
 export type { RoleMemberType, RoleMembersState } from './use-role-members.js';
 
-const PAGE_SIZE = 20;
-
 /**
  * Who holds a role. Adding and removing a member takes effect at once, apart from the role's unsaved permission
  * changes, as the review before saving says. The list comes from `state`, which the role page keeps.
@@ -50,12 +60,15 @@ const PAGE_SIZE = 20;
 export function RoleMembers({
   permissionSet,
   types,
+  assignableTo,
   editable,
   checkHref,
   state,
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
+  /** The member types this role may be given to, from its protection. Absent means any. */
+  readonly assignableTo?: readonly string[] | undefined;
   /** The person may assign and revoke this role. */
   readonly editable: boolean;
   /**
@@ -128,7 +141,15 @@ export function RoleMembers({
       ),
     [members],
   );
-  const directories = types.filter((type) => type.directory);
+  // A role limited to some member types, such as the built-in Member role to users, offers only those types, so
+  // nobody picks one the server refuses.
+  const directories = types.filter(
+    (type) =>
+      type.directory && (!assignableTo || assignableTo.includes(type.type)),
+  );
+  const limited =
+    directories.length > 0 &&
+    types.some((type) => type.directory && !directories.includes(type));
   // The type tells members apart only when they are of more than one kind, such as users and teams.
   const showType =
     new Set((members ?? []).map((member) => member.assignment.subject.type))
@@ -164,7 +185,19 @@ export function RoleMembers({
       </div>
     ) : null;
 
-  if (error) return <SettingsError error={error} retry={reload} />;
+  if (error)
+    return (
+      <ListError
+        density='inline'
+        description={<SettingsError error={error} inline />}
+        onRetry={
+          error instanceof ApiClientError &&
+          [401, 403, 404].includes(error.status)
+            ? undefined
+            : reload
+        }
+      />
+    );
   if (!members) return <SettingsLoading />;
   return (
     <div className='flex flex-col gap-3' data-slot='role-members'>
@@ -177,9 +210,11 @@ export function RoleMembers({
         </div>
       )}
       {members.length === 0 ? (
-        <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
-          {t('settings.members.empty')}
-        </p>
+        <ListEmpty
+          density='inline'
+          icon={<UsersIcon />}
+          title={t('settings.members.empty')}
+        />
       ) : phone ? (
         // A phone lists each member as a card with its actions under it, so nothing scrolls sideways.
         <ul
@@ -262,6 +297,7 @@ export function RoleMembers({
         <AddMembers
           permissionSet={permissionSet}
           types={directories}
+          limited={limited}
           assigned={assigned}
           text={text}
           onClose={() => setAdding(false)}
@@ -286,6 +322,7 @@ export function RoleMembers({
 function AddMembers({
   permissionSet,
   types,
+  limited,
   assigned,
   text,
   onClose,
@@ -293,58 +330,29 @@ function AddMembers({
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
+  /** The role accepts only `types`, and other member types exist. */
+  readonly limited: boolean;
   readonly assigned: ReadonlySet<string>;
   readonly text: (value: LocalizedText | undefined) => string;
   readonly onClose: () => void;
   readonly onAdded: (member: Member) => void;
 }): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
   const toaster = useToaster();
   const [type, setType] = useState(types[0]?.type ?? '');
+  const [refused, setRefused] = useState<string>();
   const [query, setQuery] = useState('');
-  const [result, setResult] = useState<{
-    readonly key: string;
-    readonly items: readonly SubjectOption[];
-    readonly total: number;
-  }>();
+  const pages = useSubjectPages({ path: SURFACE, type, search: query.trim() });
+  const { key, result } = pages;
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState<string>();
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
-  const search = query.trim();
-  const key = `${type}\n${search}`;
-
-  useEffect(() => {
-    if (!type) return;
-    let active = true;
-    // Searching waits for a pause in typing, so each keystroke does not send a request.
-    const timer = setTimeout(() => {
-      authz
-        .listSubjects(SURFACE, type, {
-          ...(search ? { search } : {}),
-          page: 1,
-          pageSize: PAGE_SIZE,
-        })
-        .then(
-          (page) => {
-            if (!active) return;
-            setError(undefined);
-            setResult({ key, ...page });
-          },
-          (next: unknown) => {
-            if (active) setError(next);
-          },
-        );
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [authz, type, search, key]);
 
   const add = async (option: SubjectOption): Promise<void> => {
     const subject = { type, id: option.id };
     setBusy(subjectKey(subject));
+    setRefused(undefined);
     try {
       const assignment = await authz.assign(permissionSet, { subject });
       setAdded((current) => new Set([...current, subjectKey(subject)]));
@@ -360,7 +368,18 @@ function AddMembers({
           : { description: text(option.description) }),
       });
     } catch (next) {
-      setError(next);
+      // The role does not accept this member type: say so instead of asking the person to check what they entered.
+      if (
+        next instanceof ApiClientError &&
+        next.reason === 'PERMISSION_SET_SUBJECT_NOT_ALLOWED'
+      ) {
+        const title = types.find((item) => item.type === type)?.title;
+        setRefused(
+          t('settings.members.typeNotAllowed', {
+            type: title === undefined ? type : text(title),
+          }),
+        );
+      } else setError(next);
     } finally {
       setBusy(undefined);
     }
@@ -379,6 +398,15 @@ function AddMembers({
           <DialogDescription>
             {t('settings.members.addDescription')}
           </DialogDescription>
+          {limited && (
+            <p className='text-sm text-muted-foreground'>
+              {t('settings.members.onlyTypes', {
+                types: new Intl.ListFormat(i18n.resolvedLanguage, {
+                  type: 'conjunction',
+                }).format(types.map((item) => text(item.title))),
+              })}
+            </p>
+          )}
         </DialogHeader>
         <div className='flex flex-col gap-3'>
           {types.length > 1 && (
@@ -394,7 +422,11 @@ function AddMembers({
                   size='sm'
                   variant={item.type === type ? 'secondary' : 'ghost'}
                   aria-pressed={item.type === type}
-                  onClick={() => setType(item.type)}
+                  onClick={() => {
+                    setType(item.type);
+                    setRefused(undefined);
+                    setError(undefined);
+                  }}
                 >
                   {text(item.title)}
                 </Button>
@@ -407,11 +439,22 @@ function AddMembers({
             value={query}
             placeholder={t('settings.members.search')}
             aria-label={t('settings.members.search')}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setError(undefined);
+              setQuery(event.target.value);
+            }}
           />
-          <SettingsError error={error} />
+          <SettingsError
+            error={pages.error ?? error}
+            {...(pages.error ? { retry: pages.retry } : {})}
+          />
+          {refused && (
+            <Alert variant='destructive'>
+              <AlertDescription>{refused}</AlertDescription>
+            </Alert>
+          )}
           {!result || result.key !== key ? (
-            error ? null : (
+            pages.error ? null : (
               <SettingsLoading />
             )
           ) : result.items.length === 0 ? (
@@ -459,18 +502,14 @@ function AddMembers({
                   </li>
                 );
               })}
+              <LoadMoreButton
+                shown={result.items.length}
+                total={result.total}
+                loading={pages.loadingMore}
+                onClick={pages.loadMore}
+              />
             </ul>
           )}
-          {result &&
-            result.key === key &&
-            result.total > result.items.length && (
-              <p className='text-xs text-muted-foreground'>
-                {t('settings.members.more', {
-                  shown: result.items.length,
-                  total: result.total,
-                })}
-              </p>
-            )}
         </div>
       </DialogContent>
     </Dialog>

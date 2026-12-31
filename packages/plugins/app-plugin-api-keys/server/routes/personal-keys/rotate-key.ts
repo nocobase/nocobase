@@ -6,10 +6,12 @@ import {
   ApiKeyParams,
   CreatedApiKeySchema,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  identity,
+  keyManagementSecurity,
+  personalKeyGuards,
   mayCreate,
   tags,
-  signInOnly,
+  personalKeyAccess,
   keyNotFound,
   creationForbidden,
   userId,
@@ -33,7 +35,7 @@ const apiKeysRotateKey: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/apiKeys/:keyId/rotate',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeAudit({
         operationName: auditOperationName('rotatePersonalKey'),
         resource: 'apikey',
@@ -57,15 +59,17 @@ const apiKeysRotateKey: AppApiRouteContribution<AppPluginApplication> =
       }),
       mayCreate(keys),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'Rotate an API key',
         operationId: 'apiKeysRotateKey',
         ...cliRoute({
+          identities: ['person'],
           command: 'api-key rotate',
           flags: { keyId: { name: 'key' } },
           confirm: 'Rotate this key? The old secret stops working.',
         }),
-        description: `${signInOnly} Replaces the key with a new secret, keeping its name, scope and lifetime; the old secret stops working.`,
+        description: `${personalKeyAccess} Replaces the key with a new secret, keeping its name, scope and lifetime; the old secret stops working.`,
         responses: {
           200: dataResponse(CreatedApiKeySchema),
           ...apiErrorResponses,
@@ -80,6 +84,7 @@ const apiKeysRotateKey: AppApiRouteContribution<AppPluginApplication> =
           data: await keys.rotate(
             userId(context),
             context.req.valid('param').keyId,
+            await identity(context, keys),
           ),
         });
       },

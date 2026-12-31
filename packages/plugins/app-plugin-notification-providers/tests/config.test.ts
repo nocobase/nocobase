@@ -41,6 +41,26 @@ async function snapshot(
   };
 }
 
+it.each([0, -1, 1.5, 501, 1, 500])(
+  'validates live log settings with batch size %s',
+  async (pruneBatchSize) => {
+    const factory = defineMailChannelsConfig({
+      defaults: { channels: {}, logs: { pruneBatchSize } },
+    });
+    for (const key of ['logs.retentionDays', 'logs.pruneBatchSize']) {
+      expect(factory.rules?.writable).toContain(key);
+      expect(factory.rules?.apply).toContainEqual(
+        expect.objectContaining({ [key]: 'live' }),
+      );
+    }
+    const { issues } = await snapshot(factory);
+    expect(issues.map((issue) => issue.path)).toEqual(
+      [1, 500].includes(pruneBatchSize)
+        ? []
+        : ['notification.logs.pruneBatchSize'],
+    );
+  },
+);
 describe('notification email configuration migration', () => {
   it.each([
     { type: 'smtp', host: 'localhost', port: 25, auth: { user: 'synthetic' } },
@@ -177,7 +197,7 @@ describe('notification email configuration migration', () => {
     },
   );
 
-  it('checks dynamic webhook and SMS entries while protecting inbox and jobs', async () => {
+  it('checks dynamic webhook and SMS entries while protecting the inbox', async () => {
     const config = new AppConfig();
     await config.loadAll();
     const factory = defineMailChannelsConfig({
@@ -193,7 +213,7 @@ describe('notification email configuration migration', () => {
         throw new Error('Unexpected write');
       },
     });
-    const preview = (path: string, value?: object | string) =>
+    const preview = (path: string, value?: object | string | number) =>
       config.update(
         [
           value === undefined
@@ -209,7 +229,7 @@ describe('notification email configuration migration', () => {
     };
     const channel = 'notification.channels.ops-feishu';
     await expect(preview(channel, webhook)).resolves.toMatchObject({
-      takesEffect: 'restart',
+      takesEffect: 'now',
       pendingRestartAll: [],
     });
     await expect(
@@ -224,10 +244,21 @@ describe('notification email configuration migration', () => {
           sdkAppId: '1',
         },
       }),
-    ).resolves.toMatchObject({ takesEffect: 'restart' });
+    ).resolves.toMatchObject({ takesEffect: 'now' });
     await expect(
       preview(channel, { type: 'dingtalk-webhook' }),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    // A WeCom bot has no signing secret to save.
+    const wecom = {
+      type: 'wecom-webhook',
+      webhookUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=key',
+    };
+    await expect(preview(channel, wecom)).resolves.toMatchObject({
+      takesEffect: 'now',
+    });
+    await expect(
+      preview(channel, { ...wecom, secret: 'unused' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
     await expect(
       preview(channel, { ...webhook, apiKey: 'unexpected' }),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
@@ -237,6 +268,14 @@ describe('notification email configuration migration', () => {
     await expect(
       preview('notification.channels.inbox', webhook),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    // Retries and rate limits are read on use: a saved value applies at once.
+    await expect(
+      preview('notification.retry.maxAttempts', 3),
+    ).resolves.toMatchObject({ takesEffect: 'now' });
+    await expect(
+      preview('notification.rateLimits.channelTest.max', 5),
+    ).resolves.toMatchObject({ takesEffect: 'now' });
+    // The deployment chooses the job queue: a backend one process sees cannot serve several.
     await expect(preview('notification.jobs', 'custom')).rejects.toMatchObject({
       code: 'CONFIG_PATH_NOT_WRITABLE',
     });

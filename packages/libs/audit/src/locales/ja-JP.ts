@@ -7,8 +7,8 @@ const jaJP: AuditLocaleResource = {
       updateOne: 'レコードを更新',
       deleteOne: 'レコードを削除',
       config: {
-        update: '設定を更新',
-        restart: '再起動して設定を適用',
+        update: '設定を変更',
+        restart: '設定を反映するために再起動',
       },
     },
   },

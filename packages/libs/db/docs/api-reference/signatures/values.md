@@ -224,6 +224,29 @@ export interface WritePolicyProblem {
   /** The offending member, such as `['relations', 'tags', 'create', 'fields', 0]`. */
   readonly path: readonly (string | number)[];
   readonly message: string;
+  /** What `message` says as a code and the names in it, for a client that words it itself. */
+  readonly problem:
+    | {
+        readonly code: 'FIELD_NOT_WRITABLE';
+        readonly field: string;
+        readonly collection: string | undefined;
+      }
+    | {
+        readonly code: 'RELATION_NOT_FOUND';
+        readonly relation: string;
+        readonly collection: string | undefined;
+      }
+    | {
+        readonly code: 'RELATION_TARGET_NOT_FOUND';
+        readonly relation: string;
+        readonly target: string;
+      }
+    | { readonly code: 'THROUGH_NOT_SUPPORTED'; readonly relation: string }
+    | {
+        readonly code: 'THROUGH_COLLECTION_NOT_FOUND';
+        readonly relation: string;
+        readonly through: string;
+      };
 }
 ```
 

@@ -1,18 +1,22 @@
-import { useState, type ReactElement } from 'react';
-import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { getLocaleDisplayName } from '@nocobase/i18n';
 import { describe, expect, it } from 'vitest';
 import { NotificationKinds } from '../../client/components/templates.js';
 import { Sheet, SheetContent } from '../../client/components/ui/sheet.js';
-import {
-  languageName,
-  pickPreviewLocale,
-} from '../../client/template-language.js';
+import { pickPreviewLocale } from '../../client/template-language.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import type { NotificationTemplateView } from '../../shared/templates.js';
@@ -78,7 +82,11 @@ const editable: NotificationTemplateView = {
   locales: ['en-US', 'zh-CN'],
   variables: [
     ...item.variables,
-    { name: 'document.title', description: 'Document title' },
+    {
+      name: 'document.title',
+      group: example('document', 'Document'),
+      description: example('documentTitle', 'Document title'),
+    },
   ],
 };
 const templates = [item, invitation, editable];
@@ -90,25 +98,45 @@ const edition = (overrides: { title?: string; body?: string }) => ({
   overrides,
 });
 
-function Page({ initial = null }: { initial?: string | null }): ReactElement {
+function Page({
+  initial = null,
+  channels,
+}: {
+  initial?: string | null;
+  channels?: ComponentProps<typeof NotificationKinds>['channels'];
+}): ReactElement {
   const [id, setId] = useState<string | null>(initial);
-  return <NotificationKinds selectedId={id} onSelect={setId} />;
+  return (
+    <NotificationKinds selectedId={id} onSelect={setId} channels={channels} />
+  );
 }
 
 async function renderPage({
   list = { data: templates } as unknown,
   locale,
   initial,
+  channels,
   saved = {},
+  byChannel = false,
+  previewReady,
+  revision,
+  detail,
 }: {
   list?: unknown;
   locale?: string;
   initial?: string;
+  channels?: ComponentProps<typeof NotificationKinds>['channels'];
   saved?: { title?: string; body?: string };
+  byChannel?: boolean;
+  previewReady?: Promise<void>;
+  /** The revision the server holds; a change from an older one answers 409. */
+  revision?: () => number;
+  /** What `task.assigned` answers besides its own fields. */
+  detail?: Partial<NotificationTemplateView>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
-  await renderWithApp(<Page initial={initial ?? null} />, {
+  await renderWithApp(<Page initial={initial ?? null} channels={channels} />, {
     namespace: '@nocobase/app-plugin-notification',
     ...(locale ? { locale } : {}),
     namespaces: {
@@ -119,12 +147,16 @@ async function renderPage({
       '@nocobase/example': {
         'en-US': async () => ({
           assigned: 'Task assigned',
+          document: 'Document',
+          documentTitle: 'Document title',
           category: 'Tasks',
           contributor: 'Examples',
           inbox: 'Task inbox',
         }),
         'zh-CN': async () => ({
           assigned: '任务已分配',
+          document: '文档',
+          documentTitle: '文档标题',
           category: '任务',
           contributor: '示例',
           inbox: '任务收件箱',
@@ -137,7 +169,7 @@ async function renderPage({
         new AuthorizationClient(app.container.resolve(apiClientToken)),
       );
     },
-    fetch: answerApi(({ path, method, json }) => {
+    fetch: answerApi(async ({ path, method, json }) => {
       calls.push(
         method === 'POST'
           ? `${method} ${path} ${(json as { locale: string }).locale}`
@@ -146,17 +178,40 @@ async function renderPage({
       if (method !== 'GET') bodies.push(json);
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
-      if (path === 'notifications/kinds') return list;
-      if (path === 'notifications/kinds/approval.requested/template')
-        return { data: true };
-      if (path === 'notifications/kinds/approval.requested/preview') {
-        const draft = (json as { draft?: { body?: string } }).draft;
+      if (path === 'notifications/templates') return list;
+      if (path === 'notifications/templates/approval.requested') {
+        if (method === 'GET')
+          return {
+            data: byChannel
+              ? { ...editable, templateByChannel: true }
+              : editable,
+          };
+        return revision &&
+          revision() !== (json as { revision: number }).revision
+          ? Response.json(
+              { error: { status: 'ABORTED', reason: 'TEMPLATE_CHANGED' } },
+              { status: 409 },
+            )
+          : { data: true };
+      }
+      if (path === 'notifications/templates/approval.requested/preview') {
+        if (previewReady) await previewReady;
+        const { draft, channelType } = json as {
+          draft?: { body?: string };
+          channelType?: string;
+        };
         return {
           data: {
             synthetic: true,
             requestedLocale: (json as { locale: string }).locale,
             effectiveLocale: (json as { locale: string }).locale,
-            edition: edition(saved),
+            channelType,
+            edition:
+              channelType === 'email'
+                ? { ...edition({ title: 'Email title' }), revision: 5 }
+                : revision && revision() !== 2
+                  ? { ...edition({ title: 'Theirs' }), revision: revision() }
+                  : edition(saved),
             definition: { title: 'Review {{title}}', body: 'Please review' },
             content: {
               title: 'Review Budget',
@@ -167,9 +222,11 @@ async function renderPage({
         };
       }
       for (const template of templates) {
-        if (path === `notifications/kinds/${template.id}`)
-          return { data: template };
-        if (path === `notifications/kinds/${template.id}/preview`)
+        if (path === `notifications/templates/${template.id}`)
+          return {
+            data: template === item ? { ...template, ...detail } : template,
+          };
+        if (path === `notifications/templates/${template.id}/preview`)
           return {
             data: {
               synthetic: true,
@@ -197,7 +254,12 @@ describe('notification template directory', () => {
     expect(screen.getByRole('rowgroup', { name: 'Accounts' })).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Notification kind', 'In-app messages', 'Email', 'Last 7 days']);
+    ).toEqual([
+      'Notification template',
+      'In-app messages',
+      'Email',
+      'Last 7 days',
+    ]);
     expect(
       within(screen.getByRole('rowgroup', { name: 'Accounts' })).getByText(
         /The sender selects the channels/u,
@@ -207,17 +269,50 @@ describe('notification template directory', () => {
     fireEvent.click(card);
     const drawer = await screen.findByRole('dialog');
     expect(await within(drawer).findByText('Sample task')).toBeVisible();
+    expect(within(drawer).getByText('{{title}}')).toBeVisible();
     expect(drawer).toHaveTextContent('Provided by Examples');
     expect(drawer).toHaveTextContent('AlwaysPeople cannot change it');
     expect(within(drawer).getByText('task.assigned')).toBeVisible();
     expect(drawer.querySelector('img, iframe, script')).toBeNull();
     expect(calls.filter((call) => !call.includes('authorization'))).toEqual([
-      'GET notifications/kinds',
-      'GET notifications/kinds/task.assigned',
-      'POST notifications/kinds/task.assigned/preview en-US',
+      'GET notifications/templates',
+      'GET notifications/templates/task.assigned',
+      'POST notifications/templates/task.assigned/preview en-US',
     ]);
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says in a tooltip, not in the heading, that a family has no channel set up', async () => {
+    await renderPage({ channels: [] });
+    const hint = 'No channel set up. Add or enable one on the Channels tab.';
+    const header = await screen.findByRole('columnheader', { name: /Email/u });
+    expect(header).toHaveTextContent(/^Email$/u);
+    const icon = within(header).getByRole('button', { name: hint });
+    expect(screen.queryByText(hint)).toBeNull();
+    act(() => icon.focus());
+    expect(await screen.findByText(hint)).toBeVisible();
+  });
+
+  it('aligns the channel cell under its header when no kind declares a message family', async () => {
+    await renderPage({ list: { data: [invitation] } });
+    const group = await screen.findByRole('rowgroup', { name: 'Accounts' });
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Notification template',
+      'Channel',
+      'Last 7 days',
+    ]);
+    expect(
+      within(group).getByRole('cell', { name: 'Accounts' }),
+    ).toHaveAttribute('colspan', '3');
+    const cells = within(group).getAllByRole('cell').slice(1);
+    expect(cells).toHaveLength(headers.length);
+    cells.forEach((cell, index) => {
+      const align = (element: HTMLElement) =>
+        /\btext-(center|right)\b/u.exec(element.className)?.[1] ?? 'left';
+      expect(align(cell)).toBe(align(headers[index]!));
+    });
   });
 
   it('previews a draft, keeps the drawer when a variable is unknown, and asks before discarding it', async () => {
@@ -243,6 +338,7 @@ describe('notification template directory', () => {
     fireEvent.click(
       within(confirm).getByRole('button', { name: 'Keep editing' }),
     );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(calls.bodies).toContainEqual({
@@ -255,6 +351,107 @@ describe('notification template directory', () => {
       locale: 'en-US',
       draft: { title: '', body: 'Check {{title}}' },
     });
+  });
+
+  it('keeps the read-only variable list hidden while loading the editor', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await renderPage({
+      initial: editable.id,
+      byChannel: true,
+      previewReady: promise,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    await drawer.findByRole('combobox', { name: 'Channel' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    resolve();
+    await drawer.findByRole('textbox', { name: 'Title' });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+  });
+
+  it('guards unsaved text when switching channels and saves only the selected edition', async () => {
+    const calls = await renderPage({ initial: editable.id, byChannel: true });
+    const drawer = within(await screen.findByRole('dialog'));
+    const body = await drawer.findByRole('textbox', { name: 'Body' });
+    const channel = await drawer.findByRole('combobox', {
+      name: 'Channel',
+      expanded: false,
+    });
+    expect(channel).toHaveTextContent('In-app messages');
+    fireEvent.change(body, { target: { value: 'Inbox draft' } });
+    fireEvent.click(channel);
+    const option = await screen.findByRole('option', { name: 'Email' });
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.click(option);
+    const confirm = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(confirm.getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
+    const email = drawer.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Body',
+    });
+    expect(email).toHaveValue('');
+    const title = drawer.getByRole<HTMLInputElement>('textbox', {
+      name: 'Title',
+    });
+    expect(drawer.queryByText('{{document.title}}')).toBeNull();
+    expect(drawer.queryByText('Document title')).toBeNull();
+    const insertTitle = await drawer.findByRole('button', {
+      name: 'Insert variable (Title)',
+      expanded: false,
+    });
+    title.focus();
+    title.setSelectionRange(6, 11);
+    email.focus();
+    fireEvent.click(insertTitle);
+    const documentSubmenu = await within(
+      await screen.findByRole('menu'),
+    ).findByRole('menuitem', {
+      name: 'Document',
+      expanded: false,
+    });
+    fireEvent.click(documentSubmenu);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Document title' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(title).toHaveValue('Email {{document.title}}');
+    expect(email).toHaveValue('');
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title.selectionStart).toBe(title.value.length);
+    fireEvent.change(email, { target: { value: 'Read !' } });
+    const insertBody = await drawer.findByRole('button', {
+      name: 'Insert variable (Body)',
+      expanded: false,
+    });
+    email.focus();
+    email.setSelectionRange(5, 5);
+    title.focus();
+    fireEvent.click(insertBody);
+    fireEvent.click(
+      await within(await screen.findByRole('menu')).findByRole('menuitem', {
+        name: 'Task title',
+      }),
+    );
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(email.selectionStart).toBe(14);
+    expect(await drawer.findByText('Read Budget!')).toBeVisible();
+    expect(calls.bodies).toContainEqual({
+      locale: 'en-US',
+      channelType: 'email',
+      draft: { title: 'Email {{document.title}}', body: 'Read {{title}}!' },
+    });
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        channelType: 'email',
+        revision: 5,
+        overrides: {
+          title: 'Email {{document.title}}',
+          body: 'Read {{title}}!',
+        },
+      }),
+    );
   });
 
   it('restores the built-in text after confirming', async () => {
@@ -272,21 +469,85 @@ describe('notification template directory', () => {
       within(confirm).getByRole('button', { name: 'Restore built-in text' }),
     );
     await waitFor(() =>
+      expect(calls).toContain(
+        'DELETE notifications/templates/approval.requested',
+      ),
+    );
+    expect(calls.bodies).toContainEqual({ locale: 'en-US', revision: 2 });
+    expect(calls.some((call) => call.startsWith('PUT'))).toBe(false);
+  });
+
+  it('keeps the draft when somebody else saved first, until the latest text is loaded', async () => {
+    let current = 2;
+    const calls = await renderPage({
+      initial: 'approval.requested',
+      revision: () => current,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    const title = await drawer.findByRole('textbox', { name: 'Title' });
+    fireEvent.change(title, { target: { value: 'Mine' } });
+    current = 3;
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    const notice = await drawer.findByRole('alert');
+    expect(notice).toHaveTextContent(enUS.templates.conflictTitle);
+    // Typing on neither hides the notice nor offers to save over the newer text.
+    fireEvent.change(title, { target: { value: 'Mine too' } });
+    expect(drawer.getByRole('alert')).toBeVisible();
+    expect(title).toHaveValue('Mine too');
+    expect(drawer.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(calls.filter((call) => call.startsWith('PUT'))).toHaveLength(1);
+    fireEvent.click(
+      drawer.getByRole('button', { name: enUS.templates.loadLatest }),
+    );
+    await waitFor(() => expect(title).toHaveValue('Theirs'));
+    expect(drawer.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(title).toHaveFocus());
+    fireEvent.change(title, { target: { value: 'Mine again' } });
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
       expect(calls.bodies).toContainEqual({
         locale: 'en-US',
-        revision: 2,
-        overrides: {},
+        revision: 3,
+        overrides: { title: 'Mine again' },
       }),
     );
   });
 
+  it('marks a direct-only template, without the policies and count that do not apply to it', async () => {
+    await renderPage({
+      list: {
+        data: [{ ...item, deliveryMode: 'direct-only', sentLast7Days: 0 }],
+      },
+      initial: item.id,
+      detail: { deliveryMode: 'direct-only' },
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      await within(drawer).findByText(enUS.templates.directOnlyHint),
+    ).toBeVisible();
+    expect(drawer).not.toHaveTextContent('People cannot change it');
+    const [, row] = await screen.findAllByRole('row', {
+      name: /Task assigned|Tasks/u,
+      hidden: true,
+    });
+    expect(row).toHaveTextContent(enUS.templates.directOnly);
+    expect(row).toHaveTextContent(/—$/u);
+    expect(row).not.toHaveTextContent('Always');
+  });
+
   it('searches translated text', async () => {
     await renderPage();
-    const search = await screen.findByLabelText('Search notification kinds');
+    const search = await screen.findByLabelText(
+      'Search notification templates',
+    );
     fireEvent.change(search, { target: { value: 'missing' } });
-    expect(screen.getByText('No templates match these filters.')).toBeVisible();
+    expect(screen.getByText('No templates match these filters')).toBeVisible();
+    // The filters stay above, with the button that clears them under the message.
+    expect(search).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('rowgroup', { name: 'Tasks' })).toBeVisible();
+    await waitFor(() => expect(search).toHaveFocus());
     fireEvent.change(search, { target: { value: 'missing' } });
     fireEvent.change(search, { target: { value: 'invitation' } });
     expect(screen.queryByRole('rowgroup', { name: 'Tasks' })).toBeNull();
@@ -306,9 +567,9 @@ describe('notification template directory', () => {
     ).toBeVisible();
     expect(
       await within(drawer).findByRole('combobox', { name: /语言/u }),
-    ).toHaveTextContent(languageName('zh-CN', 'zh-CN'));
+    ).toHaveTextContent('简体中文');
     expect(calls).toContain(
-      'POST notifications/kinds/task.assigned/preview zh-CN',
+      'POST notifications/templates/task.assigned/preview zh-CN',
     );
     expect(
       screen.getByRole('rowgroup', { name: '任务', hidden: true }),
@@ -323,7 +584,7 @@ describe('notification template directory', () => {
         /Every recipient receives the same content/u,
       ),
     ).toHaveTextContent(
-      `${languageName('en-US', 'en-US')} and ${languageName('zh-CN', 'en-US')}`,
+      `${getLocaleDisplayName('en-US', 'en-US')} and Simplified Chinese`,
     );
     await within(drawer).findByText('Sample task');
     expect(within(drawer).queryByRole('combobox')).toBeNull();
@@ -335,8 +596,9 @@ describe('notification template directory', () => {
   it('distinguishes an empty registry from denied access and a retryable failure', async () => {
     await renderPage({ list: { data: [] } });
     expect(
-      await screen.findByText('There are no notification templates yet.'),
+      await screen.findByText('No notification templates yet'),
     ).toBeVisible();
+    expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
   it('does not offer retry on a permission denial', async () => {
@@ -370,13 +632,6 @@ describe('preview language', () => {
     expect(pickPreviewLocale(['en-US', 'zh-CN'], 'zh-CN')).toBe('zh-CN');
     expect(pickPreviewLocale(['en-US', 'zh-TW'], 'zh-CN')).toBe('zh-TW');
     expect(pickPreviewLocale(['en-US', 'de-DE'], 'ja-JP')).toBe('en-US');
-  });
-
-  it('names languages in the interface language', () => {
-    expect(languageName('zh-CN', 'en-US')).toBe('Chinese (China)');
-    expect(languageName('ja-JP', 'zh-CN')).toBe(
-      new Intl.DisplayNames(['zh-CN'], { type: 'language' }).of('ja-JP'),
-    );
   });
 });
 

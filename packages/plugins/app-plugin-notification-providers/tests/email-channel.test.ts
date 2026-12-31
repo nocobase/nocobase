@@ -13,6 +13,7 @@ import {
   MailSenderFactory,
   mailSenderFactoryToken,
 } from '@nocobase/app-server/mailers';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { createLogger } from '@nocobase/logging';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -176,6 +177,7 @@ async function notificationManager(
   channels: Record<string, NotificationChannelConfigInput>,
   container = new ServiceContainer(),
   register?: (registry: ReturnType<typeof createNotificationRegistry>) => void,
+  kinds = new NotificationTemplateRegistry(),
 ) {
   const db = await createTestDatabase({
     migrations: [
@@ -202,7 +204,9 @@ async function notificationManager(
     executor: new InlineJobExecutor(),
     logger: createLogger({ level: 'silent' }),
     registry,
-    kinds: new NotificationTemplateRegistry(),
+    kinds,
+    publicOrigin: 'https://tasks.example.test',
+    publicBasePath: '/main',
     container,
     defaultLocale: () => 'en-US',
     config: { channels },
@@ -211,6 +215,78 @@ async function notificationManager(
 
   return manager;
 }
+
+it('includes the target once in plain text and as an escaped link in SMTP HTML', async () => {
+  const smtp = await smtpServer();
+  const container = new ServiceContainer();
+  container.instance(userAdministrationServiceToken, {
+    list: async () => ({
+      items: [
+        { id: 'alice', email: 'alice@example.test' },
+        // An identity provider gave no address, so there is nowhere to send to.
+        { id: 'bob', email: 'ou_bob@feishu.invalid' },
+      ],
+    }),
+  } as never);
+  const kinds = new NotificationTemplateRegistry();
+  kinds.register({
+    id: 'tasks.reminder',
+    contributor: 'tasks',
+    category: 'Tasks',
+    name: 'Reminder',
+    trigger: 'Task due',
+    recipients: 'The assignee',
+    businessRule: 'Once',
+    locales: ['en-US'],
+    languagePolicy: 'English',
+    variables: [],
+    sample: {},
+    channels: { email: 'required' },
+    content: ({ channelType, data, targetUrl }) => ({
+      title: 'Reminder',
+      body:
+        channelType === 'email' && data.includeLink && targetUrl
+          ? `Open ${targetUrl} by Friday.`
+          : 'Task due.',
+    }),
+  });
+  const manager = await notificationManager(
+    {
+      mail: {
+        type: 'smtp',
+        host: '127.0.0.1',
+        port: smtp.port,
+        secure: false,
+        from: 'tasks@example.test',
+      } as never,
+    },
+    container,
+    undefined,
+    kinds,
+  );
+  for (const includeLink of [true, false]) {
+    const { send } = await manager.notify('tasks.reminder', {
+      to: ['alice', 'bob'],
+      data: { includeLink },
+      target: { type: 'route', path: '/tasks/42' },
+    });
+    await vi.waitFor(async () =>
+      expect(
+        (await manager.getNotification(send!.notificationId))!.deliveries[0]
+          .status,
+      ).toBe('accepted'),
+    );
+  }
+  expect(smtp.messages).toHaveLength(2);
+  const messages = smtp.messages.map(({ data }) =>
+    data.replaceAll('=\r\n', '').replaceAll('=3D', '='),
+  );
+  const url = 'https://tasks.example.test/main/tasks/42';
+  expect(messages[0]).toContain('Open ' + url + ' by Friday.\r\n--');
+  expect(messages[1]).toContain('Task due.\r\n\r\n' + url);
+  for (const message of messages)
+    expect(message).toContain('<a href="' + url + '">Reminder</a>');
+});
 
 const NAMED_RECIPIENTS = [
   'Alice Smith <alice@example.test>',

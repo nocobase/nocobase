@@ -10,7 +10,9 @@ import {
 /** A plan without the complete rewritten sources it carries, keyed like the plan itself. */
 export type PluginPlanJson<TPlan> = {
   readonly [
-    TKey in keyof TPlan as TKey extends `${string}Text` ? never : TKey
+    TKey in keyof TPlan as TKey extends `${string}Text` | 'configEdits'
+      ? never
+      : TKey
   ]: TPlan[TKey];
 };
 
@@ -32,7 +34,9 @@ export function pluginPlanForJson<TPlan extends object>(
   plan: TPlan,
 ): PluginPlanJson<TPlan> {
   return Object.fromEntries(
-    Object.entries(plan).filter(([key]) => !key.endsWith('Text')),
+    Object.entries(plan).filter(
+      ([key]) => !key.endsWith('Text') && key !== 'configEdits',
+    ),
   ) as PluginPlanJson<TPlan>;
 }
 
@@ -65,6 +69,13 @@ const PLUGIN_ERROR_RULES: readonly (readonly [
     'refusing to overwrite it',
     'DEPENDENCY_RANGE_CONFLICT',
     ['Resolve the declared dependency range before retrying.'],
+  ],
+  [
+    'configuration section by hand',
+    'PLUGIN_CONFIG_CONFLICT',
+    [
+      'Rename what is in the way, or register the section yourself under another name, then run the command again.',
+    ],
   ],
   [
     'Invalid skill directory',

@@ -2,15 +2,20 @@ import { auditServiceToken } from '@nocobase/audit';
 import type { Context } from 'hono';
 import type { AuthEnv } from '@nocobase/app-plugin-authentication/server';
 import { isApiKeySession } from '../key-sessions.js';
-import { requestApiKeyHeaders, type ApiKeysPlugin } from '../api-keys.js';
+import { apiKey } from '../api-keys.js';
 import {
   authenticationToken,
+  authenticatorTypesToken,
   signInMethodsToken,
   userAdministrationServiceToken,
-  type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
-import { schedulerServiceToken } from '@nocobase/app-plugin-scheduler/server/tokens';
+import {
+  notificationServiceToken,
+  renderTemplateText,
+} from '@nocobase/notification';
+import locales from '../locales/index.js';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import type { ScheduleExecutor } from '@nocobase/jobs';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type {
   AppPluginApplication,
@@ -26,10 +31,12 @@ import {
   createApiKeySecurityFragment,
 } from '../api-docs.js';
 import {
+  configuredKeyHeaders,
   connectOwnKeyPolicy,
   ScopedApiKeys,
   type ApiKeysConfig,
 } from '../scoped-keys.js';
+import { readConfiguredRules } from '../rules.js';
 import { registerApiKeySettings } from '../settings.js';
 import { apiKeyScopesToken, createApiKeyScopes } from '../scopes.js';
 import { IdleKeys, type IdleReminder } from '../idle.js';
@@ -42,9 +49,7 @@ import {
   systemApiKeysToken,
 } from '../tokens.js';
 
-/** The scheduler target that sweeps idle keys, and the schedule that runs it once a day. */
-const IDLE_TARGET = 'api-keys.idle';
-const DEFAULT_INBOX_CHANNEL = 'inbox';
+const reminderIds = { idle: 'apiKeys.idle', expiry: 'apiKeys.expiring' };
 
 /**
  * Binds the key-scope registry and the scoped-key service, and at boot teaches authentication and authorization to
@@ -55,7 +60,13 @@ const DEFAULT_INBOX_CHANNEL = 'inbox';
 export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-api-keys';
   private readonly releases: (() => void)[] = [];
+  private executor?: ScheduleExecutor;
   private booted = false;
+  /**
+   * What the `api-key` authenticator adds to Better Auth: one plugin for every time Better Auth is built again, because
+   * the application's own-key policy is connected to it.
+   */
+  private readonly plugin = apiKey();
   private upgrade: Promise<void> | undefined;
 
   public override register(): void {
@@ -73,6 +84,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
               ? resolver.resolve(authorizationToken)
               : undefined,
           config: () => this.app.config.get<ApiKeysConfig>('apiKeys'),
+          rules: () => readConfiguredRules(this.app.config),
         }),
     );
     container.singleton(
@@ -112,34 +124,105 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   private async remind(reminder: IdleReminder): Promise<void> {
     const { container } = this.app;
     if (!container.has(notificationServiceToken)) return;
-    const channel =
-      this.app.config.get<ApiKeysConfig>('apiKeys')?.inboxChannel ??
-      DEFAULT_INBOX_CHANNEL;
-    const name = reminder.keyName ?? 'API key';
     const day = reminder.disableAt.toISOString().slice(0, 10);
     await container.resolve(notificationServiceToken).send({
       idempotencyKey: `api-keys:${reminder.kind}:${reminder.keyId}:${day}`,
       source: { type: 'api-keys', referenceId: reminder.keyId },
-      messages: {
-        [channel]: {
-          to: [reminder.userId],
-          title:
-            reminder.kind === 'expiry'
-              ? `The API key “${name}” expires soon`
-              : `The API key “${name}” will be disabled`,
-          body:
-            reminder.kind === 'expiry'
-              ? `“${name}” expires on ${day}. Rotate it before then to keep it working.`
-              : `“${name}” has not been used for a while. Unless it is used, it is disabled on ${day}.`,
-          target: {
-            type: 'route',
-            path: reminder.system
-              ? '/settings/api-keys'
-              : `/me/api-keys/${encodeURIComponent(reminder.keyId)}`,
-          },
-        },
+      to: { users: [reminder.userId] },
+      template: reminderIds[reminder.kind],
+      // Defer substitution until the template knows the recipient locale.
+      data: {
+        name: '{{name}}',
+        date: '{{date}}',
+        keyName: reminder.keyName,
+        disableAt: day,
+      },
+      target: {
+        type: 'route',
+        path: reminder.system
+          ? '/settings/api-keys'
+          : '/me/api-keys/' + encodeURIComponent(reminder.keyId),
       },
     });
+  }
+  private async registerReminders(): Promise<void> {
+    const { container } = this.app;
+    if (!container.has(notificationServiceToken)) return;
+    const { templates } = container.resolve(notificationServiceToken);
+    const resources = await Promise.all(
+      Object.entries(locales).map(async ([locale, load]) => ({
+        locale,
+        reminders: (await load()).default.reminders,
+      })),
+    );
+    const text = (key: string, defaultValue: string) => ({
+      ns: this.name,
+      key,
+      defaultValue,
+    });
+    for (const kind of ['expiry', 'idle'] as const) {
+      const expiry = kind === 'expiry';
+      this.releases.push(
+        templates.register({
+          id: reminderIds[kind],
+          contributor: this.name,
+          category: text('navigation.system', 'API keys'),
+          categoryKey: 'apiKeys',
+          name: expiry
+            ? text('reminderTemplates.expiry', 'Expiring API key')
+            : text('reminderTemplates.idle', 'Idle API key'),
+          trigger: expiry
+            ? text('reminderTemplates.expiring', 'A key is about to expire.')
+            : text(
+                'reminderTemplates.disabling',
+                'An idle key is about to be disabled.',
+              ),
+          recipients: text('reminderTemplates.owner', 'The key owner.'),
+          businessRule: text(
+            'reminderTemplates.rule',
+            'The owner always receives an in-app reminder.',
+          ),
+          languagePolicy: text(
+            'reminderTemplates.language',
+            'Uses the owner’s preferred language.',
+          ),
+          channels: { 'in-app': 'required' },
+          variables: [
+            {
+              name: 'name',
+              description: text('reminderTemplates.name', 'Key name'),
+            },
+            {
+              name: 'date',
+              description: expiry
+                ? text('reminderTemplates.date', 'Expiration date')
+                : text('reminderTemplates.disable', 'Disable date'),
+            },
+          ],
+          defaults: Object.fromEntries(
+            resources.map(({ locale, reminders }) => [locale, reminders[kind]]),
+          ),
+          sample: { name: 'Reporting', date: '2030-01-15' },
+          content: ({ locale, data, template }) => {
+            if (typeof data.disableAt !== 'string') return template!;
+            const values = {
+              name:
+                data.keyName ??
+                resources.find((r) => r.locale === locale)?.reminders
+                  .unnamedKey,
+              date: new Intl.DateTimeFormat(locale, {
+                dateStyle: 'long',
+                timeZone: 'UTC',
+              }).format(new Date(data.disableAt)),
+            };
+            return {
+              title: renderTemplateText(template!.title, values),
+              body: renderTemplateText(template!.body, values),
+            };
+          },
+        }),
+      );
+    }
   }
 
   public override async boot(): Promise<void> {
@@ -151,6 +234,19 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     )
       return;
     this.booted = true;
+    await this.registerReminders();
+    if (container.has(authenticatorTypesToken))
+      this.releases.push(
+        container.resolve(authenticatorTypesToken).register({
+          type: 'api-key',
+          label: {
+            key: 'authenticator.label',
+            ns: '@nocobase/app-plugin-api-keys',
+            defaultValue: 'API key',
+          },
+          build: () => ({ plugins: [this.plugin] }),
+        }),
+      );
     if (container.has(signInMethodsToken))
       this.releases.push(
         container.resolve(signInMethodsToken).add({
@@ -165,14 +261,14 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
             ns: '@nocobase/app-plugin-authentication',
             defaultValue: 'Programs call the API without the sign-in page',
           },
-          config: 'apiKey()',
+          config: 'auth.authenticators.api-key',
+          authenticatorType: 'api-key',
           signInEntry: false,
-          // Read each time the settings page asks, from the Better Auth plugins the application configures.
+          // Read each time the settings page asks, from the plugins Better Auth runs with, whether an authenticator or
+          // the application's code added them.
           describe: () =>
-            (this.app.config.get<AuthConfig>('auth')?.plugins ?? []).some(
-              (plugin) => plugin.id === 'api-key',
-            )
-              ? { status: 'enabled', configPath: 'auth.plugins' }
+            container.resolve(authenticationToken).plugin('api-key')
+              ? { status: 'enabled', configPath: 'auth.authenticators' }
               : { status: 'notConfigured' },
         }),
       );
@@ -186,14 +282,14 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     const keys = container.resolve(scopedApiKeysToken);
     const auth = container.resolve(authenticationToken);
     if (container.has(auditServiceToken)) {
-      const keyPlugin = auth.plugin<ApiKeysPlugin>('api-key');
-      const keyHeaders = keyPlugin?.options?.configurations
-        ? requestApiKeyHeaders(keyPlugin)
-        : undefined;
       container.resolve(auditServiceToken).registerActorResolver((context) => {
         const session = (context as Context<AuthEnv>).get('auth');
         return session &&
-          isApiKeySession(session, context.req.raw.headers, keyHeaders)
+          isApiKeySession(
+            session,
+            context.req.raw.headers,
+            configuredKeyHeaders(auth),
+          )
           ? {
               type: 'apiKey',
               userId: session.user.id,
@@ -202,7 +298,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           : undefined;
       });
     }
-    this.releases.push(await connectOwnKeyPolicy(auth, keys));
+    this.releases.push(await connectOwnKeyPolicy(auth, keys, this.plugin));
     this.releases.push(
       auth.addScopedCredentialCheck(
         async (session, request) =>
@@ -240,26 +336,22 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           .inspector.identities.add('apiKey', (id) => keys.inspectKey(id)),
       );
     }
-    if (container.has(schedulerServiceToken)) {
-      const scheduler = container.resolve(schedulerServiceToken);
+    if (container.has(jobExecutorServiceToken)) {
       const idle = container.resolve(idleApiKeysToken);
-      scheduler.registerTarget({
-        type: IDLE_TARGET,
-        title: 'Disable idle API keys and remind about expiring ones',
-        validate: () => ({ valid: true }),
-        start: async () => ({
-          state: 'completed',
-          outcome: 'succeeded',
-          result: { ...(await idle.sweep()) },
-        }),
-      });
-      scheduler.defineSchedule({
-        key: IDLE_TARGET,
-        title: 'Disable idle API keys',
-        description:
-          'Reminds about and disables API keys nobody uses, by the idle rule each key took when issued or rotated; tells system key owners about keys expiring within a week; delivers notices to managers of managed keys that failed before.',
-        schedule: { cron: '0 3 * * *' },
-        target: { type: IDLE_TARGET, config: {} },
+      this.executor = container
+        .resolve(jobExecutorServiceToken)
+        .getScheduleExecutor(this.name);
+      await this.executor.addJob({
+        name: 'idle',
+        options: { cron: '0 3 * * *', tz: 'UTC' },
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.idle.title', ns: this.name },
+          description: { key: 'scheduler.idle.description', ns: this.name },
+        },
+        payload: {},
+        execute: async () => ({ ...(await idle.sweep()) }),
       });
     }
     if (container.has(authorizationToken))
@@ -269,7 +361,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
         this.upgrade ??= this.upgradeLegacyScopes(keys);
         const session: unknown = request.http.get('auth' as never);
         if (session && typeof session === 'object' && 'session' in session) {
-          // Any key, with permissions or not, so that no key takes an action a person's only.
+          // Any key, with permissions or not, so that none takes an action a person's only.
           const scope = await keys.credentialScope(
             session as Parameters<typeof keys.resolve>[0],
             request.http.req.raw,
@@ -309,7 +401,12 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     }
   }
 
+  public override async start(): Promise<void> {
+    await this.executor?.setup();
+  }
+
   public override async shutdown(): Promise<void> {
+    await this.executor?.shutdown();
     for (const release of this.releases.splice(0)) release();
     await this.upgrade;
   }

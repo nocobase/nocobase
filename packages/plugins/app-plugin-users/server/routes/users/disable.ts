@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -19,6 +20,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -28,14 +30,17 @@ const usersDisableUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users/:userId/disable',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('disableUser'),
       guardUsers(container, 'disable'),
       describeRoute({
         tags: ['Users'],
         summary: 'Disable a user',
         operationId: 'usersDisableUser',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/disable',
+          requiresAll: ['users/view'],
           command: 'user disable',
           flags: { userId: { name: 'user' } },
           confirm: 'Disable this user? They are signed out everywhere.',
@@ -59,7 +64,7 @@ const usersDisableUser: AppApiRouteContribution<AppPluginApplication> =
           users.disable(userId, actorOf(context)),
         );
         logUserSecurityEvent(container, context, 'user.disable', userId);
-        return context.json({ data: user });
+        return context.json({ data: userView(context, user) });
       },
     ),
   );

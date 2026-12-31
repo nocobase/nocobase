@@ -2,20 +2,41 @@ export * from './auth-client.js';
 export {
   authenticationClientToken,
   authenticationPermissionCheckToken,
+  authenticatorPlaceholdersToken,
+  clientAuthenticatorTypesToken,
   type AuthenticationPermissionCheck,
   type AuthenticationPermissionRequirement,
 } from './tokens.js';
+export type * from './authenticators.js';
+export { AuthenticatorError } from './authenticators.js';
+export { PasskeyIcon } from './provider-icons.js';
+export { passkeyPlaceholder } from './authenticator-placeholders.js';
 export * from './types.js';
 export * from './actions/index.js';
-export { useSignUpAvailable } from './sign-up.js';
+export {
+  useAuthenticatorSignInButtons,
+  useAuthenticatorSignInMethods,
+  type AuthenticatorSignInButton,
+  type AuthenticatorSignInMethod,
+} from './authenticator-sign-in.js';
+export { AuthenticatorSecurityPanels } from './authenticator-security-panels.js';
+export type {
+  ActiveAuthenticatorView,
+  AuthenticatorFieldView,
+  AuthenticatorTypeView,
+  AuthenticatorView,
+  SignInEntryView,
+} from '../shared/authenticators.js';
+export { usePasswordSignInAvailable, useSignUpAvailable } from './sign-up.js';
+export {
+  useTwoFactorChallenge,
+  type TwoFactorChallenge,
+} from './two-factor-challenge.js';
 export { usePasswordResetCapability } from './password-reset-capability.js';
 
 export {
   ACCOUNT_SECURITY_ROUTE_ID,
   AUTHENTICATION_SETTINGS_ROUTE_ID,
-  AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
-  AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-  AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
 } from './routes.js';
 export type { AuthenticationClientOptions } from './plugin.js';
 
@@ -26,6 +47,7 @@ export {
   AuthenticationProvider,
   useAuthentication,
   useAuthenticationClient,
+  useSessionIdentity,
   type AuthenticationContextValue,
 } from './auth-provider.js';
 

@@ -1,3 +1,4 @@
+import { planConfigUnregistration } from '@nocobase/app-server/plugins/config-registration';
 import { AppCommand } from '../../context.ts';
 import PluginRemove from './remove.ts';
 import {
@@ -42,6 +43,11 @@ export default class PluginUnregister extends AppCommand {
         retainRange,
       });
       if (!plan.changed) {
+        // A changed configuration file may be all that is left of the plugin; saying nothing would hide it.
+        if (
+          (await planConfigUnregistration(appRoot, packageName)).retained.length
+        )
+          await checkRetainedPluginReferences(appRoot, plan);
         this.setStatus('success-noop');
         return { appRoot, packageName, changed: false };
       }
@@ -83,11 +89,19 @@ export default class PluginUnregister extends AppCommand {
         await runCommand(invocation.packageManager, [...invocation.args], {
           cwd: appRoot,
         });
-      // The package manager owns the manifest and lockfile. Re-read its manifest before applying source edits.
-      await applyPluginRegistration(
+      // The package manager owns the manifest and lockfile, so only the manifest is planned again from what it wrote.
+      // The source edits stay the ones checked above: it may have installed another version of the plugin, whose
+      // template would judge the application's configuration file differently.
+      const { manifestText: _manifestText, ...sourceEdits } = plan;
+      const { manifestText } = await planPluginUnregistration({
         appRoot,
-        await planPluginUnregistration({ appRoot, packageName, retainRange }),
-      );
+        packageName,
+        retainRange,
+      });
+      await applyPluginRegistration(appRoot, {
+        ...sourceEdits,
+        ...(manifestText === undefined ? {} : { manifestText }),
+      });
       this.log(
         `Unregistered ${packageName}; its development dependency and Skills are retained.`,
       );

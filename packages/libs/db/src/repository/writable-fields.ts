@@ -20,6 +20,29 @@ export interface WritePolicyProblem {
   /** The offending member, such as `['relations', 'tags', 'create', 'fields', 0]`. */
   readonly path: readonly (string | number)[];
   readonly message: string;
+  /** What `message` says as a code and the names in it, for a client that words it itself. */
+  readonly problem:
+    | {
+        readonly code: 'FIELD_NOT_WRITABLE';
+        readonly field: string;
+        readonly collection: string | undefined;
+      }
+    | {
+        readonly code: 'RELATION_NOT_FOUND';
+        readonly relation: string;
+        readonly collection: string | undefined;
+      }
+    | {
+        readonly code: 'RELATION_TARGET_NOT_FOUND';
+        readonly relation: string;
+        readonly target: string;
+      }
+    | { readonly code: 'THROUGH_NOT_SUPPORTED'; readonly relation: string }
+    | {
+        readonly code: 'THROUGH_COLLECTION_NOT_FOUND';
+        readonly relation: string;
+        readonly through: string;
+      };
 }
 
 /**
@@ -65,8 +88,8 @@ export async function writePolicyProblems(
 ): Promise<WritePolicyProblem[]> {
   const problems: WritePolicyProblem[] = [];
   await walkWritePolicy(collections, collection, policy, [], {
-    report: (message, path) => {
-      problems.push({ path, message });
+    report: (message, path, problem) => {
+      problems.push({ path, message, problem });
     },
     target: async (relation, path) => {
       const target = await collections.get(relation.target);
@@ -74,6 +97,11 @@ export async function writePolicyProblems(
         problems.push({
           path,
           message: `Relation target "${relation.target}" does not exist.`,
+          problem: {
+            code: 'RELATION_TARGET_NOT_FOUND',
+            relation: relation.name,
+            target: relation.target,
+          },
         });
       return target;
     },
@@ -119,7 +147,11 @@ export async function validateWritePolicyMetadata(
 }
 
 interface WalkOptions {
-  readonly report: (message: string, path: PolicyPath) => void;
+  readonly report: (
+    message: string,
+    path: PolicyPath,
+    problem: WritePolicyProblem['problem'],
+  ) => void;
   readonly target: (
     relation: RelationFieldDefinition,
     path: PolicyPath,
@@ -144,6 +176,11 @@ function fieldProblems(
       report(
         `Field "${name}" is not a writable scalar field of "${collection.name}".`,
         [...path, 'fields', index],
+        {
+          code: 'FIELD_NOT_WRITABLE',
+          field: name,
+          collection: collection.name,
+        },
       );
   }
 }
@@ -163,6 +200,11 @@ async function walkWritePolicy(
       options.report(
         `Relation "${name}" does not exist on "${collection.name}".`,
         rulePath,
+        {
+          code: 'RELATION_NOT_FOUND',
+          relation: name,
+          collection: collection.name,
+        },
       );
       continue;
     }
@@ -203,12 +245,17 @@ async function walkWritePolicy(
         options.report(
           'through requires a belongsToMany relation.',
           throughPath,
+          { code: 'THROUGH_NOT_SUPPORTED', relation: name },
         );
         continue;
       }
       const through = await collections.get(relation.through);
       if (!through) {
-        options.report('Through collection does not exist.', throughPath);
+        options.report('Through collection does not exist.', throughPath, {
+          code: 'THROUGH_COLLECTION_NOT_FOUND',
+          relation: name,
+          through: relation.through,
+        });
         continue;
       }
       // The junction keys and its primary key are the relation's to maintain.

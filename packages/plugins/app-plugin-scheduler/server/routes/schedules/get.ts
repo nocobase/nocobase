@@ -3,72 +3,67 @@ import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorHandler,
   apiErrorResponses,
   apiValidator,
   dataResponse,
+  defineApiRoutes,
   describeRoute,
+  type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import {
-  schedulerServiceToken,
-  ScheduleNotFoundError,
   ScheduleDetailSchema,
   ScheduleParams,
-  tags,
-  scheduleNotFoundResponse,
+  labelTranslator,
+  noStore,
   readDescription,
   requireSettings,
-  scheduleNotFound,
+  scheduleNotFoundResponse,
+  schedulerAdministrationToken,
+  schedulerError,
+  tags,
 } from '@nocobase/app-plugin-scheduler/server/route-kit';
-import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import {
-  defineApiRoutes,
-  type AppApiRouteContribution,
-} from '@nocobase/app-server/router';
+
 /** `GET /api/scheduler/schedules/:scheduleId`. */
 const route: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes<AppPluginApplication>((app) => {
-    const { container } = app;
+  defineApiRoutes<AppPluginApplication>(({ container }) => {
     const router = new Hono<AuthorizationEnv>();
-
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
-    const scheduler = container.resolve(schedulerServiceToken);
-    const scheduleParams = apiValidator('param', ScheduleParams);
-    const read = requireSettings('read');
+    const scheduler = container.resolve(schedulerAdministrationToken);
     router
-      .onError((error, context) =>
-        apiErrorHandler(
-          error instanceof ScheduleNotFoundError
-            ? scheduleNotFound(error.scheduleId)
-            : error,
-          context,
-        ),
+      .onError(async (error, context) =>
+        apiErrorHandler(schedulerError(error), context),
       )
       .get(
         '/scheduler/schedules/:scheduleId',
+        noStore,
         authentication.required({ scopedKeys: true }),
         authorization.middleware(),
-        read,
+        requireSettings('read'),
         describeRoute({
           tags,
           summary: 'Get a Schedule',
           operationId: 'schedulerGetSchedule',
-          description: `The Schedule with its next firings in \`upcomingRuns\`. ${readDescription}`,
+          description: `The Schedule with its next planned runs in \`upcomingRuns\`, at most three. ${readDescription}`,
           responses: {
             200: dataResponse(ScheduleDetailSchema),
             ...apiErrorResponses,
             404: scheduleNotFoundResponse,
           },
         }),
-        scheduleParams,
+        apiValidator('param', ScheduleParams),
         async (context) => {
           const { scheduleId } = context.req.valid('param');
-          const item = await scheduler.detail(scheduleId);
-          if (!item) throw scheduleNotFound(scheduleId);
-          return context.json({ data: item });
+          return context.json({
+            data: await scheduler.detail(
+              scheduleId,
+              labelTranslator(context, container),
+            ),
+          });
         },
       );
     return new Hono().route('/', router);

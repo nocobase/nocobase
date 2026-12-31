@@ -32,22 +32,40 @@ export function errorKey(error: unknown): string {
 }
 
 /**
- * The link just accepted. Signing in briefly unmounts the page while the session loads, so this lives in the tab's
- * session storage rather than in component state; storage that cannot be used only costs the redirect.
+ * The link just accepted and the address it invited. Signing in briefly unmounts the page while the session loads, so
+ * this lives in the tab's session storage rather than in component state; storage that cannot be used only costs the
+ * redirect.
  */
 const JOINED_KEY = 'nocobase:invitation-joined';
 
-function joinedToken(): string | null {
-  try {
-    return window.sessionStorage.getItem(JOINED_KEY);
-  } catch {
-    return null;
-  }
+interface JoinedLink {
+  readonly token: string;
+  readonly email: string;
 }
 
-function rememberJoined(token: string | null): void {
+function joinedLink(): JoinedLink | null {
   try {
-    if (token) window.sessionStorage.setItem(JOINED_KEY, token);
+    const value: unknown = JSON.parse(
+      window.sessionStorage.getItem(JOINED_KEY) ?? 'null',
+    );
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      'token' in value &&
+      'email' in value &&
+      typeof value.token === 'string' &&
+      typeof value.email === 'string'
+    )
+      return { token: value.token, email: value.email };
+  } catch {
+    // Unreadable storage or a marker in another shape remembers nothing.
+  }
+  return null;
+}
+
+function rememberJoined(link: JoinedLink | null): void {
+  try {
+    if (link) window.sessionStorage.setItem(JOINED_KEY, JSON.stringify(link));
     else window.sessionStorage.removeItem(JOINED_KEY);
   } catch {
     // The redirect after signing in is a convenience.
@@ -90,10 +108,25 @@ export interface InvitationPageState {
   readonly token: string;
   readonly users: UsersClient;
   readonly lookup: InvitationLookup;
-  /** The link was accepted and the new account is signing in; the page moves to `/` once its session arrives. */
+  /**
+   * The link was accepted and the session the application publishes belongs to `email`, or is still loading; the page
+   * moves to `/` once it arrives. A published session that is missing or another account's leaves the page where it is.
+   */
   readonly joined: boolean;
-  /** Marks the link accepted. `InvitationAcceptForm` calls it. */
-  readonly join: () => void;
+  /**
+   * The link was remembered as joined, but the session published afterwards is missing or another account's: the
+   * account exists, and signing in is left to the sign-in page.
+   */
+  readonly signInFailed: boolean;
+  /** Marks the link joined by the account of `email`, once it has signed in. `InvitationAcceptForm` calls it. */
+  readonly join: (email: string) => void;
+  /**
+   * Remembers that this link was accepted by the account of `email`, just before its session is published: publishing
+   * it may remount the page, and the page that mounts next goes in once that account's session arrives.
+   */
+  readonly rememberJoin: (email: string) => void;
+  /** Forgets that this link was accepted, when publishing its session failed. */
+  readonly forgetJoin: () => void;
 }
 
 /**
@@ -105,11 +138,23 @@ export function useInvitationPage(): InvitationPageState {
   const users = useMemo(() => new UsersClient(api), [api]);
   const { token = '' } = useParams();
   const navigate = useNavigate();
-  const { session } = useAuthentication();
-  const [lookup, setLookup] = useState<InvitationLookup>({
-    state: 'loading',
-  });
-  const [joined, setJoined] = useState(() => joinedToken() === token);
+  const { session, isPending } = useAuthentication();
+  // Both are kept with the link they belong to, so opening another link starts from its own lookup.
+  const [lookupState, setLookupState] = useState<{
+    readonly token: string;
+    readonly lookup: InvitationLookup;
+  }>();
+  const lookup: InvitationLookup =
+    lookupState?.token === token ? lookupState.lookup : { state: 'loading' };
+  const [joinedFor, setJoinedFor] = useState(joinedLink);
+  // A link remembered as joined counts only while the session is loading or belongs to the invited address: once the
+  // published session is known to be missing or another account's, such as after reloading when signing in failed,
+  // the page shows the invitation again instead of waiting for a session forever.
+  const remembered = joinedFor?.token === token;
+  const joined =
+    remembered &&
+    (isPending ||
+      session?.user.email.toLowerCase() === joinedFor.email.toLowerCase());
   const { locales, change } = usePageLocale();
   // The invitation's language once per link, for a visitor not signed in: a signed-in person keeps their own, and a
   // later choice on the page is not overridden.
@@ -137,14 +182,25 @@ export function useInvitationPage(): InvitationPageState {
     if (joined) return;
     let active = true;
     lookUp(token).then(
-      (invitation) => active && setLookup({ state: 'open', invitation }),
+      (invitation) =>
+        active &&
+        setLookupState({ token, lookup: { state: 'open', invitation } }),
       (error: unknown) =>
-        active && setLookup({ state: 'failed', error: errorKey(error) }),
+        active &&
+        setLookupState({
+          token,
+          lookup: { state: 'failed', error: errorKey(error) },
+        }),
     );
     return () => {
       active = false;
     };
   }, [token, joined]);
+
+  // ...and the browser forgets it, so a later visit starts from the invitation too.
+  useEffect(() => {
+    if (remembered && !joined) rememberJoined(null);
+  }, [remembered, joined]);
 
   // Once the new account's session arrives, go in.
   useEffect(() => {
@@ -153,9 +209,28 @@ export function useInvitationPage(): InvitationPageState {
     void navigate('/', { replace: true });
   }, [joined, session, navigate]);
 
-  const join = useCallback(() => {
-    rememberJoined(token);
-    setJoined(true);
+  const join = useCallback(
+    (email: string) => {
+      rememberJoined({ token, email });
+      setJoinedFor({ token, email });
+    },
+    [token],
+  );
+  const rememberJoin = useCallback(
+    (email: string) => rememberJoined({ token, email }),
+    [token],
+  );
+  const forgetJoin = useCallback(() => {
+    if (joinedLink()?.token === token) rememberJoined(null);
   }, [token]);
-  return { token, users, lookup, joined, join };
+  return {
+    token,
+    users,
+    lookup,
+    joined,
+    signInFailed: remembered && !joined,
+    join,
+    rememberJoin,
+    forgetJoin,
+  };
 }

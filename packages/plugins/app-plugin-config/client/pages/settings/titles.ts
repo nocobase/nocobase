@@ -10,7 +10,6 @@ const TITLES: Readonly<Record<string, string>> = {
   'client.app.defaultColorScheme': 'clientPanel.appearance.scheme',
   'client.app.defaultTheme': 'clientPanel.appearance.theme',
   'client.layout.sidebarVariant': 'clientPanel.layout.sidebar',
-  'client.layout.settingsMenuStyle': 'catalog.settingsMenuStyle.title',
   'client.systemSettings.entry': 'clientPanel.layout.entry',
   'client.personalSettings.openMode': 'catalog.personalSettingsOpenMode.title',
   'client.layout.sidebarFooter.title': 'catalog.sidebarFooterTitle.title',

@@ -1,17 +1,31 @@
 import auditLabels from '../../locales/en-US.js';
 // Every visible string of the API keys pages, and the titles the server registers in this namespace.
 const messages = {
+  reminderTemplates: {
+    expiry: 'Expiring API key',
+    idle: 'Idle API key',
+    expiring: 'A key is about to expire.',
+    disabling: 'An idle key is about to be disabled.',
+    owner: 'The key owner.',
+    rule: 'The owner always receives an in-app reminder.',
+    language: 'Uses the owner’s preferred language.',
+    name: 'Key name',
+    date: 'Expiration date',
+    disable: 'Disable date',
+  },
   navigation: {
-    personal: 'API keys',
+    personal: 'Personal API keys',
     system: 'API keys',
   },
   permissions: {
     apiKeys: 'API keys',
     personalApiKeys: 'Personal API keys',
-    read: 'Open page (view system keys and members’ personal keys)',
-    manage: 'Manage system keys',
-    create: 'Create personal API keys',
-    humanOnly: 'Keys never manage keys: only a person may do this.',
+    read: 'View keys',
+    readDescription: 'View system keys, member keys and key rules',
+    manage: 'Manage keys',
+    manageDescription: 'Manage system keys, revoke member keys and edit rules',
+    create: 'Create personal keys',
+    createDescription: 'Allow members to create their own personal API keys',
   },
   templates: {
     readOnly: 'Read only',
@@ -35,24 +49,29 @@ const messages = {
     recordsLimited_one: '{{count}} selected record',
     recordsLimited_other: '{{count}} selected records',
     cancel: 'Cancel',
+    done: 'Done',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
     loadFailed: 'Could not load. Try again.',
     retry: 'Try again',
     notFound: 'This key does not exist, or it is not yours.',
+    signedOut: 'Session expired',
+    signedOutHint: 'Sign in again to see these keys.',
+    forbidden: 'Access denied',
+    forbiddenHint:
+      'You do not have permission to view these keys. Ask an administrator for access.',
   },
   personal: {
-    title: 'API keys',
+    title: 'Personal API keys',
     description:
-      'A personal key calls the API as you, and never does more than you can do today. When you leave or are disabled, your keys stop working. For an integration that should outlive any member, ask an administrator for a system key.',
-    myKeys: 'My keys',
+      'A personal key acts as you, with no more permissions than you have. It stops working when you leave the team or your account is disabled. For long-running integrations, use a system key.',
+    myKeys: 'Personal keys',
     count_one: '{{count}} key',
     count_other: '{{count}} keys',
-    newKey: 'New key',
-    empty: 'You have no API keys yet.',
-    emptyCannotCreate:
-      'You have no API keys, and your role does not let you create one.',
+    newKey: 'New personal key',
+    empty: 'You have no API keys yet',
+    emptyCannotCreate: 'Your role does not let you create one.',
     cannotCreate:
       'Your role does not let you create keys. You can still view and revoke the ones you have.',
     columns: {
@@ -65,7 +84,7 @@ const messages = {
     revoke: 'Revoke',
     open: 'Open',
     reminderSameAsMe:
-      '“{{name}}” has the same permissions as you: if it leaks, someone can act as you, account included. Revoke it unless a trusted local script needs it.',
+      '“{{name}}” — Anyone with this key can call the API with all your permissions, including any you gain later. They cannot use it to sign in or manage your account. Revoke it if you no longer need it.',
     reminderIdle:
       '“{{name}}” has not been used for {{days}} days. Revoke it if nothing needs it.',
     revokeTitle: 'Revoke “{{name}}”?',
@@ -75,19 +94,29 @@ const messages = {
     revokeFailed: 'Could not revoke the key.',
     rotateTitle: 'Rotate “{{name}}”?',
     rotateDescription:
-      'The key gets a new value and the old value stops working at once. Its name, permissions and lifetime stay.',
+      'The old value stops working at once. The name and permissions stay the same. The lifetime starts over and may be shorter if the current limit applies.',
     rotateFailed: 'Could not rotate the key.',
     rotated: 'New value for “{{name}}”',
+    emptyHint: 'Create one to call the API as yourself from a script or tool.',
   },
   system: {
     title: 'API keys',
-    description: 'Manage system keys for external integrations.',
+    refresh: 'Refresh',
+    description:
+      'Manage system keys, member review and key rules. Use Personal API keys for your own calls.',
+    descriptionWithLink:
+      'Manage system keys, member review and key rules. Use {{link}} for your own calls.',
+    tabs: {
+      system: 'System keys',
+    },
+    personalKeys: 'Personal API keys',
     more: 'More actions',
     memberReview: 'Review member keys',
     keyRules: 'Key rules',
     newKey: 'New system key',
     search: 'Search keys',
-    empty: 'No system keys yet.',
+    clearSearch: 'Clear search',
+    empty: 'No system keys yet',
     columns: {
       status: 'Status',
     },
@@ -104,7 +133,7 @@ const messages = {
     failed: 'Could not save the change.',
     disableTitle: 'Disable “{{name}}”?',
     disableDescription:
-      'Calls with this key fail at once until it is enabled again. Its permissions and activity stay.',
+      'Calls with this key fail at once until it is enabled again. Its permissions and change history stay.',
     disableManaged:
       'Calls with this key fail at once, and {{title}} is told it was disabled.',
     deleteTitle: 'Delete “{{name}}”?',
@@ -134,16 +163,16 @@ const messages = {
       edit: 'Edit',
       check: 'Permission check',
       permissions: 'Permissions',
-      activity: 'Activity',
+      activity: 'Change history',
       save: 'Save',
       saved: 'Permissions saved',
       discard: 'Discard changes',
       saveHint:
-        'Changes apply at once and are recorded in the activity, before and after.',
+        'Changes take effect immediately after saving. You can view the permissions before and after in Change history.',
       managed:
         'Managed by {{title}}: its permissions and rotation change there. Here you can view, disable or delete it.',
       rotateDescription:
-        'The key gets a new value and the old one stops working at once. Its identity, name, permissions and activity stay.',
+        'The key gets a new value and the old one stops working at once. Its identity, name, permissions and change history stay.',
     },
     activity: {
       create: 'Created',
@@ -158,36 +187,59 @@ const messages = {
       before: 'Before',
       after: 'After',
       nothing: 'Nothing',
+      showAll: 'Show all changes',
+      collapse: 'Collapse',
+      more: '+{{count}} more',
+      summary: '{{before}} before · {{after}} after',
+      addedCount: '+{{count}} added',
+      removedCount: '−{{count}} removed',
+      changedCount: '~{{count}} changed',
+      expiryDays_one: 'Expires in {{count}} day',
+      expiryDays_other: 'Expires in {{count}} days',
+      expiryNever: 'Never expires',
+      initialPermissions: 'Initial permissions',
+      nameChanged: 'Name: {{before}} → {{after}}',
+      descriptionChanged: 'Description: {{before}} → {{after}}',
+      ownerAssigned: 'Owner assigned',
+      ownerRemoved: 'Owner removed',
+      ownerReassigned: 'Owner changed',
+      rotatedPrefix: 'New key prefix:',
+      disabledIdle: 'Disabled automatically after {{days}} idle days',
     },
+    emptyHint:
+      'Create one so an integration can call the API without a person’s account.',
   },
   members: {
-    hint: 'Every member’s own keys. You see what each can do, never the key itself, and cannot change their permissions; revoke one that is too broad or unused.',
+    hint: "View permission summaries and last-used times for all members' personal keys. Users with management permissions can revoke keys. Key secrets are hidden and permissions cannot be modified.",
+    inheritsMember: 'Inherits member permissions',
     search: 'Search keys or members',
     filter: 'Show',
     filters: {
       all: 'All',
-      sameAsMember: 'Same as member',
+      sameAsMember: 'Inherits member permissions',
       idle: 'Unused for {{count}} days',
     },
+    reset: 'Reset',
     columns: {
       member: 'Member',
     },
-    empty: 'No keys match.',
+    empty: 'No member keys yet',
     previous: 'Previous',
     next: 'Next',
     revokeTitle: 'Revoke “{{name}}” of {{member}}?',
     revokeDescription:
       'Whatever uses this key stops working at once, and {{member}} cannot bring it back. This cannot be undone.',
     revoked: 'Key revoked',
+    emptyHint: 'Personal keys that members create appear here for review.',
   },
   rules: {
     newKeysOnly:
-      'These rules apply to keys created or rotated from now on; existing keys keep their expiry. Who may open this page, manage system keys or create personal keys is set on roles.',
-    whoMay: 'Roles & permissions',
+      'Rules apply only to keys created or rotated from now on; existing keys keep their expiry.',
+    whoMay: 'Go to Roles & permissions',
     sameAsMe: {
       title: 'Personal key permissions',
       description:
-        'Anyone with such a key may be able to sign in as its owner. When this option is off, members must choose permissions for each new personal key.',
+        'When on, members can create Same as me personal keys. Anyone with one can call the API with all the owner’s permissions. The key cannot be used to sign in or manage the account. When off, each new personal key needs chosen permissions.',
       allow: 'Allow members to create keys with all their permissions',
     },
     maxDays: {
@@ -207,7 +259,46 @@ const messages = {
     noLimit: 'No limit',
     readOnly: 'Only someone who manages system keys can change the rules.',
     saved: 'Rules saved',
+    restored: 'Rule restored',
     failed: 'Could not save the rules.',
+    allowed: 'allowed',
+    notAllowed: 'not allowed',
+    sourceLabel: 'Source:',
+    source: {
+      default: 'Default',
+      config: 'config.yml',
+      environment: 'Environment variable',
+      store: 'Saved here',
+      code: 'Application code',
+    },
+    reason: {
+      environment: 'Change {{name}} to change this rule.',
+      locked: 'Locked by the deployment (config.locked).',
+      notWritable: 'Set by the deployment; change it in config.yml.',
+    },
+    restoreConfig: 'Restore the config.yml value ({{value}})',
+    restoreDefault: 'Restore the default ({{value}})',
+    storeDisabled:
+      'This application does not save settings while it runs (config.store.type: none). Change the rules in config.yml or the API_KEYS_* environment variables, then restart.',
+    shadowed:
+      'Saved, but an environment variable keeps the value in use: {{names}}.',
+    errors: {
+      conflict:
+        'Someone else changed the settings first. The latest rules are loaded; check them and save again.',
+      conflictPending:
+        'Someone else changed the settings first, and this server has not loaded their change yet. Your changes are kept; save again in a moment.',
+      readOnly: 'This application cannot save the rules while it runs.',
+      locked: 'The deployment locks a rule you changed.',
+      invalid: 'A rule is out of range. Check the values and save again.',
+      forbidden: 'You may not change the rules.',
+      failed: 'Could not save the rules.',
+    },
+    leave: {
+      title: 'Discard unsaved changes?',
+      description: 'Your changes to the key rules have not been saved.',
+      keep: 'Keep editing',
+      discard: 'Discard changes',
+    },
   },
   check: {
     systemKey: 'System key',
@@ -216,10 +307,12 @@ const messages = {
     search: 'Search',
     change: 'Change',
     none: 'Nothing found.',
+    loadMore: 'Load more ({{shown}} of {{total}})',
+    loading: 'Loading…',
   },
   create: {
     title: 'New personal key',
-    breadcrumb: 'New key',
+    breadcrumb: 'New personal key',
     name: 'Name',
     namePlaceholder: 'For example: report sync',
     description: 'Description',
@@ -227,27 +320,29 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Choose from your current permissions. Select View users manually to include the user directory. You cannot change permissions after creating the key.',
+      'Choose from your current permissions; they cannot be changed after creation. Select sensitive and high-risk actions yourself.',
     sameAsMe: 'Same as me',
+    highRisk: 'High risk',
     sameAsMeHint:
-      'Follows the actions your roles allow, including future grants. Never includes page access, the user directory or people-only actions.',
+      'The key can do everything your roles allow through the API, and follows them as they change.',
     sameAsMeKeeps:
-      'Keeps in step with the actions your roles allow, except people-only actions and reading the user directory, under all four layers of data rules, exactly as for you.',
+      'Includes every API action your roles allow, sensitive and high-risk ones too, under all your data rules.',
     sameAsMeNever:
-      'Never includes page access or people-only actions such as managing accounts, roles, data rules, API keys or model service keys. To read the user directory, create a Custom key and select View users.',
+      'Does not include page access or approving device codes in the browser.',
     sameAsMeOff:
-      'Turned off by your administrator: a key must say what it may do.',
+      'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
+    sameAsMeOffManager:
+      'Disabled: personal keys must specify explicit permissions. To enable this, go to System settings → API keys → Key rules and turn on "Allow members to create keys with all their permissions".',
+    goToKeyRules: 'Go to Key rules',
     sameAsMeWarning:
-      'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
+      'Anyone with this key can call the API with all your permissions, including any you gain later. They cannot use it to sign in or manage your account. Use it only in trusted scripts on your own device.',
     expiry: 'Expires in',
-    days: '{{count}} days',
+    days_one: '{{count}} day',
+    days_other: '{{count}} days',
     never: 'Never',
     neverDiscouraged: 'Never expiring is not recommended.',
-    maxDays: 'Your administrator allows at most {{count}} days.',
-    riskyTemplateTitle: 'Turn on high-risk permissions?',
-    riskyTemplate:
-      'This template turns on {{actions}}, which are high risk. A key that leaks can do them in your name.',
-    riskyTemplateApply: 'Apply template',
+    maxDays_one: 'Your administrator allows at most {{count}} day.',
+    maxDays_other: 'Your administrator allows at most {{count}} days.',
     template: 'Start from a template…',
     quick: 'Quick settings',
     everything: 'Everything I can do',
@@ -279,6 +374,7 @@ const messages = {
       KEY_ACTION_HUMAN_ONLY: 'Only a person may take one of these actions.',
       EXPIRY_REQUIRED: 'Choose when the key expires.',
       INVALID_EXPIRY: 'Choose an expiry your administrator allows.',
+      NAME_REQUIRED: 'Enter a name.',
       INVALID_NAME: 'Give the key a name of at most 100 characters.',
       EMPTY_SCOPE: 'Choose at least one permission.',
       SYSTEM_KEY_SCOPE:
@@ -308,7 +404,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or people-only actions, and it cannot read the user directory: that needs a Custom key with View users selected.',
+      'This key can take every API action your roles allow, sensitive and high-risk ones too, including what you are given later, under the same data rules as you. It does not include page access or approving device codes in the browser.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

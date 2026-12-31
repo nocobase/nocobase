@@ -5,6 +5,16 @@ function: Application configuration file
 ```json
 [
   {
+    "key": "configuration-file.init-commercial-driver",
+    "title": "An operator initializes a configuration without the KingbaseES, Dameng, or OceanBase driver",
+    "expected": "The DRIVER_MISSING error identifies the required package and directs the operator to authenticate at https://pkg-v3.nocobase.com/ before installation."
+  },
+  {
+    "key": "configuration-file.check-commercial-driver",
+    "title": "An operator checks a configuration that requires a missing KingbaseES, Dameng, or OceanBase driver",
+    "expected": "The config check finding identifies the affected connection, the driver package, and the Pro registry at https://pkg-v3.nocobase.com/ alongside the installation instructions."
+  },
+  {
     "key": "configuration-file.missing-section",
     "title": "A developer checks a plugin that requires an unregistered configuration section",
     "expected": "The offline check reports config-section-missing with the plugin name, section and registration instructions for server/config/index.ts."
@@ -123,6 +133,41 @@ function: Application configuration file
     "key": "configuration-file.repair-suggestions",
     "title": "An operator identifies the repairs needed before starting the application",
     "expected": "The configuration check summarizes the recommended fixes for errors and shows how to rerun the check."
+  },
+  {
+    "key": "configuration-file.variant-contract",
+    "title": "A plugin developer inspects the fields supported by a new provider",
+    "expected": "The section manifest lists the provider’s nested fields, types, choices and write policy without secret examples or deployment lock state."
+  },
+  {
+    "key": "configuration-file.variant-check",
+    "title": "A developer checks plugins with conflicting provider declarations",
+    "expected": "The check reports CONFIG_INVALID at the affected group before any provider settings are applied."
+  },
+  {
+    "key": "configuration-file.probe-entry",
+    "title": "An operator chooses where to create a named entry",
+    "expected": "The explanation for a group or an unused valid name shows its key pattern, discriminator, variants, lock state and recommended target, with the revision when a store is active."
+  },
+  {
+    "key": "configuration-file.variant-redaction",
+    "title": "An operator reads settings shared by two provider types",
+    "expected": "The CLI shows the public value for one provider and masks the same field for the other provider in the effective and layer values."
+  },
+  {
+    "key": "configuration-file.variant-create",
+    "title": "An operator saves a new provider with private settings",
+    "expected": "After restart the provider is available with its private settings intact and no orphan or plaintext warnings."
+  },
+  {
+    "key": "configuration-file.variant-switch",
+    "title": "An operator switches provider types and supplies a newly private value",
+    "expected": "For separate assignments and a complete JSON entry, the CLI warns that a command-line secret stays in shell history and recommends --from-env. A matching environment variable name is rejected before writing to the file or store."
+  },
+  {
+    "key": "configuration-file.variant-reset",
+    "title": "An operator resets a saved provider override",
+    "expected": "The provider uses the deployment value again and the CLI identifies the deployment as its source."
   }
 ]
 ```

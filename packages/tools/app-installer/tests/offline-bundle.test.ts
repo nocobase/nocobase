@@ -59,6 +59,26 @@ describe('offline packaging', () => {
       await rm(temp, { recursive: true, force: true });
     }
   });
+  it('rejects conflicting or oversized manifests before remote deployment', async () => {
+    const temp = await mkdtemp(path.join(os.tmpdir(), 'archive-inspect-test-'));
+    try {
+      const name = 'dist/package.json';
+      await mkdir(path.join(temp, 'dist'));
+      await writeFile(path.join(temp, name), '{}');
+      const file = path.join(temp, 'app.tar.gz');
+      await create({ file, cwd: temp, gzip: true }, [name, name]);
+      await expect(inspectArchive(file)).rejects.toMatchObject({
+        code: 'DUPLICATE_ENTRY',
+      });
+      await writeFile(path.join(temp, name), Buffer.alloc(1024 * 1024 + 1));
+      await create({ file, cwd: temp, gzip: true }, [name]);
+      await expect(inspectArchive(file)).rejects.toMatchObject({
+        code: 'ENTRY_TOO_LARGE',
+      });
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  });
   it('reads the application target and expanded size without unpacking the archive', async () => {
     const temp = await mkdtemp(path.join(os.tmpdir(), 'archive-inspect-test-'));
     try {

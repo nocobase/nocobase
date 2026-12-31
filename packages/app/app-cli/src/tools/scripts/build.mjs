@@ -266,7 +266,8 @@ if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
     (name) => !workspace.linkedNonMembers.has(name),
   );
   const env = { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' };
-  if (dependencies.length) {
+  const buildMembers = (cwd, names) => {
+    if (!names.length) return;
     run(
       'Build workspace dependencies',
       'pnpm',
@@ -274,17 +275,25 @@ if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
         '-r',
         '--fail-if-no-match',
         '--workspace-concurrency=2',
-        ...dependencies.flatMap((name) => ['--filter', name]),
+        ...names.flatMap((name) => ['--filter', name]),
         '--if-present',
         'build',
       ],
       {
         // The Default reference build runs from a staging directory outside the workspace package globs.
-        cwd: workspace.root,
+        cwd,
         env,
       },
     );
-  }
+  };
+  buildMembers(
+    workspace.root,
+    dependencies.filter((name) => !workspace.localMembers.has(name)),
+  );
+  buildMembers(
+    rootDir,
+    dependencies.filter((name) => workspace.localMembers.has(name)),
+  );
   // pnpm filters only select members. Build other linked plugins after their workspace dependencies.
   for (const name of workspace.linkedNonMembers) {
     run(

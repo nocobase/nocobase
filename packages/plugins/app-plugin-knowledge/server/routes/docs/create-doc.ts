@@ -25,7 +25,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeCreateDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -37,6 +37,7 @@ export function knowledgeCreateDocRoute(
       tags,
       summary: 'Create an article or a folder',
       operationId: 'knowledgeCreateDoc',
+      ...readSecurity,
       description:
         'Requires `edit` on the parent, or on the space at the top. The slug is derived from the title unless given. Files are uploaded with `knowledgeUploadDoc`.',
       responses: {
@@ -53,6 +54,7 @@ export function knowledgeCreateDocRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc create',
         flags: {
           scopeId: OWNER_FLAG,
@@ -72,7 +74,10 @@ export function knowledgeCreateDocRoute(
 
 const knowledgeCreateDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeCreateDocRoute(context, authenticate);
   });
 

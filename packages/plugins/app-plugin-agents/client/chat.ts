@@ -1,3 +1,7 @@
+export {
+  useDefaultChatAgent,
+  type DefaultChatAgent,
+} from './chat/default-chat-agent.js';
 export { useSetting } from './hooks/use-access.js';
 export { useResendMessage } from './chat/use-chat.js';
 export type { ResendResult } from './chat/controller.js';
@@ -76,10 +80,10 @@ export {
 export {
   clonePageUIContext,
   PAGE_UI_CONTEXT_LIMITS,
-  pageUIContextSchema,
   type PageUIItem,
   type PageUIContext,
 } from '../shared/page-ui-context.js';
+export { pageUIContextSchema } from '../shared/page-ui-context-schema.js';
 export {
   CHAT_PANEL_ATTRIBUTE,
   CHAT_PANEL_ID,
@@ -104,8 +108,6 @@ export {
   useChatAgents,
   useChatAgentsAvailable,
   useChatModels,
-  useChatApi,
-  useChatRealtime,
   useConversation,
   useConversationActions,
   useConversationList,
@@ -120,6 +122,8 @@ export {
   type ConversationMessages,
   type SendInput,
 } from './chat/use-chat.js';
+export { useChatApi } from './chat/use-chat-api.js';
+export { useChatRealtime } from './chat/use-chat-realtime.js';
 export { ChatApi } from './chat/api.js';
 export {
   modelFailureReasons,
@@ -169,6 +173,7 @@ export {
   itemKey,
   uiItemKey,
   snapshotUIContext,
+  withCarriedContext,
   type ChatUIContextSource,
   selectionPreview,
   SOURCE_ATTRIBUTE,
@@ -316,6 +321,7 @@ export { AgentSlotOutlet, replaceable } from './ui-slots.js';
 export {
   useAgentComponentReplacement,
   useAgentSlot,
+  useAssociationKinds,
   usePreferenceSections,
   useRegisteredToolRenderer,
   type AgentComponentName,
@@ -327,5 +333,18 @@ export {
   CapturingPageDraftContext,
   PageDraftStoreContext,
   RestoredPageDraftContext,
+  type DraftSurface,
 } from './chat/page-draft.js';
 export { AgentsOptionsContext } from './shell/options.js';
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+  type AssociationSectionProps,
+  type ConversationAssociationOptions,
+  type ConversationAssociationSlot,
+} from './chat/associations.js';
+export type {
+  ConversationLink,
+  ConversationLinkTitle,
+  ConversationLinkView,
+} from '../shared/conversations.js';

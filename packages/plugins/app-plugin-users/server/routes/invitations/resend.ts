@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -18,7 +19,8 @@ import {
   handleUsersApiError,
   InvitationParams,
   requireSignIn,
-  USERS_ACTIONS,
+  requireInvitationRoleAccess,
+  requireRoleDelegation,
   guardUsers,
   ResendInvitationQuery,
   UserInvitationResultSchema,
@@ -34,14 +36,19 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).post(
       '/users/invitations/:invitationId/resend',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeInvitationAudit('resendInvitation'),
       guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'Send an invitation again',
+        description:
+          'Resending or renewing an invitation with roles requires full-directory `assignRole` access, including for a different sender.',
         operationId: 'usersResendInvitation',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/invite',
+          requiresAll: ['users/view'],
           command: 'user invitation resend',
           flags: { invitationId: { name: 'invitation' } },
         }),
@@ -78,12 +85,19 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
             message:
               'Only the original inviter can retrieve a link through the originating application.',
           });
-        if (own && Object.keys(invitation.roleScopes).length > 0)
-          await context.get('authz').policy(USERS_ACTIONS.assignRole);
+        if (Object.keys(invitation.roleScopes).length > 0) {
+          await requireInvitationRoleAccess(context);
+          await requireRoleDelegation(
+            container,
+            context,
+            invitation.roleScopes.app,
+          );
+        }
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);
         const result = await users.resendInvitation(invitationId, {
           sendEmail,
+          actorId: actorOf(context),
           ...(inviterLocale ? { inviterLocale } : {}),
           origin: new URL(context.req.url).origin,
         });

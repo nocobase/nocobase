@@ -1,5 +1,10 @@
+import type { NotificationProviderDefinition } from '../../compatibility.js';
+import type { NotificationSettingField } from '@nocobase/notification';
+import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelContext,
   ChannelInstance,
   NotificationContent,
@@ -7,7 +12,7 @@ import type {
   ChannelSendInput,
   NotificationI18nText,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { createHmac } from 'node:crypto';
 import {
   prepareImMessage,
@@ -16,15 +21,13 @@ import {
   type ImRecipient,
 } from '../channel.js';
 
-import {
-  type NotificationProviderDefinition,
-  type ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+import { type ProviderSendResult } from '@nocobase/notification';
 import { notificationProviderText } from '../../i18n.js';
 
 import { postJson } from '../../http.js';
 import type { PreparedImMessage } from '../channel.js';
 import { formatImMarkdown, formatImText } from '../channel.js';
+import { describeFeishuError } from '../guidance.js';
 import { evaluateJsonResult } from '../result.js';
 import { validateFeishuWebhookConfig } from '../config.js';
 import {
@@ -129,6 +132,14 @@ export class FeishuWebhookChannel implements ChannelInstance<
   PreparedImMessage
 > {
   static readonly type = 'feishu-webhook';
+  static readonly fields: readonly NotificationSettingField[] =
+    webhookChannelFields(
+      'https://open.feishu.cn/open-apis/bot/v2/hook/…',
+      notificationProviderText(
+        'summary.signatureVerificationSecret',
+        'Signing secret',
+      ),
+    );
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   /** The webhook's host only: its path and query carry the token. */
   static summarize(
@@ -136,13 +147,18 @@ export class FeishuWebhookChannel implements ChannelInstance<
   ): readonly ChannelConfigSummaryItem[] {
     return [
       settingItem('webhook', webhookOrigin(config.webhookUrl)),
-      secretItem('signingSecret', config.secret),
+      secretItem('signatureVerificationSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(
     'providers.feishuWebhook',
     'Feishu webhook',
   );
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeFeishuError(error);
+  }
   static validateConfig(config: FeishuWebhookChannelConfig): void {
     validateFeishuWebhookConfig(config);
   }

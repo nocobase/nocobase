@@ -4,15 +4,15 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   channels: {
-    inApp: '應用內',
+    inApp: '站內通知',
   },
   providers: {
     builtIn: '內建',
   },
   errors: {
-    authenticationRequired: '需要身份驗證。',
-    invalidPageToken: 'pageToken 不是此列表返回的令牌。',
-    notFound: '未找到通知訊息。',
+    authenticationRequired: '需要登入。',
+    invalidPageToken: 'pageToken 不是此列表傳回的權杖。',
+    notFound: '找不到通知訊息。',
   },
 };
 

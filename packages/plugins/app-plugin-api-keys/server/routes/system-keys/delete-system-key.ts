@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   systemKeyAudit,
   systemKeyNotFound,
   tags,
@@ -38,11 +39,17 @@ const apiKeysDeleteSystemKey: AppApiRouteContribution<AppPluginApplication> =
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).delete(
       '/systemApiKeys/:identityId',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       systemKeyAudit('deleteSystemKey'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system delete',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+          confirm: 'Delete this system key? Whatever uses it stops working.',
+        }),
         tags,
         summary: 'Delete a system key',
         operationId: 'apiKeysDeleteSystemKey',

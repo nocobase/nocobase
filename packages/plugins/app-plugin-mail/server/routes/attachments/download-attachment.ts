@@ -17,6 +17,7 @@ import {
   attachmentDisposition,
   operationContext,
   handleMailApiError,
+  safeContentType,
 } from '@nocobase/app-plugin-mail/server/route-kit';
 
 const mailDownloadAttachment: AppApiRouteContribution<AppPluginApplication> =
@@ -51,7 +52,7 @@ const mailDownloadAttachment: AppApiRouteContribution<AppPluginApplication> =
         );
         return new Response(content.stream, {
           headers: {
-            'content-type': content.contentType,
+            'content-type': safeContentType(content.contentType),
             'content-disposition': attachmentDisposition(content.fileName),
             'x-content-type-options': 'nosniff',
             'cache-control': 'private, no-store',

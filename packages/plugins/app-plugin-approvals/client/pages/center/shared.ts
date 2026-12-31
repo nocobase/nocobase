@@ -1,0 +1,103 @@
+import { useQueryClient } from '@tanstack/react-query';
+import type { NavigationAttempt } from '@nocobase/app-client';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
+import { useLocation } from 'react-router';
+
+import {
+  COUNTS_QUERY_KEY,
+  DOCUMENT_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../lib/query-keys.js';
+
+export {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../lib/query-keys.js';
+
+/**
+ * Where a document page returns to: the list it was opened from, with its filters (ui.md 4.4). An extension's list
+ * (`ApprovalTaskBoxView`) names its own box, the menu entry to keep selected and the box's name for the breadcrumb.
+ */
+export interface DocumentLinkState {
+  readonly from: string;
+  /** The box the document was opened from: one of the center's (`CenterBox`) or an extension's. */
+  readonly box?: string;
+  /** The menu entry the document page keeps selected, a route name or `<packageName>:<name>` route ID. */
+  readonly routeId?: string;
+  /** The box's name in the document page's breadcrumb, for a box the center does not name itself. */
+  readonly boxLabel?: string;
+  /** Opens the document with this operation's dialog, such as assigning from documents management. */
+  readonly op?: string;
+  /** The selected seat for an extension's picker. */
+  readonly taskId?: string;
+}
+
+/** The history state of a document opened from its list, so the entry before it is that list. */
+export const OPENED_FROM_LIST = { approvalOpenedFromList: true } as const;
+
+export function openedFromList(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'approvalOpenedFromList' in state &&
+    state.approvalOpenedFromList === true
+  );
+}
+
+// Query's focus manager observes tab visibility. Two side-by-side windows can both stay visible.
+export function useCopyFocus(enabled: boolean, documentId?: string): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => {
+      for (const queryKey of [
+        COUNTS_QUERY_KEY,
+        documentId ? [...DOCUMENT_QUERY_KEY, documentId] : TASKS_QUERY_KEY,
+      ])
+        void client.refetchQueries(
+          { queryKey, type: 'active' },
+          { cancelRefetch: false },
+        );
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [client, enabled, documentId]);
+}
+
+/**
+ * Whether a navigation leaves the document where it is beside its list, such as choosing its row again. The list starts
+ * over for another approval or tab, and the document with it.
+ */
+export function useStaysOnDocument(
+  id: string | undefined,
+  taskId: string | undefined,
+): (destination: NonNullable<NavigationAttempt['destination']>) => boolean {
+  const { pathname, search } = useLocation();
+  return useCallback(
+    (destination) => {
+      const from = new URLSearchParams(search);
+      const to = new URLSearchParams(destination.search);
+      return (
+        destination.pathname === pathname &&
+        id !== undefined &&
+        to.get('item') === id &&
+        (to.get('task') ?? undefined) === taskId &&
+        ['approval', 'status'].every((name) => to.get(name) === from.get(name))
+      );
+    },
+    [pathname, search, id, taskId],
+  );
+}
+
+/** Tells the document's owner while it holds input, or an action under way, that a newer version must not replace. */
+export function useHoldDocument(
+  holds: boolean,
+  onHold: ((holds: boolean) => void) | undefined,
+): void {
+  useLayoutEffect(() => {
+    if (!holds || !onHold) return undefined;
+    onHold(true);
+    return () => onHold(false);
+  }, [holds, onHold]);
+}

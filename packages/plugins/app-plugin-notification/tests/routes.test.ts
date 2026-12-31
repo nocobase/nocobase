@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   authenticationToken,
   userAdministrationServiceToken,
@@ -23,18 +25,14 @@ import serverLocales from '../server/locales/index.js';
 import { withRecipientNames } from '../server/recipient-names.js';
 import routes from '../server/routes/index.js';
 import {
-  NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
-} from '../server/templates.js';
-import {
   notificationRuntimeToken,
   type NotificationRuntime,
 } from '../server/runtime.js';
 import {
   NOTIFICATION_NAMESPACE,
   type NotificationConfigInput,
-} from '../server/types.js';
-import { NotificationTransportUnavailableError } from '../server/manager.js';
+} from '@nocobase/notification';
+import { NotificationTransportUnavailableError } from '@nocobase/notification';
 const apiRoutes = {
   async createRouter(
     app: Parameters<(typeof routes)[number]['createRouter']>[0],
@@ -47,12 +45,26 @@ const apiRoutes = {
 };
 
 describe('@nocobase/app-plugin-notification routes', () => {
+  it.each([
+    ['kinds/logs', 'templates/logs'],
+    ['logs/kinds', 'dispatches/kinds'],
+  ])('preserves ids in %s successor links', async (path, next) => {
+    const { router } = await createRouter();
+    const response = await router.request('/notifications/' + path);
+    expect(response.headers.get('Link')).toContain(
+      '/notifications/' + next + '>',
+    );
+  });
   it('keeps logs on the notification settings read action', async () => {
     const { router, require } = await createRouter();
 
     const response = await router.request('/notifications/logs');
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('Deprecation')).toBe('true');
+    expect(response.headers.get('Link')).toBe(
+      '</notifications/dispatches>; rel="successor-version"',
+    );
     expect(require).toHaveBeenCalledWith({
       resource: { type: 'resource', id: 'notification' },
       action: 'read',
@@ -135,8 +147,13 @@ describe('sensitive routes', () => {
       notificationId: 'n-1',
       status: 'completed',
     }));
-    const { router } = await createRouter({
+    const options: { rateLimits: NotificationConfigInput['rateLimits'] } = {
       rateLimits: { channelTest: { max: 2, windowMs: 60_000 } },
+    };
+    const { router } = await createRouter({
+      get rateLimits() {
+        return options.rateLimits;
+      },
       runtime: { testChannel } as never,
     });
 
@@ -152,6 +169,15 @@ describe('sensitive routes', () => {
       error: { status: 'RESOURCE_EXHAUSTED', reason: 'RATE_LIMITED' },
     });
     expect(testChannel).toHaveBeenCalledTimes(2);
+
+    // A saved limit applies to the next request, without a restart; the refused request counted too.
+    options.rateLimits = { channelTest: { max: 4, windowMs: 60_000 } };
+    expect(
+      (await post(router, '/notifications/channels/inbox/test')).status,
+    ).toBe(200);
+    expect(
+      (await post(router, '/notifications/channels/inbox/test')).status,
+    ).toBe(429);
   });
 
   it('refuses a delivery page token on a day that does not exist before reading the log', async () => {
@@ -224,6 +250,141 @@ describe('sensitive routes', () => {
   });
 });
 
+describe('failure guidance', () => {
+  const text = (key: string, defaultValue: string) => ({
+    ns: NOTIFICATION_NAMESPACE,
+    key,
+    defaultValue,
+  });
+  const error = {
+    code: 'E_SIGNATURE',
+    category: 'provider' as const,
+    message: 'token=secret-token refused',
+  };
+  const entry = (lastError: object, providerType = 'custom') => ({
+    delivery: { id: 'd-1', status: 'failed', providerType, lastError },
+    sourceType: 'application',
+  });
+  const describeError = vi.fn(
+    (_type: string, { code }: { readonly code?: string }) =>
+      code === 'E_SIGNATURE'
+        ? {
+            summary: text('errors.logNotFound', 'English summary'),
+            action: 'Correct the signature.',
+            link: { text: 'Channels', path: '/settings/notifications' },
+          }
+        : code === 'E_EXTERNAL'
+          ? {
+              summary: 'Elsewhere',
+              link: { text: 'Away', path: 'https://evil.test/' },
+            }
+          : undefined,
+  );
+
+  it('explains the errors of the list, the attempts and a test in the request language, from the code and category alone', async () => {
+    describeError.mockClear();
+    const { router } = await createRouter({
+      runtime: {
+        describeError,
+        testChannel: vi.fn(async () => ({
+          notificationId: 'n-1',
+          status: 'partial',
+          deliveries: [
+            { id: 'd-0', status: 'accepted', provider: { type: 'custom' } },
+            {
+              id: 'd-1',
+              status: 'failed',
+              provider: { type: 'custom' },
+              error,
+            },
+          ],
+        })),
+        logs: {
+          listDeliveryLog: vi.fn(async () => [entry(error)]),
+          countDeliveryStatuses: vi.fn(async () => ({})),
+          getDelivery: vi.fn(async () => ({
+            ...entry(error),
+            attempts: [{ id: 'a-1', providerType: 'custom', error }],
+            retryAudits: [],
+          })),
+        },
+      } as never,
+    });
+    const described = {
+      code: 'E_SIGNATURE',
+      category: 'provider',
+      message: 'Provider unavailable',
+      summary: '未找到通知日志。',
+      action: 'Correct the signature.',
+      link: { text: 'Channels', path: '/settings/notifications' },
+    };
+    const init = { headers: { 'accept-language': 'zh-CN' } };
+    const list = await router.request('/notifications/deliveries', init);
+    const detail = await router.request('/notifications/deliveries/d-1', init);
+    const tested = await router.request('/notifications/channels/custom/test', {
+      ...init,
+      method: 'POST',
+    });
+
+    const bodies = [
+      await list.json(),
+      await detail.json(),
+      await tested.json(),
+    ];
+    expect(bodies[0].data[0].delivery.lastError).toEqual(described);
+    expect(bodies[1].data.delivery.lastError).toEqual(described);
+    expect(bodies[1].data.attempts[0].error).toEqual(described);
+    // The failure of any recipient decides what a test shows.
+    expect(bodies[2].data).toEqual({
+      notificationId: 'n-1',
+      status: 'partial',
+      delivery: { id: 'd-1', status: 'failed', lastError: described },
+    });
+    expect(JSON.stringify(bodies)).not.toContain('secret-token');
+    for (const [, input] of describeError.mock.calls)
+      expect(input).toEqual({ code: 'E_SIGNATURE', category: 'provider' });
+  });
+
+  it('leaves an error its channel type does not explain as it is, and links no other site', async () => {
+    describeError.mockClear();
+    const timeout = {
+      code: 'PROVIDER_TIMEOUT',
+      category: 'timeout',
+      message: 'x',
+    };
+    const { router } = await createRouter({
+      runtime: {
+        describeError,
+        logs: {
+          listDeliveryLog: vi.fn(async () => [
+            entry({ code: 'E_OTHER', category: 'provider', message: 'x' }),
+            entry(timeout),
+            entry({ code: 'E_EXTERNAL', message: 'x' }),
+          ]),
+          countDeliveryStatuses: vi.fn(async () => ({})),
+        },
+      } as never,
+    });
+    const { data } = await (
+      await router.request('/notifications/deliveries')
+    ).json();
+    expect(
+      data.map((item: { delivery: { lastError: object } }) =>
+        Object.keys(item.delivery.lastError).sort(),
+      ),
+    ).toEqual([
+      ['category', 'code', 'message'],
+      ['category', 'code', 'message'],
+      ['code', 'message', 'summary'],
+    ]);
+    // The service's own codes are not the channel type's to explain.
+    expect(describeError.mock.calls.map(([, input]) => input.code)).toEqual([
+      'E_OTHER',
+      'E_EXTERNAL',
+    ]);
+  });
+});
+
 describe('API document', () => {
   it('declares every route with a unique operation', async () => {
     const { contribution } = await createRouter();
@@ -241,13 +402,71 @@ describe('API document', () => {
         ]),
     );
     const tags = ['Notification'];
+    expect(document.paths?.['/api/notifications/kinds']?.get?.deprecated).toBe(
+      true,
+    );
+    expect(document.paths?.['/api/notifications/logs']?.get?.deprecated).toBe(
+      true,
+    );
     expect(operations).toEqual([
+      ['GET /api/notifications/templates', 'notificationsListTemplates', tags],
+      [
+        'GET /api/notifications/templates/{templateId}',
+        'notificationsGetTemplate',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/templates/{templateId}',
+        'notificationsResetTemplate',
+        tags,
+      ],
+      [
+        'PUT /api/notifications/templates/{templateId}',
+        'notificationsUpdateTemplate',
+        tags,
+      ],
+      [
+        'POST /api/notifications/templates/{templateId}/preview',
+        'notificationsPreviewTemplate',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches/{dispatchId}',
+        'notificationsGetDispatch',
+        tags,
+      ],
+      [
+        'GET /api/notifications/dispatches',
+        'notificationsListDispatches',
+        tags,
+      ],
       ['GET /api/notifications/logs', 'notificationsListLogs', tags],
       ['GET /api/notifications/logs/{logId}', 'notificationsGetLog', tags],
       ['GET /api/notifications/channels', 'notificationsListChannels', tags],
+      ['POST /api/notifications/channels', 'notificationsCreateChannel', tags],
       [
         'POST /api/notifications/channels/{name}/test',
         'notificationsTestChannel',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/channels/{name}',
+        'notificationsUpdateChannel',
+        tags,
+      ],
+      [
+        'DELETE /api/notifications/channels/{name}',
+        'notificationsDeleteChannel',
+        tags,
+      ],
+      [
+        'GET /api/notifications/runtimeSettings',
+        'notificationsGetRuntimeSettings',
+        tags,
+      ],
+      [
+        'PATCH /api/notifications/runtimeSettings',
+        'notificationsUpdateRuntimeSettings',
         tags,
       ],
       ['GET /api/notifications/kinds', 'notificationsListKinds', tags],
@@ -309,10 +528,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
   readonly preferencesFor: ReturnType<typeof vi.fn>;
 }> {
   const container = new ServiceContainer();
-  container.instance(
-    notificationTemplateRegistryToken,
-    new NotificationTemplateRegistry(),
-  );
+  container.instance(notificationServiceToken, createTestNotificationRuntime());
   const require = vi.fn(async () => {
     if (options.allowed === false)
       throw new ApiError({

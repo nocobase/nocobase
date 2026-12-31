@@ -73,6 +73,8 @@ const view = (
 });
 
 const status = {
+  canManage: false,
+  canResetWithPassphrase: false,
   available: true,
   datasetId: 'crm',
   languages: ['zh-CN', 'en-US'],
@@ -115,9 +117,12 @@ function demoApi({
   permissions = everything,
   configuration = view(),
   onRead,
+  onReset,
   data = status,
 }: {
   data?: typeof status;
+  /** Answers a reset; the body is what the form sent. */
+  onReset?: (body: unknown) => object | Response;
   permissions?: readonly object[];
   configuration?: ReturnType<typeof view>;
   onRead?: (path: string) => Promise<void>;
@@ -127,6 +132,8 @@ function demoApi({
     if (call.path === 'authorization/permissions')
       return { data: { unrestricted: false, permissions } };
 
+    if (call.path === 'demoMode/data/resetWithPassphrase')
+      return onReset?.(call.json);
     if (call.path === 'demoMode/data') return { data };
     if (call.path === 'demoMode/accounts')
       return {
@@ -192,6 +199,7 @@ describe.each(['default', 'host'] as const)(
       await render(demoApi());
       expect(await screen.findByText('演示环境')).toBeInTheDocument();
       expect(await screen.findByText('公司')).toBeInTheDocument();
+      expect(screen.getByText('只读')).toBeInTheDocument();
       expect(screen.getByText('11')).toBeInTheDocument();
       if (presentation === 'host') {
         expect(screen.getByTestId('host-header')).toBeInTheDocument();
@@ -225,7 +233,7 @@ describe.each(['default', 'host'] as const)(
       expect(screen.getByText('Asia/Shanghai')).toBeInTheDocument();
       expect(
         screen.getByText(
-          `下次重置：${new Date(view().nextRun!).toLocaleString()}`,
+          `下次重置：${new Date(view().nextRun!).toLocaleString('zh-CN')}`,
         ),
       ).toBeInTheDocument();
     });
@@ -240,11 +248,12 @@ describe.each(['default', 'host'] as const)(
       } as typeof status;
       await render(demoApi({ data }), onDataChange);
       expect(await screen.findByText('重置中')).toBeInTheDocument();
-      Object.assign(data, status);
+      Object.assign(data, status, { canManage: true });
       const refresh = screen.getByRole('button', { name: '刷新' });
       await waitFor(() => expect(refresh).toBeEnabled());
       fireEvent.click(refresh);
       expect(await screen.findByText('已就绪')).toBeInTheDocument();
+      expect(screen.queryByText('只读')).not.toBeInTheDocument();
       expect(screen.getByText('11')).toBeInTheDocument();
       await waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     });
@@ -346,4 +355,83 @@ it('shows the server schedule and next reset in English', async () => {
       `Next reset: ${new Date(configuration.nextRun!).toLocaleString()}`,
     ),
   ).toBeInTheDocument();
+});
+
+it('asks for a masked passphrase and lets the viewer cancel without resetting', async () => {
+  await renderSettings(
+    demoApi({ data: { ...status, canResetWithPassphrase: true } }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '重置演示数据' }));
+  expect(screen.getByLabelText(/重置口令/u)).toHaveAttribute(
+    'type',
+    'password',
+  );
+  expect(screen.getByRole('button', { name: '确认重置' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(screen.queryByLabelText(/重置口令/u)).toBeNull();
+});
+
+describe('the reset form', () => {
+  const open = async (onReset: (body: unknown) => object | Response) => {
+    await renderSettings(
+      demoApi({ data: { ...status, canResetWithPassphrase: true }, onReset }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: '重置演示数据' }),
+    );
+    return screen.getByLabelText(/重置口令/u);
+  };
+  const submit = () =>
+    fireEvent.click(screen.getByRole('button', { name: '确认重置' }));
+
+  it('asks for the passphrase under the field instead of sending an empty one', async () => {
+    const onReset = vi.fn(() => ({ data: status }));
+    const input = await open(onReset);
+    submit();
+    expect(screen.getByText('请输入重置口令。')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('请输入重置口令。');
+    expect(onReset).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'o' } });
+    expect(screen.queryByText('请输入重置口令。')).toBeNull();
+  });
+
+  it('clears the passphrase once sent and folds the form when the reset starts', async () => {
+    let answer!: (value: object) => void;
+    const onReset = vi.fn(
+      () => new Promise<object>((resolve) => (answer = resolve)),
+    );
+    const input = await open(onReset);
+    fireEvent.change(input, { target: { value: 'open-sesame' } });
+    submit();
+    await waitFor(() =>
+      expect(onReset).toHaveBeenCalledWith({ password: 'open-sesame' }),
+    );
+    expect(input).toHaveValue('');
+    expect(input).toBeDisabled();
+    answer({ data: { ...status, canResetWithPassphrase: true } });
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/重置口令/u)).toBeNull(),
+    );
+    expect(
+      screen.getByRole('button', { name: '重置演示数据' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['DEMO_RESET_INVALID', 403, '重置口令错误。'],
+    ['DEMO_RESET_LOCKED', 429, '错误次数过多，全站口令重置已锁定 15 分钟。'],
+  ])('stays open and explains %s', async (reason, code, message) => {
+    const input = await open(() =>
+      Response.json(
+        { error: { code, reason, message: reason } },
+        { status: code },
+      ),
+    );
+    fireEvent.change(input, { target: { value: 'wrong' } });
+    submit();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(input).toHaveValue('');
+  });
 });

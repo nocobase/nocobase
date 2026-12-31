@@ -89,10 +89,27 @@ export function classifyProviderAvailability(
 }
 
 // Providers can return the same 429 for a spent allowance and for a temporary throttle.
+// Only wording that says the allowance itself is gone counts: a plain 429 or "quota" stays with the callers' own rules.
+const EXHAUSTED_PATTERNS = [
+  /\busage[ _-]limit[ _-](?:reached|exceeded|exhausted)\b/i,
+  /\b(?:hit|reached|exceeded) (?:your |the )?(?:free )?usage limit\b/i,
+  /\bsubscribe\b[^\n]{0,120}\bto keep going\b/i,
+  /\bfree usage (?:reached|exceeded|exhausted)\b/i,
+  // Claude Code's "You've hit your limit · resets 3pm", with or without the window it names.
+  /\b(?:hit|reached) your (?:(?:session|daily|weekly|monthly|opus|sonnet) )?limit\b/i,
+  // Error codes of OpenCode's and OpenAI's services, whose text can read like a temporary throttle.
+  /\b(?:\w*UsageLimitError|MonthlyLimitError|CreditsError|insufficient_quota)\b/,
+  // A prepaid account without money left, such as DeepSeek's HTTP 402.
+  /\binsufficient (?:account )?balance\b|\bpayment required\b/i,
+];
+
 export function usageExhausted(message: string): boolean {
-  return /\busage[ _-]limit[ _-](?:reached|exceeded|exhausted)\b|\b(?:hit|reached|exceeded) (?:your |the )?(?:free )?usage limit\b|\bsubscribe\b[^\n]{0,120}\bto keep going\b/i.test(
-    message,
-  );
+  return EXHAUSTED_PATTERNS.some((pattern) => pattern.test(message));
+}
+
+/** Claude Code's refusal to work for the root user, which it writes to stderr before anything else. */
+export function refusedForRoot(message: string): boolean {
+  return /cannot be used with root\b/i.test(message);
 }
 
 const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
@@ -167,6 +184,7 @@ export function classifyClaudeFailure(
   }
 
   if (usageExhausted(message)) return { reason: 'toolQuota', message };
+  if (refusedForRoot(message)) return { reason: 'setupFailed', message };
 
   const status = signal.apiErrorStatus;
   const availability = classifyProviderAvailability(message, status);
@@ -198,4 +216,52 @@ export function classifyClaudeFailure(
     if (pattern.test(message)) return { reason, message };
   }
   return { reason: 'unknown', message };
+}
+
+/** ACP request failures can carry the HTTP status as the JSON-RPC code or hide it in the detail. */
+export function classifyAcpFailure(
+  message: string,
+  status?: number,
+): FailureReason | undefined {
+  if (
+    usageExhausted(message) ||
+    /\b(?:quota_exhausted|insufficient_quota)\b/i.test(message)
+  )
+    return 'toolQuota';
+  const availability = classifyProviderAvailability(message, status);
+  if (availability) return availability;
+  if (
+    /\bconnection (?:closed|lost|reset|aborted)|\bdisconnected\b|\bbroken pipe\b/i.test(
+      message,
+    )
+  )
+    return 'toolNetwork';
+  if (
+    status === 401 ||
+    /\b401\b|not logged in|invalid api key|authentication (?:failed|required)|sign[ -]in required|unauthori[sz]ed|unauthenticated|expired (?:access )?token/i.test(
+      message,
+    )
+  )
+    return 'toolAuth';
+  if (
+    /\b(?:rate[ _-]?limit(?:ed|ing)?|(?:requests|tokens) per (?:minute|second)|RPM|TPM)\b/i.test(
+      message,
+    )
+  )
+    return 'toolRateLimit';
+  if (
+    /quota(?: has been| is)?[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|no (?:remaining )?quota|out of (?:quota|credits)|credit balance|usage[ _-]limit|\b(?:requests|tokens) per day\b/i.test(
+      message,
+    )
+  )
+    return 'toolQuota';
+  if (status === 403 || /\b403\b/.test(message)) return 'toolAuth';
+  // Google also uses RESOURCE_EXHAUSTED for temporary throttling and model capacity shortages.
+  if (
+    status === 429 ||
+    /\b429\b|too many requests|resource(?: has been| is)?[ _-]?exhausted|no capacity available/i.test(
+      message,
+    )
+  )
+    return 'toolRateLimit';
 }

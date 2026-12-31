@@ -23,7 +23,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeReindexDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -35,6 +35,7 @@ export function knowledgeReindexDocRoute(
       tags,
       summary: 'Index a document’s sections again',
       operationId: 'knowledgeReindexDoc',
+      ...readSecurity,
       description:
         'Requires `edit`. Queues its sections for embedding again, the failed ones included; nothing happens while semantic search is off. Answers where they stand.',
       responses: {
@@ -50,6 +51,7 @@ export function knowledgeReindexDocRoute(
         404: docNotFoundResponse,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc reindex',
         flags: { docId: { name: 'doc' } },
       }),
@@ -68,7 +70,10 @@ export function knowledgeReindexDocRoute(
 
 const knowledgeReindexDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeReindexDocRoute(context, authenticate);
   });
 

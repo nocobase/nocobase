@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Blocks, ShieldCheck, Sparkles } from 'lucide-react';
+import { Blocks, Bot, Puzzle, Sparkles } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { AuthSplitLayout } from '#extensions/nocobase-auth-split-layout/auth-split-layout';
@@ -65,9 +65,15 @@ function BrandPanel(): ReactElement {
     },
     {
       description: t('auth.foundationDescription'),
-      icon: ShieldCheck,
+      icon: Bot,
       id: 'foundation',
       title: t('auth.foundation'),
+    },
+    {
+      description: t('auth.extensibleDescription'),
+      icon: Puzzle,
+      id: 'extensible',
+      title: t('auth.extensible'),
     },
   ];
 

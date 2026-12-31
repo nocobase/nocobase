@@ -22,6 +22,7 @@ import {
   defineClientPlugins,
   defineClientReactProviders,
   resolveAppClientContributions,
+  resolveClientPluginConfigs,
   type AppClientContributionSource,
   type AppClientLocales,
   type AppClientPlugins,
@@ -222,17 +223,24 @@ export async function resolveAppRuntime(
       headerActions: plugin.headerActions,
     })),
   ]);
-  for (const { name, routeId } of headerActions) {
-    if (routeId === undefined) continue;
-    const route = routesById.get(routeId);
-    const excluded = contributions.excludedRoutes?.get(routeId);
-    if (route?.componentLoader || (!route && excluded === 'page')) continue;
-    throw new Error(
-      route || excluded === 'group'
-        ? `Header action "${name}" cannot target route group "${routeId}".`
-        : `Header action "${name}" references missing route "${routeId}".`,
-    );
-  }
+  // A shortcut to a page must name a page that exists or one the application excluded on purpose.
+  const assertShortcutTargets = (
+    subject: string,
+    entries: readonly { readonly name: string; readonly routeId?: string }[],
+  ): void => {
+    for (const { name, routeId } of entries) {
+      if (routeId === undefined) continue;
+      const route = routesById.get(routeId);
+      const excluded = contributions.excludedRoutes?.get(routeId);
+      if (route?.componentLoader || (!route && excluded === 'page')) continue;
+      throw new Error(
+        route || excluded === 'group'
+          ? `${subject} "${name}" cannot target route group "${routeId}".`
+          : `${subject} "${name}" references missing route "${routeId}".`,
+      );
+    }
+  };
+  assertShortcutTargets('Header action', headerActions);
 
   const userMenuItems = resolveUserMenuItems([
     {
@@ -247,6 +255,32 @@ export async function resolveAppRuntime(
       userMenuItems: plugin.userMenuItems,
     })),
   ]);
+  assertShortcutTargets('User menu item', userMenuItems);
+  // A route sidebar's primary action and footer items are shortcuts too, and each needs a label to show.
+  for (const route of routesById.values()) {
+    if (!route.sidebar) continue;
+    const { primaryAction } = route.sidebar;
+    const links = [
+      ...(primaryAction && 'routeId' in primaryAction ? [primaryAction] : []),
+      ...(route.sidebar.footerItems ?? []),
+    ];
+    assertShortcutTargets(
+      `Route sidebar of "${route.id}" link`,
+      links.map((link) => ({ name: link.routeId, routeId: link.routeId })),
+    );
+    for (const link of links) {
+      const target = routesById.get(link.routeId);
+      if (
+        target &&
+        link.title === undefined &&
+        !target.navigation?.title &&
+        !target.breadcrumb?.title
+      )
+        throw new Error(
+          `Route sidebar of "${route.id}" link "${link.routeId}" needs a title: the target page declares neither navigation nor breadcrumb.`,
+        );
+    }
+  }
 
   const runtime: AppRuntimeContext = {
     registeredPlugins: Object.freeze(
@@ -288,6 +322,8 @@ export async function resolveAppRuntime(
       applyUserMenuItemOverrides(
         userMenuItems,
         definition.userMenuItemOverrides ?? [],
+      ).filter(
+        ({ routeId }) => routeId === undefined || routesById.has(routeId),
       ),
     ),
     layoutExtensions: resolveLayoutExtensions(
@@ -299,6 +335,17 @@ export async function resolveAppRuntime(
     ),
     validate: definition.validate,
   };
+  const pluginConfigs = resolveClientPluginConfigs(definition.plugins.plugins);
+  if (pluginConfigs.size > 0) {
+    runtime.config.mergeDefaults(
+      Object.fromEntries(
+        [...pluginConfigs.entries()].map(([section, factory]) => [
+          section,
+          factory(runtime),
+        ]),
+      ),
+    );
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
   }

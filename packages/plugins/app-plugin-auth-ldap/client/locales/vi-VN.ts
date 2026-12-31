@@ -93,7 +93,7 @@ const viVN: AuthLdapResource = {
     test: {
       title: 'Kiểm tra kết nối',
       description:
-        'Kết nối bằng các thiết lập ở trên và đăng nhập tài khoản dịch vụ. Nhập tên người dùng để tìm thêm người dùng đó và liệt kê các nhóm của họ cùng các bộ quyền mà các nhóm cấp. Không gửi mật khẩu và không ai được đăng nhập.',
+        'Kết nối bằng các thiết lập ở trên và dùng thông tin xác thực của tài khoản dịch vụ nếu đã cấu hình. Nhập tên người dùng để tìm thêm người dùng đó và liệt kê các nhóm của họ cùng các bộ quyền mà các nhóm cấp. Mật khẩu của người dùng đó không được gửi và không ai đăng nhập thay họ.',
       username: 'Tên người dùng (không bắt buộc)',
       run: 'Kiểm tra',
       running: 'Đang kiểm tra…',
@@ -124,8 +124,6 @@ const viVN: AuthLdapResource = {
   permissions: {
     directory: 'Thư mục LDAP',
     testConnection: 'Kiểm tra kết nối',
-    humanOnly:
-      'Phép kiểm tra này bind tài khoản dịch vụ của thư mục; chỉ con người mới có thể chạy.',
   },
   audit: {
     operations: {

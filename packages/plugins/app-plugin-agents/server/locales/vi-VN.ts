@@ -3,9 +3,25 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Dọn tệp kỹ năng',
+      description:
+        'Xóa các tệp kỹ năng không được tham chiếu sau thời gian gia hạn.',
+    },
+    runs: {
+      title: 'Dọn dữ liệu chạy',
+      description:
+        'Xóa dữ liệu xử lý hết hạn của các lượt chạy tác nhân đã kết thúc.',
+    },
+    archived: {
+      title: 'Xóa hội thoại đã lưu trữ',
+      description: 'Xóa hội thoại đã lưu trữ khi hết thời hạn lưu giữ.',
+    },
+  },
   access: {
-    section: 'Nhóm tác nhân',
-    businessSection: 'Nhóm tác nhân',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Đại lý và kỹ năng',
@@ -15,12 +31,13 @@ const viVN: LocaleResource<typeof enUS> = {
             title: 'Thay đổi Agents và kỹ năng',
             description:
               'Thay đổi cài đặt, kỹ năng và biến của Agent, lưu trữ, khôi phục và xóa nó cũng như chỉnh sửa kỹ năng. Một Agent không được cấp khả năng nào ngoài khả năng của người biên tập',
-            related:
-              'Thay đổi Agents và kỹ năng (Agents họ sở hữu và kỹ năng họ tạo ra)',
+            related: 'Quản lý (của mình)',
+            relatedDescription:
+              'Áp dụng cho tác nhân sở hữu và kỹ năng đã tạo. Thay đổi cài đặt, kỹ năng và biến của Agent, lưu trữ, khôi phục và xóa nó cũng như chỉnh sửa kỹ năng. Một Agent không được cấp khả năng nào ngoài khả năng của người biên tập.',
             relatedLabel: 'Đại lý tôi sở hữu và kỹ năng tôi tạo',
             relatedHint:
               'Đại lý mà tôi là chủ sở hữu và các kỹ năng tôi đã tạo',
-            all: 'Thay đổi Agents và kỹ năng (tất cả)',
+            all: 'Quản lý (tất cả)',
           },
         },
       },
@@ -37,31 +54,38 @@ const viVN: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Máy khách MCP',
+        description: 'Kết nối máy khách AI bên ngoài bằng khóa API.',
+        actions: {
+          use: {
+            title: 'Sử dụng MCP',
+            description:
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua truy cập MCP, giới hạn trong quyền của người dùng.',
+            all: 'Sử dụng MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
-        prices: 'Giá mẫu',
-        services: 'Dịch vụ kiểu mẫu',
+        prices: 'Mức sử dụng',
+        services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
+        mcp: 'Truy cập MCP',
+        cliAccess: 'Truy cập CLI',
       },
     },
-    actions: {
-      read: 'Xem',
-      manage: 'Quản lý',
-    },
-    humanOnly: {
-      servicesManage:
-        'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
-      cliUse:
-        'Việc cài đặt CLI ứng dụng yêu cầu người dùng đã đăng nhập; khóa API không thể tạo mã tải xuống.',
-    },
+    mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
+    cliSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
+    actions: { read: 'Xem', manage: 'Quản lý' },
     keyScopes: {
       agents: {
         title: 'Tác nhân',
         description:
-          'Xem các Agents, kỹ năng và cách chạy; thay đổi Agents và kỹ năng, hủy và thử lại.',
+          'Xem tác nhân, kỹ năng và lần chạy; thay đổi tác nhân và kỹ năng, hủy và chạy lại các lần chạy.',
       },
       runners: {
         title: 'Môi trường chạy',
@@ -69,12 +93,12 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem môi trường chạy và mã thông báo đăng ký; quản lý môi trường chạy.',
       },
       prices: {
-        title: 'Giá mẫu',
+        title: 'Mức sử dụng',
         description:
-          'Xem mô hình giá chi phí được ước tính từ; thay đổi chúng.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
-        title: 'Dịch vụ kiểu mẫu',
+        title: 'Dịch vụ mô hình',
         description:
           'Xem các dịch vụ mẫu và các mẫu họ cung cấp, không bao giờ xem chìa khóa của họ.',
       },

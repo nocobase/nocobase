@@ -1,5 +1,103 @@
 # @nocobase/app-host
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 90a0130: Count reclaimable inactive file cache when checking Linux container memory for application starts.
+
+  Export `sampleNodeMemory()` from `@nocobase/app-host/management` so node monitors can use the same reading as Host admission. It returns `totalBytes` (physical memory capped by any effective limit) and `availableBytes` (available memory before Host reserves and startup budgets).
+
+- Updated dependencies [820f016]
+- Updated dependencies [1952789]
+  - @nocobase/config@3.0.0-beta.2
+  - @nocobase/app-server@5.0.0-beta.29
+
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+- Updated dependencies [2632174]
+- Updated dependencies [4e47726]
+  - @nocobase/app-server@5.0.0-beta.28
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update the Koa dependency used by the App Host test suite to 3.3.1 or later.
+- 89c33e2: Avoid retaining completed HTTP requests, close aborted WebSocket upgrades safely, report scheduled transition failures after sweeping healthy records, describe the built-in concurrency backend and reject overflowing relay intervals.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [89c33e2]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-websocket@3.0.0-beta.2
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- dda452b: Apps served in-process by the App host now see the address of the connection the host accepted. `getClientAddress()` reads it, so per-client rate limits and the authentication rate limits count each client separately instead of putting every request in one shared bucket.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [29323f4]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/app-websocket@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/drive@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.36
+
+### Patch Changes
+
+- 3cdf9e2: Restore only the files of a complete backup with `filesOnly`, leaving the App's databases as they are, such as an external database that kept running after the backup was taken. The archive is still verified against those databases first; a files-only backup still cannot restore databases.
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- 4c6ce56: Omit internal management routes from the default 404 response when a visitor requests a stopped or unknown application.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+
+## 0.1.0-beta.34
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
 ## 0.1.0-beta.33
 
 ### Minor Changes

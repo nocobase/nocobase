@@ -1,5 +1,25 @@
 # @nocobase/acp-bridge
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 89c33e2: Flush pending session events on shutdown and cancel outstanding delivery and retries after five seconds.
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.10
 
 ### Minor Changes

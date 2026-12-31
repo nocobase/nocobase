@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -14,6 +15,7 @@ import {
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -24,6 +26,7 @@ import {
 import {
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
+  validateRuleFields,
   DataScopeRulePatchBody,
   rethrowRuleConflict,
   submitSettingsMutation,
@@ -71,11 +74,13 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
           },
         }),
         describeRoute({
+          security: credentialRouteSecurity,
+          ...cliRoute({ action: `${DEFAULT_ACCESS_SETTINGS}/edit` }),
           tags,
           summary: 'Update a default-access rule',
           operationId: 'authorizationUpdateDefaultAccessRule',
           description:
-            'Changes only the fields the body names. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.defaultAccess` `edit`.',
+            'Changes only the fields the body names. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.defaultAccess` `edit`.',
           responses: {
             200: dataResponse(RuleSchema),
             ...apiErrorResponses,
@@ -117,6 +122,7 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
                 : api;
               const previous = await requireExisting(bound, key);
               const rule = checkRule(host, { ...previous, ...changes });
+              await validateRuleFields(host, rule);
               await assertRuleKeyAvailable(
                 (next) => bound.get(next),
                 rule.key,

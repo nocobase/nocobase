@@ -8,8 +8,8 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useEffect, type ReactElement } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { RUNNERS_TOPIC } from '../../shared/realtime.js';
 import type { RunnerSummary } from '../../shared/runners.js';
@@ -33,6 +33,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
+const { RouteDialog } = await import('../../client/components/route-dialog.js');
 const { RuntimesPage } = await import('../../client/pages/runtimes/index.js');
 const { ConnectRuntimePage: ConnectPage } =
   await import('../../client/pages/runtimes/connect.js');
@@ -689,6 +690,58 @@ describe('runtimes page', () => {
     });
   });
 
+  it('clears everything that holds a tool back at its pause threshold, keeping the threshold', async () => {
+    const usage = (scope: 'tool' | 'model', target: string) => ({
+      tool: 'claude' as const,
+      scope,
+      target,
+      window: 'seven_day',
+      usedPercent: 80,
+      resetsAt: null,
+      observedAt: new Date().toISOString(),
+    });
+    runners[0] = {
+      ...runners[0]!,
+      canClearQuota: true,
+      quotaLimits: { claude: 75 },
+      quotaUsage: [usage('tool', ''), usage('model', 'claude-opus-5-5')],
+      unavailableModels: [],
+    };
+    api.routes['POST settings/agents/runners/r1/quota/clear'] = (request) => {
+      const { target } = request.json as { target: string };
+      runners[0] = {
+        ...runners[0]!,
+        quotaUsage: runners[0]!.quotaUsage!.filter((u) => u.target !== target),
+      };
+      return undefined;
+    };
+    renderPage(<RuntimesPage />);
+    const row = within(await openSheet()).getByTestId('runner-tool-claude');
+    expect(row).toHaveTextContent('runtimes.quota.ceilingReached');
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'runtimes.quota.clear' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'runtimes.quota.clearMark',
+      }),
+    );
+    await waitFor(() =>
+      expect(row).not.toHaveTextContent('runtimes.quota.ceilingReached'),
+    );
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear').map(
+        (call) => call.json,
+      ),
+    ).toEqual([
+      { tool: 'claude', scope: 'tool', target: '' },
+      { tool: 'claude', scope: 'model', target: 'claude-opus-5-5' },
+    ]);
+    expect(
+      within(row).getByRole('spinbutton', { name: /ceilingInput/ }),
+    ).toHaveValue(75);
+  });
+
   it('hides clearing a known-reset quota mark from readers', async () => {
     runners[0] = {
       ...runners[0]!,
@@ -745,6 +798,15 @@ describe('runtimes page', () => {
     expect(
       within(sheet).queryByRole('button', { name: 'runtimes.quota.clear' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the add action in the header while there is no runtime', async () => {
+    api.routes['settings/agents/runners'] = () => [];
+    renderPage(<RuntimesPage />);
+    expect(await screen.findByText('runtimes.emptyTitle')).toBeInTheDocument();
+    const adds = screen.getAllByRole('button', { name: 'runtimes.add' });
+    expect(adds).toHaveLength(1);
+    expect(adds[0]!.closest('[data-slot="empty"]')).toBeNull();
   });
 
   it('lists each runtime as one overview row, without switches', async () => {
@@ -815,7 +877,7 @@ describe('runtimes page', () => {
   describe('quota in the list', () => {
     const soon = () => new Date(Date.now() + 3_600_000).toISOString();
     const usage = (
-      tool: 'claude' | 'codex' | 'opencode',
+      tool: 'claude' | 'codex' | 'opencode' | 'antigravity',
       window: string,
       usedPercent: number,
       extra: { target?: string; resetsAt?: string | null } = {},
@@ -848,6 +910,32 @@ describe('runtimes page', () => {
       { kind: 'opencode' as const, authenticated: true },
       { kind: 'gemini' as const, authenticated: true },
     ];
+
+    it('shows the Antigravity ceiling on the affected group only', async () => {
+      runners[0] = {
+        ...runners[0]!,
+        tools: [{ kind: 'antigravity', authenticated: true }],
+        enabledTools: ['antigravity'],
+        quotaLimits: { antigravity: 80 },
+        quotaUsage: [
+          usage('antigravity', 'five_hour', 82, { target: 'gemini' }),
+          usage('antigravity', 'seven_day', 40, { target: '3p' }),
+        ],
+      };
+      renderPage(<RuntimesPage />);
+      expect(
+        await screen.findByTestId('tool-quota-antigravity'),
+      ).toHaveAccessibleName(/Gemini.*82|Claude .*GPT.*40/u);
+      const sheet = await openSheet();
+      const group = within(sheet).getByText('Gemini').closest('tr')!;
+      expect(group).toHaveTextContent('runtimes.quota.ceilingReached');
+      expect(
+        within(sheet).getByText('Claude / GPT').closest('tr'),
+      ).not.toHaveTextContent('runtimes.quota.ceilingReached');
+      expect(
+        within(sheet).getAllByText('runtimes.quota.ceilingReached'),
+      ).toHaveLength(1);
+    });
 
     it('shows the highest share used beside each enabled tool, as the sheet shows it, and nothing without quota data', async () => {
       runners[0] = {
@@ -1733,6 +1821,155 @@ describe('runtimes page', () => {
     expect(screen.queryByText('runtimes.edit.button')).toBeNull();
   });
 
+  it('keeps a dialog open until a form inside reports that its save settled', async () => {
+    const user = userEvent.setup();
+    renderRoute(
+      <RouteDialog title='Edit'>
+        <form aria-label='Edit form' />
+      </RouteDialog>,
+      '/orders/edit',
+      '/orders/edit',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Edit' });
+    const close = () =>
+      within(dialog).getByRole('button', { name: 'common.close' });
+    // What a `FeedbackForm` announces around its save.
+    const announce = (phase: 'start' | 'end') =>
+      fireEvent(
+        within(dialog).getByRole('form', { name: 'Edit form' }),
+        new CustomEvent('nocobase:form-submit', {
+          bubbles: true,
+          detail: { phase },
+        }),
+      );
+    announce('start');
+    await user.click(close());
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
+    announce('end');
+    await user.click(close());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  /** The connect dialog opened over the page before it, with the browser's Back button. */
+  async function openConnect() {
+    const browser: { back?: () => void; path?: string } = {};
+    function Browser() {
+      const navigate = useNavigate();
+      const { pathname } = useLocation();
+      useEffect(() => {
+        browser.back = () => void navigate(-1);
+        browser.path = pathname;
+      });
+      return (
+        <button onClick={() => void navigate('/runtimes/connect')}>open</button>
+      );
+    }
+    renderPage(
+      <>
+        <Browser />
+        <Routes>
+          <Route path='/runtimes/connect' element={<ConnectPage />} />
+          <Route path='*' element={null} />
+        </Routes>
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    const dialog = await screen.findByRole('dialog');
+    const leave = async (way: string) => {
+      if (way === 'Escape') await userEvent.keyboard('{Escape}');
+      else if (way === 'Back') await act(async () => browser.back!());
+      else
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: way }),
+        );
+    };
+    return { browser, dialog, leave };
+  }
+
+  it.each(['actions.cancel', 'common.close', 'Escape', 'Back'])(
+    'asks before %s discards a changed concurrency',
+    async (way) => {
+      const { browser, dialog, leave } = await openConnect();
+      const slots = within(dialog).getByLabelText('connect.slots');
+      fireEvent.change(slots, { target: { value: '7' } });
+      await leave(way);
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'unsavedChanges.keepEditing',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(slots).toHaveValue('7');
+      await waitFor(() => expect(browser.path).toBe('/runtimes/connect'));
+      await leave(way);
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'unsavedChanges.discard',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it('closes the connect dialog without asking while nothing changed, or once the command is there', async () => {
+    const first = await openConnect();
+    await first.leave('actions.cancel');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    cleanup();
+    const second = await openConnect();
+    fireEvent.change(within(second.dialog).getByLabelText('connect.slots'), {
+      target: { value: '7' },
+    });
+    await second.leave('connect.createCredential');
+    await within(second.dialog).findByText('connect.after');
+    await second.leave('Escape');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('stays open while the command is generated, and keeps why it failed at the top of the form until the next try', async () => {
+    let fail!: () => void;
+    const answer = api.routes['POST me/agents/runners/registrationTokens'];
+    api.routes['POST me/agents/runners/registrationTokens'] = () =>
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new FakeApiError(500));
+      });
+    const { browser, dialog, leave } = await openConnect();
+    const slots = within(dialog).getByLabelText('connect.slots');
+    fireEvent.change(slots, { target: { value: '7' } });
+    await leave('connect.createCredential');
+    await waitFor(() => expect(fail).toBeDefined());
+    for (const way of ['actions.cancel', 'common.close', 'Escape', 'Back'])
+      await leave(way);
+    await waitFor(() => expect(browser.path).toBe('/runtimes/connect'));
+    expect(dialog).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await act(async () => fail());
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('common.requestFailed');
+    expect(slots.closest('form')?.firstElementChild).toContainElement(alert);
+    expect(alert).toHaveFocus();
+    expect(slots).toHaveValue('7');
+    expect(toasts).toHaveLength(0);
+
+    api.routes['POST me/agents/runners/registrationTokens'] = answer!;
+    await leave('connect.createCredential');
+    await within(dialog).findByText('connect.after');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('adds a runtime that runs only the coding tools checked, with its concurrency', async () => {
     renderRoute(<ConnectPage />, '/runtimes/connect', '/runtimes/connect');
     const dialog = await screen.findByRole('dialog');
@@ -1949,9 +2186,9 @@ describe('runtimes page', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: 'runtimes.trust.team' }),
     );
-    expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
+    expect(await screen.findByText('runtimes.noMatch')).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: 'runtimes.filters.clear' }),
+      screen.getByRole('button', { name: 'list.clearFilters' }),
     );
     expect(await screen.findByTestId('runner-r3')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('runtimes-tool-filter'));
@@ -1959,6 +2196,34 @@ describe('runtimes page', () => {
       await screen.findByRole('option', { name: 'tools.claude' }),
     );
     await waitFor(() => expect(screen.queryByTestId('runner-r3')).toBeNull());
+  });
+
+  it('keeps an empty list, a failed first load and its retry apart', async () => {
+    let answer: () => unknown = () => {
+      throw new FakeApiError(500);
+    };
+    api.routes['settings/agents/runners'] = () => answer();
+    renderPage(<RuntimesPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'runtimes.loadFailed',
+    );
+    expect(screen.queryByText('runtimes.emptyTitle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'runtimes.add' })).toBeNull();
+
+    let finish!: (value: unknown) => void;
+    answer = () => new Promise((resolve) => (finish = resolve));
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    // The failure stays on screen while the retry runs.
+    expect(
+      await screen.findByRole('button', { name: 'list.retrying' }),
+    ).toBeDisabled();
+    finish([]);
+    expect(await screen.findByText('runtimes.emptyTitle')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('runtimes-search')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: 'runtimes.add' }),
+    ).toHaveLength(1);
   });
 
   function HistoryButtons(): ReactElement {
@@ -2259,12 +2524,12 @@ describe('runtimes page', () => {
     await screen.findByTestId('runner-r1');
     await userEvent.type(screen.getByTestId('runtimes-search'), 'old-box');
     await waitFor(() => expect(screen.queryByTestId('runner-r1')).toBeNull());
-    expect(screen.queryByTestId('runtimes-no-match')).toBeNull();
+    expect(screen.queryByText('runtimes.noMatch')).toBeNull();
     expect(
       screen.getByText('runtimes.revokedList(count=1)'),
     ).toBeInTheDocument();
     await userEvent.clear(screen.getByTestId('runtimes-search'));
     await userEvent.type(screen.getByTestId('runtimes-search'), 'nothing-here');
-    expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
+    expect(await screen.findByText('runtimes.noMatch')).toBeInTheDocument();
   });
 });

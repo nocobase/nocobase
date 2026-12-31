@@ -12,6 +12,7 @@ import {
 import type { MiddlewareHandler } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -52,6 +53,7 @@ const agentsUploadSkillFile: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       mayUpload,
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Upload a skill file or archive',
         operationId: 'agentsUploadSkillFile',

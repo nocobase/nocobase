@@ -129,6 +129,22 @@ import {
 } from './normalize.js';
 import { classifyError, failure, throwIfAborted } from './errors.js';
 
+interface VerificationPass {
+  readonly known: readonly ImapStoredLocation[];
+  readonly snapshot: Record<string, ImapVerifyFolder>;
+  readonly present: Map<string, Set<number>>;
+  readonly observedCopies: Map<string, FetchMessageObject>;
+  readonly excluded: Record<
+    string,
+    Pick<ImapVerifyFolder, 'uidValidity' | 'uids'>
+  >;
+  readonly uncertainGenerations: Set<string>;
+  readonly checkNewMail: (() => Promise<boolean>) & { uidChecked(): void };
+  readonly signal: AbortSignal | undefined;
+  readonly receivedAfter: string | undefined;
+  stable: boolean;
+}
+
 export class ImapSmtpAdapter implements MailProviderAdapter {
   public readonly identity: MailProviderAccount['provider'];
   public readonly capabilities: MailProviderAdapter['capabilities'];
@@ -137,6 +153,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     NormalizedMailFolder['type']
   >();
   private imapClient?: ImapFlow;
+  private downloadStream?: Readable;
   private readonly commandMetrics = new ImapCommandMetrics();
   private stopCommandObservation?: () => void;
   private readonly yieldReasons = new Set<'push' | 'uidnext' | 'budget'>();
@@ -444,9 +461,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
         const remaining = limit - messages.length;
         let selected: number[];
         if (legacyOffset !== undefined) {
-          const result = await (
-            await this.imap()
-          ).search({ all: true }, { uid: true });
+          const result = await this.searchUids(
+            await this.imap(),
+            { all: true },
+            input.signal,
+          );
           const uids = Array.isArray(result)
             ? [...result].sort((left, right) => right - left)
             : [];
@@ -454,9 +473,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           legacyOffset = undefined;
           upperUid = selected.at(-1) ? (selected.at(-1) as number) - 1 : 0;
           if (since && selected.length) {
-            const matching = await (
-              await this.imap()
-            ).search({ uid: selected.join(','), since }, { uid: true });
+            const matching = await this.searchUids(
+              await this.imap(),
+              { uid: selected.join(','), since },
+              input.signal,
+            );
             const matchingIds = new Set(
               Array.isArray(matching) ? matching : [],
             );
@@ -473,9 +494,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           if (since) {
             // Search the date scope once per page instead of probing sparse UID
             // ranges. The exact timestamp filter below remains authoritative.
-            const result = await (
-              await this.imap()
-            ).search({ since }, { uid: true });
+            const result = await this.searchUids(
+              await this.imap(),
+              { since },
+              input.signal,
+            );
             const candidates = Array.isArray(result)
               ? [...result]
                   .filter((uid) => uid <= maxUid)
@@ -490,9 +513,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
             }
           } else {
             const start = Math.max(1, maxUid - remaining + 1);
-            const result = await (
-              await this.imap()
-            ).search({ uid: rangeFor(start, maxUid) }, { uid: true });
+            const result = await this.searchUids(
+              await this.imap(),
+              { uid: rangeFor(start, maxUid) },
+              input.signal,
+            );
             selected = Array.isArray(result)
               ? [...result].sort((left, right) => right - left)
               : [];
@@ -636,9 +661,10 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           if (fetched.length === 0 && nextUid < current.uidNext) {
             // Some servers assign very large, sparse UIDs. Jump to the next
             // existing message instead of scheduling every empty UID range.
-            const remaining = await client.search(
+            const remaining = await this.searchUids(
+              client,
               { uid: rangeFor(nextUid, current.uidNext - 1) },
-              { uid: true },
+              input.signal,
             );
             const lowerBound = nextUid;
             nextUid = current.uidNext;
@@ -1058,12 +1084,19 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           'provider',
           false,
         );
-      download.content.once('end', release);
-      download.content.once('error', () => {
-        this.closeImap();
+      const stream = download.content;
+      this.downloadStream = stream;
+      const finish = () => {
+        if (this.downloadStream === stream) {
+          this.downloadStream = undefined;
+          if (!stream.readableEnded && this.imapClient === client)
+            this.closeImap();
+        }
         release?.();
-      });
-      download.content.once('close', release);
+      };
+      stream.once('end', finish);
+      stream.once('error', finish);
+      stream.once('close', finish);
       streamed = true;
       if (signal) addAbortSignal(signal, download.content);
       return {
@@ -1706,6 +1739,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     this.stopCommandObservation?.();
     this.stopCommandObservation = undefined;
     this.smtpTransport.close();
+    // Web stream cancellation can close the adapter before Node emits close.
+    if (this.downloadStream && !this.downloadStream.readableEnded) {
+      this.downloadStream = undefined;
+      this.closeImap();
+    }
     const client = this.imapClient;
     this.imapClient = undefined;
     if (!client) return;
@@ -1739,6 +1777,55 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     }
   }
 
+  /** FETCH returns one response per UID, avoiding the single oversized SEARCH line. */
+  private async searchUids(
+    client: ImapFlow,
+    query: SearchObject,
+    signal?: AbortSignal,
+  ): Promise<number[]> {
+    const selected = client.mailbox;
+    try {
+      const uids = await client.search(query, { uid: true });
+      if (Array.isArray(uids)) return uids;
+      // ImapFlow reports a line overflow on the connection and resolves SEARCH with false.
+      throw Object.assign(new Error('IMAP SEARCH did not complete.'), {
+        code: 'IMAP_SEARCH_FAILED',
+        serverResponseCode: 'UNAVAILABLE',
+      });
+    } catch (error) {
+      throwIfAborted(signal);
+      if (
+        !selected ||
+        (client.usable !== false &&
+          (error as { code?: string })?.code !== 'LineTooLarge')
+      )
+        throw error;
+      this.closeImap();
+      const replacement = await this.imap();
+      const mailbox = await replacement.mailboxOpen(selected.path, {
+        readOnly: true,
+      });
+      if (String(mailbox.uidValidity) !== String(selected.uidValidity))
+        throw error;
+      if (!mailbox.exists) return [];
+      const result: number[] = [];
+      for await (const item of replacement.fetch(
+        query.uid || rangeFor(1, mailbox.uidNext - 1),
+        { uid: true, internalDate: !!query.since },
+        { uid: true },
+      )) {
+        throwIfAborted(signal);
+        if (
+          !query.since ||
+          !item.internalDate ||
+          new Date(item.internalDate).getTime() >=
+            new Date(query.since).getTime() - 86400000
+        )
+          result.push(item.uid);
+      }
+      return result;
+    }
+  }
   private closeImap(): void {
     this.stopCommandObservation?.();
     this.stopCommandObservation = undefined;
@@ -1985,9 +2072,6 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     shouldYield?: () => Promise<boolean>,
   ): Promise<FetchedCopy[]> {
     if (uids.length === 0) return [];
-    const observed = this.locations
-      ? await this.locations.listKnownLocations()
-      : [];
     const metadata: FetchMessageObject[] = [];
     const client = await this.imap();
     // Finish FETCH before issuing more IMAP commands: nested downloads deadlock.
@@ -1997,6 +2081,13 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       throwIfAborted(signal);
       metadata.push(message);
     }
+    const observed = new Map(
+      (
+        (await this.locations?.findLocations(
+          metadata.map(({ uid }) => ({ folder, uidValidity, uid })),
+        )) ?? []
+      ).map((location) => [location.uid, location]),
+    );
     const messages: FetchedCopy[] = [];
     if (shouldYield && Array.isArray(uids)) {
       const order = new Map(uids.map((uid, index) => [uid, index]));
@@ -2013,12 +2104,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       messages.push({
         message: normalized,
         tuple: { folder, uidValidity, uid: message.uid },
-        observed: observed.find(
-          (location) =>
-            location.folder === folder &&
-            location.uidValidity === uidValidity &&
-            location.uid === message.uid,
-        ),
+        observed: observed.get(message.uid),
         emailId: message.emailId,
         rfcMessageId: validRfcMessageId(normalized.internetMessageId),
         structure: message.bodyStructure,
@@ -2097,9 +2183,9 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
   ): Promise<NormalizedMailMessage[]> {
     if (!this.locations) return fetched.map((copy) => copy.message);
     const stored = new Map(
-      (
-        await this.locations.findLocations(fetched.map((copy) => copy.tuple))
-      ).map((location) => [tupleKey(location), location]),
+      fetched.flatMap((copy) =>
+        copy.observed ? [[tupleKey(copy.tuple), copy.observed] as const] : [],
+      ),
     );
     const nativeSource = this.nativeSource();
     const candidates = new Set<string>();
@@ -2379,18 +2465,21 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     | 'generation-changed'
   > {
     const attempts = (previous?.attempts ?? 0) + 1;
-    const snapshot: Record<string, ImapVerifyFolder> = {};
-    const present = new Map<string, Set<number>>();
-    const observedCopies = new Map<string, FetchMessageObject>();
-    const excluded: Record<
-      string,
-      Pick<ImapVerifyFolder, 'uidValidity' | 'uids'>
-    > = {
-      ...previous?.excluded,
+
+    const excluded = { ...previous?.excluded };
+    const pass: VerificationPass = {
+      snapshot: {},
+      present: new Map(),
+      observedCopies: new Map(),
+      excluded,
+      uncertainGenerations: new Set(),
+      stable: true,
+      checkNewMail: this.newMailChecker(folders, signal),
+      signal,
+      receivedAfter,
+      known: await this.locations!.listKnownLocations(),
     };
-    const uncertainGenerations = new Set<string>();
-    let stable = true;
-    const checkNewMail = this.newMailChecker(folders, signal);
+    const { known, snapshot, present } = pass;
     const interrupted = (): { done: boolean; verify: ImapVerifyState } => {
       if (!this.yieldReasons.size) this.yieldReasons.add('uidnext');
       // Partial observations must never invalidate copies or publish flags.
@@ -2407,351 +2496,19 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
         },
       };
     };
-    const changed = (boxes: readonly ListResponse[]): boolean =>
-      boxes.some(
-        (box) =>
-          box.status?.uidNext !== undefined &&
-          box.status.uidNext !== folders[box.path]?.uidNext,
-      );
-    const known = await this.locations!.listKnownLocations();
+
     for (const mailbox of mailboxes) {
-      if (await checkNewMail()) return interrupted();
-      throwIfAborted(signal);
-      const client = await this.imap();
-      const selected = await client.mailboxOpen(mailbox.path, {
-        readOnly: true,
-      });
-      const state = await this.selectedFolderState(selected);
-      const cursor = folders[mailbox.path];
-      if (state.uidValidity !== cursor.uidValidity) return 'generation-changed';
-      // New mail arrived after this page: import it before verifying again.
-      if (state.uidNext !== cursor.uidNext) return interrupted();
-      let uids: number[] | false | undefined;
-      try {
-        uids = await client.search({ all: true }, { uid: true });
-      } catch (error) {
-        this.closeImap();
-        if (!isResponseLimitError(error)) throw error;
-        // The UID list exceeds the protocol budget: keep every copy and skip cleanup.
+      const result = await this.verifyFolder(mailbox, folders, pass);
+      if (result === 'generation-changed') return result;
+      if (result === 'interrupted') return interrupted();
+      if (result === 'incomplete') {
         this.verificationIncomplete = true;
         return { done: true, verify: { attempts, excluded } };
       }
-      if (!Array.isArray(uids))
-        // Retry the step: an incomplete SEARCH proves nothing about missing copies.
-        throw Object.assign(
-          new Error(`Could not search ${mailbox.path} during verification.`),
-          { code: 'IMAP_SEARCH_FAILED', serverResponseCode: 'UNAVAILABLE' },
-        );
-      if (
-        uids.some(
-          (uid) => !Number.isSafeInteger(uid) || uid < 1 || uid > 4294967295,
-        )
-      )
-        throw new Error('Invalid UID in IMAP SEARCH.');
-      present.set(mailbox.path, new Set(uids));
-      snapshot[mailbox.path] = { ...state, uids: compressUids(uids) };
-      if (
-        Buffer.byteLength(JSON.stringify(snapshot)) >
-        MAX_IMAP_VERIFY_STATE_BYTES
-      ) {
-        this.verificationIncomplete = true;
-        return { done: true, verify: { attempts, excluded } };
-      }
-      const bound = new Set(
-        known
-          .filter(
-            (location) =>
-              location.folder === mailbox.path &&
-              location.uidValidity === state.uidValidity &&
-              location.status === 'valid',
-          )
-          .map((location) => location.uid),
-      );
-      const candidates = known.filter(
-        (location) =>
-          location.folder === mailbox.path &&
-          location.uidValidity === state.uidValidity &&
-          location.status === 'valid' &&
-          location.source &&
-          present.get(mailbox.path)!.has(location.uid),
-      );
-      for (let offset = 0; offset < candidates.length; offset += 1000) {
-        if (await checkNewMail()) return interrupted();
-        throwIfAborted(signal);
-        const batch = candidates.slice(offset, offset + 1000);
-        const messages = await client.fetchAll(
-          compressUids(batch.map((location) => location.uid)),
-          {
-            uid: true,
-            flags: true,
-            ...(batch.some(
-              (location) =>
-                location.source === 'objectid' ||
-                location.source === 'x-gm-msgid',
-            )
-              ? { emailId: true }
-              : {}),
-            ...(batch.some((location) => location.source === 'rfc-message-id')
-              ? { envelope: true }
-              : {}),
-          },
-          { uid: true },
-        );
-        const byUid = new Map(
-          messages.map((message) => [message.uid, message]),
-        );
-        for (const location of batch) {
-          throwIfAborted(signal);
-          const message = byUid.get(location.uid);
-          if (
-            message?.flags &&
-            copyMatches(location, message, this.nativeSource())
-          )
-            observedCopies.set(location.id, message);
-          else stable = false;
-        }
-      }
-      const excludedUids = new Set(
-        matchingUids(
-          uids,
-          excluded[mailbox.path]?.uidValidity === state.uidValidity
-            ? excluded[mailbox.path].uids
-            : '',
-        ),
-      );
-      const rememberExcluded = () => {
-        if (!excludedUids.size) {
-          delete excluded[mailbox.path];
-          return;
-        }
-        excluded[mailbox.path] = {
-          uidValidity: state.uidValidity,
-          uids: compressUids(excludedUids),
-        };
-      };
-      const unbound = uids.filter(
-        (uid) => !bound.has(uid) && !excludedUids.has(uid),
-      );
-      const knownUids = new Set(
-        known
-          .filter(
-            (location) =>
-              location.folder === mailbox.path &&
-              location.uidValidity === state.uidValidity,
-          )
-          .map((location) => location.uid),
-      );
-      const toFetch: number[] = [];
-      const bodyLimit = this.syncRun?.policy.batchSize ?? 100;
-      // Screen large historical mailboxes without downloading old bodies. A copy
-      // of an existing identity still needs full evidence, even with an old date.
-      for (let offset = 0; offset < unbound.length; offset += 1000) {
-        if (await checkNewMail()) {
-          rememberExcluded();
-          return interrupted();
-        }
-        const batch = unbound.slice(offset, offset + 1000);
-        const metadata = await client.fetchAll(
-          compressUids(batch),
-          {
-            uid: true,
-            internalDate: true,
-            emailId: true,
-            headers: ['message-id'],
-          },
-          { uid: true },
-        );
-        const sources = await this.locations!.findMessageSources(
-          metadata.flatMap((message) => {
-            const id =
-              validNativeId(this.nativeSource(), message.emailId) ??
-              validRfcMessageId(messageIdHeader(message.headers));
-            return id ? [id] : [];
-          }),
-        );
-        for (const message of metadata) {
-          const nativeId = validNativeId(this.nativeSource(), message.emailId);
-          const id =
-            nativeId ?? validRfcMessageId(messageIdHeader(message.headers));
-          const identityReadable =
-            nativeId ||
-            (message.headers &&
-              message.headers.byteLength <= MAX_HEADER_BYTES &&
-              (message.headers.equals(Buffer.from('\r\n')) ||
-                message.headers.subarray(-4).equals(Buffer.from('\r\n\r\n'))));
-          const receivedAt = toIsoDate(message.internalDate);
-          const observed = knownUids.has(message.uid);
-          if (
-            receivedAfter &&
-            identityReadable &&
-            receivedAt &&
-            Date.parse(receivedAt) < Date.parse(receivedAfter) &&
-            !observed &&
-            (!id || !sources.has(id))
-          )
-            excludedUids.add(message.uid);
-          else toFetch.push(message.uid);
-        }
-        rememberExcluded();
-        // Bound the full-body work; remaining UIDs stay unbound for the next pass.
-        if (toFetch.length >= bodyLimit) break;
-      }
-      rememberExcluded();
-      if (toFetch.length) {
-        if (await checkNewMail()) return interrupted();
-        let yielded = false;
-        const fetched = await this.fetchMessages(
-          mailbox.path,
-          state.uidValidity,
-          toFetch.slice(0, bodyLimit),
-          signal,
-          async () => (yielded = await checkNewMail()),
-        );
-        const sources = await this.locations!.findMessageSources(
-          fetched.flatMap((copy) => {
-            const id =
-              validNativeId(this.nativeSource(), copy.emailId) ??
-              copy.rfcMessageId;
-            return id ? [id] : [];
-          }),
-        );
-        for (const copy of fetched) {
-          const id =
-            validNativeId(this.nativeSource(), copy.emailId) ??
-            copy.rfcMessageId;
-          if (
-            receivedAfter &&
-            copy.message.receivedAt &&
-            Date.parse(copy.message.receivedAt) < Date.parse(receivedAfter) &&
-            !copy.observed &&
-            (!id || !sources.has(id))
-          )
-            excludedUids.add(copy.tuple.uid);
-          else this.verificationCopies.push(copy);
-        }
-        rememberExcluded();
-        if (yielded) return interrupted();
-      }
-      if (unbound.some((uid) => !excludedUids.has(uid))) stable = false;
     }
-    const after = this.syncMailboxes(await this.listMailboxes());
-    checkNewMail.uidChecked();
-    if (changed(after)) return interrupted();
-    if (
-      after.length !== mailboxes.length ||
-      after.some((box) => !snapshot[box.path])
-    )
-      stable = false;
-    for (const mailbox of after) {
-      if (await checkNewMail()) return interrupted();
-      throwIfAborted(signal);
-      const selected = await (
-        await this.imap()
-      ).mailboxOpen(mailbox.path, { readOnly: true });
-      const state = await this.selectedFolderState(selected);
-      if (state.uidNext !== folders[mailbox.path]?.uidNext)
-        return interrupted();
-      const rechecked = await (
-        await this.imap()
-      ).search({ all: true }, { uid: true });
-      if (!Array.isArray(rechecked))
-        throw new Error('The final IMAP SEARCH was incomplete.');
-      if (compressUids(rechecked) !== snapshot[mailbox.path]?.uids)
-        stable = false;
-      if (
-        state.uidValidity !== snapshot[mailbox.path]?.uidValidity ||
-        state.uidNext !== snapshot[mailbox.path]?.uidNext
-      )
-        stable = false;
-      if (state.uidValidity !== snapshot[mailbox.path]?.uidValidity)
-        uncertainGenerations.add(mailbox.path);
-    }
-    const finalRange = this.syncMailboxes(await this.listMailboxes());
-    if (changed(finalRange)) return interrupted();
-    const finalPaths = new Set(finalRange.map((mailbox) => mailbox.path));
-    if (
-      finalPaths.size !== mailboxes.length ||
-      mailboxes.some((mailbox) => !finalPaths.has(mailbox.path))
-    )
-      stable = false;
-    for (const mailbox of finalRange) {
-      throwIfAborted(signal);
-      const generation = mailbox.status?.uidValidity;
-      const uidNext = mailbox.status?.uidNext;
-      if (
-        generation !== undefined &&
-        String(generation) !== snapshot[mailbox.path]?.uidValidity
-      ) {
-        uncertainGenerations.add(mailbox.path);
-        stable = false;
-      }
-      if (uidNext !== undefined && uidNext !== snapshot[mailbox.path]?.uidNext)
-        stable = false;
-    }
-    for (const location of known) {
-      throwIfAborted(signal);
-      if (
-        this.verificationCopies.some(
-          (copy) => tupleKey(copy.tuple) === tupleKey(location),
-        )
-      )
-        continue;
-      const uids = present.get(location.folder);
-      const generation = snapshot[location.folder]?.uidValidity;
-      const replaced =
-        generation !== location.uidValidity &&
-        (location.source === 'objectid' || location.source === 'x-gm-msgid') &&
-        known.some(
-          (copy) =>
-            copy.messageId === location.messageId &&
-            copy.source === location.source &&
-            copy.providerMessageId === location.providerMessageId &&
-            copy.status === 'valid' &&
-            snapshot[copy.folder]?.uidValidity === copy.uidValidity &&
-            present.get(copy.folder)?.has(copy.uid),
-        );
-      if (
-        stable &&
-        location.status === 'valid' &&
-        location.source &&
-        generation === location.uidValidity &&
-        uids?.has(location.uid)
-      ) {
-        const observed = observedCopies.get(location.id);
-        if (!observed?.flags) {
-          stable = false;
-          continue;
-        }
-        this.copies.push({
-          flagsOnly: true,
-          locationId: location.id,
-          observed: location,
-          folder: location.folder,
-          uidValidity: location.uidValidity,
-          uid: location.uid,
-          providerMessageId: location.providerMessageId,
-          source: location.source,
-          read: observed.flags.has('\\Seen'),
-          starred: observed.flags.has('\\Flagged'),
-        });
-      }
-      const next: Pick<ImapLocationChange, 'status' | 'reason'> =
-        !finalPaths.has(location.folder)
-          ? { status: 'pending', reason: 'folder-unavailable' }
-          : uncertainGenerations.has(location.folder)
-            ? { status: 'pending', reason: 'generation-changed' }
-            : replaced && stable
-              ? { status: 'invalid', reason: 'generation-replaced' }
-              : !uids
-                ? { status: 'pending', reason: 'folder-unavailable' }
-                : generation !== location.uidValidity
-                  ? { status: 'pending', reason: 'generation-changed' }
-                  : uids.has(location.uid)
-                    ? { status: 'valid' }
-                    : { status: 'invalid', reason: 'uid-missing' };
-      if (next.status !== 'valid' || next.status !== location.status)
-        this.changes.push({ id: location.id, observed: location, ...next });
-    }
+    const finalPaths = await this.recheckFolders(mailboxes, folders, pass);
+    if (!finalPaths) return interrupted();
+    this.reconcileLocations(pass, finalPaths);
     if (
       Buffer.byteLength(JSON.stringify({ snapshot, excluded })) >
       MAX_IMAP_VERIFY_STATE_BYTES
@@ -2759,7 +2516,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       this.verificationIncomplete = true;
       return { done: true, verify: { attempts, excluded } };
     }
-    if (!stable) {
+    if (!pass.stable) {
       if (attempts >= MAX_IMAP_VERIFY_ATTEMPTS) {
         this.verificationIncomplete = true;
         return { done: true, verify: { attempts, excluded } };
@@ -2789,6 +2546,419 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       done: false,
       verify: { attempts, folders: snapshot, excluded },
     };
+  }
+
+  private async verifyFolder(
+    mailbox: ListResponse,
+    folders: Readonly<Record<string, ImapFolderCursor>>,
+    pass: VerificationPass,
+  ): Promise<'complete' | 'interrupted' | 'incomplete' | 'generation-changed'> {
+    const { checkNewMail, signal, present, snapshot, known } = pass;
+    if (await checkNewMail()) return 'interrupted';
+    throwIfAborted(signal);
+    let client = await this.imap();
+    const selected = await client.mailboxOpen(mailbox.path, {
+      readOnly: true,
+    });
+    const state = await this.selectedFolderState(selected);
+    const cursor = folders[mailbox.path];
+    if (state.uidValidity !== cursor.uidValidity) return 'generation-changed';
+    // New mail arrived after this page: import it before verifying again.
+    if (state.uidNext !== cursor.uidNext) return 'interrupted';
+    let uids: number[] | false | undefined;
+    try {
+      uids = await this.searchUids(client, { all: true }, signal);
+      client = await this.imap();
+    } catch (error) {
+      this.closeImap();
+      if (!isResponseLimitError(error)) throw error;
+      // The UID list exceeds the protocol budget: keep every copy and skip cleanup.
+
+      return 'incomplete';
+    }
+    if (!Array.isArray(uids))
+      // Retry the step: an incomplete SEARCH proves nothing about missing copies.
+      throw Object.assign(
+        new Error(`Could not search ${mailbox.path} during verification.`),
+        { code: 'IMAP_SEARCH_FAILED', serverResponseCode: 'UNAVAILABLE' },
+      );
+    if (
+      uids.some(
+        (uid) => !Number.isSafeInteger(uid) || uid < 1 || uid > 4294967295,
+      )
+    )
+      throw new Error('Invalid UID in IMAP SEARCH.');
+    present.set(mailbox.path, new Set(uids));
+    snapshot[mailbox.path] = { ...state, uids: compressUids(uids) };
+    if (
+      Buffer.byteLength(JSON.stringify(snapshot)) > MAX_IMAP_VERIFY_STATE_BYTES
+    ) {
+      return 'incomplete';
+    }
+    const bound = new Set(
+      known
+        .filter(
+          (location) =>
+            location.folder === mailbox.path &&
+            location.uidValidity === state.uidValidity &&
+            location.status === 'valid',
+        )
+        .map((location) => location.uid),
+    );
+    const candidates = known.filter(
+      (location) =>
+        location.folder === mailbox.path &&
+        location.uidValidity === state.uidValidity &&
+        location.status === 'valid' &&
+        location.source &&
+        present.get(mailbox.path)!.has(location.uid),
+    );
+
+    if (
+      (await this.checkBoundCopies(client, candidates, pass)) === 'interrupted'
+    )
+      return 'interrupted';
+    return this.checkUnboundCopies(client, mailbox, state, uids, bound, pass);
+  }
+
+  private async checkBoundCopies(
+    client: ImapFlow,
+    candidates: readonly ImapStoredLocation[],
+    pass: VerificationPass,
+  ): Promise<'complete' | 'interrupted'> {
+    const { checkNewMail, signal, observedCopies } = pass;
+    for (let offset = 0; offset < candidates.length; offset += 1000) {
+      if (await checkNewMail()) return 'interrupted';
+      throwIfAborted(signal);
+      const batch = candidates.slice(offset, offset + 1000);
+      const messages = await client.fetchAll(
+        compressUids(batch.map((location) => location.uid)),
+        {
+          uid: true,
+          flags: true,
+          ...(batch.some(
+            (location) =>
+              location.source === 'objectid' ||
+              location.source === 'x-gm-msgid',
+          )
+            ? { emailId: true }
+            : {}),
+          ...(batch.some((location) => location.source === 'rfc-message-id')
+            ? { envelope: true }
+            : {}),
+        },
+        { uid: true },
+      );
+      const byUid = new Map(messages.map((message) => [message.uid, message]));
+      for (const location of batch) {
+        throwIfAborted(signal);
+        const message = byUid.get(location.uid);
+        if (
+          message?.flags &&
+          copyMatches(location, message, this.nativeSource())
+        )
+          observedCopies.set(location.id, message);
+        else pass.stable = false;
+      }
+    }
+
+    return 'complete';
+  }
+
+  private async checkUnboundCopies(
+    client: ImapFlow,
+    mailbox: ListResponse,
+    state: ImapFolderCursor,
+    uids: number[],
+    bound: ReadonlySet<number>,
+    pass: VerificationPass,
+  ): Promise<'complete' | 'interrupted'> {
+    const { known, excluded, checkNewMail, signal, receivedAfter } = pass;
+    const excludedUids = new Set(
+      matchingUids(
+        uids,
+        excluded[mailbox.path]?.uidValidity === state.uidValidity
+          ? excluded[mailbox.path].uids
+          : '',
+      ),
+    );
+    const rememberExcluded = () => {
+      if (!excludedUids.size) {
+        delete excluded[mailbox.path];
+        return;
+      }
+      excluded[mailbox.path] = {
+        uidValidity: state.uidValidity,
+        uids: compressUids(excludedUids),
+      };
+    };
+    const unbound = uids.filter(
+      (uid) => !bound.has(uid) && !excludedUids.has(uid),
+    );
+    const knownUids = new Set(
+      known
+        .filter(
+          (location) =>
+            location.folder === mailbox.path &&
+            location.uidValidity === state.uidValidity,
+        )
+        .map((location) => location.uid),
+    );
+    const toFetch: number[] = [];
+    const bodyLimit = this.syncRun?.policy.batchSize ?? 100;
+    // Screen large historical mailboxes without downloading old bodies. A copy
+    // of an existing identity still needs full evidence, even with an old date.
+    for (let offset = 0; offset < unbound.length; offset += 1000) {
+      if (await checkNewMail()) {
+        rememberExcluded();
+        return 'interrupted';
+      }
+      const batch = unbound.slice(offset, offset + 1000);
+      const metadata = await client.fetchAll(
+        compressUids(batch),
+        {
+          uid: true,
+          internalDate: true,
+          emailId: true,
+          headers: ['message-id'],
+        },
+        { uid: true },
+      );
+      const sources = await this.locations!.findMessageSources(
+        metadata.flatMap((message) => {
+          const id =
+            validNativeId(this.nativeSource(), message.emailId) ??
+            validRfcMessageId(messageIdHeader(message.headers));
+          return id ? [id] : [];
+        }),
+      );
+
+      for (const message of metadata) {
+        if (
+          this.shouldExcludeMetadata(message, knownUids, sources, receivedAfter)
+        )
+          excludedUids.add(message.uid);
+        else toFetch.push(message.uid);
+      }
+      rememberExcluded();
+      // Bound the full-body work; remaining UIDs stay unbound for the next pass.
+      if (toFetch.length >= bodyLimit) break;
+    }
+    rememberExcluded();
+    if (toFetch.length) {
+      if (await checkNewMail()) return 'interrupted';
+      let yielded = false;
+      const fetched = await this.fetchMessages(
+        mailbox.path,
+        state.uidValidity,
+        toFetch.slice(0, bodyLimit),
+        signal,
+        async () => (yielded = await checkNewMail()),
+      );
+      const sources = await this.locations!.findMessageSources(
+        fetched.flatMap((copy) => {
+          const id =
+            validNativeId(this.nativeSource(), copy.emailId) ??
+            copy.rfcMessageId;
+          return id ? [id] : [];
+        }),
+      );
+      for (const copy of fetched) {
+        const id =
+          validNativeId(this.nativeSource(), copy.emailId) ?? copy.rfcMessageId;
+        if (
+          receivedAfter &&
+          copy.message.receivedAt &&
+          Date.parse(copy.message.receivedAt) < Date.parse(receivedAfter) &&
+          !copy.observed &&
+          (!id || !sources.has(id))
+        )
+          excludedUids.add(copy.tuple.uid);
+        else this.verificationCopies.push(copy);
+      }
+      rememberExcluded();
+      if (yielded) return 'interrupted';
+    }
+    if (unbound.some((uid) => !excludedUids.has(uid))) pass.stable = false;
+
+    return 'complete';
+  }
+
+  private shouldExcludeMetadata(
+    message: FetchMessageObject,
+    knownUids: ReadonlySet<number>,
+    sources: ReadonlyMap<string, unknown>,
+    receivedAfter: string | undefined,
+  ): boolean {
+    const nativeId = validNativeId(this.nativeSource(), message.emailId);
+    const id = nativeId ?? validRfcMessageId(messageIdHeader(message.headers));
+    const identityReadable =
+      nativeId ||
+      (message.headers &&
+        message.headers.byteLength <= MAX_HEADER_BYTES &&
+        (message.headers.equals(Buffer.from('\r\n')) ||
+          message.headers.subarray(-4).equals(Buffer.from('\r\n\r\n'))));
+    const receivedAt = toIsoDate(message.internalDate);
+    const observed = knownUids.has(message.uid);
+    return Boolean(
+      receivedAfter &&
+      identityReadable &&
+      receivedAt &&
+      Date.parse(receivedAt) < Date.parse(receivedAfter) &&
+      !observed &&
+      (!id || !sources.has(id)),
+    );
+  }
+
+  private async recheckFolders(
+    mailboxes: readonly ListResponse[],
+    folders: Readonly<Record<string, ImapFolderCursor>>,
+    pass: VerificationPass,
+  ): Promise<Set<string> | undefined> {
+    const { checkNewMail, signal, snapshot, uncertainGenerations } = pass;
+    const changed = (boxes: readonly ListResponse[]): boolean =>
+      boxes.some(
+        (box) =>
+          box.status?.uidNext !== undefined &&
+          box.status.uidNext !== folders[box.path]?.uidNext,
+      );
+    const after = this.syncMailboxes(await this.listMailboxes());
+    checkNewMail.uidChecked();
+    if (changed(after)) return undefined;
+    if (
+      after.length !== mailboxes.length ||
+      after.some((box) => !snapshot[box.path])
+    )
+      pass.stable = false;
+    for (const mailbox of after) {
+      if (await checkNewMail()) return undefined;
+      throwIfAborted(signal);
+      const selected = await (
+        await this.imap()
+      ).mailboxOpen(mailbox.path, { readOnly: true });
+      const state = await this.selectedFolderState(selected);
+      if (state.uidNext !== folders[mailbox.path]?.uidNext) return undefined;
+      const rechecked = await this.searchUids(
+        await this.imap(),
+        { all: true },
+        signal,
+      );
+      if (!Array.isArray(rechecked))
+        throw new Error('The final IMAP SEARCH was incomplete.');
+      if (compressUids(rechecked) !== snapshot[mailbox.path]?.uids)
+        pass.stable = false;
+      if (
+        state.uidValidity !== snapshot[mailbox.path]?.uidValidity ||
+        state.uidNext !== snapshot[mailbox.path]?.uidNext
+      )
+        pass.stable = false;
+      if (state.uidValidity !== snapshot[mailbox.path]?.uidValidity)
+        uncertainGenerations.add(mailbox.path);
+    }
+    const finalRange = this.syncMailboxes(await this.listMailboxes());
+    if (changed(finalRange)) return undefined;
+    const finalPaths = new Set(finalRange.map((mailbox) => mailbox.path));
+    if (
+      finalPaths.size !== mailboxes.length ||
+      mailboxes.some((mailbox) => !finalPaths.has(mailbox.path))
+    )
+      pass.stable = false;
+    for (const mailbox of finalRange) {
+      throwIfAborted(signal);
+      const generation = mailbox.status?.uidValidity;
+      const uidNext = mailbox.status?.uidNext;
+      if (
+        generation !== undefined &&
+        String(generation) !== snapshot[mailbox.path]?.uidValidity
+      ) {
+        uncertainGenerations.add(mailbox.path);
+        pass.stable = false;
+      }
+      if (uidNext !== undefined && uidNext !== snapshot[mailbox.path]?.uidNext)
+        pass.stable = false;
+    }
+
+    return finalPaths;
+  }
+
+  private reconcileLocations(
+    pass: VerificationPass,
+    finalPaths: ReadonlySet<string>,
+  ): void {
+    const {
+      known,
+      snapshot,
+      uncertainGenerations,
+      signal,
+      present,
+      observedCopies,
+    } = pass;
+    const verified = new Set(
+      this.verificationCopies.map((copy) => tupleKey(copy.tuple)),
+    );
+    const replacementKey = (copy: ImapStoredLocation) =>
+      JSON.stringify([copy.messageId, copy.source, copy.providerMessageId]);
+    const replacements = new Set(
+      known
+        .filter(
+          (copy) =>
+            copy.status === 'valid' &&
+            snapshot[copy.folder]?.uidValidity === copy.uidValidity &&
+            present.get(copy.folder)?.has(copy.uid),
+        )
+        .map(replacementKey),
+    );
+    for (const location of known) {
+      throwIfAborted(signal);
+      if (verified.has(tupleKey(location))) continue;
+      const uids = present.get(location.folder);
+      const generation = snapshot[location.folder]?.uidValidity;
+      const replaced =
+        generation !== location.uidValidity &&
+        (location.source === 'objectid' || location.source === 'x-gm-msgid') &&
+        replacements.has(replacementKey(location));
+      if (
+        pass.stable &&
+        location.status === 'valid' &&
+        location.source &&
+        generation === location.uidValidity &&
+        uids?.has(location.uid)
+      ) {
+        const observed = observedCopies.get(location.id);
+        if (!observed?.flags) {
+          pass.stable = false;
+          continue;
+        }
+        this.copies.push({
+          flagsOnly: true,
+          locationId: location.id,
+          observed: location,
+          folder: location.folder,
+          uidValidity: location.uidValidity,
+          uid: location.uid,
+          providerMessageId: location.providerMessageId,
+          source: location.source,
+          read: observed.flags.has('\\Seen'),
+          starred: observed.flags.has('\\Flagged'),
+        });
+      }
+      const next: Pick<ImapLocationChange, 'status' | 'reason'> =
+        !finalPaths.has(location.folder)
+          ? { status: 'pending', reason: 'folder-unavailable' }
+          : uncertainGenerations.has(location.folder)
+            ? { status: 'pending', reason: 'generation-changed' }
+            : replaced && pass.stable
+              ? { status: 'invalid', reason: 'generation-replaced' }
+              : !uids
+                ? { status: 'pending', reason: 'folder-unavailable' }
+                : generation !== location.uidValidity
+                  ? { status: 'pending', reason: 'generation-changed' }
+                  : uids.has(location.uid)
+                    ? { status: 'valid' }
+                    : { status: 'invalid', reason: 'uid-missing' };
+      if (next.status !== 'valid' || next.status !== location.status)
+        this.changes.push({ id: location.id, observed: location, ...next });
+    }
   }
 
   private enqueueExcludedRechecks(

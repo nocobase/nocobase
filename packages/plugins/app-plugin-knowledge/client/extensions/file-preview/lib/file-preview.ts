@@ -19,6 +19,7 @@ const ACTIVE_MIME_TYPES: ReadonlySet<string> = new Set([
   'image/svg+xml',
   'text/html',
   'text/xml',
+  'text/xsl',
 ]);
 const ACTIVE_EXTENSIONS: ReadonlySet<string> = new Set([
   '.htm',
@@ -124,7 +125,13 @@ export function resolveFilePreviewKind(file: FileRecord): FilePreviewKind {
     return 'office';
   }
   if (isSafeImagePreview(file)) return 'image';
-  if (mimeType === 'application/pdf' || extension === '.pdf') return 'pdf';
+  // A name alone makes no PDF: `.pdf` counts only when the stored type says nothing about the content.
+  if (
+    mimeType === 'application/pdf' ||
+    (extension === '.pdf' && mimeType === 'application/octet-stream')
+  ) {
+    return 'pdf';
+  }
   if (mimeType.startsWith('audio/')) return 'audio';
   if (mimeType.startsWith('video/')) return 'video';
   if (
@@ -135,6 +142,22 @@ export function resolveFilePreviewKind(file: FileRecord): FilePreviewKind {
     return 'text';
   }
   return 'unsupported';
+}
+
+/** How far into a file a PDF's header may start, as browsers' PDF viewers accept it. */
+const PDF_HEADER_WITHIN = 1024;
+
+/**
+ * The bytes as a blob an unsandboxed same-origin frame may load, or null when they are no PDF. The served type and the
+ * file's name are its uploader's claims: the blob is always `application/pdf`, so a browser never takes it for a page.
+ */
+export function pdfBlob(bytes: ArrayBuffer): Blob | null {
+  const head = new TextDecoder('latin1').decode(
+    bytes.slice(0, PDF_HEADER_WITHIN),
+  );
+  return head.includes('%PDF-')
+    ? new Blob([bytes], { type: 'application/pdf' })
+    : null;
 }
 
 export function resolveOfficeEmbedUrl(value: string): string | undefined {

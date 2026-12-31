@@ -95,7 +95,7 @@ const frFR: AuthLdapResource = {
     test: {
       title: 'Tester la connexion',
       description:
-        'Se connecte avec les paramètres ci-dessus et connecte le compte de service. Saisissez un nom d’utilisateur pour aussi trouver cet utilisateur et lister ses groupes avec les ensembles de permissions qu’ils accordent. Aucun mot de passe n’est envoyé et personne n’est connecté.',
+        'Se connecte avec les paramètres ci-dessus, en utilisant les identifiants du compte de service s’il est configuré. Saisissez un nom d’utilisateur pour aussi trouver cet utilisateur et lister ses groupes avec les ensembles de permissions qu’ils accordent. Le mot de passe de cet utilisateur n’est pas envoyé et personne n’est connecté en son nom.',
       username: 'Nom d’utilisateur (facultatif)',
       run: 'Tester',
       running: 'Test en cours…',
@@ -127,8 +127,6 @@ const frFR: AuthLdapResource = {
   permissions: {
     directory: 'Annuaire LDAP',
     testConnection: 'Tester la connexion',
-    humanOnly:
-      'Le test lie le compte de service de l’annuaire ; seule une personne peut l’exécuter.',
   },
   audit: {
     operations: {

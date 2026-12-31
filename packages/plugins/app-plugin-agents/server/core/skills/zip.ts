@@ -14,6 +14,9 @@ export interface ZipEntry {
 
 export class ZipError extends Error {}
 
+/** The archive can be read, but unpacks to more than the caller allows. */
+export class ZipTooLargeError extends ZipError {}
+
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
 const END = 0x06054b50;
@@ -53,7 +56,9 @@ export function readZip(archive: Uint8Array, maxBytes: number): ZipEntry[] {
       throw new ZipError('ZIP64 archives are not supported.');
     total += size;
     if (total > maxBytes)
-      throw new ZipError(`The archive unpacks to more than ${maxBytes} bytes.`);
+      throw new ZipTooLargeError(
+        `The archive unpacks to more than ${maxBytes} bytes.`,
+      );
     if (offset + 30 > view.length || view.readUInt32LE(offset) !== LOCAL)
       throw new ZipError('The zip archive is damaged.');
     const start =
@@ -65,7 +70,12 @@ export function readZip(archive: Uint8Array, maxBytes: number): ZipEntry[] {
     let bytes: Uint8Array;
     if (method === 0) bytes = Uint8Array.from(raw);
     else if (method === 8)
-      bytes = new Uint8Array(inflateRawSync(raw, { maxOutputLength: size }));
+      try {
+        bytes = new Uint8Array(inflateRawSync(raw, { maxOutputLength: size }));
+      } catch {
+        // Not deflated data, or more of it than the directory says.
+        throw new ZipError('The zip archive is damaged.');
+      }
     else throw new ZipError(`${name} uses an unsupported compression.`);
     if (bytes.length !== size)
       throw new ZipError('The zip archive is damaged.');

@@ -1,7 +1,8 @@
 /**
  * The chat panel's state as plain data: whether it is open, at its usual width or covering the content, showing a
- * conversation or the history, and which conversation. It is kept in `sessionStorage`, so a reload in the same tab
- * reopens the panel where it was; every access is guarded (private windows, full storage). A link opens the panel
+ * conversation or the history, and which conversation. It is kept in `sessionStorage` with the person it belongs to
+ * (`owner`, the provider's `memoryKey`), so a reload in the same tab reopens the panel where it was for that person and
+ * never for someone else; every access is guarded (private windows, full storage). A link opens the panel
  * with `?chat=<conversationId|new|history>` (and `chatMode=expanded`), which the panel applies and then removes.
  */
 import type { ConversationMode } from '../../shared/conversations.js';
@@ -15,7 +16,7 @@ export interface ChatPanelState {
   readonly view: ChatPanelView;
   /** Null: a new conversation, created on the server by its first message. */
   readonly conversationId: string | null;
-  /** The agent a new conversation goes to; null: the person's default (or the system default). */
+  /** An explicit pick for this draft only. A fresh composer uses the person's shared agent preference. */
   readonly newAgentId: string | null;
   /** The kind of agent the person switched the panel to; null or left out: chosen from the agents (`resolveChatAgentMode`). */
   readonly agentMode?: ConversationMode | null;
@@ -138,20 +139,26 @@ function scopedOf(value: unknown): ChatScopedConversation | null {
     : null;
 }
 
-export function readPanelState(storage?: Storage | null): ChatPanelState {
+/** The stored state when it belongs to `owner` (the provider's `memoryKey`); the initial state otherwise. */
+export function readPanelState(
+  storage?: Storage | null,
+  owner: string | null = null,
+): ChatPanelState {
   try {
     const raw = storageOf(storage)?.getItem(CHAT_PANEL_STORAGE_KEY);
     if (!raw) return INITIAL_PANEL_STATE;
     const value = JSON.parse(raw) as Partial<
-      Record<keyof ChatPanelState, unknown>
+      Record<keyof ChatPanelState | 'owner', unknown>
     > | null;
     if (!value || typeof value !== 'object') return INITIAL_PANEL_STATE;
+    if ((text(value.owner) ?? null) !== owner) return INITIAL_PANEL_STATE;
     return {
       open: value.open === true,
       mode: value.mode === 'expanded' ? 'expanded' : 'docked',
       view: value.view === 'history' ? 'history' : 'chat',
       conversationId: text(value.conversationId),
-      newAgentId: text(value.newAgentId),
+      // Older panels also saved the previous conversation's pick here.
+      newAgentId: null,
       agentMode:
         value.agentMode === 'online' || value.agentMode === 'runner'
           ? value.agentMode
@@ -166,11 +173,28 @@ export function readPanelState(storage?: Storage | null): ChatPanelState {
 export function writePanelState(
   state: ChatPanelState,
   storage?: Storage | null,
+  owner: string | null = null,
 ): void {
   try {
-    storageOf(storage)?.setItem(CHAT_PANEL_STORAGE_KEY, JSON.stringify(state));
+    storageOf(storage)?.setItem(
+      CHAT_PANEL_STORAGE_KEY,
+      JSON.stringify({
+        ...state,
+        newAgentId: undefined,
+        owner: owner ?? undefined,
+      }),
+    );
   } catch {
     // Not remembered; the panel still works for this visit.
+  }
+}
+
+/** Forgets the stored state, such as when its person signs out. */
+export function clearPanelState(storage?: Storage | null): void {
+  try {
+    storageOf(storage)?.removeItem(CHAT_PANEL_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable.
   }
 }
 
@@ -185,15 +209,14 @@ export function panelStateFromSearch(
     search.get(CHAT_MODE_PARAM) === 'expanded' ? 'expanded' : current.mode;
   if (value === 'history')
     return { ...current, open: true, mode, view: 'history' };
-  if (value === 'new')
-    return {
-      ...current,
-      open: true,
-      mode,
-      view: 'chat',
-      conversationId: null,
-    };
-  return { ...current, open: true, mode, view: 'chat', conversationId: value };
+  return {
+    ...current,
+    open: true,
+    mode,
+    view: 'chat',
+    conversationId: value === 'new' ? null : value,
+    newAgentId: null,
+  };
 }
 
 /** The search string without the panel's own parameters, once they have been applied. */

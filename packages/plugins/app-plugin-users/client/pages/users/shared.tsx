@@ -81,8 +81,10 @@ export function ConfirmAction({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   error,
   busy,
+  confirmDisabled = false,
   variant = 'destructive',
   children,
   onCancel,
@@ -92,8 +94,11 @@ export function ConfirmAction({
   readonly title: string;
   readonly description: ReactNode;
   readonly confirmLabel?: string;
+  readonly cancelLabel?: string;
   readonly error?: ReactNode;
   readonly busy: boolean;
+  /** Keeps the confirm button off while confirming again cannot succeed, such as after a refusal nothing in the dialog can change. */
+  readonly confirmDisabled?: boolean;
   readonly variant?: 'destructive' | 'default';
   readonly children?: ReactNode;
   readonly onCancel: () => void;
@@ -116,9 +121,13 @@ export function ConfirmAction({
         {error}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>
-            {t('management.cancel')}
+            {cancelLabel ?? t('management.cancel')}
           </AlertDialogCancel>
-          <Button variant={variant} disabled={busy} onClick={onConfirm}>
+          <Button
+            variant={variant}
+            disabled={busy || confirmDisabled}
+            onClick={onConfirm}
+          >
             {busy
               ? t('management.saving')
               : (confirmLabel ?? t('management.confirm'))}

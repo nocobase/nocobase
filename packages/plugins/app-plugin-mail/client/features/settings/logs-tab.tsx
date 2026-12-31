@@ -1,6 +1,10 @@
-import { errorToastOptions, useToaster } from '@nocobase/app-client';
+import {
+  errorToastOptions,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { X } from 'lucide-react';
+import { History, X } from 'lucide-react';
 import {
   useCallback,
   useState,
@@ -12,9 +16,17 @@ import {
   MailDataList,
   type MailDataListColumn,
 } from '../../components/mail-data-list.js';
-import { MailErrorReason } from '../../components/mail-log-tables.js';
+import {
+  MailErrorReason,
+  MailLogRowActions,
+} from '../../components/mail-log-tables.js';
 import { MailPagination } from '../../components/mail-pagination.js';
 import { MailSelect } from '../../components/mail-select.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../../components/use-is-phone.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import {
   AlertDialog,
@@ -27,7 +39,10 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
-import { useMailCursorLogPage } from '../../hooks/use-mail-log-page.js';
+import {
+  useMailCursorLogPage,
+  useReportLoading,
+} from '../../hooks/use-mail-log-page.js';
 import type { MailSettingsFilters } from '../../hooks/use-mail-settings.js';
 import {
   formatMailDateTime,
@@ -45,7 +60,7 @@ import {
 } from '../../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
-import { TabError } from '../../components/mail-tab-error.js';
+import { StatusFilter } from './shared.js';
 
 const SYNC_STATUSES = [
   'failed',
@@ -75,7 +90,7 @@ interface PendingAction<T> {
 /** Filters, the window's end and the confirmed retry and cancel shared by both log tabs. */
 function useLogTab<T extends { readonly id: string }>(
   initial: LogFilters,
-  asOf: number,
+  openedAt: number,
   load: (request: {
     pageToken?: string;
     pageSize: number;
@@ -92,6 +107,9 @@ function useLogTab<T extends { readonly id: string }>(
   const [timeWindow, setTimeWindow] = useState<MailTimeWindow>(
     initial.window ?? 'week',
   );
+  // A retry starts a run after the window's end, which then moves to now so the new run shows.
+  const [retriedAt, setRetriedAt] = useState(0);
+  const asOf = Math.max(openedAt, retriedAt);
   // The window ends when the tab opened or the page was refreshed, so paging never moves it.
   const page = useMailCursorLogPage(
     useCallback(
@@ -122,6 +140,8 @@ function useLogTab<T extends { readonly id: string }>(
     timeWindow,
     setTimeWindow,
     asOf,
+    /** Ends the window now, reloading the list with what was just started. */
+    showLatest: () => setRetriedAt(Date.now()),
     filtered: Boolean(status || userId || account || timeWindow !== 'week'),
     clear: () => {
       setStatus('');
@@ -145,30 +165,121 @@ function LogFiltersBar({
   readonly members: readonly (readonly [string, string])[];
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  return (
-    <div className='space-y-3'>
-      <div
-        aria-label={t('pages.logs.result', { defaultValue: 'Result' })}
-        className='flex flex-wrap gap-2'
-        role='group'
+  const isPhone = useIsPhone();
+  const statusOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.filter.all', {
+        defaultValue: 'All',
+      }),
+    },
+    ...statuses.map((value) => ({ value, label: statusLabel(value) })),
+  ];
+  const memberOptions = [
+    {
+      value: '',
+      label: t('pages.allMembers', { defaultValue: 'All members' }),
+    },
+    ...members.map(([id, name]) => ({ value: id, label: name })),
+  ];
+  const windowOptions = MAIL_TIME_WINDOWS.map((value) => ({
+    value,
+    label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
+  }));
+  const filterCount = (state.status ? 1 : 0) + (state.userId ? 1 : 0);
+  const { page } = state;
+  const unmatched = !page.loading && !page.error && page.items.length === 0;
+  const accountChip = state.account ? (
+    <span
+      className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
+      data-slot='mail-log-account-filter'
+    >
+      <span className='truncate'>
+        {t('pages.settings.logs.accountFilter', {
+          defaultValue: 'Account: {{address}}',
+          address: state.account.label,
+        })}
+      </span>
+      <Button
+        aria-label={t('pages.settings.logs.removeAccountFilter', {
+          defaultValue: 'Remove the account filter',
+        })}
+        className='text-primary hover:bg-primary/10 dark:hover:bg-primary/10'
+        onClick={state.clearAccount}
+        size='icon-xs'
+        variant='ghost'
       >
-        {['', ...statuses].map((value) => (
-          <Button
-            aria-pressed={state.status === value}
-            className='rounded-full'
-            key={value || 'all'}
-            onClick={() => state.setStatus(value)}
-            size='sm'
-            variant={state.status === value ? 'default' : 'outline'}
+        <X aria-hidden='true' />
+      </Button>
+    </span>
+  ) : null;
+  if (isPhone) {
+    return (
+      <div className='space-y-2'>
+        <div className='flex items-center gap-2'>
+          <MailSelect
+            aria-label={t('pages.logs.window', { defaultValue: 'Time' })}
+            className='min-w-0 flex-1'
+            onValueChange={(next) =>
+              state.setTimeWindow(next as MailTimeWindow)
+            }
+            options={windowOptions}
+            value={state.timeWindow}
+          />
+          <MobileFilterSheet
+            title={t('workspace.filter', { defaultValue: 'Filter' })}
+            count={filterCount}
+            clearLabel={t('pages.settings.clearFilters', {
+              defaultValue: 'Clear filters',
+            })}
+            onClear={state.clear}
           >
-            {value
-              ? statusLabel(value)
-              : t('pages.settings.accounts.filter.all', {
-                  defaultValue: 'All',
+            <MobileFilterField
+              label={t('pages.logs.result', { defaultValue: 'Result' })}
+            >
+              <MailSelect
+                aria-label={t('pages.logs.result', { defaultValue: 'Result' })}
+                className='w-full'
+                onValueChange={state.setStatus}
+                options={statusOptions}
+                value={state.status}
+              />
+            </MobileFilterField>
+            <MobileFilterField
+              label={t('pages.member', { defaultValue: 'Member' })}
+            >
+              <MailSelect
+                aria-label={t('pages.member', { defaultValue: 'Member' })}
+                className='w-full'
+                emptyText={t('pages.settings.noMatches', {
+                  defaultValue: 'No matches',
                 })}
-          </Button>
-        ))}
+                onValueChange={state.setUserId}
+                options={memberOptions}
+                searchable
+                value={state.userId}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+        {accountChip}
+        <p className='text-xs text-muted-foreground'>
+          {t('pages.settings.logs.asOf', {
+            defaultValue: 'As of {{time}}; paging keeps it',
+            time: formatMailTime(state.asOf),
+          })}
+        </p>
       </div>
+    );
+  }
+  return (
+    <div className='space-y-4'>
+      <StatusFilter
+        label={t('pages.logs.result', { defaultValue: 'Result' })}
+        onChange={state.setStatus}
+        options={statusOptions}
+        value={state.status}
+      />
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
         <MailSelect
           aria-label={t('pages.member', { defaultValue: 'Member' })}
@@ -177,63 +288,32 @@ function LogFiltersBar({
             defaultValue: 'No matches',
           })}
           onValueChange={state.setUserId}
-          options={[
-            {
-              value: '',
-              label: t('pages.allMembers', { defaultValue: 'All members' }),
-            },
-            ...members.map(([id, name]) => ({ value: id, label: name })),
-          ]}
+          options={memberOptions}
           searchable
           value={state.userId}
         />
-        {state.account ? (
-          <span
-            className='inline-flex h-9 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
-            data-slot='mail-log-account-filter'
-          >
-            <span className='truncate'>
-              {t('pages.settings.logs.accountFilter', {
-                defaultValue: 'Account: {{address}}',
-                address: state.account.label,
-              })}
-            </span>
-            <Button
-              aria-label={t('pages.settings.logs.removeAccountFilter', {
-                defaultValue: 'Remove the account filter',
-              })}
-              className='text-primary hover:bg-primary/10'
-              onClick={state.clearAccount}
-              size='icon-xs'
-              variant='ghost'
-            >
-              <X aria-hidden='true' />
-            </Button>
-          </span>
-        ) : null}
+        {accountChip}
         <MailSelect
           aria-label={t('pages.logs.window', { defaultValue: 'Time' })}
           className='sm:w-40'
           onValueChange={(next) => state.setTimeWindow(next as MailTimeWindow)}
-          options={MAIL_TIME_WINDOWS.map((value) => ({
-            value,
-            label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
-          }))}
+          options={windowOptions}
           value={state.timeWindow}
         />
-        <span className='text-xs text-muted-foreground'>
-          {t('pages.settings.logs.asOf', {
-            defaultValue: 'As of {{time}}; paging keeps it',
-            time: formatMailTime(state.asOf),
-          })}
-        </span>
-        {state.filtered ? (
-          <Button onClick={state.clear} size='sm' variant='ghost'>
+        {/* Without a match the message below the filters clears them. */}
+        {state.filtered && !unmatched ? (
+          <Button onClick={state.clear} variant='ghost'>
             {t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
             })}
           </Button>
         ) : null}
+        <span className='text-sm text-muted-foreground sm:ml-auto'>
+          {t('pages.settings.logs.asOf', {
+            defaultValue: 'As of {{time}}; paging keeps it',
+            time: formatMailTime(state.asOf),
+          })}
+        </span>
       </div>
     </div>
   );
@@ -246,7 +326,7 @@ function useConfirmedAction<T extends { readonly id: string }>({
   describe,
 }: {
   readonly run: (pending: PendingAction<T>) => Promise<unknown>;
-  readonly onDone: () => void;
+  readonly onDone: (pending: PendingAction<T>) => void;
   readonly describe: (pending: PendingAction<T>) => {
     readonly title: string;
     readonly description: string;
@@ -284,7 +364,7 @@ function useConfirmedAction<T extends { readonly id: string }>({
                 .then(() => {
                   toaster.show({ type: 'success', title: text.done });
                   setPending(undefined);
-                  onDone();
+                  onDone(pending);
                 })
                 .catch((cause: unknown) => {
                   toaster.show({
@@ -315,34 +395,26 @@ function useConfirmedAction<T extends { readonly id: string }>({
   };
 }
 
-function RowActions({
-  busy,
-  canRetry,
-  canCancel,
-  onRetry,
-  onCancel,
+/**
+ * What stands in for a log without rows. Its time range always applies, so a log is never said to be empty as a whole.
+ */
+function LogPlaceholder({
+  state,
 }: {
-  readonly busy: boolean;
-  readonly canRetry: boolean;
-  readonly canCancel: boolean;
-  readonly onRetry: () => void;
-  readonly onCancel: () => void;
-}): ReactElement | null {
+  readonly state: ReturnType<typeof useLogTab>;
+}): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  if (!canRetry && !canCancel) return null;
+  if (state.filtered) return <ListNoResults onClear={state.clear} />;
   return (
-    <span className='flex justify-end gap-2'>
-      {canRetry ? (
-        <Button disabled={busy} onClick={onRetry} size='sm' variant='outline'>
-          {t('pages.logs.retry', { defaultValue: 'Retry' })}
-        </Button>
-      ) : null}
-      {canCancel ? (
-        <Button disabled={busy} onClick={onCancel} size='sm' variant='outline'>
-          {t('pages.logs.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-      ) : null}
-    </span>
+    <ListNoResults
+      description={t('pages.settings.logs.emptyHint', {
+        defaultValue: 'Choose a longer time range to see earlier records.',
+      })}
+      icon={<History />}
+      title={t('pages.settings.logs.empty', {
+        defaultValue: 'No records in this period',
+      })}
+    />
   );
 }
 
@@ -372,6 +444,7 @@ export function SyncRunsTab({
   members,
   accountLabel,
   onChanged,
+  onLoadingChange,
 }: {
   readonly initial: LogFilters;
   /** The end of the time window: when the tab opened or the page was refreshed. */
@@ -379,6 +452,8 @@ export function SyncRunsTab({
   readonly members: readonly (readonly [string, string])[];
   readonly accountLabel: (accountId: string) => ReactNode;
   readonly onChanged: () => void;
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -387,13 +462,15 @@ export function SyncRunsTab({
     asOf,
     useCallback((request) => mail.listManagedSyncRunsPage(request), [mail]),
   );
+  useReportLoading(onLoadingChange, state.page.loading);
   const confirm = useConfirmedAction<MailSyncRunView>({
     run: ({ item, action }) =>
       action === 'retry'
         ? mail.retryManagedSyncRun(item.id)
         : mail.cancelManagedSyncRun(item.id),
-    onDone: () => {
-      state.page.reload();
+    onDone: ({ action }) => {
+      if (action === 'retry') state.showLatest();
+      else state.page.reload();
       onChanged();
     },
     describe: ({ action }) =>
@@ -480,7 +557,7 @@ export function SyncRunsTab({
       key: 'actions',
       header: '',
       cell: (run) => (
-        <RowActions
+        <MailLogRowActions
           busy={confirm.busyId === run.id}
           canCancel={
             run.canManage !== false &&
@@ -506,15 +583,12 @@ export function SyncRunsTab({
         }
         statuses={SYNC_STATUSES}
       />
-      {state.page.error ? (
-        <TabError message={state.page.error} onRetry={state.page.reload} />
-      ) : null}
       <MailDataList
         columns={columns}
-        empty={t('pages.settings.logs.empty', {
-          defaultValue: 'No records in this period.',
-        })}
+        empty={<LogPlaceholder state={state} />}
+        error={state.page.error}
         loading={state.page.loading}
+        onRetry={state.page.reload}
         rowKey={(run) => run.id}
         rows={state.page.items}
         slot='mail-sync-run-row'
@@ -532,6 +606,7 @@ export function SubmissionsTab({
   members,
   accountLabel,
   onChanged,
+  onLoadingChange,
 }: {
   readonly initial: LogFilters;
   /** The end of the time window: when the tab opened or the page was refreshed. */
@@ -539,6 +614,8 @@ export function SubmissionsTab({
   readonly members: readonly (readonly [string, string])[];
   readonly accountLabel: (accountId: string) => ReactNode;
   readonly onChanged: () => void;
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -547,6 +624,7 @@ export function SubmissionsTab({
     asOf,
     useCallback((request) => mail.listManagedSubmissionsPage(request), [mail]),
   );
+  useReportLoading(onLoadingChange, state.page.loading);
   const confirm = useConfirmedAction<MailManagedSubmissionView>({
     run: ({ item, action }) =>
       action === 'retry'
@@ -648,7 +726,7 @@ export function SubmissionsTab({
       key: 'actions',
       header: '',
       cell: (submission) => (
-        <RowActions
+        <MailLogRowActions
           busy={confirm.busyId === submission.id}
           canCancel={submission.canCancel === true}
           canRetry={submission.canRetry === true}
@@ -668,15 +746,12 @@ export function SubmissionsTab({
         }
         statuses={SUBMISSION_STATUSES}
       />
-      {state.page.error ? (
-        <TabError message={state.page.error} onRetry={state.page.reload} />
-      ) : null}
       <MailDataList
         columns={columns}
-        empty={t('pages.settings.logs.empty', {
-          defaultValue: 'No records in this period.',
-        })}
+        empty={<LogPlaceholder state={state} />}
+        error={state.page.error}
         loading={state.page.loading}
+        onRetry={state.page.reload}
         rowKey={(submission) => submission.id}
         rows={state.page.items}
         slot='mail-managed-submission-row'

@@ -1,3 +1,4 @@
+import templatePrint from '@nocobase/app-plugin-template-print/server';
 import concurrency from '@nocobase/app-plugin-concurrency/server';
 import config from '@nocobase/app-plugin-config/server';
 import messageBroker from '@nocobase/app-plugin-message-broker/server';
@@ -11,6 +12,7 @@ import authentication from '@nocobase/app-plugin-authentication/server';
 import authorization from '@nocobase/app-plugin-authorization/server';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/server';
 import users from '@nocobase/app-plugin-users/server';
+import department from '@nocobase/app-plugin-department/server';
 import i18n from '@nocobase/app-plugin-i18n/server';
 import notification from '@nocobase/app-plugin-notification/server';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/server';
@@ -22,7 +24,6 @@ import {
 } from '@nocobase/app-server/plugins';
 import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
-import mail from '@nocobase/app-plugin-mail/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -35,6 +36,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   restrictionRules,
   databaseExplorer,
   users,
+  department,
   apiKeys,
   i18n,
   notification,
@@ -43,7 +45,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   webPush,
   file,
   scheduler,
-  mail,
+  templatePrint,
   agents,
   foundation,
 ]);

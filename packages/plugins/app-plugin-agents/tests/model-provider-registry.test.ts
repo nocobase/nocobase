@@ -118,6 +118,12 @@ describe('registered model providers', () => {
     const check = await services.check({ service: 'acme', model: 'acme-1' });
     expect(check.ok).toBe(false);
     expect(check.message).toMatch(/not available/u);
+    const failure = { reason: 'providerUnavailable', provider: 'acme' };
+    expect(check.failure).toEqual(failure);
+    expect(await services.models({ service: 'acme' })).toMatchObject({
+      ok: false,
+      failure,
+    });
     expect(
       (
         await h.request('POST', '/agents/services', {

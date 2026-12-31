@@ -90,6 +90,7 @@ it.each(['shared', 'app-template-default'] as const)(
       for (const file of [
         'navigation-guard-provider.tsx',
         'navigation-guard.ts',
+        'overlay-back-stack.ts',
         'application-context.ts',
       ]) {
         const source = await readFile(

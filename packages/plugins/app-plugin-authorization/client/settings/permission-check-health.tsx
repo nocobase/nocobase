@@ -5,13 +5,21 @@ import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
+import type { StoredGrantIssueCode } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
+import { grantProblemText } from './decision-reason.js';
 import { useLocalizedText } from './localized-text.js';
 import type { CheckContext } from './permission-check-context.js';
 import { useLoad } from './permission-check-load.js';
 import { untitledPages, unexposedResources } from './permission-check-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+
+const PROBLEM_TEXTS: Readonly<Record<StoredGrantIssueCode, string>> = {
+  UNKNOWN_ACTION: 'unknownAction',
+  INVALID_POLICY: 'invalidPolicy',
+  INVALID_WRITE_GRANT: 'invalidWriteGrant',
+};
 
 /**
  * Whether the authorization configuration still holds together, for the person who maintains it: stored grants that
@@ -121,7 +129,7 @@ export function ConfigurationHealth({
                   ? grant.permissionSet
                   : text(grant.title)}
               </Link>
-              <span>
+              <span className='min-w-0 break-words'>
                 {grant.resource
                   ? t('settings.permissionCheck.health.grants', {
                       object: titleOf(grant.resource),
@@ -132,12 +140,24 @@ export function ConfigurationHealth({
                     })}
               </span>
             </span>
-            <code className='text-xs break-all text-muted-foreground'>
-              {grant.resource
-                ? `${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''} · `
-                : ''}
-              {grant.reason}
-            </code>
+            {grant.code && !malformedWriteGrant(grant) && (
+              <span className='text-xs text-muted-foreground'>
+                {t(
+                  `settings.permissionCheck.health.problems.${PROBLEM_TEXTS[grant.code]}`,
+                )}
+              </span>
+            )}
+            {/* The sentence above says all there is to an operation that is gone; the others name a detail. */}
+            {grant.code !== 'UNKNOWN_ACTION' && (
+              <span className='text-xs break-words text-muted-foreground'>
+                {grantProblemText(grant.problem, grant.reason, t)}
+              </span>
+            )}
+            {grant.resource && (
+              <code className='text-xs break-all text-muted-foreground'>
+                {`${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''}`}
+              </code>
+            )}
           </li>
         ))}
       </HealthSection>
@@ -180,6 +200,20 @@ export function ConfigurationHealth({
         ))}
       </HealthSection>
     </div>
+  );
+}
+
+/** A write grant whose stored shape is broken names no field or relation, so only its own problem describes it. */
+function malformedWriteGrant(grant: {
+  readonly code?: StoredGrantIssueCode;
+  readonly problem?: unknown;
+}): boolean {
+  return (
+    grant.code === 'INVALID_WRITE_GRANT' &&
+    typeof grant.problem === 'object' &&
+    grant.problem !== null &&
+    'code' in grant.problem &&
+    grant.problem.code === 'INVALID_POLICY'
   );
 }
 

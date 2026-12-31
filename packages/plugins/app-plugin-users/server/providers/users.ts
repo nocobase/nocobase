@@ -5,7 +5,10 @@ import {
   legacyUserActions,
   type UsersAction,
 } from '../../shared/access.js';
-import { registerUserRecordAccess } from '../record-access.js';
+import {
+  registerUserRecordAccess,
+  setPrimaryDepartment,
+} from '../record-access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
@@ -30,6 +33,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   type UsersConfig,
+  setPrimaryDepartmentToken,
   userAccountEventsToken,
   userManagementServiceToken,
   userPreferencesServiceToken,
@@ -88,6 +92,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         console.error(message, details);
       }
     });
+    this.app.container.singleton(
+      setPrimaryDepartmentToken,
+      () => setPrimaryDepartment,
+    );
     this.app.container.singleton(userAccountEventsToken, () => ({
       subscribe: (listener) => accountEvents.subscribe(listener),
     }));
@@ -204,11 +212,19 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list(
-                { userIds: ids, pageSize: 100 },
-                policy,
-              );
-              return result.items.map((user) => ({
+              const items = [];
+              const unique = [...new Set(ids)];
+              for (let i = 0; i < unique.length; i += ACCOUNT_PAGE_SIZE) {
+                const result = await users.list(
+                  {
+                    userIds: unique.slice(i, i + ACCOUNT_PAGE_SIZE),
+                    pageSize: ACCOUNT_PAGE_SIZE,
+                  },
+                  policy,
+                );
+                items.push(...result.items);
+              }
+              return items.map((user) => ({
                 id: user.id,
                 title: user.name,
                 description: memberDescription(user),
@@ -224,9 +240,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       key: 'settings.' + key,
       ns: '@nocobase/app-plugin-authorization',
     });
+    // Every write is marked; deleting an account and assigning roles say `high` themselves.
     const management = {
       requires: ['view'],
-      humanOnly: title('humanOnly.manageAccounts'),
+      risk: 'sensitive' as const,
     };
     registerUserRecordAccess(authorization.recordAccess, () =>
       this.app.container.has(databaseManagerToken)
@@ -265,7 +282,6 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         disable: {
           title: title('management.disable'),
           ...management,
-          risk: 'sensitive',
         },
         enable: { title: title('management.enable'), ...management },
         assignRole: {
@@ -276,12 +292,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         resetPassword: {
           title: title('management.resetPassword'),
           ...management,
-          risk: 'sensitive',
         },
         revokeSessions: {
           title: title('management.revokeSessions'),
           ...management,
-          risk: 'sensitive',
         },
       } satisfies Record<UsersAction, ResourceAction>,
     });
@@ -291,8 +305,6 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   private shutdownPromise?: Promise<void>;
 
   public override shutdown(): Promise<void> {
-    this.releaseInvitationTemplate?.();
-    this.releaseInvitationTemplate = undefined;
     this.shutdownPromise ??= this.closeInvitations();
     return this.shutdownPromise;
   }
@@ -303,6 +315,8 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       startShutdownOperation(() => this.invitationMailer?.close()),
       startShutdownOperation(() => this.invitationWork.wait()),
     ]);
+    this.releaseInvitationTemplate?.();
+    this.releaseInvitationTemplate = undefined;
     this.releasePermissionSetScope?.();
     this.releasePermissionSetScope = undefined;
     this.releaseSubjectType?.();

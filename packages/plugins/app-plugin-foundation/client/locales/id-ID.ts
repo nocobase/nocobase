@@ -7,6 +7,71 @@ const idID: LocaleResource<typeof enUS> = {
     plugins: 'Plugin',
     pluginsDescription:
       'Plugin yang digunakan aplikasi ini, versinya, dan cara mengaktifkan yang lain.',
+    edition: 'Edisi dan dukungan',
+    editionDescription:
+      'Lihat edisi yang sedang digunakan dan fitur lanjutan edisi komersial, atau hubungi kami untuk dukungan lebih lanjut.',
+  },
+  editionSupport: {
+    title: 'Edisi dan dukungan',
+    description:
+      'Lihat edisi yang sedang digunakan dan fitur lanjutan edisi komersial, atau hubungi kami untuk dukungan lebih lanjut.',
+    current: {
+      title: 'Edisi Komunitas',
+      description:
+        'Gratis, sumber terbuka, dan siap untuk produksi. Kode dan data tetap tersimpan di server Anda sendiri, termasuk jaringan tertutup.',
+    },
+    upgrade: {
+      title: 'Tingkatkan ke edisi komersial',
+      description:
+        'Lisensi permanen sekali bayar tanpa biaya per pengguna atau per aplikasi. Tingkatkan aplikasi ini langsung tanpa kehilangan kode dan data yang ada.',
+      portal: 'Tingkatkan di Customer Portal',
+      pricing: 'Bandingkan edisi dan harga',
+    },
+    professional: {
+      title: 'Edisi Profesional',
+      description:
+        'Untuk tim yang memerlukan persetujuan visual, login perusahaan, dan dukungan resmi.',
+      includes: 'Semua fitur Komunitas, ditambah',
+      features: {
+        approvals:
+          'Persetujuan Pro: perancang visual, pemungutan suara, pengalihan, dan delegasi',
+        lifecycle:
+          'Cabang bersyarat siklus hidup dan kolaborasi sub-alur induk-anak',
+        sso: 'LDAP / Active Directory, serta integrasi Feishu, DingTalk, dan WeCom',
+        databases: 'Basis data tambahan: Dameng, KingbaseES, dan OceanBase',
+        studio:
+          'Alur kerja multi-peran Studio, persetujuan penerapan, dan login perusahaan',
+        support:
+          'Satu layanan penerapan dan dukungan tiket privat (respons pertama dalam 12 jam)',
+      },
+    },
+    enterprise: {
+      title: 'Edisi Enterprise',
+      description:
+        'Untuk kolaborasi lintas tim, sistem bisnis penting, dan penyediaan bagi banyak pelanggan.',
+      includes: 'Semua fitur Profesional, ditambah',
+      features: {
+        orgChart:
+          'Garis pelaporan dan bagan organisasi, dengan impor Excel dan catatan perubahan',
+        audit:
+          'Log audit tingkat basis data dengan perbandingan perubahan, ekspor, dan retensi',
+        architecture:
+          'Multi-portal, ruang kerja multi-aplikasi, dan arsitektur multi-penyewa',
+        cluster:
+          'Klaster ketersediaan tinggi (pemeriksaan kesiapan, Redis, dan RabbitMQ)',
+        studio:
+          'Rencana kualitas Studio, regresi rilis otomatis, dan rilis lintas lingkungan',
+        priority:
+          '3 hari penerapan, pelatihan, dan implementasi, serta dukungan prioritas (respons dalam 4 jam)',
+      },
+    },
+    contact: {
+      title: 'Belum yakin edisi mana yang sesuai?',
+      description:
+        'Beri tahu kami sistem yang sedang dibangun, jumlah pengguna, dan rencana waktu peluncuran. Untuk pertanyaan seputar Edisi Komunitas, tanyakan di forum.',
+      sales: 'Hubungi kami',
+      forum: 'Forum komunitas',
+    },
   },
   access: {
     section: 'Sistem',
@@ -24,26 +89,32 @@ const idID: LocaleResource<typeof enUS> = {
     attention_other:
       '{{count}} plugin perlu perhatian dan ditampilkan paling atas.',
     search: 'Cari berdasarkan nama atau paket',
-    refresh: 'Segarkan',
-    refreshing: 'Menyegarkan…',
-    empty: 'Tidak ada plugin yang cocok.',
+    refresh: 'Muat ulang',
+    empty: 'Tidak ada plugin yang cocok',
+    loadFailed: 'Plugin tidak dapat dimuat',
+    noPlugins: 'Tidak ada plugin',
+    noPluginsHint: 'Plugin yang terdaftar di aplikasi ini muncul di sini.',
   },
   filters: {
     label: 'Tampilkan',
-    all: 'Semua {{count}}',
-    enabled: 'Aktif {{count}}',
-    disabled: 'Belum aktif {{count}}',
-    attention: 'Perlu perhatian {{count}}',
+    all: 'Semua',
+    enabled: 'Aktif',
+    disabled: 'Belum aktif',
+    attention: 'Perlu perhatian',
+    reset: 'Atur ulang',
+  },
+  source: {
+    label: 'Sumber',
+    all: 'Semua sumber',
+    official: 'Resmi',
+    custom: 'Kustom',
+    'third-party': 'Pihak ketiga',
   },
   columns: {
     plugin: 'Plugin',
     version: 'Versi',
     status: 'Status',
     actions: 'Tindakan',
-  },
-  groups: {
-    enabled: 'Aktif {{count}}',
-    disabled: 'Belum aktif {{count}}',
   },
   status: {
     enabled: 'Aktif',
@@ -92,6 +163,7 @@ const idID: LocaleResource<typeof enUS> = {
     enable: 'Cara mengaktifkan',
     enableFor: 'Cara mengaktifkan {{title}}',
     close: 'Tutup',
+    done: 'Selesai',
   },
   commands: {
     title: 'Perintah untuk {{title}}',
@@ -151,11 +223,8 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
     signIn: 'Masuk',
-    empty: 'Tidak ada plugin',
-    noResults: 'Tidak ada plugin yang cocok',
     forbidden: 'Anda tidak memiliki izin untuk melihat plugin',
     unauthenticated: 'Sesi Anda telah berakhir; masuk lagi',
-    failed: 'Plugin tidak dapat dimuat',
   },
   pendingFeedback: {
     longWait:

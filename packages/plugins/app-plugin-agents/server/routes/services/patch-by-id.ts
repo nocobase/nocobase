@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   modelsRoutes,
   agentsGuards,
@@ -37,9 +38,10 @@ const agentsUpdateModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.patch(
       '/agents/services/:serviceName',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       allow('agents.services', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Update a model service',
         operationId: 'agentsUpdateModelService',

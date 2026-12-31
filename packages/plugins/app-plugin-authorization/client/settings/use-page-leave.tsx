@@ -90,6 +90,8 @@ export function usePageLeave(
         open
         title={t('settings.discardTitle')}
         description={t('settings.discardHint')}
+        cancelLabel={t('settings.keepEditing')}
+        confirmLabel={t('settings.discardChanges')}
         busy={false}
         onCancel={() => decide(false)}
         onConfirm={() => decide(true)}

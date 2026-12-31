@@ -20,12 +20,13 @@ export function isKeyManagementPath(path: string): boolean {
 
 /**
  * Whether a session was made from an API key: Better Auth's key session carries the key as its token, which a
- * sign-in session never matches.
+ * sign-in session never matches. Looks in `headerNames`, or in every header when left out: the application chooses
+ * which ones carry a key (`apiKeyHeaders`), and a caller that does not know them must not take a key for a sign-in.
  */
 export function isApiKeySession(
   session: { readonly session: { readonly token: string } },
   headers: Headers,
-  headerNames: readonly string[] = [API_KEY_HEADER],
+  headerNames: readonly string[] = [...headers.keys()],
 ): boolean {
   return headerNames.some((name) => {
     const key = headers.get(name);
@@ -46,6 +47,14 @@ export const DEVICE_APPROVAL_PATHS: readonly string[] = [
 /** Whether a Better Auth endpoint path reviews, approves or denies a device authorization. */
 export function isDeviceApprovalPath(path: string): boolean {
   return DEVICE_APPROVAL_PATHS.includes(path);
+}
+
+/**
+ * Whether a Better Auth endpoint path manages or uses passkeys. A passkey signs its owner in for good, so a leaked key
+ * must not add one.
+ */
+export function isPasskeyPath(path: string): boolean {
+  return path.startsWith('/passkey/');
 }
 
 /**

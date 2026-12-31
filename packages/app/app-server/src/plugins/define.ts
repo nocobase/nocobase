@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { normalizePluginConfigSections } from '@nocobase/config/plugin-sections';
+import { defineConfigVariant } from '../config/config-variants.js';
 
 import type {
   AppServerPlugin,
@@ -7,6 +9,13 @@ import type {
 } from './types.js';
 
 const PACKAGE_NAME_PATTERN = /^@[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
+const RESERVED_BOOTSTRAP_SECTIONS: ReadonlySet<string> = new Set([
+  'config',
+  'database',
+  'secrets',
+  'server',
+  'snowflake',
+]);
 
 export function defineServerPlugin<TConfig = object>(
   definition: AppServerPluginDefinition<TConfig>,
@@ -22,9 +31,32 @@ export function defineServerPlugin<TConfig = object>(
     );
   }
 
+  const config = normalizePluginConfigSections(definition.config, {
+    side: 'Server',
+    packageName,
+    factoryDescription: 'an AppConfigFactory',
+    normalizePackageName,
+    reservedSections: RESERVED_BOOTSTRAP_SECTIONS,
+  });
+
   return Object.freeze({
     packageName,
     baseDir: path.normalize(definition.baseDir),
+    ...(config === undefined ? {} : { config }),
+    ...(definition.configVariants && {
+      configVariants: Object.freeze(
+        definition.configVariants.map((variant) => {
+          if (!Array.isArray(variant.validators))
+            throw new TypeError(
+              'Use defineConfigVariant to declare plugin variants.',
+            );
+          return defineConfigVariant({
+            ...variant,
+            validate: variant.validators,
+          });
+        }),
+      ),
+    }),
     ...(definition.requiredConfigSections
       ? {
           requiredConfigSections: Object.freeze([

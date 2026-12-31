@@ -1,3 +1,4 @@
+import * as fileDriver from '../src/file-transport.js';
 import { expect, it, vi } from 'vitest';
 
 import type { AuditEvent } from '../src/index.js';
@@ -230,4 +231,29 @@ it('reports every failed write and dropped event once per minute per destination
   expect(JSON.stringify(report.mock.calls)).not.toMatch(
     /private\/path|secret-token/u,
   );
+});
+
+it('closes transports if the file destination cannot be prepared', async () => {
+  const driver = fileDriver.createFileAuditDriver();
+  vi.spyOn(driver, 'prepare').mockRejectedValue(new Error('prepare failed'));
+  vi.spyOn(fileDriver, 'createFileAuditDriver').mockReturnValueOnce(driver);
+  const coordinator = new AuditCoordinator(vi.fn());
+  const close = vi.fn();
+  coordinator.registerDriver({
+    name: 'test',
+    createTransport: () => ({ write: vi.fn(), close }),
+  });
+  await expect(
+    coordinator.start(
+      {
+        enabled: true,
+        transports: {
+          other: { driver: 'test' },
+          disk: { driver: 'file', options: { path: 'audit.jsonl' } },
+        },
+      },
+      { storageDir: import.meta.dirname },
+    ),
+  ).rejects.toThrow('prepare failed');
+  expect(close).toHaveBeenCalledOnce();
 });

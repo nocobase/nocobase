@@ -2,7 +2,7 @@
 
 A runnable NocoBase 3 example that renders a fixed DOCX invoice template from invoice data and the caller's authorized Sales Quotes.
 
-This example complements `@nocobase/app-plugin-template-print`, which is an App-facing Agent Skill package containing implementation guidance only. The Skill package provides no runtime printing API; this example plugin owns and demonstrates one concrete application workflow using a fixed DOCX template, with DOCX download and optional PDF conversion. Follow the [Template Print Skill](../../plugins/app-plugin-template-print/skills/nocobase-app-plugin-template-print/SKILL.md) when implementing another format or output mode.
+The example calls `@nocobase/app-plugin-template-print/server` to render DOCX bytes and keeps its existing optional PDF conversion local. See the [Template Print Skill](../../plugins/app-plugin-template-print/skills/nocobase-app-plugin-template-print/SKILL.md) for usage.
 
 The example depends on `@nocobase/app-plugin-authorization-example`. It links two seeded invoices to `quote-3` and `quote-7`, shows each only to users who can view its source quote, and downloads a DOCX through an authenticated API Route.
 

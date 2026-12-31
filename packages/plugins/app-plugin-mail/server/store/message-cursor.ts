@@ -7,7 +7,9 @@ export interface MessageCursor {
   readonly id: string;
 }
 
-export function encodeMessageCursor(row: MessageRow): string {
+export function encodeMessageCursor(
+  row: Pick<MessageRow, 'sortAt' | 'id'>,
+): string {
   return Buffer.from(
     JSON.stringify({ sortAt: row.sortAt, id: row.id } satisfies MessageCursor),
   ).toString('base64url');

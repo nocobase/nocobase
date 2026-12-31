@@ -5,7 +5,10 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  identity,
+  keyManagementSecurity,
+  scopedApiKeysToken,
   SystemKeyViewSchema,
   systemKeyAudit,
   systemKeyNotFound,
@@ -38,13 +41,20 @@ const apiKeysSetSystemKeyPermissions: AppApiRouteContribution<AppPluginApplicati
     )
       return router;
     const systemKeys = container.resolve(systemApiKeysToken);
+    const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).put(
       '/systemApiKeys/:identityId/permissions',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       systemKeyAudit('replaceSystemKeyPermissions'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system set-permissions',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+          bodyFile: 'file',
+        }),
         tags,
         summary: "Replace a system key's permissions",
         operationId: 'apiKeysSetSystemKeyPermissions',
@@ -63,6 +73,7 @@ const apiKeysSetSystemKeyPermissions: AppApiRouteContribution<AppPluginApplicati
             context.req.valid('param').identityId,
             userId(context),
             context.req.valid('json').permissions,
+            { identity: await identity(context, keys) },
           ),
         }),
     );

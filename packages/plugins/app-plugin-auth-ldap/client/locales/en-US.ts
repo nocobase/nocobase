@@ -91,7 +91,7 @@ const enUS = {
     test: {
       title: 'Test the connection',
       description:
-        'Connects with the settings above and signs the service account in. Enter a user name to also find that user and list their groups with the permission sets they give. No password is sent and nobody signs in.',
+        'Connects with the settings above, using the service account’s credentials when one is configured. Enter a user name to also find that user and list their groups with the permission sets they give. The user’s own password is not sent and nobody signs in as them.',
       username: 'User name (optional)',
       run: 'Test',
       running: 'Testing…',
@@ -122,8 +122,6 @@ const enUS = {
   permissions: {
     directory: 'LDAP directory',
     testConnection: 'Test the connection',
-    humanOnly:
-      'The test binds the directory service account; only a person may run it.',
   },
   audit: {
     operations: {

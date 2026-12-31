@@ -41,6 +41,8 @@ export {
   type CompositeResourceGrantInput,
   type CompositeResourcePolicy,
   type CompositeResourceScopeTarget,
+  type GrantProblem,
+  type InvalidGrantReason,
   type DataScope,
   type DataScopeValue,
   type InvalidGrant,

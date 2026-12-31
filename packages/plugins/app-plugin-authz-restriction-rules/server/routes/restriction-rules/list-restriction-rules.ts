@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -6,6 +7,7 @@ import {
   RESTRICTION_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -33,11 +35,13 @@ const authorizationListRestrictionRules: AppApiRouteContribution<AppPluginApplic
       '/authorization/restrictionRules',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/view` }),
         tags,
         summary: 'List restriction rules',
         operationId: 'authorizationListRestrictionRules',
         description:
-          'Every restriction rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.restrictionRules` `view`.',
+          'Every restriction rule. A bounded configuration list: it is not paged. Requires `resource:authorization.restrictionRules` `view`.',
         responses: {
           200: listResponse(RuleSchema, TotalMetaSchema),
           ...apiErrorResponses,

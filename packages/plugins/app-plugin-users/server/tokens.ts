@@ -9,17 +9,42 @@ import type {
   UpdateAdministratedUserInput,
 } from '@nocobase/app-plugin-authentication';
 
+import type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
 import type { UserPreferencesService } from './preferences/service.js';
 import type { UserScopeService } from './user-scopes/service.js';
 
 export type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
+
+export type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+  UserScopeText,
+  UserScopeTraceStep,
+} from '../shared/user-scope.js';
+export type {
+  ExplainedUserScope,
   UserScopeCondition,
+  UserScopeDeclaration,
+  UserScopeResolution,
   UserScopeResolveContext,
   UserScopeResolveOptions,
   UserScopeService,
   UserScopeType,
   UserScopeTypeInfo,
+  UserScopeValidator,
 } from './user-scopes/service.js';
+export {
+  declaredUserScopes,
+  declareUserScope,
+} from './user-scopes/declarations.js';
 export {
   BUILT_IN_USER_SCOPE_TYPES,
   UserScopeError,
@@ -81,6 +106,13 @@ export interface UserRoleScope {
     userId: string,
     value: UserRoleValue,
     connection: DatabaseConnection,
+    actorId?: string,
+  ): Promise<void>;
+  /** Checks roles for a future account before issuing or rotating an invitation. */
+  assertCanInvite?(
+    value: UserRoleValue,
+    actorId: string,
+    connection: DatabaseConnection,
   ): Promise<void>;
   assertCanDelete?(
     userId: string,
@@ -91,6 +123,7 @@ export interface UserRoleScope {
   assertCanDisable?(
     userId: string,
     connection: DatabaseConnection,
+    actorId?: string,
   ): Promise<void>;
   /**
    * Refuses `actorId` doing `action` to `userId`, such as changing an application owner's account by someone who is
@@ -231,49 +264,6 @@ export interface InviteUsersInput {
   readonly inviterLocale?: string;
 }
 
-/**
- * - `invited`: a shareable link was generated. Domain-authorized original inviters receive it regardless of
- *   email delivery. Accepting the link does not verify ownership of the email address.
- * - `existingUser`: the address already has an account and nothing was sent;
- *   the caller decides what that account gets.
- */
-export type UserInvitationResult =
-  | {
-      readonly email: string;
-      readonly outcome: 'invited';
-      readonly invitationId: string;
-      readonly emailSent: boolean;
-      readonly inviteUrl?: string;
-    }
-  | {
-      readonly email: string;
-      readonly outcome: 'existingUser';
-      readonly userId: string;
-    };
-
-/** What the accept page shows to whoever holds the link. */
-export interface PublicUserInvitation {
-  readonly email: string;
-  readonly inviterName: string;
-  readonly summary: readonly string[];
-  readonly expiresAt: string;
-  /** The invitation's language, which the page opens in; null for invitations created before it was kept. */
-  readonly locale: string | null;
-}
-
-export interface AcceptUserInvitationInput {
-  readonly token: string;
-  readonly name: string;
-  /** Optional sign-in name for a new account; ignored for an existing account. */
-  readonly username?: string;
-  readonly password: string;
-  /**
-   * The language the page was showing, kept as a new account's language. An unsupported or missing value falls back
-   * to the invitation's language. Ignored for an existing account.
-   */
-  readonly locale?: string;
-}
-
 export interface AcceptedUserInvitation {
   readonly email: string;
   readonly userId: string;
@@ -308,6 +298,7 @@ export interface UserManagementService {
     policies: readonly RepositoryPolicy[],
     /** Only resolved on a denied target to distinguish a visible account from a missing one. */
     viewPolicy?: () => Promise<RepositoryPolicy>,
+    actorId?: string,
   ): UserManagementService;
   get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser>;
   options(): Promise<UserManagementOptions>;
@@ -315,7 +306,7 @@ export interface UserManagementService {
     input?: ListManagedUsersInput,
     policy?: RepositoryPolicy,
   ): Promise<ManagedUserPage>;
-  create(input: CreateManagedUserInput): Promise<ManagedUser>;
+  create(input: CreateManagedUserInput, actorId?: string): Promise<ManagedUser>;
   /**
    * The account actions below take the acting user as `actorId`, which role scopes check the target against
    * (`UserRoleScope.assertCanAdminister`). Leave it out only for the application's own server-side work, which acts
@@ -340,7 +331,8 @@ export interface UserManagementService {
     actorId?: string,
   ): Promise<void>;
   revokeSessions(userId: string, actorId?: string): Promise<void>;
-  remove(userId: string, actorId: string): Promise<void>;
+  /** `locale` is the deleting person's language, passed to the account removal hooks for their own records. */
+  remove(userId: string, actorId: string, locale?: string): Promise<void>;
   /** Invites each address; one without an account gets a link by email. */
   invite(input: InviteUsersInput): Promise<UserInvitationResult[]>;
   /** Pending and expired invitations, newest first; only `invitedBy`'s when given. */
@@ -354,6 +346,7 @@ export interface UserManagementService {
     input?: {
       readonly origin?: string;
       readonly sendEmail?: boolean;
+      readonly actorId?: string;
       /** The email's language for an invitation created before languages were kept; otherwise its own is used. */
       readonly inviterLocale?: string;
     },
@@ -401,7 +394,7 @@ export class UserRoleScopeError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly status: 400 | 404 | 409 = 400,
+    readonly status: 400 | 403 | 404 | 409 = 400,
   ) {
     super(message);
     this.name = 'UserRoleScopeError';
@@ -416,6 +409,18 @@ export const userRoleScopeRegistryToken: ServiceToken<UserRoleScopeRegistry> =
 export const userAccountEventsToken: ServiceToken<UserAccountEvents> =
   createServiceToken<UserAccountEvents>(
     '@nocobase/app-plugin-users/account-events',
+  );
+
+/** Trusted directory writers only. Use the live mutation's transaction, never profile input. */
+export type SetPrimaryDepartment = (
+  connection: DatabaseConnection,
+  userIds: readonly string[],
+  departmentId: string | null,
+) => Promise<void>;
+
+export const setPrimaryDepartmentToken: ServiceToken<SetPrimaryDepartment> =
+  createServiceToken<SetPrimaryDepartment>(
+    '@nocobase/app-plugin-users/set-primary-department',
   );
 
 export const userManagementServiceToken: ServiceToken<UserManagementService> =
@@ -439,6 +444,10 @@ export interface UsersConfig {
   /** Disable when an application provides its own assignment scope. */
   readonly permissionSets?: boolean;
   readonly invitations?: {
+    /** Application-owned delivery bypasses notification templates and built-in transports. */
+    readonly send?: (
+      message: import('@nocobase/mailer').EmailMessage,
+    ) => Promise<void>;
     /** Named application mailer; otherwise the application default is used. */
     readonly mailer?: string;
     /** The notification Channel invitation emails go through; `system-email` by default. */

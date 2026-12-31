@@ -214,7 +214,7 @@ describe('Mail participant HTTP API in an Application', () => {
       pageToken: first.meta.nextPageToken!,
     });
     expect(second.data).toHaveLength(1);
-    expect(second.meta).toEqual({ total: 3 });
+    expect(second.meta).toEqual({});
     expect(
       new Set([...first.data, ...second.data].map((item) => item.id)).size,
     ).toBe(3);
@@ -223,6 +223,10 @@ describe('Mail participant HTTP API in an Application', () => {
         (item) => item.accountId === accountId,
       ),
     ).toBe(true);
+    const count = await request('/api/mail/messages/count', {
+      participant: input.participant,
+    });
+    expect(await count.json()).toEqual({ data: 3 });
     expect(
       (
         await list('/api/mail/messages', {

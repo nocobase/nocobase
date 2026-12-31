@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createCaching } from '@nocobase/caching';
 import {
@@ -38,6 +39,11 @@ export async function createAuthTestDatabase(
     readonly underscored: boolean;
   },
   migrations: readonly MigrationSource[] = [],
+  /**
+   * Apply the migrations through this one in a batch of their own and the later ones in a second batch, so a test can
+   * roll the later ones back and apply them again as an upgrade of existing data.
+   */
+  upgradeAfter?: string,
 ): Promise<AuthTestDatabase> {
   const databases = await provisionTestDatabases();
   const database = createDatabaseManager({
@@ -57,10 +63,12 @@ export async function createAuthTestDatabase(
     }
   };
   try {
-    await createMigrator({
+    const migrator = createMigrator({
       database,
       sources: [...authenticationMigrations, ...migrations],
-    }).latest();
+    });
+    if (upgradeAfter) await migrator.upTo(upgradeAfter);
+    await migrator.latest();
   } catch (error) {
     await destroy();
     throw error;
@@ -73,22 +81,25 @@ export async function createAuthFixture(
   naming?: { readonly underscored: boolean },
   /** Migrations an application adds for the Better Auth plugins it enables, such as the `deviceCode` table. */
   migrations: readonly MigrationSource[] = [],
+  /** See `createAuthTestDatabase()`. */
+  upgradeAfter?: string,
 ) {
   const { database, destroy } = await createAuthTestDatabase(
     naming,
     migrations,
+    upgradeAfter,
   );
   const caching = createCaching();
   const connection = database.connection();
-  const auth = new Auth({
-    connection,
+  const settings = {
     baseURL: 'http://localhost/api/auth',
     secret: testSecret,
     advanced: { cookiePrefix: 'nocobase3' },
     secondaryStorage: createAuthStorage(caching),
     session: { storeSessionInDatabase: true },
     ...options,
-  });
+  } satisfies Omit<AuthOptions, 'connection'>;
+  const auth = new Auth({ connection, ...settings });
   const router = new Hono<AuthEnv>();
   router.on(['GET', 'POST'], '/api/auth/*', (context) =>
     auth.handler(context.req.raw),
@@ -127,6 +138,8 @@ export async function createAuthFixture(
 
   return {
     auth,
+    /** What the fixture built `auth` from, for `auth.reconfigure()`. */
+    settings,
     connection,
     database,
     router,
@@ -137,4 +150,21 @@ export async function createAuthFixture(
       await destroy();
     },
   };
+}
+
+/** RFC 6238 with Better Auth's defaults (SHA-1, 6 digits, 30 seconds); the URI carries the secret in base32. */
+export function totp(base32: string): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const character of base32.replace(/=+$/u, '').toUpperCase())
+    bits += alphabet.indexOf(character).toString(2).padStart(5, '0');
+  const key = Buffer.from(
+    (bits.match(/.{8}/gu) ?? []).map((byte) => Number.parseInt(byte, 2)),
+  );
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hmac = createHmac('sha1', key).update(counter).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return code.toString().padStart(6, '0');
 }

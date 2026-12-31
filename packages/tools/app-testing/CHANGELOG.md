@@ -1,5 +1,50 @@
 # @nocobase/app-testing
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 15e0891: Add System settings › Edition and support to `@nocobase/app-plugin-foundation` for Community applications (`ce`): the edition in use, what Professional and Enterprise add, and links to upgrade in Customer Portal, compare prices, contact NocoBase or ask in the forum. `@nocobase/app-server` now publishes `edition` and `templateVersion` in `public.app` from the application's `package.json` so existing Community applications get the page automatically when upgrading while commercial editions never register it. A partner who provides the application sets `NOCOBASE_PARTNER_CODE` (`foundation.partner.code`) to their referral code, and the Customer Portal link carries it without a change to the template or the image.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-cli@3.0.0-beta.5
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/db-mssql@3.0.0-beta.1
+  - @nocobase/db-mysql@3.0.0-beta.1
+  - @nocobase/db-oracle@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/db-testing@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.13
 
 ### Patch Changes

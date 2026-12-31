@@ -16,24 +16,15 @@ import {
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const {
-  decodePageToken,
-  encodePageToken,
-  tags,
-  PageTokenMetaSchema,
-  VariableAuditSchema,
-  AuditListQuery,
-  AuditPosition,
-} = adminRoutes;
+const { tags, PageTokenMetaSchema, VariableAuditSchema, AuditListQuery } =
+  adminRoutes;
 
 /** GET /api/me/agents/variables/:scopeKind/:scopeId/audits. */
 const agentsPersonalListVariableAudits: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { ownScope, scopeParam, noScope } = adminRoutes.adminRequestHelpers(
-      services,
-      container,
-    );
+    const { ownScope, variableAudits, scopeParam, noScope } =
+      adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
       '/me/agents/variables/:scopeKind/:scopeId/audits',
@@ -55,23 +46,12 @@ const agentsPersonalListVariableAudits: AppApiRouteContribution<AppPluginApplica
       scopeParam,
       apiValidator('query', AuditListQuery.clone()),
       async (context) => {
-        const { pageSize, pageToken } = context.req.valid('query');
-        const rows = await services.variables.audits(
-          context.get('target'),
-          pageSize + 1,
-          pageToken === undefined
-            ? undefined
-            : decodePageToken(pageToken, AuditPosition),
+        return context.json(
+          await variableAudits(
+            context.get('target'),
+            context.req.valid('query'),
+          ),
         );
-        const data = rows.slice(0, pageSize);
-        const last = data.at(-1);
-        return context.json({
-          data,
-          meta:
-            rows.length > pageSize && last
-              ? { nextPageToken: encodePageToken({ at: last.at, id: last.id }) }
-              : {},
-        });
       },
     );
   });

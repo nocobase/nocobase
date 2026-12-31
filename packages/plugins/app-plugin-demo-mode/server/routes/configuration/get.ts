@@ -1,9 +1,11 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
+  cliRoute,
   apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
@@ -16,6 +18,7 @@ import {
   ConfigurationView,
   demoConfigurationToken,
   configurationAccess,
+  canManageConfiguration,
 } from '@nocobase/app-plugin-demo-mode/server/route-kit/configuration';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { type AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -42,12 +45,20 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       container.resolve(authorizationToken).middleware(),
       configurationAccess(service, 'read'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'demoMode.configuration/read' }),
         tags: ['DemoMode'],
         summary: 'Read demo configuration and registered adapters',
         operationId: 'demoModeGetConfiguration',
         responses,
       }),
-      async (c) => c.json({ data: await service.read() }),
+      async (c) =>
+        c.json({
+          data: {
+            ...(await service.read()),
+            canManage: await canManageConfiguration(c),
+          },
+        }),
     );
     return new Hono().route('/', router);
   });

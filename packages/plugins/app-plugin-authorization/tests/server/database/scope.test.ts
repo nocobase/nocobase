@@ -40,8 +40,34 @@ describe('database scope construction', () => {
         ],
       },
     });
-    const or = idsScope('id', ['a', 'b']);
-    expect(scopeAst('orders', or).root).toBe(or);
+  });
+
+  it('keeps identifier sets as one condition when combining scopes', () => {
+    const mine = condition('ownerId', '$eq', 'alice');
+    expect(anyScope([mine, idsScope('departmentId', [])])).toBe(mine);
+    const set = idsScope('departmentId', ['a', 'b', 'a']);
+    expect(set).toEqual(condition('departmentId', '$in', ['a', 'b']));
+    const scope = anyScope([mine, set]);
+    expect(scope).toEqual({ kind: 'group', logic: 'or', items: [mine, set] });
+    expect(() =>
+      assertDatabaseScope(scope, ['ownerId', 'departmentId']),
+    ).not.toThrow();
+    expect(() => assertDatabaseScope(scope, ['ownerId'])).toThrow(
+      /Unknown Record Access/,
+    );
+  });
+
+  it.each(
+    [null, 'id', [null], [false], [{}], [['id']], [Infinity]].map((value) => ({
+      value,
+    })),
+  )('rejects invalid membership %j', ({ value }) => {
+    expect(() =>
+      assertDatabaseScope(
+        { kind: 'condition', path: ['id'], operator: '$in', value },
+        ['id'],
+      ),
+    ).toThrow(/requires an array/);
   });
 
   it('refuses a scope that names an unknown field, a relation or a JSON operator', () => {

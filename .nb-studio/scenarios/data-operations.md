@@ -29,6 +29,12 @@ function: Application data operations
     "permission": true
   },
   {
+    "key": "data-operations.membership",
+    "title": "A user filters accessible records by a set of identifiers or enum values",
+    "expected": "The page and total include each accessible match once. Enum values that differ in case or trailing spaces stay distinct. An empty set returns no records, and filtering on a restricted field is denied.",
+    "permission": true
+  },
+  {
     "key": "data-operations.association",
     "title": "A user links a record to a related record",
     "expected": "The reopened record displays the selected relationship.",
@@ -44,6 +50,16 @@ function: Application data operations
     "title": "Two editors submit changes to the same versioned record",
     "expected": "The newer committed values remain in place and the stale edit is reported to its editor.",
     "permission": true
+  },
+  {
+    "key": "data-operations.oracle-insensitive",
+    "title": "A user filters Oracle text and fixed-width fields without regard to case",
+    "expected": "Equality includes case variants of the requested value and inequality excludes them."
+  },
+  {
+    "key": "data-operations.mssql-update",
+    "title": "A developer creates a SQL Server foreign key that restricts updates",
+    "expected": "The constraint is created and a referenced key cannot be changed while dependent rows exist."
   }
 ]
 ```

@@ -31,6 +31,7 @@ import type {
   SubjectOption,
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
+import { RefreshButton } from '#components/refresh-button';
 import { AuthorizationPage } from './authorization-page.js';
 import type { DataRule } from './default-access-model.js';
 import {
@@ -55,10 +56,11 @@ import {
 } from './permission-check-context.js';
 import { PermissionOverview } from './permission-check-overview.js';
 import { permissionWorkspace } from './permission-workspace.js';
-import { SettingsError, SettingsLoading } from './shared.js';
+import { LoadMoreButton, SettingsError, SettingsLoading } from './shared.js';
 import { tabOwnership, tabsFor } from './tab-grants.js';
 import { PERMISSION_CHECK_TAB } from './tab-keys.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+import { useSubjectPages } from './use-subject-pages.js';
 
 /** The surface whose catalog and user directory the page reads; it answers only an unrestricted viewer. */
 const SURFACE = 'inspector';
@@ -70,6 +72,7 @@ const SURFACE = 'inspector';
 export function PermissionCheckContent({
   t,
 }: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
+  const { i18n } = useTranslation();
   const authz = useAuthorizationClient();
   const api = useApiClient();
   const app = useClientApplication();
@@ -139,6 +142,7 @@ export function PermissionCheckContent({
               defaultValue: value.defaultValue ?? value.key,
             }),
       t: (key: string, values?: Record<string, unknown>) => t(key, values),
+      language: i18n.language,
     };
     return permissionWorkspace(
       catalog.data,
@@ -149,7 +153,7 @@ export function PermissionCheckContent({
       target,
       (surface) => tabs.some((tab) => tabOwnsSurface(tab.surfaces, surface)),
     );
-  }, [catalog.data, settings, app, t, target, tabs]);
+  }, [catalog.data, settings, app, t, i18n.language, target, tabs]);
   const extensionTabs = useMemo<readonly CheckExtensionTab[]>(() => {
     if (!catalog.data) return [];
     const resources = catalog.data.sections.flatMap((section) =>
@@ -221,6 +225,16 @@ export function PermissionCheckContent({
     <AuthorizationPage
       tab={PERMISSION_CHECK_TAB}
       description={t('settings.permissionCheck.description')}
+      actions={
+        <RefreshButton
+          label={t('settings.refresh')}
+          refreshing={catalog.loading || rules.loading}
+          onRefresh={() => {
+            catalog.retry();
+            rules.retry();
+          }}
+        />
+      }
     >
       <SettingsError error={catalog.error} retry={catalog.retry} />
       {!context ? (
@@ -379,27 +393,12 @@ function UserPicker({
   const authz = useAuthorizationClient();
   const [chosen, setChosen] = useState<SubjectOption>();
   const [query, setQuery] = useState('');
-  const search = query.trim();
-  // Searching waits for a pause in typing, so each keystroke does not send a request.
-  const [debounced, setDebounced] = useState(search);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const found = useLoad(
-    useMemo(
-      () =>
-        value
-          ? undefined
-          : () =>
-              authz.listSubjects(SURFACE, 'user', {
-                ...(debounced ? { search: debounced } : {}),
-                page: 1,
-                pageSize: 10,
-              }),
-      [authz, debounced, value],
-    ),
-  );
+  const found = useSubjectPages({
+    path: SURFACE,
+    type: 'user',
+    search: query.trim(),
+    enabled: !value,
+  });
 
   useEffect(() => {
     if (!value) return;
@@ -461,17 +460,17 @@ function UserPicker({
         onChange={(event) => setQuery(event.target.value)}
       />
       <SettingsError error={found.error} retry={found.retry} />
-      {!found.data || debounced !== search ? (
+      {!found.result || found.result.key !== found.key ? (
         found.error ? null : (
           <SettingsLoading />
         )
-      ) : found.data.items.length === 0 ? (
+      ) : found.result.items.length === 0 ? (
         <p className='py-4 text-sm text-muted-foreground'>
           {t('settings.permissionCheck.noUsers')}
         </p>
       ) : (
         <ul className='max-h-72 divide-y overflow-y-auto rounded-lg border'>
-          {found.data.items.map((item) => (
+          {found.result.items.map((item) => (
             <li key={item.id}>
               <button
                 type='button'
@@ -490,6 +489,12 @@ function UserPicker({
               </button>
             </li>
           ))}
+          <LoadMoreButton
+            shown={found.result.items.length}
+            total={found.result.total}
+            loading={found.loadingMore}
+            onClick={found.loadMore}
+          />
         </ul>
       )}
     </div>
@@ -520,16 +525,18 @@ function UserAccess({
   const configured = useLoad(
     useCallback(() => authz.inspectConfigured(subject), [authz, subject]),
   );
+  // A key's roles are those of the person or account it acts as.
+  const keyed = credential || configured.data?.credential !== undefined;
   const sets = configured.data?.sets;
   const roleTitle = useCallback(
     (key: string): string => {
       const set = sets?.find((item) => item.key === key);
+      // A hidden set is a key's own, not a role: its name is the key's, never a role's.
+      if (keyed && set?.hidden) return t('settings.permissionCheck.key.ownSet');
       return set?.title === undefined ? key : text(set.title);
     },
-    [sets, text],
+    [keyed, sets, text, t],
   );
-  // A key's roles are those of the person or account it acts as.
-  const keyed = credential || configured.data?.credential !== undefined;
   // Everything the overview shows, decided once the overview is first opened and kept for this subject, so going to
   // Check one and back asks nothing again.
   const [overviewOpened, setOverviewOpened] = useState(mode === 'all');
@@ -558,6 +565,8 @@ function UserAccess({
     return <SettingsError error={configured.error} retry={configured.retry} />;
   if (!configured.data) return <SettingsLoading />;
   const access = configured.data;
+  const roles = access.sets?.filter((set) => !set.hidden) ?? [];
+  const ownSet = keyed && access.sets?.some((set) => set.hidden);
   return (
     <div className='flex flex-col gap-6'>
       <section className='flex flex-col gap-2'>
@@ -573,9 +582,9 @@ function UserAccess({
               : t('settings.permissionCheck.unrestricted')}
           </p>
         )}
-        {access.sets?.length ? (
+        {roles.length ? (
           <ul className='flex flex-wrap gap-1.5' data-slot='checked-roles'>
-            {access.sets.map((set) => (
+            {roles.map((set) => (
               <li key={set.key}>
                 <Badge variant='secondary'>{roleTitle(set.key)}</Badge>
               </li>
@@ -589,6 +598,19 @@ function UserAccess({
           </p>
         )}
       </section>
+      {ownSet ? (
+        <section
+          className='flex flex-col gap-2 text-sm'
+          data-slot='checked-key-set'
+        >
+          <h3 className='font-medium'>
+            {t('settings.permissionCheck.key.ownSetTitle')}
+          </h3>
+          <p className='text-muted-foreground'>
+            {t('settings.permissionCheck.key.ownSetHint')}
+          </p>
+        </section>
+      ) : null}
       {access.credential ? (
         <CredentialSummary credential={access.credential} />
       ) : null}

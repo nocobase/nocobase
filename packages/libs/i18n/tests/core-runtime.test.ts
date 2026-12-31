@@ -366,6 +366,101 @@ describe('fallback language', () => {
   });
 });
 
+describe('fallback language loaded on demand', () => {
+  function createOnDemand() {
+    const english = {
+      app: vi.fn(() =>
+        Promise.resolve({
+          default: {
+            welcome: 'Welcome',
+            bye: 'Bye',
+            overrides: { [UNTRANSLATED]: { title: 'Renamed' } },
+          },
+        }),
+      ),
+      plugin: vi.fn(() =>
+        Promise.resolve({ default: { title: 'Trigger', hint: 'Pick one' } }),
+      ),
+    };
+    const runtime = new I18nRuntime({
+      defaultLocale: 'en-US',
+      applicationNamespace: APP_NS,
+      fallbackLoading: 'onDemand',
+    });
+    runtime.registerApplicationNamespace(APP_NS, {
+      'en-US': english.app,
+      'zh-CN': () => Promise.resolve({ default: { welcome: '欢迎' } }),
+    });
+    runtime.registerNamespace(PLUGIN_NS, {
+      'en-US': english.plugin,
+      'zh-CN': () => Promise.resolve({ default: { title: '触发' } }),
+    });
+    return { english, runtime };
+  }
+  const UNTRANSLATED = '@acme/untranslated';
+
+  it('downloads only the language in use until a key is missing', async () => {
+    const { english, runtime } = createOnDemand();
+    await runtime.init('zh-CN');
+    const translate = runtime.getFixedT(PLUGIN_NS);
+
+    expect(translate('title')).toBe('触发');
+    expect(english.app).not.toHaveBeenCalled();
+    expect(english.plugin).not.toHaveBeenCalled();
+
+    expect(translate('hint', { defaultValue: 'Choose' })).toBe('Choose');
+    await vi.waitFor(() => expect(translate('hint')).toBe('Pick one'));
+    // A key no language has asks for nothing more.
+    expect(translate('unknown')).toBe('unknown');
+    expect(english.plugin).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the fallback of an untranslated namespace before the first render, with its overrides', async () => {
+    const { english, runtime } = createOnDemand();
+    runtime.registerNamespace(UNTRANSLATED, {
+      'en-US': () =>
+        Promise.resolve({ default: { title: 'Original', hint: 'Hint' } }),
+    });
+    await runtime.init('zh-CN');
+
+    expect(runtime.getFixedT(UNTRANSLATED)('title')).toBe('Renamed');
+    expect(runtime.getFixedT(UNTRANSLATED)('hint')).toBe('Hint');
+    expect(english.plugin).not.toHaveBeenCalled();
+  });
+
+  it('asks again after a fallback failed to load', async () => {
+    const { english, runtime } = createOnDemand();
+    english.plugin.mockRejectedValueOnce(new Error('Offline'));
+    await runtime.init('zh-CN');
+    const translate = runtime.getFixedT(PLUGIN_NS);
+
+    expect(translate('hint')).toBe('hint');
+    await vi.waitFor(() => expect(translate('hint')).toBe('Pick one'));
+    expect(english.plugin).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces a fallback language that loaded even when the next one failed', async () => {
+    const runtime = new I18nRuntime({
+      defaultLocale: 'fr-FR',
+      applicationNamespace: APP_NS,
+      fallbackLoading: 'onDemand',
+    });
+    runtime.registerApplicationNamespace(APP_NS, {
+      'en-US': () => Promise.reject(new Error('Offline')),
+      'fr-FR': () => Promise.resolve({ default: { welcome: 'Bienvenue' } }),
+      'zh-CN': () => Promise.resolve({ default: { bye: '再见' } }),
+    });
+    await runtime.init('zh-CN');
+    const listener = vi.fn();
+    runtime.onFallbackLoaded(listener);
+
+    expect(runtime.getFixedT(APP_NS)('welcome')).toBe('welcome');
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+    expect(runtime.getFallbackRevision()).toBe(1);
+    expect(runtime.getFixedT(APP_NS)('welcome')).toBe('Bienvenue');
+  });
+});
+
 describe('changing the default language while running', () => {
   async function createRunning(): Promise<I18nRuntime> {
     const runtime = new I18nRuntime({

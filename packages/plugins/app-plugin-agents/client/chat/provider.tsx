@@ -54,8 +54,11 @@ import {
   type ChatScopedConversation,
 } from './panel-state.js';
 import { readLastAgent, rememberLastAgent } from './agent-mode.js';
-import { ChatClientProvider, type ChatController } from './controller.js';
-import { useChatRealtime } from './use-chat.js';
+import {
+  ChatClientProvider,
+  type ChatControllerHost,
+} from './controller-host.js';
+import { useChatRealtime } from './use-chat-realtime.js';
 
 export const CHAT_PANEL_ID = 'agents-chat-panel';
 /** Marks the panel's DOM: a selection inside it is not page context, and focus inside it means "in the panel". */
@@ -304,7 +307,9 @@ export function ChatProvider({
   readonly available?: boolean;
   /**
    * Who the panel remembers things for in `localStorage`, such as the agent last used: pass the signed-in person's id.
-   * The application's base path is added, so two applications on one origin keep theirs apart.
+   * The application's base path is added, so two applications on one origin keep theirs apart. Messages the server
+   * refused are kept for them in `sessionStorage` too, so a reload still offers to send them again; without it they
+   * are not kept.
    */
   readonly memoryScope?: string;
   /**
@@ -317,9 +322,14 @@ export function ChatProvider({
 }): ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
-  // The chat controller, which `ChatClientProvider` below hands up.
-  const controllerRef = useRef<ChatController | null>(null);
-  const [state, setState] = useState<ChatPanelState>(() => readPanelState());
+  // Holds the chat controller once a chat opens; `ChatClientProvider` below hands it up.
+  const hostRef = useRef<ChatControllerHost | null>(null);
+  const base = useHref('/');
+  const memoryKey = memoryScope ? `${base}:${memoryScope}` : base;
+  // The stored state is someone else's when it was written under another `memoryKey`.
+  const [state, setState] = useState<ChatPanelState>(() =>
+    readPanelState(undefined, memoryKey),
+  );
   const stateRef = useRef(state);
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -352,10 +362,10 @@ export function ChatProvider({
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const draftNonceRef = useRef(0);
 
-  useEffect(() => writePanelState(state), [state]);
-
-  const base = useHref('/');
-  const memoryKey = memoryScope ? `${base}:${memoryScope}` : base;
+  useEffect(
+    () => writePanelState(state, undefined, memoryKey),
+    [state, memoryKey],
+  );
   const [lastAgent, setLastAgent] = useState(() => ({
     key: memoryKey,
     id: readLastAgent(memoryKey),
@@ -434,7 +444,9 @@ export function ChatProvider({
             ? current.conversationId
             : options.conversationId,
         newAgentId:
-          options.agentId === undefined ? current.newAgentId : options.agentId,
+          options.agentId === undefined && !fresh
+            ? current.newAgentId
+            : (options.agentId ?? null),
         // An agent asked for decides the panel's mode.
         agentMode: options.agentId ? null : (current.agentMode ?? null),
       }));
@@ -465,9 +477,9 @@ export function ChatProvider({
     (options: OpenScopedChatOptions): Promise<void> => {
       const { scope, subject, ...open } = options;
       const run = async (): Promise<void> => {
-        const controller = controllerRef.current;
-        if (!controller) throw new Error('The chat is not available.');
-        const { api } = controller;
+        const host = hostRef.current;
+        if (!host) throw new Error('The chat is not available.');
+        const { api } = host;
         // Still the panel's conversation in this scope, as `openScopedChat` recorded it.
         const scopedNow = (): ChatScopedConversation | null => {
           const current = stateRef.current;
@@ -480,14 +492,12 @@ export function ChatProvider({
         };
         // A message on its way counts: the server may not list it yet.
         const sending = (conversationId: string): boolean =>
-          controller.submissions
-            .snapshot()
-            .some(
-              (record) =>
-                record.conversationId === conversationId &&
-                record.status !== 'notSubmitted' &&
-                record.status !== 'rejected',
-            );
+          (host.controller?.submissions.snapshot() ?? []).some(
+            (record) =>
+              record.conversationId === conversationId &&
+              record.status !== 'notSubmitted' &&
+              record.status !== 'rejected',
+          );
         const scoped = scopedNow();
         let reuse = false;
         if (scoped) {
@@ -706,10 +716,7 @@ export function ChatProvider({
           ...current,
           view: 'chat',
           conversationId,
-          newAgentId:
-            conversationId === null && agentId !== undefined
-              ? agentId
-              : current.newAgentId,
+          newAgentId: conversationId === null ? (agentId ?? null) : null,
           agentMode:
             conversationId === null && agentId
               ? null
@@ -770,7 +777,11 @@ export function ChatProvider({
             )
           }
         >
-          <ChatClientProvider controllerRef={controllerRef}>
+          <ChatClientProvider
+            hostRef={hostRef}
+            unsentBase={base}
+            unsentOwner={memoryScope}
+          >
             <ChatRealtime enabled={available} />
             {children}
           </ChatClientProvider>

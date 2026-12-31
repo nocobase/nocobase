@@ -4,6 +4,9 @@ import { describeAudit } from '@nocobase/audit';
 import { auditOperationName } from './audit-operation-name.js';
 import {
   authenticationToken,
+  credentialHolds,
+  credentialRouteSecurity,
+  isServiceAccount,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -12,10 +15,20 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import { apiErrorHandler, apiErrorResponse } from '@nocobase/app-server/router';
 import { type Context, type MiddlewareHandler, type ErrorHandler } from 'hono';
-import { requireSignInSession } from './key-sessions.js';
-import { type ScopedApiKeys, API_KEYS_SETTINGS } from './scoped-keys.js';
+import { isApiKeySession, requireSignInSession } from './key-sessions.js';
+import {
+  ApiKeyRequestError,
+  type ScopedApiKeys,
+  API_KEYS_SETTINGS,
+  PERSONAL_API_KEYS_SETTINGS,
+} from './scoped-keys.js';
 import { toApiKeysApiError } from './route-support/errors.js';
 import { KeyPermissionsSchema } from './route-support/schemas.js';
+import type {
+  ApiKeyRuleSetting,
+  ApiKeyRulesChange,
+  ApiKeyRulesView,
+} from './rules-settings.js';
 import { z } from 'zod';
 import { type ServiceContainer } from '@nocobase/service-provider';
 
@@ -26,6 +39,17 @@ export const tags: string[] = ['ApiKeys'];
 
 export const signInOnly =
   'Takes a signed-in session: a request made with any API key is refused (`403`).';
+
+/** What the personal key endpoints take. */
+export const personalKeyAccess =
+  'Takes a signed-in person, or a credential of theirs that was given `personalApiKeys/create`, which makes and renews only keys that can do no more than itself. A service account has no keys of its own to manage (`PERSON_REQUIRED`).';
+
+/**
+ * A signed-in person, an API key or an agent acting for a person. A route listing it checks what an agent was given:
+ * `access()` for the administration endpoints, `personalKeyGuards()` for a person's own keys.
+ */
+export const keyManagementSecurity: typeof credentialRouteSecurity =
+  credentialRouteSecurity;
 
 export const keyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
@@ -44,9 +68,11 @@ export type ApiKeysRouteEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 };
 
-export const readAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`read\`.`;
+export const readAccess: string =
+  'Requires `resource:apiKeys` `read`, from a person or among the permissions of the key or agent asking.';
 
-export const manageAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`manage\`.`;
+export const manageAccess: string =
+  'Requires `resource:apiKeys` `manage`, from a person or given by name to the key or agent asking, which gives and renews no permissions beyond its own.';
 
 export const systemKeyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(404, 'No system key with this id (`SYSTEM_KEY_NOT_FOUND`).');
@@ -158,37 +184,145 @@ export const MemberKeySchema: z.ZodObject<
   })
   .meta({ ref: 'ApiKeysMemberKey' });
 
-export const RulesSchema: z.ZodObject<{
-  allowSameAsMe: z.ZodBoolean;
-  personalMaxDays: z.ZodNullable<z.ZodNumber>;
-  personalDefaultDays: z.ZodNumber;
-  idleDisableDays: z.ZodNullable<z.ZodNumber>;
-  idleSince: z.ZodNullable<z.ZodString>;
-  saved: z.ZodBoolean;
-}> = z
+const RULE_FIELDS = [
+  'allowSameAsMe',
+  'personalMaxDays',
+  'personalDefaultDays',
+  'idleDisableDays',
+] as const;
+
+const RuleSettingSchema: z.ZodType<ApiKeyRuleSetting> = z
+  .object({
+    source: z.enum(['default', 'config', 'environment', 'store', 'code']).meta({
+      description:
+        'Where the value comes from: a default, `config.yml`, an environment variable, this page or the code.',
+    }),
+    editable: z.boolean().meta({
+      description:
+        'Whether the caller can change it here and the change is the value in use.',
+    }),
+    readonlyReason: z.string().optional().meta({
+      description:
+        'Why the configuration keeps it, such as `storeDisabled`, `locked` or `shadowedByEnv`.',
+    }),
+    env: z
+      .string()
+      .optional()
+      .meta({ description: 'The environment variable that sets it.' }),
+    stored: z
+      .boolean()
+      .meta({ description: 'A value saved from the settings page is in use.' }),
+    overridden: z.boolean().meta({
+      description: 'The saved value hides one from `config.yml`.',
+    }),
+    restoreValue: z
+      .union([z.boolean(), z.number().int()])
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'For a saved value, what restoring returns to; `null` for no limit or off.',
+      }),
+  })
+  .meta({ ref: 'ApiKeysRuleSetting' });
+
+export const RulesSchema: z.ZodType<ApiKeyRulesView> = z
   .object({
     allowSameAsMe: z.boolean(),
-    personalMaxDays: z.number().int().nullable(),
+    personalMaxDays: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Days; `null` for no limit.' }),
     personalDefaultDays: z.number().int(),
-    idleDisableDays: z.number().int().nullable(),
-    idleSince: z.string().nullable(),
-    saved: z.boolean(),
+    idleDisableDays: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Days; `null` when idle disabling is off.' }),
+    idleSince: z.null().meta({
+      description:
+        'Always `null`: each key keeps the idle rule it took when issued or rotated.',
+    }),
+    configuration: z
+      .object({
+        revision: z.string(),
+        storeEnabled: z.boolean(),
+        canConfigure: z.boolean(),
+      })
+      .optional()
+      .meta({
+        description:
+          'How the rules can be saved; absent when the application cannot change its configuration at runtime.',
+      }),
+    fields: z.object({
+      allowSameAsMe: RuleSettingSchema,
+      personalMaxDays: RuleSettingSchema,
+      personalDefaultDays: RuleSettingSchema,
+      idleDisableDays: RuleSettingSchema,
+    }),
   })
   .meta({ ref: 'ApiKeysRules' });
 
 export const RulesInput: z.ZodObject<
   {
-    allowSameAsMe: z.ZodBoolean;
-    personalMaxDays: z.ZodNullable<z.ZodNumber>;
-    personalDefaultDays: z.ZodNumber;
-    idleDisableDays: z.ZodNullable<z.ZodNumber>;
+    revision: z.ZodString;
+    allowSameAsMe: z.ZodOptional<z.ZodBoolean>;
+    personalMaxDays: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    personalDefaultDays: z.ZodOptional<z.ZodNumber>;
+    idleDisableDays: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    restore: z.ZodOptional<
+      z.ZodUnion<
+        readonly [
+          z.ZodLiteral<true>,
+          z.ZodArray<z.ZodEnum<{ [K in (typeof RULE_FIELDS)[number]]: K }>>,
+        ]
+      >
+    >;
   },
   z.core.$strict
 > = z.strictObject({
-  allowSameAsMe: z.boolean(),
-  personalMaxDays: z.number().int().nullable(),
-  personalDefaultDays: z.number().int(),
-  idleDisableDays: z.number().int().nullable(),
+  revision: z
+    .string()
+    .meta({ description: '`configuration.revision` as it was read.' }),
+  allowSameAsMe: z.boolean().optional(),
+  personalMaxDays: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .meta({ description: 'Days; `null` for no limit.' }),
+  personalDefaultDays: z.number().int().optional(),
+  idleDisableDays: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .meta({ description: 'Days; `null` turns idle disabling off.' }),
+  restore: z
+    .union([z.literal(true), z.array(z.enum(RULE_FIELDS))])
+    .optional()
+    .meta({
+      description:
+        'Remove the values saved from the settings page for every rule (`true`) or the rules named, returning to `config.yml` or the defaults.',
+    }),
+});
+
+export const RulesSavedSchema: z.ZodType<{
+  rules: ApiKeyRulesView;
+  change: ApiKeyRulesChange;
+}> = z.object({
+  rules: RulesSchema,
+  change: z.object({
+    takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+      description:
+        '`now`, or `shadowed` while an environment variable keeps a value in use.',
+    }),
+    hint: z.string().optional(),
+    shadowed: z.array(
+      z.object({ path: z.string(), variable: z.string().optional() }),
+    ),
+  }),
 });
 
 export const IdentityParams: z.ZodObject<{ identityId: z.ZodString }> =
@@ -284,21 +418,48 @@ export const TotalMeta: z.ZodObject<{ total: z.ZodNumber }> = z.object({
   total: z.number().int(),
 });
 
+/** Requires an action from the caller and, for an issued credential such as an agent's, from what it was given. */
+async function requireSettingsAction(
+  context: Context<ApiKeysRouteEnv>,
+  item: string,
+  action: string,
+): Promise<void> {
+  await context.get('authz').require(actionAccess(item, action));
+  if (!(await credentialHolds(context.get('auth'), `${item}/${action}`)))
+    throw new ApiKeyRequestError(
+      403,
+      'API_KEY_SESSION_FORBIDDEN',
+      `The credential of this request was not given ${item} ${action}.`,
+    );
+}
+
 /** Checks the API key settings grant before input validation. */
 export function access(
   action: 'read' | 'manage',
 ): MiddlewareHandler<ApiKeysRouteEnv> {
   return async (context, next) => {
-    await context.get('authz').require(actionAccess(API_KEYS_SETTINGS, action));
+    await requireSettingsAction(context, API_KEYS_SETTINGS, action);
     await next();
   };
+}
+
+/** Whether the caller may change the key rules (`resource:apiKeys` `manage`); their identity is already resolved. */
+export async function canManageApiKeys(context: {
+  readonly var: object;
+}): Promise<boolean> {
+  const { authz } = context.var as {
+    readonly authz?: {
+      can(check: ReturnType<typeof actionAccess>): Promise<boolean>;
+    };
+  };
+  return (await authz?.can(actionAccess(API_KEYS_SETTINGS, 'manage'))) ?? false;
 }
 
 /** Returns the signed-in user who is managing a key. */
 export const userId = (context: Context<ApiKeysRouteEnv>): string =>
   context.get('auth')!.user.id;
 
-/** Initializes the sign-in boundary for a key-management endpoint. */
+/** Takes a signed-in session only: no API key or issued credential. */
 export function keyRouteGuards(
   container: ServiceContainer,
 ): MiddlewareHandler<ApiKeysRouteEnv> {
@@ -311,16 +472,66 @@ export function keyRouteGuards(
   );
 }
 
+/**
+ * Takes a person or a credential, for an administration endpoint: `access()` after it checks the settings action, which
+ * a credential holds only when it was given it.
+ */
+export function keyAdministrationGuards(
+  container: ServiceContainer,
+): MiddlewareHandler<ApiKeysRouteEnv> {
+  return every(
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
+    container.resolve(authorizationToken).middleware(),
+  );
+}
+
+/**
+ * Takes a person, whose own keys these are, or a credential of theirs given `personalApiKeys/create`. A service account
+ * is refused with `PERSON_REQUIRED`: its key belongs to the settings page, which bounds and records what it may do.
+ */
+export function personalKeyGuards(
+  container: ServiceContainer,
+): MiddlewareHandler<ApiKeysRouteEnv> {
+  if (!container.has(authorizationToken)) return keyRouteGuards(container);
+  return every(
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
+    container.resolve(authorizationToken).middleware(),
+    (async (context, next) => {
+      const auth = context.get('auth')!;
+      if (
+        auth.credential ||
+        context.get('authz').identity.keyScope ||
+        isApiKeySession(auth, context.req.raw.headers)
+      )
+        await requireSettingsAction(
+          context,
+          PERSONAL_API_KEYS_SETTINGS,
+          'create',
+        );
+      if (isServiceAccount(auth.user))
+        throw new ApiKeyRequestError(
+          400,
+          'PERSON_REQUIRED',
+          'A service account has no personal API keys: create a system key instead, or sign in as a person.',
+        );
+      await next();
+    }) as MiddlewareHandler<ApiKeysRouteEnv>,
+  );
+}
+
 /** Renders key-management errors with the standard API response. */
 export const handleApiKeysRouteError: ErrorHandler = (error, context) =>
   apiErrorHandler(toApiKeysApiError(error), context);
 
-/** The caller's identity from authorization middleware or the key service. */
+/** The caller's identity, bounded by the credential the request was made with: what it may give a key. */
 export async function identity(
   context: Context<ApiKeysRouteEnv>,
   keys: ScopedApiKeys,
 ): Promise<Awaited<ReturnType<ScopedApiKeys['identityOf']>>> {
-  return context.get('authz')?.identity ?? keys.identityOf(userId(context));
+  const own =
+    context.get('authz')?.identity ?? (await keys.identityOf(userId(context)));
+  const credential = context.get('auth')?.credential;
+  return credential ? keys.issuedIdentity(own, credential) : own;
 }
 
 /** Requires the caller to be allowed to create a personal key before reading the request. */
@@ -341,6 +552,13 @@ export {
 } from './tokens.js';
 /** Configuration controlling the optional administration routes. */
 export { ApiKeyRequestError, type ApiKeysConfig } from './scoped-keys.js';
+/** Reading and saving the key rules in the application's configuration. */
+export {
+  readRulesView,
+  updateRules,
+  type ApiKeyRulesUpdate,
+  type ApiKeyRulesView,
+} from './rules-settings.js';
 /** Translated operation names for key audit events. */
 export { auditOperationName };
 

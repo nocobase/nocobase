@@ -9,6 +9,7 @@ import { SnapshotView } from './snapshot-view.js';
 import {
   AgentAvatar,
   CapturingPageDraftContext,
+  PageDraftStoreContext,
   RestoredPageDraftContext,
   ChatExtensionsContext,
   getAIToolSourceMessage,
@@ -17,12 +18,11 @@ import {
   chatFeedback,
   chatIsRunning,
   useChatScroll,
-  newConversationAgent,
+  useDefaultChatAgent,
   ONLINE_AGENT_ID,
   timelineOrder,
   useAgentText,
-  useChatAgents,
-  useChatAgentsAvailable,
+  useChatAttachments,
   useChatModels,
   useConversationModel,
   useChatPanel,
@@ -41,6 +41,7 @@ import {
   useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
+  AgentsOptionsContext,
 } from '@nocobase/app-plugin-agents/client/chat';
 import type {
   ConversationDetail,
@@ -52,7 +53,7 @@ import {
   type ModelRef,
   type ReasoningLevel,
 } from '@nocobase/app-plugin-agents/shared/models';
-import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
+import { GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { pageAccess } from '@nocobase/app-client/plugins';
@@ -61,6 +62,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -137,6 +139,9 @@ export function ConversationView({
   // An explicit fresh blank chat also drops its optimistic timeline and pending creation observer.
   // Existing conversations keep their message/stream owner; only their composer follows the revision.
   const [freshKey, setFreshKey] = useState(0);
+  // The full page hands its unsent message to the panel, which may already show the conversation: it opens anew.
+  const surface = useContext(CapturingPageDraftContext);
+  const [handedKey, setHandedKey] = useState(0);
   const [seenId, setSeenId] = useState(conversationId);
   const [seenRevision, setSeenRevision] = useState(panel.composerRevision);
   if (seenId !== conversationId || seenRevision !== panel.composerRevision) {
@@ -144,6 +149,9 @@ export function ConversationView({
     setSeenRevision(panel.composerRevision);
     if (conversationId === null) {
       setFreshKey((value) => value + 1);
+      setCreated(null);
+    } else if (surface?.expects(conversationId)) {
+      setHandedKey((value) => value + 1);
       setCreated(null);
     }
   }
@@ -156,7 +164,7 @@ export function ConversationView({
         <Empty className='min-h-48 border border-dashed'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              <BotMessageSquareIcon />
+              <ChatIcon />
             </EmptyMedia>
             <EmptyTitle>{t('chat.notFound')}</EmptyTitle>
             <EmptyDescription>{t('chat.notFoundDescription')}</EmptyDescription>
@@ -207,18 +215,68 @@ export function ConversationView({
       />
     );
   return (
-    <ConversationBody
+    <UnsentMessage
       key={
         continuing || conversationId === null
           ? `new-${freshKey}`
-          : conversationId
+          : `${conversationId}:${handedKey}`
       }
       conversationId={conversationId}
-      conversation={detail.data ?? null}
-      onCreated={(id) => setCreated(id)}
-      className={className}
-      variant={variant}
-    />
+    >
+      <ConversationBody
+        conversationId={conversationId}
+        conversation={detail.data ?? null}
+        onCreated={(id) => setCreated(id)}
+        className={className}
+        variant={variant}
+      />
+    </UnsentMessage>
+  );
+}
+
+/**
+ * Keeps the conversation's unsent message on its surface: the composer below starts from what was handed over or kept
+ * for it, and what it holds is kept again when it goes away, as when a phone's panel closes.
+ */
+function UnsentMessage({
+  conversationId,
+  children,
+}: {
+  readonly conversationId: string | null;
+  readonly children: ReactNode;
+}): ReactElement {
+  const surface = useContext(CapturingPageDraftContext);
+  const store = useContext(PageDraftStoreContext);
+  const handed = useContext(RestoredPageDraftContext);
+  const { composerRevision: revision } = useChatPanel();
+  const files = useChatAttachments();
+  // oxlint-disable-next-line react/hook-use-state -- What this composer started from.
+  const [start] = useState(() => ({
+    revision,
+    draft:
+      handed && !store?.used(handed)
+        ? handed
+        : (surface?.claim(conversationId, revision) ?? null),
+  }));
+  const shownRef = useRef({ id: conversationId, revision });
+  useLayoutEffect(() => {
+    shownRef.current.id = conversationId;
+    shownRef.current.revision = revision;
+  }, [conversationId, revision]);
+  // A parent's layout effects are cleaned up before its children's: the composer can still be read as it leaves.
+  useLayoutEffect(
+    () =>
+      surface?.show(shownRef.current, start.draft, (attachment) =>
+        files.discard(attachment),
+      ),
+    [surface, start, files],
+  );
+  return (
+    <RestoredPageDraftContext.Provider
+      value={revision === start.revision ? start.draft : null}
+    >
+      {children}
+    </RestoredPageDraftContext.Provider>
   );
 }
 
@@ -248,8 +306,13 @@ function ConversationBody({
   const panel = useChatPanel();
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
-  const agents = useChatAgents(panel.open);
-  const chatAgentsAvailable = useChatAgentsAvailable(panel.open);
+  const {
+    agent,
+    agents,
+    ready: agentsReady,
+    chatAgentsAvailable,
+    remember,
+  } = useDefaultChatAgent(panel.newAgentId, panel.open);
   const nativeConversation =
     conversation?.mode === 'online' && Boolean(conversation.execution);
   // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
@@ -386,31 +449,13 @@ function ConversationBody({
     conversationId ?? '',
     revision,
   );
-  // A new conversation goes to the agent asked for, the last used or a default, else the first Chat Agent; the
-  // picker offers every agent, and the one chosen decides what the conversation can do. A model picked without its
-  // Chat Agent (`ONLINE_AGENT_ID`) goes to a Chat Agent, with that model.
-  const firstChatAgent =
-    chatAgentsAvailable === false
-      ? undefined
-      : agents.data?.find((agent) => agent.mode === 'online');
-  const target = conversation
-    ? null
-    : panel.newAgentId === ONLINE_AGENT_ID
-      ? (firstChatAgent ?? null)
-      : (newConversationAgent(
-          agents.data,
-          panel.newAgentId,
-          panel.lastAgentId ?? null,
-        ) ??
-        firstChatAgent ??
-        null);
+  const target = conversation ? null : agent;
   // A new chat with a Chat Agent goes to the model it stands for.
   const chatTarget = target?.mode === 'online';
   // The Coding Agent a new conversation goes to, or an existing one's, as the catalog offers it (its efforts and,
   // for a new conversation, its runtimes).
   const codingAgent = runnerConversation
-    ? (agents.data?.find((agent) => agent.id === runnerConversation.agent.id) ??
-      null)
+    ? (agents.find((agent) => agent.id === runnerConversation.agent.id) ?? null)
     : target && target.mode !== 'online'
       ? target
       : null;
@@ -459,7 +504,7 @@ function ConversationBody({
   const chosenRunnerGone =
     !conversation &&
     chosenRunner !== null &&
-    agents.isSuccess &&
+    agentsReady &&
     !newRunners.some((runner) => runner.id === chosenRunner.id);
   // A pending switch to a runtime the conversation may no longer switch to.
   const pendingRunnerGone =
@@ -579,6 +624,7 @@ function ConversationBody({
     },
     [onCreated, selectConversation, resetSource, chosenRunner],
   );
+  const files = useChatAttachments();
   const send = useSendMessage({
     conversationId,
     agentId: conversation
@@ -607,13 +653,13 @@ function ConversationBody({
   const text = useAgentText();
   const names = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const agent of agents.data ?? []) byId.set(agent.id, text.name(agent));
+    for (const agent of agents) byId.set(agent.id, text.name(agent));
     for (const agent of [conversation?.agent, conversation?.fallbackFrom]) {
       const name = agent ? text.name(agent) : null;
       if (agent && name) byId.set(agent.id, name);
     }
     return byId;
-  }, [agents.data, conversation?.agent, conversation?.fallbackFrom, text]);
+  }, [agents, conversation?.agent, conversation?.fallbackFrom, text]);
   const ownName = conversation ? text.name(conversation.agent) : null;
   const agentName = (agentId: string | undefined): string =>
     (agentId ? names.get(agentId) : undefined) ??
@@ -796,6 +842,45 @@ function ConversationBody({
             (part.data.type === 'failed' || part.data.type === 'cancelled'),
         ),
     );
+  const scoped =
+    conversationId !== null && panel.scoped?.conversationId === conversationId
+      ? panel.scoped
+      : null;
+  // The conversation's own scopes; the panel knows the one it opened the conversation in before they are read.
+  const scopes = [
+    ...(configuration.data?.scope ?? []),
+    ...(scoped === null ? [] : [scoped.scope]),
+  ];
+  // A turn's last reply, which carries what applications show under it once the turn has ended.
+  const turnReplies = new Map(
+    messages.items.flatMap((item) =>
+      item.role === 'assistant' && item.metadata?.executionId
+        ? [[item.metadata.executionId, item.id] as const]
+        : [],
+    ),
+  );
+  const messageExtra = (segment: (typeof segments)[number]): ReactNode => {
+    if (!segment.last) return null;
+    const { message } = segment;
+    const extra = extensions.renderMessageExtra?.(message);
+    const ended =
+      conversationId !== null &&
+      message.metadata?.executionId !== undefined &&
+      turnReplies.get(message.metadata.executionId) === message.id &&
+      !(running && (message.metadata.seq ?? Infinity) > afterUser);
+    return ended ? (
+      <>
+        {extra}
+        <AgentSlotOutlet
+          name='messageFooter'
+          scopes={scopes}
+          props={{ conversationId, message }}
+        />
+      </>
+    ) : (
+      extra
+    );
+  };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -910,11 +995,7 @@ function ConversationBody({
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
           agentName={agentName}
-          extra={
-            segment.last
-              ? extensions.renderMessageExtra?.(segment.message)
-              : null
-          }
+          extra={messageExtra(segment)}
           approvalDisabled={receiving}
           onApproval={
             conversationId
@@ -1051,10 +1132,6 @@ function ConversationBody({
     insertRef.current?.(text);
   }, []);
   // A conversation opened in a business scope shows that scope's own empty state, when one is registered.
-  const scoped =
-    conversationId !== null && panel.scoped?.conversationId === conversationId
-      ? panel.scoped
-      : null;
   const emptyStateSlot = useAgentSlot('emptyState');
   const emptyScope =
     scoped && emptyStateSlot.some((entry) => entry.scope === scoped.scope)
@@ -1276,7 +1353,7 @@ function ConversationBody({
   ) : (
     // Before the first message: who the conversation goes to.
     <NewChatChoice
-      agents={agents.data ?? []}
+      agents={agents}
       chatAgentsAvailable={chatAgentsAvailable === true}
       agent={target}
       services={catalog.data ?? []}
@@ -1397,10 +1474,9 @@ function ConversationBody({
             <div className='flex-1' />
           ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
-              <BotMessageSquareIcon
-                className='size-8 text-muted-foreground'
-                aria-hidden='true'
-              />
+              <span aria-hidden='true' className='contents'>
+                <ChatIcon className='size-8 text-muted-foreground' />
+              </span>
               <p className='text-sm font-medium'>
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
@@ -1460,12 +1536,14 @@ function ConversationBody({
                       if (conversationId)
                         void chatController.resume(conversationId);
                     }}
-                    onDiscard={() =>
+                    onDiscard={() => {
                       messages.dispatch({
                         type: 'discard',
                         clientId: message.clientId,
-                      })
-                    }
+                      });
+                      for (const file of message.attachments ?? [])
+                        files.discard(file);
+                    }}
                     onRetry={() => {
                       // A runtime no longer offered is chosen again (or undone) first, as for a new message.
                       if (runnerGone) return;
@@ -1533,7 +1611,7 @@ function ConversationBody({
             const accepted = send({ content, context, attachments });
             if (accepted) {
               // The next new conversation starts with the agent this one went to.
-              if (target) panel.rememberAgent?.(target.id);
+              if (target) remember(target.id);
               focusComposer();
             }
             return accepted;
@@ -1551,10 +1629,12 @@ function ConversationBody({
                   className={cn(
                     // Narrow, it moves into the conversation options.
                     'hidden shrink-0 rounded-full @md:inline-flex',
-                    !searchEnabled && 'text-muted-foreground',
+                    searchEnabled
+                      ? 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                      : 'text-muted-foreground',
                   )}
                   aria-label={t('chat.webSearch.toggle')}
-                  variant={searchEnabled ? 'secondary' : 'ghost'}
+                  variant='ghost'
                   aria-pressed={searchEnabled}
                   title={
                     searchSupported
@@ -1603,8 +1683,8 @@ function ConversationBody({
               </>
             ) : runnerNotice ? (
               runnerNotice
-            ) : target === null && agents.isSuccess ? (
-              (agents.data?.length ?? 0) > 0 ? (
+            ) : target === null && agentsReady ? (
+              agents.length > 0 ? (
                 <p
                   className='text-xs text-muted-foreground'
                   data-testid='chat-choose-agent'
@@ -1649,4 +1729,14 @@ function NoAgentNotice(): ReactElement {
       ) : null}
     </p>
   );
+}
+
+/** The chat's icon, `agents({ icon })`. */
+function ChatIcon({
+  className,
+}: {
+  readonly className?: string;
+}): ReactElement {
+  const { icon: Icon } = useContext(AgentsOptionsContext);
+  return <Icon className={className} />;
 }

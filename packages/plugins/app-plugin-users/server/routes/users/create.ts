@@ -1,3 +1,6 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
+import { getRequestLocale } from '@nocobase/i18n/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -19,6 +22,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
 } from '@nocobase/app-plugin-users/server/route-kit';
 
@@ -27,7 +31,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('createUser'),
       guardUsers(container, 'create'),
       guardUsers(container, 'assignRole'),
@@ -35,7 +39,10 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Create a user',
         operationId: 'usersCreateUser',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/create',
+          requiresAll: ['users/view', 'users/assignRole'],
           command: 'user create',
           flags: { password: { prompt: true } },
           examples: [
@@ -61,16 +68,29 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('json', CreateUserInput),
       async (context) => {
         const input = context.req.valid('json');
+        // Stays false when a retry only answers the first result.
+        let created = false;
         const user = await submitUserChange(
           container,
           context,
           input,
-          (users) => users.create(input),
+          async (users) => {
+            const result = await users.create(input);
+            created = true;
+            return result;
+          },
         );
+        // After the commit and without waiting: whether the email could be sent does not affect the account.
+        if (created)
+          void container
+            .resolve(authenticationToken)
+            .sendVerificationEmail(user.id, {
+              locale: getRequestLocale(context),
+            });
         logUserSecurityEvent(container, context, 'user.create', user.id, {
           roleScopes: Object.keys(input.roleScopes ?? {}).sort(),
         });
-        return context.json({ data: user }, 201);
+        return context.json({ data: userView(context, user) }, 201);
       },
     ),
   );

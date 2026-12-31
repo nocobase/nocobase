@@ -47,6 +47,10 @@ export function resolveMessageBrokerOutboxConfig(
         `messageBrokerOutbox.${field} must be an integer of at least ${minimum} milliseconds.`,
       );
     }
+    if (field === 'pollInterval' && number > 2147483647)
+      throw new TypeError(
+        'messageBrokerOutbox.pollInterval must not exceed 2147483647 milliseconds.',
+      );
     (resolved as Record<string, number>)[field] = number;
   }
   return resolved;

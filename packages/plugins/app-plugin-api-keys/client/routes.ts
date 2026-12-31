@@ -79,7 +79,7 @@ export const systemRoutes: AppClientRouteContribution =
       authz: pageAccess('settings.apiKeys'),
       navigation: {
         title: 'navigation.system',
-        order: 200,
+        order: 400,
         description: 'system.description',
         icon: KeyRound,
       },

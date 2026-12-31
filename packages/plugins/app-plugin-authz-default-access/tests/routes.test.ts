@@ -1,3 +1,4 @@
+import { databaseHost } from '@nocobase/app-plugin-authorization/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   inspectApiRoutes,
@@ -121,6 +122,33 @@ function fixture(permitted = true, anonymous = false) {
 }
 
 describe('default access settings routes', () => {
+  it('limits the picker to rule collections and applies read policy to rows and total', async () => {
+    const { authz, call } = fixture();
+    const db = databaseHost(authz.database)!;
+    const findMany = vi.fn(async () => [{ id: '1', title: 'Visible' }]);
+    const count = vi.fn(async () => 1);
+    const withPolicy = vi.fn(() => ({ findMany, count }));
+    Object.assign(db, {
+      describe: async (name: string) => ({ name, fields: ['id', 'title'] }),
+      connection: { repository: () => ({ withPolicy, findMany, count }) },
+    });
+    const policy = {
+      create: false,
+      update: false,
+      delete: false,
+      read: { scope: true, fields: ['id', 'title'], relations: false },
+    } as const;
+    vi.spyOn(authz.database, 'policyFor').mockResolvedValue(policy);
+    expect((await call(PATH + '/records/private')).status).toBe(404);
+    expect(withPolicy).not.toHaveBeenCalled();
+    const result = await call(PATH + '/records/orders');
+    expect(await result.json()).toMatchObject({
+      data: [{ id: '1', label: 'Visible' }],
+      meta: { total: 1 },
+    });
+    expect(withPolicy).toHaveBeenCalledWith(policy);
+    expect(count).toHaveBeenCalled();
+  });
   it('maps both generations of settings IDs to the same rule actions', () => {
     const { authz } = fixture();
     for (const id of ['authorization.default-access', SETTINGS.id]) {
@@ -140,12 +168,42 @@ describe('default access settings routes', () => {
     }
   });
 
+  it('rejects unsupported scopes before creating or replacing a default', async () => {
+    const { call, json, store } = fixture();
+    const actions = [
+      {
+        action: 'read',
+        selection: { type: 'recordAccess', key: 'recordsICreated' },
+      },
+    ];
+    const create = await call(PATH, json('POST', { ...rule, actions }));
+    expect(store.rules.size).toBe(0);
+    expect((await call(PATH, json('POST', rule))).status).toBe(201);
+    const update = await call(
+      `${PATH}/${rule.key}`,
+      json('PATCH', { actions }),
+    );
+    for (const response of [create, update]) {
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: {
+          reason: 'INVALID_AUTHORIZATION_INPUT',
+          fieldViolations: [{ field: 'actions.0.selection.key' }],
+        },
+      });
+    }
+    expect(await store.get(rule.key)).toEqual(rule);
+  });
+
   it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(authz.resources.projection(SETTINGS.id)).toMatchObject({
-      actions: ['view', 'create', 'edit', 'delete'].map((name) =>
-        expect.objectContaining({ name, humanOnly: expect.anything() }),
-      ),
+      actions: [
+        expect.not.objectContaining({ risk: expect.anything() }),
+        ...['create', 'edit', 'delete'].map((name) =>
+          expect.objectContaining({ name, risk: 'high' }),
+        ),
+      ],
     });
     expect(authz.ui.placementOf(SETTINGS)).toEqual({
       section: 'authorization',

@@ -3,8 +3,10 @@ import path from 'node:path';
 
 import {
   classifyPluginRegistration,
+  deprecatedPluginEntries,
   findPluginSourceReferences,
   readCliPluginRegistrations,
+  resolvePluginSource,
 } from '@nocobase/app-server/plugins';
 
 import {
@@ -20,6 +22,8 @@ import {
 } from '../shared/plugins.js';
 
 interface ApplicationManifest {
+  /** The application's `package.json` as read. */
+  readonly manifest: Record<string, unknown> | undefined;
   readonly declarations: ReadonlyMap<
     string,
     'dependencies' | 'devDependencies'
@@ -38,6 +42,8 @@ interface ApplicationManifest {
 interface InstalledPlugin extends FoundationPluginMetadata {
   readonly version?: string;
   readonly entries: { client: boolean; server: boolean; cli: boolean };
+  /** The entries it declares deprecated, which it never has to be registered for. */
+  readonly deprecatedEntries: ReturnType<typeof deprecatedPluginEntries>;
   readonly requires: readonly string[];
   /** Those of `requires` declared optional: needed for all of the plugin's features, not for it to start. */
   readonly optionalRequires: readonly string[];
@@ -137,6 +143,7 @@ export class FoundationPluginCatalog {
               application.cliPlugins?.has(packageName) ??
               (entries.cli && (registeredServer || registeredClient)),
           },
+          deprecatedEntries: installed?.deprecatedEntries ?? [],
         });
         // Only the CLI could register it, and the CLI's registrations are unknown here: neither enabled nor not.
         const registrationUnknown =
@@ -146,6 +153,11 @@ export class FoundationPluginCatalog {
           !registration.skillsOnly;
         return {
           packageName,
+          source: await resolvePluginSource({
+            appRoot: this.options.rootDir,
+            manifest: application.manifest,
+            packageName,
+          }),
           installed,
           dependencyField,
           registration,
@@ -172,6 +184,7 @@ export class FoundationPluginCatalog {
     const data = classified.map(
       ({
         packageName,
+        source,
         installed,
         dependencyField,
         registration,
@@ -185,6 +198,7 @@ export class FoundationPluginCatalog {
           packageName,
           name: pluginCommandName(packageName),
           ...(version ? { version } : {}),
+          source,
           ...metadataOf(installed),
           ...(dependencyField ? { dependencyField } : {}),
           enabled: enabled.has(packageName),
@@ -207,6 +221,7 @@ export class FoundationPluginCatalog {
     return {
       data,
       meta: {
+        total: data.length,
         deployed: application.deployed,
         packageManager: application.packageManager,
       },
@@ -238,6 +253,7 @@ export class FoundationPluginCatalog {
       for (const name of Object.keys(developmentPlugins))
         declarations.set(name, 'devDependencies');
       return {
+        manifest,
         declarations,
         developmentPlugins,
         deployed,
@@ -367,6 +383,7 @@ function installedPlugin(
       server: exports['./server'] != null,
       cli: exports['./cli'] != null,
     },
+    deprecatedEntries: deprecatedPluginEntries(manifest),
     requires,
     optionalRequires: optionalRequires.filter(
       // A plugin it also depends on directly is required, whatever its peer entry says.

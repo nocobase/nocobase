@@ -20,6 +20,10 @@ vi.mock('ioredis', async (importOriginal) => {
     status = 'wait';
     subscriptions = new Set<string>();
     async connect() {
+      if (connectFailure) {
+        connectFailure = false;
+        throw new Error('Offline');
+      }
       this.status = 'ready';
       clients.add(this);
     }
@@ -76,6 +80,7 @@ vi.mock('ioredis', async (importOriginal) => {
   };
 });
 
+let connectFailure = false;
 const active: OnlineAgentUIStreams[] = [];
 afterEach(async () => {
   await Promise.all(active.splice(0).map((streams) => streams.shutdown()));
@@ -107,7 +112,7 @@ function fixture(recovery?: OnlineAgentRecoveryConfig) {
     active.push(streams);
     return streams;
   };
-  return { streams: create(), create, row, errors };
+  return { streams: create(), create, row, errors, tx };
 }
 
 async function collect(stream: ReadableStream<NativeUIChunk> | null) {
@@ -145,6 +150,28 @@ function sharedIdentityTests(redis: RedisOptions) {
     redis,
   });
 
+  it('frees the channel and lease when clearing the association fails', async () => {
+    const { streams, tx } = fixture(recovery());
+    const channel = await streams.open(
+      'alice',
+      'conversation',
+      'first',
+      'native',
+      () => {},
+    );
+    vi.spyOn(tx, 'run').mockRejectedValueOnce(new Error('Database offline'));
+    await expect(streams.close('conversation', channel)).rejects.toThrow(
+      'Database offline',
+    );
+    expect(await streams.producerAvailable('conversation')).toBe(false);
+    const next = await streams.open(
+      'alice',
+      'conversation',
+      'second',
+      'native',
+    );
+    await streams.close('conversation', next);
+  });
   it.each(['native', 'runner'] as const)(
     'resumes a pinned %s submission after cancellation without changing execution',
     async (backend) => {
@@ -290,6 +317,51 @@ function sharedIdentityTests(redis: RedisOptions) {
 }
 
 describe('pinned submission streams with deterministic Redis I/O', () => {
+  it('drains an active stream when the publisher disconnects before the subscriber notices', async () => {
+    const { streams, errors } = fixture({
+      namespace: randomUUID(),
+      redis: { host: 'pinned-unit' },
+    });
+    const channel = await streams.open(
+      'alice',
+      'conversation',
+      'first',
+      'native',
+    );
+    channel.write({ type: 'start', messageId: 'first' });
+    const subscriber = streams['subscriber']!;
+    // The socket is already unwritable, but the client has not emitted close yet.
+    vi.spyOn(subscriber, 'disconnect').mockImplementationOnce(() => {});
+    const unsubscribe = vi
+      .spyOn(subscriber, 'unsubscribe')
+      .mockRejectedValueOnce(new Error('Socket closed'));
+    streams['publisher']!.emit('close');
+    await streams.close('conversation', channel);
+    await streams.shutdown();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(errors).toContainEqual(
+      new Error('Shared UI recovery disconnected.'),
+    );
+    subscriber.disconnect();
+  });
+  it('retries a failed connection and ignores late events from a replaced client', async () => {
+    const { streams } = fixture({
+      namespace: randomUUID(),
+      redis: { host: 'pinned-unit' },
+    });
+    connectFailure = true;
+    await expect(streams.preflight()).rejects.toThrow('unavailable');
+    await streams.preflight();
+    const old = streams['subscriber']!;
+    old.emit('close');
+    await streams.preflight();
+    const current = streams['subscriber'];
+    expect(current).not.toBe(old);
+    old.emit('end');
+    expect(streams['subscriber']).toBe(current);
+    await streams.shutdown();
+    await expect(streams.preflight()).rejects.toThrow('stopped');
+  });
   sharedIdentityTests({ host: 'pinned-unit' });
 });
 

@@ -28,7 +28,20 @@ export {
   type AuthenticationProviderConfig,
 } from './providers/authentication.js';
 export * from './tokens.js';
+export type * from './authenticators/types.js';
+export {
+  defineAuthenticatorVariant,
+  type AuthenticatorVariantDefinition,
+} from './authenticators/conflicts.js';
+export { isPlaceholderEmail } from './placeholder-email.js';
 export * from './user-administration.js';
+export type {
+  DirectoryPerson,
+  PersonName,
+  PersonFilter,
+  PersonPage,
+  ListPeopleInput,
+} from './person-directory.js';
 
 export type { AuthConfig, AuthEmailConfig } from './config.js';
 export type { PasswordResetDiagnosis } from './password-reset.js';
@@ -49,3 +62,4 @@ export {
   authenticationSettingsServiceToken,
   type AuthenticationSettingsService,
 } from './settings-service.js';
+export { matchingEmailChannel, sendTemplateMail } from './template-mail.js';

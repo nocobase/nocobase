@@ -67,4 +67,4 @@ For relation writes, allow only required operations in `relations`. For example,
 
 ## Choose the audience
 
-Default `surface` is `'app'`. Use `'settings'` for administration and a registered extension surface for a container. Give each its own resource ID, HTTP routes and response schemas. A localized `humanOnly` reason on the resource or action blocks every key and Agent. `risk: 'sensitive'` flags an action that may still be explicitly authorized. Reserve `agentDefault` for appropriate defaults. See [credential handling](runtime-api.md).
+Default `surface` is `'app'`. Use `'settings'` for administration and a registered extension surface for a container. Give each its own resource ID, HTTP routes and response schemas. `risk: 'sensitive'` and `risk: 'high'` flag an action that can do harm: neither is ticked by select-all or a template, and a `high` one also asks for a confirmation and is left out of Agents that follow their person. A Same as me key takes both as its owner does. Only page access (`page:*`) uses `humanOnly`, which no key or Agent ever holds. Reserve `agentDefault` for appropriate defaults. See [credential handling](runtime-api.md).

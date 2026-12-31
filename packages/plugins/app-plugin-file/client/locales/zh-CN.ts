@@ -10,27 +10,22 @@ const zhCN: LocaleResource<typeof enUS> = {
     retry: '重试',
     retrying: '正在重试…',
     signIn: '登录',
-    empty: '暂无数据',
-    noResults: '无结果',
     forbidden: '无权访问',
     unauthenticated: '会话已过期',
-    failed: '列表加载失败',
   },
   pendingFeedback: {
     longWait: '耗时比平常更长，您可以继续等待。',
     working: '正在处理…',
   },
-  status: {
-    loading: '加载中',
-    refreshing: '正在刷新',
-  },
+  status: { loading: '加载中', refreshing: '正在刷新' },
   storage: {
     title: '文件存储',
     navDescription: '上传的文件存在哪里，以及哪些功能在存文件',
-    description: '查看文件存储配置和使用这些存储的功能。',
+    description: '管理文件的存储位置，并查看使用各个磁盘的功能。',
     checkAction: '检查存储',
+    configureAction: '配置存储',
+    separator: '，',
     refresh: '刷新',
-    refreshing: '正在刷新…',
     refreshErrors: {
       failed: '刷新失败，当前显示上次加载的数据。',
       forbidden: '你已没有查看文件存储的权限，当前显示上次加载的数据。',
@@ -38,8 +33,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     },
     justNow: '刚刚',
     back: '返回文件存储',
-    emptyDisks:
-      '尚未配置任何磁盘。请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
     tabs: { disks: '存储', usages: '使用方' },
     hints: {
       title_one: '{{count}} 条提示',
@@ -49,7 +42,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '名称',
-      type: '类型 · 位置',
+      type: '类型和位置',
       visibility: '可见性',
       maxFileSize: '单文件上限',
       usages: '使用方',
@@ -59,20 +52,14 @@ const zhCN: LocaleResource<typeof enUS> = {
       disk: '存到',
       download: '下载',
       files: '文件',
-      setting: '设置',
-      value: '当前值',
-      source: '来源',
       actions: '操作',
     },
     default: '默认',
+    builtin: '内置',
+    builtinHelp: '系统内置存储，受保护无法删除',
     usageCount_one: '{{count}} 个功能',
     usageCount_other: '{{count}} 个功能',
-    drivers: {
-      fs: '本地磁盘',
-      s3: 'S3 兼容存储',
-      oss: '阿里云 OSS',
-      custom: '自定义驱动',
-    },
+    drivers: { custom: '自定义驱动' },
     location: {
       inApp: '{{path}}（在应用目录内）',
       outsideApp: '在应用目录外',
@@ -80,6 +67,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       endpoint: '端点 {{host}}',
       domain: '域名 {{host}}',
       unknown: '在代码中设置',
+      notDescribed: '插件未提供说明',
     },
     visibility: {
       private: '私有',
@@ -109,8 +97,14 @@ const zhCN: LocaleResource<typeof enUS> = {
       CREDENTIALS_INVALID: '凭据同时用了两种来源或无效',
       SETTINGS_INVALID: 'timeout 或 domain 无效',
       NOT_LOADED: '未被应用加载',
+      DRIVER_NOT_REGISTERED: '提供该存储类型的插件未安装或未启用',
     },
-    sources: { code: '代码', config: '配置', default: '默认值' },
+    sources: {
+      code: '代码',
+      config: '配置',
+      default: '默认值',
+      store: '设置页面',
+    },
     settings: {
       driver: '类型',
       location: '位置',
@@ -122,7 +116,13 @@ const zhCN: LocaleResource<typeof enUS> = {
     defaultSubtitle: '新上传的文件默认存到这里。',
     notDefaultSubtitle: '只被指定它的功能使用。',
     notFound: '未配置磁盘 {{disk}}。',
-    howToChange: '如何修改',
+    configuration: '基本配置',
+    rowActions: '{{disk}} 的操作',
+    viewDetails: '查看配置与诊断',
+    unavailableActions: '暂不可用的操作',
+    howToChange: '如何修改配置',
+    howToChangeIntro:
+      '在 `config.yml` 中设置 `drive.disks.{{disk}}`，然后重新部署应用。',
     howToChangeNote:
       '也支持阿里云 OSS（`oss`）和自定义驱动。修改后需要重新部署，并把反向代理的请求体上限调到不低于单文件上限。',
     snippet: {
@@ -141,20 +141,13 @@ const zhCN: LocaleResource<typeof enUS> = {
         '也可改用 provider: aliyun-ecs-ram-role，二者不能同时使用',
     },
     check: {
-      title: '检查',
-      run: '检查',
-      rerun: '重新检查',
+      title: '读写检查',
+      run: '检查磁盘',
       all: '检查全部磁盘',
-      allRunning: '正在检查磁盘…',
-      runDisk: '检查 {{disk}}',
       announce: '{{disk}}：{{result}}',
       announceAll: '全部磁盘已检查。正常：{{ok}}；失败或未能执行：{{failed}}。',
       leftBehind: '临时文件 {{key}} 仍留在磁盘上，请手动删除。',
-      stepStatus: {
-        passed: '通过',
-        failed: '失败',
-        skipped: '已跳过',
-      },
+      stepStatus: { passed: '通过', failed: '失败', skipped: '已跳过' },
       running: '正在检查…',
       failed: '无法执行检查。',
       never: '本实例启动以来尚未检查过这个磁盘。',
@@ -165,6 +158,7 @@ const zhCN: LocaleResource<typeof enUS> = {
         read: '读取并核对内容',
         url: '生成下载链接',
         delete: '删除临时文件',
+        existing: '读取已有文件',
       },
       details: {
         bytes: '{{bytes}} 字节一致',
@@ -173,6 +167,7 @@ const zhCN: LocaleResource<typeof enUS> = {
         SIGNED: '已生成签名 URL',
         deleted: '已删除',
         skipped: '已跳过',
+        existing: '已有文件可以读取',
       },
       reasons: {
         CONFIG_INCOMPLETE: '配置不完整：{{detail}}',
@@ -183,26 +178,23 @@ const zhCN: LocaleResource<typeof enUS> = {
         URL_FAILED: '无法生成链接',
         DELETE_FAILED: '删除失败',
         unknown: '失败',
+        EXISTING_FILE_UNREADABLE: '使用这些设置无法读取已有文件',
+        EXISTING_FILES_UNKNOWN: '无法列出该磁盘上已有的文件',
       },
     },
-    usedBy: '使用这个磁盘的功能',
+    usedBy: '使用此磁盘的功能',
     noUsagesOnDisk: '没有功能在这个磁盘上存文件。',
-    download: {
-      authenticated: '需登录与权限',
-      public: '公开链接',
-    },
+    download: { authenticated: '需登录与权限', public: '公开链接' },
     diskDefault: '默认（{{disk}}）',
     diskConfig: '{{path}} → {{disk}}',
     diskConfigDefault: '{{path}} → 默认（{{disk}}）',
     plugin: '{{plugin}} 插件',
     application: '应用',
-    filesValue_one: '{{files}} 个文件 · {{size}}',
-    filesValue_other: '{{files}} 个文件 · {{size}}',
+    filesValue_one: '{{files}} 个文件（{{size}}）',
+    filesValue_other: '{{files}} 个文件（{{size}}）',
     filesUnavailable: '无法统计',
     empty: {
       title: '还没有功能在存文件',
-      description:
-        '文件表由插件或应用代码创建。安装带附件的插件（如项目、知识库或智能体）后，它会自动出现在这里，无需额外设置。',
       defaultDisk:
         '存储设置依然生效：之后新增的文件表默认把文件存到 {{disk}}。',
     },
@@ -214,6 +206,142 @@ const zhCN: LocaleResource<typeof enUS> = {
       noBrowser: '没有全局文件浏览器：文件属于各自的功能，按各功能的权限查看。',
       readOnly:
         '使用方由插件或应用代码声明（文件表、磁盘、下载方式）。此列表只读，不能在这里创建文件表。',
+    },
+    loadFailed: '无法加载文件存储',
+    noDisks: {
+      title: '尚未配置任何磁盘',
+      description:
+        '请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
+    },
+    filesOnDisk: '{{disk}}：{{files}}',
+    actions: {
+      add: '添加存储',
+      edit: '编辑',
+      default: '设为默认',
+      restore: '恢复部署配置',
+      delete: '删除',
+    },
+    readonly: {
+      storeDisabled:
+        '无法在此修改存储，因为该应用未开启运行时保存设置。请修改 `config.yml` 并重新部署。',
+      locked: '无法在此修改存储，因为部署配置锁定了这些设置。',
+      notWritable: '无法在此修改存储，因为部署配置不允许保存这些设置。',
+    },
+    reasons: {
+      builtin: '这是应用内置的磁盘。',
+      code: '该磁盘在应用代码中定义。',
+      incomplete: '请先在部署配置中补全设置。',
+      driver: '提供该存储类型的插件未安装或未启用。',
+      locked: '部署配置锁定了这些设置。',
+      storeDisabled: '未开启运行时保存设置。',
+      notWritable: '无法在此保存这些设置。',
+      deployment: '该磁盘由部署配置定义，请在部署配置中移除。',
+      readonly: '无法在此修改该磁盘。',
+      default: '这是默认磁盘，请先选择其他默认磁盘。',
+      referenced: '设置 {{settings}} 正在使用该磁盘，请先修改这些设置。',
+      written: '有功能将新文件存储在该磁盘上。',
+      hasFiles: '该磁盘上仍有文件。',
+      unknown: '无法统计该磁盘上的文件。',
+      notPrivate: '只有私有磁盘可以设为默认。',
+      notConfigured: '请先补全设置。',
+      checkFailed: '上次检查未通过，请先重新检查该磁盘。',
+      restorePublic: '这是默认磁盘，恢复后会变为公开，请先选择其他默认磁盘。',
+    },
+    failures: {
+      network: '无法连接服务器。请检查网络后重试。',
+      conflict: '其他人修改了设置。已加载最新设置，请核对后重试。',
+      check: '未保存：存储没有通过检查。',
+      overlap: '该目录与磁盘 {{disk}} 的目录重叠，请换一个名称。',
+      notDeletable: '磁盘未删除。{{reason}}',
+      notFound: '该磁盘已不存在。',
+      notPrivate: '只有私有磁盘可以设为默认。',
+      readonly: '无法在此修改该磁盘。',
+      busy: '正在保存另一项更改，请稍后重试。',
+      unsealed:
+        '无法保存凭据，因为该应用没有用于加密的密钥。请联系服务器管理员设置。',
+      forbidden: '你没有修改文件存储的权限。',
+      unauthenticated: '登录已过期，请重新登录。',
+      failed: '出现错误，未保存任何更改。',
+    },
+    form: {
+      addTitle: '添加存储',
+      editTitle: '编辑存储',
+      addDescription: '保存前会使用这些设置对存储进行实际检查。',
+      type: '存储类型',
+      name: '名称',
+      namePlaceholder: '名称',
+      nameHelp: '以字母开头，可使用字母、数字、连字符和下划线。之后不能修改。',
+      advanced: '高级设置',
+      choose: '请选择',
+      fixed: '磁盘创建后不能修改。',
+      setByDeployment: '该值由部署配置设置。',
+      builtin: '该存储为系统内置，只能修改单文件上限。',
+      defaultPrivate:
+        '默认存储必须为私有；如需改为公开，请先将其他存储设为默认',
+      secretSet: '已设置，留空则保持不变。',
+      secretRemoved: '保存后移除',
+      removeSecret: '移除',
+      removeSecretOf: '移除{{field}}',
+      keepSecret: '保留',
+      keepSecretOf: '保留{{field}}',
+      test: '测试连接',
+      testOk: '连接正常。',
+      testFailed: '连接测试失败。',
+      close: '关闭',
+      cancel: '取消',
+      add: '添加',
+      save: '保存',
+      discardTitle: '放弃未保存的修改？',
+      discardDescription: '你的修改尚未保存，放弃后将丢失。',
+      discard: '放弃修改',
+      keepEditing: '继续编辑',
+      errors: {
+        required: '请输入值。',
+        name: '请以字母开头，只使用字母、数字、连字符和下划线，最多 100 个字符。',
+        nameTaken: '已存在同名磁盘。',
+        number: '请输入数字。',
+        min: '请输入不小于 {{min}} 的值。',
+        max: '请输入不大于 {{max}} 的值。',
+      },
+    },
+    confirm: {
+      visibility: {
+        public: {
+          title: '将可见性改为公开？',
+          description:
+            '更改可见性不会自动批量修改该存储上已有文件的权限。改为公开后，旧的私有文件将会暴露，新上传的文件也会设为公开。',
+          confirm: '改为公开',
+        },
+        private: {
+          title: '将可见性改为私有？',
+          description:
+            '更改可见性不会自动批量修改该存储上已有文件的权限。改为私有后，旧的公开直链将会失效。',
+          confirm: '改为私有',
+        },
+      },
+      default: {
+        title: '将 {{disk}} 设为默认？',
+        description:
+          '使用默认磁盘的新上传文件将存储到 {{disk}}，不再存储到 {{current}}。已有文件不会移动。设置前会先检查该磁盘。',
+      },
+      restore: {
+        title: '恢复 {{disk}} 的部署配置？',
+        description:
+          '在此页面保存的更改将被丢弃，重新使用部署配置中的设置。恢复前会先检查该磁盘。',
+      },
+      delete: {
+        title: '删除 {{disk}}？',
+        description: '只删除设置，存储中的内容会保留。',
+      },
+    },
+    saved: {
+      added: '已添加存储 {{disk}}',
+      updated: '已更新存储 {{disk}}',
+      default: '{{disk}} 已设为默认磁盘',
+      restore: '已恢复 {{disk}} 的部署配置',
+      delete: '已删除存储 {{disk}}',
+      later: '重启应用后生效。',
+      shadowed: '部署配置设置了其他值，目前仍以该值为准。',
     },
   },
   'files.ooxmlLoadFailed': '无法渲染此 Office Open XML 文件。',
@@ -253,110 +381,6 @@ const zhCN: LocaleResource<typeof enUS> = {
   'files.status.uploading': '正在上传',
   'files.status.pending': '等待中',
   'files.status.error': '失败',
-  configForms: {
-    section: {
-      title: '文件存储',
-      description: '存放文件的磁盘，以及新上传文件的默认磁盘',
-      disks: '存储磁盘',
-    },
-    setDefault: '设为默认',
-    check: {
-      run: '测试连通性',
-      pending: '此磁盘尚未运行，重启生效后可测。',
-      pendingNote: '待重启的磁盘在重启生效后即可测试。',
-    },
-    variants: {
-      fs: {
-        title: '本地磁盘',
-        description: '应用服务器上的一个目录',
-        hint: '在这里添加的磁盘把文件存放在 storage/uploads/ 下：位置填相对路径，如 storage/uploads/archive。其他目录只能在 config.yml 中设置。',
-      },
-      s3: {
-        title: 'Amazon S3 或兼容服务',
-        description: 'Amazon S3、MinIO、Cloudflare R2 等兼容 S3 的服务',
-        hint: '访问密钥留空即使用 AWS SDK 默认凭据链，例如服务器的 IAM 角色。只有兼容 S3 的服务才需要填写 Endpoint。',
-      },
-      oss: {
-        title: '阿里云 OSS',
-        description: '阿里云对象存储服务',
-        hint: '使用 AccessKey，或把凭据来源设为 aliyun-ecs-ram-role 以使用 ECS 实例的 RAM 角色，二者只能选一。地域固定为 oss-<region> 格式，如 oss-cn-hangzhou。',
-      },
-    },
-    fields: {
-      default: {
-        title: '默认磁盘',
-        description: '新上传的文件存放在这里，已有文件不会移动。',
-      },
-      visibility: {
-        title: '可见性',
-        description: 'private：下载需要登录并有权限。public：文件有公开链接。',
-      },
-      maxFileSizeMb: {
-        title: '最大文件大小（MB）',
-        description: '此磁盘接受的最大文件。',
-      },
-      location: {
-        title: '位置',
-        description:
-          'storage/uploads/ 下的相对路径，如 storage/uploads/archive。',
-      },
-      url: {
-        title: '公开地址',
-        description: '由 Web 服务器直接提供此目录时，公开文件的访问地址。',
-      },
-      bucket: {
-        title: 'Bucket',
-      },
-      region: {
-        title: '地域',
-        description: '例如 us-east-1。',
-      },
-      ossRegion: {
-        title: '地域',
-        description: '固定为 oss-<region> 格式，如 oss-cn-hangzhou。',
-      },
-      accessKeyId: {
-        title: 'Access Key ID',
-      },
-      secretAccessKey: {
-        title: 'Secret Access Key',
-        description: '加密保存。两个密钥都留空则使用 IAM 角色。',
-      },
-      accessKeySecret: {
-        title: 'AccessKey Secret',
-        description: '加密保存。使用 ECS RAM 角色时两个密钥都留空。',
-      },
-      endpoint: {
-        title: 'Endpoint',
-        description: '仅用于兼容 S3 的服务，如 https://minio.example.com。',
-      },
-      cdnUrl: {
-        title: 'CDN 地址',
-        description: 'Bucket 前的 CDN，用于公开链接。',
-      },
-      forcePathStyle: {
-        title: '路径风格 URL',
-        description: '部分兼容 S3 的服务（如 MinIO）需要开启。',
-      },
-      domain: {
-        title: '自定义域名',
-        description: '可选，绑定到 Bucket 的 HTTPS 自定义域名。',
-      },
-      internal: {
-        title: '内网访问',
-        description: '同地域的 ECS 通过阿里云内网访问 OSS。',
-      },
-      credentialsProvider: {
-        title: '凭据来源',
-        description:
-          'aliyun-ecs-ram-role 表示用 ECS 实例的 RAM 角色代替 AccessKey。',
-      },
-      roleName: {
-        title: 'RAM 角色名',
-        description: '使用的 ECS RAM 角色，留空则用实例已绑定的角色。',
-      },
-    },
-  },
 };
 
 export default zhCN;

@@ -1,24 +1,28 @@
+/**
+ * External CLI access on the client: its settings (`/api/agents/cli/settings`), what the account menu shows
+ * (`/api/agents/cli/info`) and whether the "Use <App> in Agent" onboarding dialog is open.
+ */
 import { useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
+import type {
+  CliAccessInfo,
+  CliSettingsChange,
+  CliSettingsView,
+} from '../../shared/cli-access.js';
 import { agentsQueryClient } from '../query.js';
 
 /** Runtime CLI onboarding metadata returned by `GET /api/agents/cli/info`. */
-export interface AgentsCliInfo {
-  readonly allowed: boolean;
-  readonly available: boolean;
-  readonly source: 'tarball' | 'npm' | null;
-  readonly bin: string;
-  readonly displayName: string;
-  readonly envPrefix: string | null;
-  readonly version: string | null;
-  readonly hasSkills: boolean;
-  readonly canManage: boolean;
-}
+export type AgentsCliInfo = CliAccessInfo;
 
-export const CLI_INFO_KEY = ['agents', 'cli', 'info'] as const;
+export const CLI_KEYS = {
+  info: ['agents', 'cli', 'info'] as const,
+  settings: ['agents', 'cli', 'settings'] as const,
+};
+
+export const CLI_INFO_KEY: readonly ['agents', 'cli', 'info'] = CLI_KEYS.info;
 
 let dialogOpen = false;
 const listeners = new Set<() => void>();
@@ -56,6 +60,15 @@ export function useCliDialogOpen(): boolean {
   );
 }
 
+/** The full URL of the install script path the server answers, at the origin the page was loaded from. */
+export function cliInstallScriptUrl(path: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:13000';
+  return `${origin.replace(/\/+$/u, '')}${path}`;
+}
+
 /** Fetches whether the signed-in person can use the application CLI and its branding metadata. */
 export function useCliInfo(): {
   readonly info: AgentsCliInfo | undefined;
@@ -67,7 +80,7 @@ export function useCliInfo(): {
   const userId = session?.user?.id ?? null;
   const query = useQuery(
     {
-      queryKey: [...CLI_INFO_KEY, userId] as const,
+      queryKey: [...CLI_KEYS.info, userId] as const,
       enabled: Boolean(userId),
       queryFn: async () => {
         const response = await api.request<{ readonly data: AgentsCliInfo }>({
@@ -85,4 +98,55 @@ export function useCliInfo(): {
     isLoading: Boolean(userId) && query.isLoading,
     userId,
   };
+}
+
+export function useCliSettings(): ReturnType<typeof useQuery<CliSettingsView>> {
+  const api = useApiClient();
+  return useQuery<CliSettingsView>(
+    {
+      queryKey: CLI_KEYS.settings,
+      queryFn: async () =>
+        (
+          await api.request<{ readonly data: CliSettingsView }>({
+            path: 'agents/cli/settings',
+          })
+        ).data,
+    },
+    agentsQueryClient(),
+  );
+}
+
+/** Saves CLI access settings in the plugin's shared cache and refreshes account menu metadata. */
+export function useSaveCliSettings(): ReturnType<
+  typeof useMutation<CliSettingsView, Error, CliSettingsChange>
+> {
+  const api = useApiClient();
+  const queryClient = agentsQueryClient();
+  return useMutation<CliSettingsView, Error, CliSettingsChange>(
+    {
+      mutationFn: async (change) =>
+        (
+          await api.request<{
+            readonly data: { readonly settings: CliSettingsView };
+          }>({ path: 'agents/cli/settings', method: 'PATCH', json: change })
+        ).data.settings,
+      onSuccess: (settings) => {
+        queryClient.setQueryData(CLI_KEYS.settings, settings);
+        void queryClient.invalidateQueries({ queryKey: CLI_KEYS.info });
+      },
+    },
+    queryClient,
+  );
+}
+
+/**
+ * Whether the account menu offers the CLI dialog: to callers with `agents.cli/use` when CLI access is enabled (and a
+ * package is available, or they can manage builds), or when CLI access is disabled and they can turn it on here.
+ */
+export function offersCli(
+  info: AgentsCliInfo | undefined,
+): info is AgentsCliInfo {
+  if (!info?.allowed) return false;
+  if (!info.enabled) return info.canManageAccess;
+  return info.available || info.canManage;
 }

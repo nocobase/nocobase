@@ -6,6 +6,7 @@ import path from 'node:path';
 import { loadAdapters } from '../agent/adapters/registry.ts';
 import { providedNames } from '../agent/env.ts';
 import { parseFreeSpace } from '../lib/size.ts';
+import { probeHostTools } from '../agent/host-cli.ts';
 import { RunnerCommand, UsageError } from '../lib/command.ts';
 import {
   appKey,
@@ -150,6 +151,9 @@ export default class Register extends RunnerCommand {
         settings.passEnv,
         existing?.registration.variables,
       ),
+      ...(await probeHostTools(this.paths.home)
+        .then((hostTools) => ({ hostTools }))
+        .catch(() => ({}))),
     };
     const client = new ApiClient({ server, headers: {} });
     const response = await client.post(

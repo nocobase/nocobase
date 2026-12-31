@@ -14,6 +14,7 @@ import {
   scopeLayers,
   untitledPages,
   unexposedResources,
+  unlimitedReach,
 } from '../../../client/settings/permission-check-model.js';
 import type { PermissionWorkspace } from '../../../client/settings/permissions-model.js';
 
@@ -344,6 +345,11 @@ it('checks every object a settings page links, and every page linking an object'
         label: 'Policies',
         actions: [{ id: 'policies.update', label: 'Edit policies' }],
       },
+      teams: {
+        id: 'resource:teams',
+        label: 'Teams',
+        actions: [{ id: 'teams.view', label: 'View teams', view: true }],
+      },
     };
   // Users and Audit both link users; Profile lists policies for reference only (`linkPage: false`). No `defaultFor`.
   const settingsWorkspace: PermissionWorkspace = {
@@ -396,6 +402,41 @@ it('checks every object a settings page links, and every page linking an object'
         action: 'update',
       },
     },
+  ]);
+
+  // A page of several objects with a default shows something with any one of them; without a default it needs each.
+  const directory = (
+    grants: readonly string[],
+    defaults: readonly string[] = ['users.view'],
+  ) =>
+    consistencyIssues(
+      {
+        ...settingsWorkspace,
+        settings: [
+          {
+            ...page('directory', 'Directory', ['users', 'teams']),
+            ...(defaults.length ? { defaults } : {}),
+          },
+        ],
+        bindings: new Map([
+          ...settingsWorkspace.bindings,
+          [
+            'directory.page',
+            binding('page', 'settings.directory', 'access', true),
+          ],
+          ['teams.view', binding('resource', 'teams', 'view', true)],
+        ]),
+      },
+      {
+        menus: [],
+        grants: Object.fromEntries(grants.map((id) => [id, {}])),
+      },
+    ).map((issue) => [issue.kind, issue.object]);
+  expect(directory(['directory.page', 'users.view'])).toEqual([]);
+  expect(directory(['directory.page', 'teams.view'])).toEqual([]);
+  expect(directory(['directory.page'])).toEqual([['empty-page', 'Users']]);
+  expect(directory(['directory.page', 'teams.view'], [])).toEqual([
+    ['empty-page', 'Users'],
   ]);
 });
 
@@ -509,4 +550,23 @@ it('finds pages named only by their path and resources no tab lists', () => {
       (resource) => resource.id === 'portal',
     ).map((resource) => resource.id),
   ).toEqual(['legacy']);
+});
+
+it('tells unrestricted and unlimited database decisions from ones a scope or the fields limit', () => {
+  const database = (
+    scope: unknown,
+    allFields: boolean,
+    code = 'GRANT_MATCHED',
+  ) => ({
+    effect: 'conditional' as const,
+    conditions: { type: 'database', scope, allFields },
+    reasons: [{ code, message: code }],
+  });
+  expect(unlimitedReach(database(true, true, 'UNRESTRICTED_ACCESS'))).toBe(
+    'unrestricted',
+  );
+  expect(unlimitedReach(database(true, true))).toBe('everything');
+  expect(unlimitedReach(database(true, false))).toBeUndefined();
+  expect(unlimitedReach(database({ root: {} }, true))).toBeUndefined();
+  expect(unlimitedReach({ effect: 'permit', reasons: [] })).toBeUndefined();
 });

@@ -99,9 +99,8 @@ export function RoleSelection({
     : t('management.selectRoles');
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={triggerId}>
+      <Label htmlFor={triggerId} required={required}>
         {label}
-        {required ? ' *' : ''}
       </Label>
       <Combobox
         items={items}
@@ -132,6 +131,7 @@ export function RoleSelection({
         <ComboboxTrigger
           id={triggerId}
           aria-label={label}
+          aria-required={required || undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${triggerId}-error` : undefined}
           disabled={locked}
@@ -146,7 +146,8 @@ export function RoleSelection({
             {summary}
           </span>
         </ComboboxTrigger>
-        <ComboboxContent>
+        {/* The anchor is the whole button, so the width the standard minimum adds for an input's buttons is not needed. */}
+        <ComboboxContent className='min-w-(--anchor-width)'>
           <ComboboxInput
             aria-label={t('management.searchRoles')}
             placeholder={t('management.searchRoles')}
@@ -245,6 +246,7 @@ export function UserFormTextField<
     id: field.id,
     name: field.name,
     required,
+    'aria-required': required || undefined,
     autoComplete,
     disabled: field.disabled,
     value: field.value,
@@ -255,9 +257,8 @@ export function UserFormTextField<
   };
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={field.id}>
+      <Label htmlFor={field.id} required={required}>
         {label}
-        {required ? ' *' : ''}
       </Label>
       {type === 'password' ? (
         <PasswordInput {...props} />
@@ -324,7 +325,7 @@ export function UserFormFrame<
   const actions = (
     <>
       <Button variant='outline' disabled={frame.busy} onClick={frame.cancel}>
-        {t('management.cancel')}
+        {t(frame.readOnly ? 'management.close' : 'management.cancel')}
       </Button>
       {frame.allowed && (
         <PendingButton
@@ -357,15 +358,31 @@ export function UserFormFrame<
             {frame.unresolved ? (
               <Alert id={frame.unresolved.id} tabIndex={-1} className='mb-4'>
                 <AlertDescription className='flex flex-col items-start gap-2'>
-                  {t('management.outcomeUnresolved')}
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={frame.unresolved.resolve}
-                  >
-                    {t('management.outcomeNotSaved')}
-                  </Button>
+                  {t(
+                    frame.unresolved.reason === 'retryRefused'
+                      ? 'management.outcomeRetryRefused'
+                      : 'management.outcomeUnresolved',
+                  )}
+                  <div className='flex flex-wrap gap-2'>
+                    {frame.retry ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={frame.retry}
+                      >
+                        {t('management.retry')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={frame.unresolved.resolve}
+                    >
+                      {t('management.outcomeNotSaved')}
+                    </Button>
+                  </div>
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -412,7 +429,9 @@ export function UserFormFrame<
   if (!creating)
     return (
       <RouteDrawer
-        title={t('management.editUser')}
+        title={t(
+          frame.readOnly ? 'management.userDetails' : 'management.editUser',
+        )}
         description={form.user?.name}
         closeTo={frame.closeTo}
         beforeClose={frame.beforeClose}

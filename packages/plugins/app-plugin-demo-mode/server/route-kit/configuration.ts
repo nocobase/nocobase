@@ -1,3 +1,8 @@
+import {
+  type ManagementContext,
+  canManageDemo,
+  requireDemoRead,
+} from '../management.js';
 import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { createMiddleware } from 'hono/factory';
@@ -12,9 +17,7 @@ export const configurationAccess = (
 ): MiddlewareHandler<AuthorizationEnv> =>
   createMiddleware<AuthorizationEnv>(async (c, next) => {
     service.requireEnabled();
-    await c
-      .get('authz')
-      .require(actionAccess(DEMO_CONFIGURATION_SETTINGS, 'read'));
+    await requireDemoRead(c, DEMO_CONFIGURATION_SETTINGS, action);
     if (action !== 'read')
       await c
         .get('authz')
@@ -33,3 +36,9 @@ export { ConfigurationInput } from '../configuration/schemas.js';
 
 /** Reusable demoWriteGuardToken for this plugin's API routes. */
 export { demoWriteGuardToken } from '../guard.js';
+
+export function canManageConfiguration(
+  context: ManagementContext,
+): Promise<boolean> {
+  return canManageDemo(context, DEMO_CONFIGURATION_SETTINGS);
+}

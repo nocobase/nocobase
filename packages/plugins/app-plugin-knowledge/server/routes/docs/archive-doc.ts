@@ -24,7 +24,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeArchiveDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -36,6 +36,7 @@ export function knowledgeArchiveDocRoute(
       tags,
       summary: 'Archive a document',
       operationId: 'knowledgeArchiveDoc',
+      ...readSecurity,
       description:
         'Requires `edit`. Takes the entry out of the tree and search; one already archived stays as it is. No new version.',
       responses: {
@@ -48,6 +49,7 @@ export function knowledgeArchiveDocRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc archive',
         flags: { docId: { name: 'doc' } },
         confirm:
@@ -64,7 +66,10 @@ export function knowledgeArchiveDocRoute(
 
 const knowledgeArchiveDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeArchiveDocRoute(context, authenticate);
   });
 

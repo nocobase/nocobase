@@ -304,6 +304,8 @@ export interface ActiveAppHandle {
 export interface AppRequestMetadata {
   method?: string;
   path?: string;
+  /** The address of the connection the Host accepted the request on, never a client-supplied header. */
+  clientAddress?: string;
 }
 
 export interface AppActivationRequest {

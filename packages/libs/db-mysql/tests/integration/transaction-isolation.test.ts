@@ -9,6 +9,7 @@ import { DatabaseCollectionMetadataStore } from '@nocobase/db/testing';
 import type { Knex } from 'knex';
 import { describe, expect, it } from 'vitest';
 import mysql from '../../src/index.js';
+import { mysqlIntegrationConnection } from './adapter.js';
 
 describe('MySQL transaction isolation', () => {
   it.each(['insert', 'delete', 'scope'] as const)(
@@ -302,11 +303,7 @@ function createManager(
     metadataStore,
     connections: {
       main: mysql({
-        host: process.env.MYSQL_HOST ?? '127.0.0.1',
-        port: Number(process.env.MYSQL_PORT ?? 13306),
-        username: process.env.MYSQL_USER ?? 'nocobase',
-        password: process.env.MYSQL_PASSWORD ?? 'nocobase',
-        database: process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
+        ...mysqlIntegrationConnection(),
         ...(tablePrefix
           ? { naming: { tablePrefix }, pool: { min: 1, max: 1 } }
           : {}),

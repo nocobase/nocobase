@@ -16,19 +16,6 @@ export function pickPreviewLocale(
   );
 }
 
-/** A locale code's name in the interface language, such as "Chinese (China)"; the code itself when unknown. */
-export function languageName(code: string, displayLocale: string): string {
-  try {
-    return (
-      new Intl.DisplayNames([displayLocale || 'en-US'], {
-        type: 'language',
-      }).of(code) ?? code
-    );
-  } catch {
-    return code;
-  }
-}
-
 /** Language names joined the way the interface language lists things, such as "A, B and C" or "A、B和C". */
 export function listLanguages(
   names: readonly string[],

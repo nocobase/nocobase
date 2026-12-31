@@ -303,6 +303,21 @@ describe('api.rateLimit', () => {
         )
       ).status,
     ).toBe(200);
+    // An App host serving the App in-process passes the address of the connection it accepted.
+    expect(
+      (
+        await app.fetch(new Request('http://localhost/api/ok'), {
+          clientAddress: '203.0.113.1',
+        })
+      ).status,
+    ).toBe(429);
+    expect(
+      (
+        await app.fetch(new Request('http://localhost/api/ok'), {
+          clientAddress: '203.0.113.3',
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it('counts unknown paths and Better Auth routes, but never /api/healthz', async () => {

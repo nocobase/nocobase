@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import type { AppDefinition } from '../app-types.ts';
 import type { AppCommandOutput, AppCommandRunner } from '../service-backend.ts';
-import { HostManagementError } from './scopes.ts';
+import { HostManagementError } from './errors.ts';
 
 /** What a backup command child keeps of the Host's environment. */
 const INHERITED_ENV = [

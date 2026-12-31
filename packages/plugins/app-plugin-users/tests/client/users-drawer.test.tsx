@@ -1,3 +1,6 @@
+import { FeedbackForm } from '../../client/components/feedback-form.js';
+import { RouteDialog } from '../../client/components/route-dialog.js';
+import { RouteDrawer } from '../../client/components/route-drawer.js';
 import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -5,7 +8,13 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Outlet, Routes, Route, useLocation } from 'react-router';
 import { expect, it, vi } from 'vitest';
@@ -35,6 +44,8 @@ const original = {
   disabledAt: null,
   roleScopes: {},
 };
+// Role scopes added beside Application for one test; each test that sets it puts it back.
+let extraScopes: unknown[] = [];
 const search = '?q=Ali&status=enabled&page=2&pageSize=20&order=desc';
 function Location() {
   const location = useLocation();
@@ -119,6 +130,7 @@ async function renderUsers(
                       },
                     ],
                   },
+                  ...extraScopes,
                 ]
               : [],
           },
@@ -206,7 +218,7 @@ it.each(['/users', '/settings/users'])(
     const panel = await screen.findByRole('dialog', { name: 'Edit user' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(panel).toHaveAttribute('data-presentation', 'drawer');
-    const name = await within(panel).findByRole('textbox', { name: 'Name *' });
+    const name = await within(panel).findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveFocus());
     await user.click(
       within(panel).getByRole('button', { name: 'Cancel', exact: true }),
@@ -231,7 +243,7 @@ it.each(['/users', '/settings/users'])(
   async (base) => {
     const user = userEvent.setup();
     const view = await renderUsers(base, '/alice/edit');
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     const save = screen.getByRole('button', { name: 'Save', exact: true });
     expect(
@@ -285,7 +297,7 @@ it.each(['/users', '/settings/users'])(
 it('redirects legacy URLs and uses a searchable multi-select with one Save for both drafts', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice', true, true);
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   expect(screen.getByTestId('location')).toHaveTextContent(
     `/users/alice/edit${search}`,
@@ -339,7 +351,7 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice/edit', true, true);
   view.failRole();
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' draft');
   await selectSales(user);
@@ -358,13 +370,13 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   const confirm = await screen.findByRole('alertdialog');
   await user.click(
-    within(confirm).getByRole('button', { name: 'Cancel', exact: true }),
+    within(confirm).getByRole('button', { name: 'Keep editing', exact: true }),
   );
   expect(name).toHaveValue('Alice draft');
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );
@@ -374,26 +386,30 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 
-it('keeps names as plain text and hides account actions for read-only users', async () => {
+it('opens the user read-only from the list for a viewer who may only see users', async () => {
+  const user = userEvent.setup();
   await renderUsers('/users', '', false, true, ['view']);
-  expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
+  await user.click(await screen.findByRole('link', { name: 'Alice' }));
+  const panel = await screen.findByRole('dialog', { name: 'User details' });
+  const name = await within(panel).findByRole('textbox', { name: 'Name' });
+  expect(name).toHaveValue('Alice');
+  expect(name).toBeDisabled();
   expect(
-    screen.queryByRole('link', { name: 'Alice', exact: true }),
-  ).not.toBeInTheDocument();
-  for (const name of ['Disable', 'Enable', 'Revoke sessions'])
-    expect(
-      screen.queryByRole('button', { name, exact: true }),
-    ).not.toBeInTheDocument();
-});
-
-it('keeps the editor read-only without management permission', async () => {
-  await renderUsers('/users', '/alice/edit', false, true);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
-  expect(
-    await screen.findByRole('combobox', { name: 'Application', exact: true }),
+    await within(panel).findByRole('combobox', { name: 'Application' }),
   ).toBeDisabled();
   expect(
-    screen.queryByRole('button', { name: 'Save', exact: true }),
+    within(panel).queryByRole('button', { name: 'Save' }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(panel)
+      .getAllByRole('button', { name: 'Close' })
+      .find((button) => button.closest('[data-slot="route-overlay-footer"]'))!,
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Actions for Alice' }),
   ).not.toBeInTheDocument();
 });
 
@@ -408,13 +424,18 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     exact: true,
   });
   // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
-  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alice',
+      expanded: false,
+    }),
+  );
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Edit']);
   await user.keyboard('{Escape}');
   await user.click(edit);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
   await user.click(
     await screen.findByRole('combobox', { name: 'Application', exact: true }),
   );
@@ -457,7 +478,7 @@ it('blocks closing and duplicate submission until the unified save completes', a
     services,
     fetch: answerApi(calls),
   });
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' changed');
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
@@ -524,21 +545,63 @@ it('preserves protected and unknown assignments and confirms actual removals bef
   );
 });
 
+it('treats an empty single role as no role: choosing one removes nothing and only the change is sent', async () => {
+  extraScopes = [
+    {
+      key: 'department',
+      label: 'Department',
+      selection: 'single',
+      requiredOnCreate: false,
+      options: [
+        { value: 'north', label: 'North office' },
+        { value: 'south', label: 'South office' },
+      ],
+    },
+  ];
+  try {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/alice/edit', true, true, [], {
+      app: ['sales'],
+      department: '' as unknown as string[],
+    });
+    const picker = await screen.findByRole('combobox', {
+      name: 'Department',
+      exact: true,
+    });
+    await user.click(picker);
+    await user.click(
+      await screen.findByRole('option', { name: 'North office' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    // No "remove roles" confirmation came up for the empty value.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(view.calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PATCH',
+        json: expect.objectContaining({ roleScopes: { department: 'north' } }),
+      }),
+    );
+  } finally {
+    extraScopes = [];
+  }
+});
+
 it('focuses and describes the required role dropdown when creating without a role', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/create', true, true, [], {}, true);
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    'New user',
-  );
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
-    'new@example.test',
-  );
-  await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
-    'long-enough-password',
-  );
+  const name = await screen.findByRole('textbox', { name: 'Name' });
+  const email = screen.getByRole('textbox', { name: 'Email' });
+  const password = screen.getByLabelText(enUS.management.password, {
+    exact: false,
+  });
+  for (const control of [name, email, password])
+    expect(control).toHaveAttribute('aria-required', 'true');
+  await user.type(name, 'New user');
+  await user.type(email, 'new@example.test');
+  await user.type(password, 'long-enough-password');
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
   const roles = screen.getByRole('combobox', {
     name: 'Application',
@@ -547,7 +610,7 @@ it('focuses and describes the required role dropdown when creating without a rol
   await waitFor(() => expect(roles).toHaveFocus());
   expect(roles).toHaveAttribute('aria-invalid', 'true');
   expect(roles).toHaveAccessibleDescription(enUS.management.required);
-  expect(screen.getByText('Application *')).toBeVisible();
+  expect(roles).toHaveAttribute('aria-required', 'true');
   expect(
     view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
   ).toHaveLength(0);
@@ -568,8 +631,9 @@ it('marks only the creation-required role as required and puts a username confli
     {},
     true,
   );
-  await screen.findByRole('combobox', { name: 'Application', exact: true });
-  expect(screen.queryByText('Application *')).not.toBeInTheDocument();
+  expect(
+    await screen.findByRole('combobox', { name: 'Application', exact: true }),
+  ).not.toHaveAttribute('aria-required');
   const answer = view.calls.getMockImplementation()!;
   view.calls.mockImplementation((call) =>
     call.method === 'PATCH'
@@ -595,7 +659,7 @@ it('marks only the creation-required role as required and puts a username confli
   expect(username).toHaveAccessibleDescription(
     `${enUS.management.errors.usernameConflict} ${enUS.management.usernameHint}`,
   );
-  expect(screen.getByRole('textbox', { name: 'Email *' })).not.toHaveAttribute(
+  expect(screen.getByRole('textbox', { name: 'Email' })).not.toHaveAttribute(
     'aria-invalid',
     'true',
   );
@@ -605,18 +669,16 @@ async function fillNewUser(
   user: ReturnType<typeof userEvent.setup>,
   username: string,
 ) {
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    '张三',
-  );
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), '张三');
   await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
-    'zhang@example.test',
-  );
-  await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
-    'long-enough-password',
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    target: { value: 'zhang@example.test' },
+  });
+  fireEvent.change(
+    screen.getByLabelText(enUS.management.password, { exact: false }),
+    {
+      target: { value: 'long-enough-password' },
+    },
   );
 }
 
@@ -840,10 +902,17 @@ it.each([
     await user.click(
       await screen.findByRole('button', { name: 'Retry', exact: true }),
     );
-    // The refusal says nothing about the original save, which may have been made: the form still says so.
+    // The refusal says nothing about the original save, which may have been made: the form says so, keeps Retry, and
+    // offers Not saved as a way out once the list shows the save is not there.
     await waitFor(() => expect(attempt).toBe(2));
     expect(
-      await screen.findByText(enUS.management.outcomeUnknown),
+      await screen.findByText(enUS.management.outcomeRetryRefused),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Retry', exact: true }),
     ).toBeVisible();
     const posts = () =>
       view.calls.mock.calls.filter(([call]) => call.method === 'POST') as [
@@ -874,6 +943,119 @@ it.each([
   },
 );
 
+it.each([
+  [
+    403,
+    { status: 'PERMISSION_DENIED', reason: 'PERMISSION_DENIED' },
+    enUS.management.denied,
+  ],
+  [
+    400,
+    { status: 'FAILED_PRECONDITION', reason: 'ROLE_SCOPE_NOT_FOUND' },
+    enUS.management.errors.roleScopeNotFound,
+  ],
+] as const)(
+  'sends the original user again with Retry after a retry was refused with %i',
+  async (status, refusal, reason) => {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/create');
+    const answer = view.calls.getMockImplementation()!;
+    let attempt = 0;
+    view.calls.mockImplementation((call) => {
+      if (call.method !== 'POST') return answer(call);
+      attempt += 1;
+      if (attempt === 1)
+        return Response.json(
+          { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+          { status: 500 },
+        );
+      if (attempt === 2)
+        return Response.json(
+          { error: { code: status, message: 'internal details', ...refusal } },
+          { status },
+        );
+      return answer(call);
+    });
+    await fillNewUser(user, 'zhangsan');
+    await user.click(
+      screen.getByRole('button', { name: 'Create', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry', exact: true }),
+    );
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry', exact: true }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    const posts = view.calls.mock.calls.filter(
+      ([call]) => call.method === 'POST',
+    ) as [{ json: unknown; headers?: Record<string, string> }][];
+    expect(posts).toHaveLength(3);
+    expect(posts[2][0].json).toEqual(posts[0][0].json);
+    expect(posts[2][0].headers?.['Idempotency-Key']).toBe(
+      posts[0][0].headers?.['Idempotency-Key'],
+    );
+  },
+);
+
+it('shows why a retry was refused and lets the viewer start over once they confirm it was not saved', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  const answer = view.calls.getMockImplementation()!;
+  let attempt = 0;
+  view.calls.mockImplementation((call) => {
+    if (call.method !== 'POST') return answer(call);
+    attempt += 1;
+    if (attempt === 1)
+      return Response.json(
+        { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+        { status: 500 },
+      );
+    if (attempt === 2)
+      return Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'FAILED_PRECONDITION',
+            reason: 'ROLE_SCOPE_NOT_FOUND',
+            message: 'internal details',
+          },
+        },
+        { status: 400 },
+      );
+    return answer(call);
+  });
+  await fillNewUser(user, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Retry', exact: true }),
+  );
+  expect(
+    await screen.findByText(enUS.management.errors.roleScopeNotFound),
+  ).toBeVisible();
+  expect(screen.getByText(enUS.management.outcomeRetryRefused)).toBeVisible();
+  await user.click(
+    screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
+  );
+  expect(
+    screen.queryByText(enUS.management.outcomeRetryRefused),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  // While the earlier save was unresolved, a new one would not have been sent at all.
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
+  ).toHaveLength(3);
+});
+
 it('asks to check the list when the form reopens after a save with an unknown result', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/create');
@@ -894,7 +1076,7 @@ it('asks to check the list when the form reopens after a save with an unknown re
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );
@@ -981,13 +1163,13 @@ it('uses Member only as a creation default and respects explicitly cleared selec
   await user.keyboard('{Escape}');
   expect(roles).not.toHaveTextContent('Member');
   expect(screen.getByText(enUS.management.noRoleAccess)).toBeVisible();
-  await user.type(screen.getByRole('textbox', { name: 'Name *' }), 'Roleless');
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Roleless');
   await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'roleless@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
+    screen.getByLabelText(enUS.management.password, { exact: false }),
     'Roleless-test-123!',
   );
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
@@ -1056,7 +1238,7 @@ it.each([
         fetch: answerApi(calls),
       },
     );
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     await userEvent.clear(name);
     await userEvent.type(name, 'Alice updated');
@@ -1078,5 +1260,75 @@ it.each([
       expect(reload).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Alice updated' }),
       );
+  },
+);
+
+it('explains native validation in the interface language', async () => {
+  await renderWithApp(
+    <FeedbackForm>
+      <input aria-label='Name' name='name' required />
+      <input
+        aria-label='Email'
+        name='email'
+        type='email'
+        defaultValue='invalid'
+      />
+      <button type='submit'>Save</button>
+    </FeedbackForm>,
+    { locale: 'zh-CN', namespace, namespaces },
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findAllByText('请填写此字段。')).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
+});
+
+// A page around the plugin's overlay that writes no `beforeClose`.
+it.each([
+  ['dialog', RouteDialog],
+  ['drawer', RouteDrawer],
+] as const)(
+  'keeps the %s open until the save of its form settles, then closes as usual',
+  async (_, Overlay) => {
+    const user = userEvent.setup();
+    let fail!: (error: unknown) => void;
+    await renderWithApp(
+      <Routes>
+        <Route path='/people' element={<Outlet />}>
+          <Route
+            path='edit'
+            element={
+              <Overlay title='Edit person'>
+                <FeedbackForm
+                  onSubmit={() =>
+                    new Promise<void>((_resolve, reject) => {
+                      fail = reject;
+                    })
+                  }
+                >
+                  <button type='submit'>Save person</button>
+                </FeedbackForm>
+              </Overlay>
+            }
+          />
+        </Route>
+      </Routes>,
+      { route: '/people/edit', namespace, namespaces, services },
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Save person' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('dialog', { name: 'Edit person' }),
+    ).toBeInTheDocument();
+    await act(async () => fail(new TypeError('offline')));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   },
 );

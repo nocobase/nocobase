@@ -20,6 +20,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useProviderTypeTitle } from './hooks.js';
 import {
   guideTabs,
+  OUTLOOK_NOTE,
   RUNTIME_ENVIRONMENT_VARIABLES,
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
@@ -77,7 +78,8 @@ const YAML: Readonly<Record<string, string>> = {
   syncBatchSize: 100
   logRetentionDays: 90
   # oauthCallbackUrl: /mail/oauth/callback
-  # oauthReturnUrl: /me/mail
+  # oauthReturnUrl: /mailboxes/accounts
+  # pushEnabled: true
   # pushWebhookUrl: https://app.example.com/main/mail/webhooks
   # pushWebhookSecret: set MAIL_PUSH_WEBHOOK_SECRET instead
   # jobs: default`,
@@ -89,7 +91,8 @@ const ENV: Readonly<Record<string, string>> = {
 ${RUNTIME_ENVIRONMENT_VARIABLES.syncBatchSize}=100
 ${RUNTIME_ENVIRONMENT_VARIABLES.logRetentionDays}=90
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthCallbackUrl}=/mail/oauth/callback
-${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/me/mail
+${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/mailboxes/accounts
+${RUNTIME_ENVIRONMENT_VARIABLES.pushEnabled}=true
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/main/mail/webhooks
 # 32 to 128 letters, digits, _ or -: replace with a random string
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookSecretConfigured}=replace-with-a-random-string-of-32-to-128-characters
@@ -163,44 +166,57 @@ export function MailGuideDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className='max-w-3xl'
+        className='flex flex-col sm:max-w-3xl'
         closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
       >
-        <DialogHeader className='pr-10'>
+        <DialogHeader>
           <DialogTitle>
             {t('pages.settings.guide.title', {
-              defaultValue: 'How to add or change Providers',
+              defaultValue: 'Configure in config.yml',
             })}
           </DialogTitle>
           <DialogDescription>
             {t('pages.settings.guide.description', {
               defaultValue:
-                'Providers and the runtime configuration are kept only in config.yml and take effect after the application restarts.',
+                'Settings written in config.yml take effect after the application restarts.',
             })}
           </DialogDescription>
         </DialogHeader>
         <Tabs
-          className='mt-4'
+          className='min-h-0 min-w-0'
           onValueChange={(value) => onTabChange(String(value))}
           value={current}
         >
-          <TabsList className='max-w-full overflow-x-auto' variant='line'>
-            {tabs.map((key) => (
-              <TabsTrigger key={key} value={key}>
-                {titleOf(key)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className='max-w-full shrink-0 overflow-x-auto'>
+            <TabsList>
+              {tabs.map((key) => (
+                <TabsTrigger className='flex-none px-2.5' key={key} value={key}>
+                  {titleOf(key)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
           {tabs.map((key) => {
             const guide = content(key);
             return (
-              <TabsContent className='mt-4 space-y-4' key={key} value={key}>
+              <TabsContent
+                className='-mx-6 mt-2 -mb-5 min-h-0 space-y-4 overflow-y-auto px-6 pb-5'
+                key={key}
+                value={key}
+              >
                 {guide.steps.length ? (
                   <ol className='list-decimal space-y-1.5 pl-5 text-sm'>
                     {guide.steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
+                ) : null}
+                {key === 'imap-smtp' ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('pages.settings.outlookNote', {
+                      defaultValue: OUTLOOK_NOTE,
+                    })}
+                  </p>
                 ) : null}
                 {guide.oauth && callbackUrl ? (
                   <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
@@ -278,8 +294,8 @@ function Snippet({
       <pre
         className={
           code
-            ? 'overflow-x-auto bg-foreground p-3 font-mono text-xs leading-5 text-background'
-            : 'whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5'
+            ? 'overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed'
+            : 'p-3 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap'
         }
       >
         {value}

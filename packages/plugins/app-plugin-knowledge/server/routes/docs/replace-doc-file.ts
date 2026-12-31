@@ -31,7 +31,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeReplaceDocFileRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -43,6 +43,7 @@ export function knowledgeReplaceDocFileRoute(
       tags,
       summary: 'Replace the file of a file entry',
       operationId: 'knowledgeReplaceDocFile',
+      ...readSecurity,
       description:
         "Requires `edit`. A multipart body of one `file`, `expectedVersion` (the current version when absent) and `note`. The new file becomes the entry's next version; its text is extracted in the background.",
       requestBody: multipartBody(ReplaceFileForm),
@@ -62,6 +63,7 @@ export function knowledgeReplaceDocFileRoute(
         415: notMultipartResponse,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc replace-file',
         flags: { docId: { name: 'doc' } },
       }),
@@ -84,7 +86,10 @@ export function knowledgeReplaceDocFileRoute(
 
 const knowledgeReplaceDocFile: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeReplaceDocFileRoute(context, authenticate);
   });
 

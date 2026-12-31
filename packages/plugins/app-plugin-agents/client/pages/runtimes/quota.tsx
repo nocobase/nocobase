@@ -1,11 +1,11 @@
+import { quotaTargets } from './quota-targets.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { QuotaLimitSetting } from './quota-limit-setting.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { isNativeTool, type AgentTool } from '@nocobase/agent-protocol';
-import type {
-  RunnerSummary,
-  UnavailableModel,
-} from '../../../shared/runners.js';
+import type { RunnerSummary } from '../../../shared/runners.js';
+import type { QuotaMarkTarget } from '../../../shared/quota.js';
 import { compactDateTime, quotaWindowLabel } from '../../lib/format.js';
 import { QuotaLabel } from '../../components/quota-status.js';
 import {
@@ -19,7 +19,13 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
-import { blockedProviders, providerTool, quotaView } from './quota-view.js';
+import {
+  blockedProviders,
+  pauseTargets,
+  providerTool,
+  quotaView,
+  thresholdUsage,
+} from './quota-view.js';
 
 export function QuotaCell({
   runner,
@@ -32,10 +38,15 @@ export function QuotaCell({
   readonly tool: AgentTool;
   readonly target?: string;
   readonly now: number;
-  readonly onClear: (mark: UnavailableModel) => void;
+  /** Asks before clearing the quota records that hold this row's work back. */
+  readonly onClear: (targets: readonly QuotaMarkTarget[]) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const { marks, usage, near } = quotaView(runner, tool, target, now);
+  const grouped =
+    tool === 'antigravity' && !target && quotaTargets(runner, tool).length > 0;
+  const over = thresholdUsage(runner, tool, now, target);
+  const paused = tool === 'antigravity' && !!target && over.length > 0;
   const blocked = providerTool(tool)
     ? blockedProviders(runner, tool, now).length
     : 0;
@@ -67,14 +78,28 @@ export function QuotaCell({
               size='xs'
               variant='outline'
               className='ml-auto'
-              onClick={() => onClear(mark)}
+              onClick={() =>
+                onClear(
+                  // Paused by the threshold too: clearing this window alone would leave the others holding work back.
+                  over.length
+                    ? pauseTargets(tool, over, marks)
+                    : [
+                        {
+                          tool,
+                          scope: mark.scope ?? 'model',
+                          target: mark.model,
+                          window: mark.window ?? 'account',
+                        },
+                      ],
+                )
+              }
             >
               {t('runtimes.quota.clear')}
             </Button>
           ) : null}
         </div>
       ))}
-      {usage.length ? (
+      {usage.length || paused ? (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           {usage.map((u) => (
             <span
@@ -91,7 +116,7 @@ export function QuotaCell({
                     (u.usedPercent ?? 0) >= 100
                       ? 'block h-full bg-destructive'
                       : (u.usedPercent ?? 0) >= 90
-                        ? 'block h-full bg-amber-600'
+                        ? 'block h-full bg-chart-4'
                         : 'block h-full bg-primary'
                   }
                   style={{ width: `${u.usedPercent}%` }}
@@ -102,13 +127,36 @@ export function QuotaCell({
               })}
             </span>
           ))}
-          {near ? <QuotaLabel near /> : null}
+          {paused ? (
+            <span className='flex flex-wrap items-center gap-1.5'>
+              <AgTag
+                tone='amber'
+                dot
+                role='status'
+                title={t('runtimes.quota.ceilingPaused')}
+              >
+                {t('runtimes.quota.ceilingReached')}
+              </AgTag>
+              {runner.canClearQuota ? (
+                <Button
+                  type='button'
+                  size='xs'
+                  variant='outline'
+                  onClick={() => onClear(pauseTargets(tool, over, marks))}
+                >
+                  {t('runtimes.quota.clear')}
+                </Button>
+              ) : null}
+            </span>
+          ) : near ? (
+            <QuotaLabel near />
+          ) : null}
         </div>
       ) : null}
       {marks.some((m) => m.resetsAt) ? (
         <p className='text-muted-foreground'>{t('runtimes.quota.automatic')}</p>
       ) : null}
-      {!usage.length && !marks.length ? (
+      {!grouped && !usage.length && !marks.length ? (
         !target && blocked > 0 ? (
           <span className='text-muted-foreground'>
             {t('runtimes.quota.providers', {
@@ -118,7 +166,7 @@ export function QuotaCell({
         ) : (
           <span className='text-muted-foreground'>
             {t(
-              !isNativeTool(tool)
+              !isNativeTool(tool) && tool !== 'antigravity'
                 ? 'runtimes.tool.notProvided'
                 : 'runtimes.quota.noUsage',
             )}
@@ -126,13 +174,18 @@ export function QuotaCell({
         )
       ) : null}
       {!target ? (
-        <QuotaLimitSetting runner={runner} tool={tool} now={now} />
+        <QuotaLimitSetting
+          runner={runner}
+          tool={tool}
+          now={now}
+          onClear={onClear}
+        />
       ) : null}
     </div>
   );
 }
 
-/** Asks before a quota mark is cleared; `name` is the tool or model the mark holds back, null while closed. */
+/** Asks before quota records are cleared; `name` is the tool or model they hold back, null while closed. */
 export function QuotaClearDialog({
   name,
   pending,
@@ -153,7 +206,7 @@ export function QuotaClearDialog({
       }}
     >
       {/* Opened from the runtime sheet, so its backdrop must be forced to cover the sheet. */}
-      <AlertDialogContent nested>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('runtimes.quota.confirmTitle', { target: name ?? '' })}

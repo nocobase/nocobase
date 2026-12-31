@@ -44,13 +44,15 @@ describe('createRealtimeInAppStore', () => {
   });
 
   it('publishes without the unread count when counting fails', async () => {
-    const reportError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
+    const reportError = vi.fn();
     const publishFor = vi.fn();
     const memory = new MemoryInAppStore();
     vi.spyOn(memory, 'countUnread').mockRejectedValue(new Error('timeout'));
-    const store = createRealtimeInAppStore(memory, { publishFor });
+    const store = createRealtimeInAppStore(
+      memory,
+      { publishFor },
+      { error: reportError },
+    );
 
     await store.deliver({
       deliveryId: 'delivery-1',
@@ -64,17 +66,21 @@ describe('createRealtimeInAppStore', () => {
       kind: 'inbox.changed',
       change: 'created',
     });
-    expect(reportError).toHaveBeenCalledOnce();
-    reportError.mockRestore();
+    expect(reportError).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
+      expect.any(String),
+    );
   });
 
   it('does not turn realtime publication failure into storage failure', async () => {
-    const reportError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-    const store = createRealtimeInAppStore(new MemoryInAppStore(), {
-      publishFor: vi.fn().mockRejectedValue(new Error('broker unavailable')),
-    });
+    const reportError = vi.fn();
+    const store = createRealtimeInAppStore(
+      new MemoryInAppStore(),
+      {
+        publishFor: vi.fn().mockRejectedValue(new Error('broker unavailable')),
+      },
+      { error: reportError },
+    );
 
     await expect(
       store.deliver({
@@ -85,6 +91,9 @@ describe('createRealtimeInAppStore', () => {
         createdAt: '2026-08-26T00:00:00.000Z',
       }),
     ).resolves.toMatchObject({ body: 'Still stored.' });
-    expect(reportError).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
+      expect.any(String),
+    );
   });
 });

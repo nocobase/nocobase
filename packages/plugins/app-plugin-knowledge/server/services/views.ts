@@ -143,9 +143,8 @@ export function docView(
 }
 
 export function versionView(
-  record: VersionRecord,
+  record: Omit<VersionRecord, 'content'> & { readonly content?: string },
   names: ReadonlyMap<string, string>,
-  withContent: boolean,
   file: KnowledgeFileInfo | null = null,
 ): KnowledgeVersion {
   return {
@@ -153,7 +152,7 @@ export function versionView(
     version: num(record.version),
     title: record.title,
     summary: record.summary,
-    ...(withContent ? { content: record.content } : {}),
+    ...(record.content !== undefined ? { content: record.content } : {}),
     contentHash: record.contentHash,
     file,
     author: authorOf(names, record.authorKind, record.authorId),

@@ -514,8 +514,10 @@ export class SystemApiKeys {
       readonly pageSize?: number;
     } = {},
   ): Promise<{ data: SystemKeyView[]; total: number }> {
-    const search = input.search?.trim().toLocaleLowerCase();
-    const pattern = search ? `%${search.replace(/[%_\\]/gu, '')}%` : undefined;
+    const search = input.search?.trim();
+    const pattern = search
+      ? `%${search.replace(this.db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&')}%`
+      : undefined;
     const filtered = () => {
       let query = this.db.query
         .selectFrom('apiKeySystemKeys')
@@ -528,7 +530,10 @@ export class SystemApiKeys {
         );
       if (pattern)
         query = query.where((eb) =>
-          eb(eb.fn.lower('apikey.name'), 'like', pattern),
+          eb.fn.escapedLike(
+            eb.fn.lower('apikey.name'),
+            eb.fn.lower(eb.val(pattern)),
+          ),
         );
       if (input.keyId) query = query.where('apikey.id', '=', input.keyId);
       return query;
@@ -690,15 +695,18 @@ export class SystemApiKeys {
 
   /**
    * Creates a system key: its service account, its hidden Permission Set and its key, with permissions `actor` may give.
-   * `managedBy` makes it a managed key. Answers its secret, shown once.
+   * `options.identity` is the request's identity, which bounds them by the credential it was made with; without it they are
+   * bounded by what `actorId` holds. `managedBy` makes it a managed key. Answers its secret, shown once.
    */
   async create(
     actorId: string,
     input: CreateSystemKeyInput,
     managedBy: SystemKeyManagedBy | null = null,
+    options: { readonly identity?: AuthorizationIdentity } = {},
   ): Promise<CreatedApiKey & { key: SystemKeyView }> {
     const authz = this.requireAuthorization();
-    const identity = await this.options.keys.identityOf(actorId);
+    const identity =
+      options.identity ?? (await this.options.keys.identityOf(actorId));
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name || name.length > 100)
       throw new ApiKeyRequestError(
@@ -876,7 +884,10 @@ export class SystemApiKeys {
     identityId: string,
     actorId: string,
     input: unknown,
-    options: { readonly managed?: boolean } = {},
+    options: {
+      readonly managed?: boolean;
+      readonly identity?: AuthorizationIdentity;
+    } = {},
   ): Promise<SystemKeyView> {
     this.requireUnmanaged(
       await this.row(identityId),
@@ -885,7 +896,7 @@ export class SystemApiKeys {
     );
     const permissions = await this.checkPermissions(
       input,
-      await this.options.keys.identityOf(actorId),
+      options.identity ?? (await this.options.keys.identityOf(actorId)),
     );
     await this.db.transaction(async (connection) => {
       // Locks the key's row: a second change waits here until this one commits.
@@ -944,10 +955,19 @@ export class SystemApiKeys {
   async rotate(
     identityId: string,
     actorId: string | null,
-    options: { readonly managed?: boolean } = {},
+    options: {
+      readonly managed?: boolean;
+      readonly identity?: AuthorizationIdentity;
+    } = {},
   ): Promise<CreatedApiKey & { key: SystemKeyView }> {
     const row = await this.row(identityId);
     this.requireUnmanaged(row, options, 'is rotated where it is managed');
+    // Whoever rotates a key reads its new value, so a credential rotates none that may do more than itself.
+    if (options.identity)
+      await this.options.keys.requireWithin(
+        options.identity,
+        (await this.view(row)).permissions,
+      );
     const rotated = await this.options.keys.rotate(identityId, row.keyId);
     // A new value starts a new idle period: the last one's reminder no longer counts.
     await this.db.query

@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -9,6 +10,8 @@ import {
   emptyResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { i18nToken } from '@nocobase/app-server/i18n';
+import { getRequestLocale, resolveRequestLocale } from '@nocobase/i18n/server';
 import { Hono } from 'hono';
 import {
   actorOf,
@@ -28,14 +31,17 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).delete(
       '/users/:userId',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('deleteUser'),
       guardUsers(container, 'delete'),
       describeRoute({
         tags: ['Users'],
         summary: 'Delete a user',
         operationId: 'usersDeleteUser',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/delete',
+          requiresAll: ['users/view'],
           command: 'user delete',
           flags: {
             userId: { name: 'user' },
@@ -59,12 +65,18 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('query', DeleteUserQuery),
       async (context) => {
         const { userId } = context.req.valid('param');
+        // The account removal hooks record their changes in the deleting person's language.
+        const locale =
+          getRequestLocale(context) ??
+          (container.has(i18nToken)
+            ? await resolveRequestLocale(container.resolve(i18nToken), context)
+            : undefined);
         await submitUserChange(
           container,
           context,
           context.req.valid('query'),
           async (users) => {
-            await users.remove(userId, actorOf(context));
+            await users.remove(userId, actorOf(context), locale);
             return null;
           },
         );

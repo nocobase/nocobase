@@ -17,6 +17,7 @@ import {
 import {
   chatRolesMissing,
   DEFAULT_EFFORT,
+  PROVIDER_DEFAULT_EFFORT,
   type ChatRolesValue,
 } from './agent-settings.js';
 import { useChatRoles, useRoleTitle } from './chat-roles.js';
@@ -37,19 +38,22 @@ export function EffortField({
   readonly disabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
+  // "The provider's default" is what leaving the effort unset means already, so it is no second choice beside it.
   const items = [
     { value: DEFAULT_EFFORT, label: defaultLabel },
-    ...efforts.map((effort) => ({
-      value: effort,
-      label: t(`agents.effort.${effort}`, { defaultValue: effort }),
-    })),
+    ...efforts
+      .filter((effort) => effort !== PROVIDER_DEFAULT_EFFORT)
+      .map((effort) => ({
+        value: effort,
+        label: t(`agents.effort.${effort}`, { defaultValue: effort }),
+      })),
   ];
   return (
     <Field className='min-w-0'>
       <FieldLabel htmlFor={id}>{t('agents.columns.effort')}</FieldLabel>
       <Select
         items={items}
-        value={value}
+        value={value === PROVIDER_DEFAULT_EFFORT ? DEFAULT_EFFORT : value}
         disabled={disabled}
         onValueChange={(next: string | null) =>
           onChange(next ?? DEFAULT_EFFORT)

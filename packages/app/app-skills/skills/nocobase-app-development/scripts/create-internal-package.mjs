@@ -7,7 +7,8 @@ const tooling = [
   '@nocobase/dev-config',
   '@types/node',
   'typescript',
-  'eslint',
+  'oxlint',
+  'oxlint-tsgolint',
   'prettier',
   'vitest',
 ];
@@ -45,8 +46,8 @@ const files = {
       'dev:types':
         'tsc -p tsconfig.json --emitDeclarationOnly --watch --preserveWatchOutput',
       typecheck: 'tsc -p tsconfig.json --noEmit',
-      lint: 'eslint . --max-warnings 0',
-      'lint:fix': 'eslint . --fix --max-warnings 0',
+      lint: 'oxlint --type-aware --deny-warnings',
+      'lint:fix': 'oxlint --type-aware --deny-warnings --fix',
       format: 'prettier . --write',
       'format:check': 'prettier . --check',
       test: 'vitest run',
@@ -61,8 +62,8 @@ const files = {
     compilerOptions: { rootDir: 'src', outDir: 'dist' },
     include: ['src'],
   },
-  'eslint.config.js':
-    "import { createNodeLibraryConfig } from '@nocobase/dev-config/eslint';\nexport default createNodeLibraryConfig();\n",
+  'oxlint.config.ts':
+    "import { createNodeLibraryConfig } from '@nocobase/dev-config/oxlint';\n\nexport default createNodeLibraryConfig();\n",
   'vitest.config.ts':
     "import { createNodeVitestConfig } from '@nocobase/dev-config/vitest/node';\nexport default createNodeVitestConfig();\n",
   '.prettierignore': 'dist/\nnode_modules/\ncoverage/\n',

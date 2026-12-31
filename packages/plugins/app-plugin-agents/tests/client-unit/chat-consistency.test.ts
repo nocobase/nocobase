@@ -3,7 +3,6 @@ import { ChatController } from '../../client/chat/controller.js';
 import { agentsQueryClient } from '../../client/query.js';
 import { chatKeys } from '../../client/chat/keys.js';
 import { ChatApi } from '../../client/chat/api.js';
-import { DefaultChatTransport } from 'ai';
 import type { ApiClient } from '@nocobase/app-client';
 import type { AppUIMessage } from '../../client/chat.js';
 import { uiMessage } from '../client/sdk-chat.js';
@@ -37,7 +36,6 @@ const detail = (title: string, status: 'idle' | 'running' = 'idle') =>
 const controllers: ChatController[] = [];
 function controller(api: Partial<ChatApi>) {
   const c = new ChatController({
-    transport: () => new DefaultChatTransport(),
     ...api,
   } as ChatApi);
   controllers.push(c);
@@ -122,7 +120,7 @@ it('merges canonical confirmation after a lost response exactly once without sen
   const host = { stream: post } as unknown as ApiClient;
   const transportApi = new ChatApi(host);
   const c = controller({
-    transport: (id, accepted) => transportApi.transport(id, accepted),
+    stream: (options) => transportApi.stream(options),
     messages: async () => page(saved ? [saved] : [], 1),
   });
   c.submissions.submit({

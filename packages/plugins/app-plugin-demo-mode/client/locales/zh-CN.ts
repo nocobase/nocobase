@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: '演示模式',
+    shortLabel: '演示',
     switchAccount: '切换账户',
     title: '这是演示环境',
     description: '数据每天自动重置，修改不会保存。',
@@ -46,6 +47,15 @@ const resource: DemoModeResource = {
       denied: '你没有查看演示设置的权限。',
     },
     data: {
+      reset: '重置演示数据',
+      warning: '当前演示数据将全部替换为初始示例数据。',
+      passphrase: '重置口令',
+      passphraseRequired: '请输入重置口令。',
+      confirm: '确认重置',
+      cancel: '取消',
+      invalid: '重置口令错误。',
+      locked: '错误次数过多，全站口令重置已锁定 15 分钟。',
+      viewOnly: '只读',
       title: '演示数据',
       state: {
         importing: '生成中',
@@ -65,6 +75,10 @@ const resource: DemoModeResource = {
       failed: '上一次没有完成',
       unavailable: '没有演示数据',
       unavailableHelp: '这个应用没有注册演示数据集。',
+      failures: {
+        DEMO_DATA_INTERRUPTED: '操作被中断，请重新执行。',
+        DEMO_DATA_CLEAR_FAILED: '演示数据未能全部清除，请重试以完成清理。',
+      },
     },
     visitors: {
       unavailable: '暂时没有可进入的账号。',

@@ -562,4 +562,226 @@ describe('app runtime', () => {
     expect(validate).not.toHaveBeenCalled();
     expect(runtime.validate).toBe(validate);
   });
+
+  it('merges plugin client config defaults under host defaultConfigs and server rawConfig', async () => {
+    const pluginFactory = vi.fn(
+      (
+        runtime: AppRuntimeContext,
+        options: { readonly prefix?: string } = {},
+      ) => ({
+        labelPrefix: options.prefix ?? runtime.basename,
+        pageSize: 20,
+        nested: { a: 1, b: 2 },
+        formatTitle: (title: string) => `[${options.prefix ?? 'x'}] ${title}`,
+      }),
+    );
+
+    const plugin = defineClientPlugin<{ readonly prefix?: string }>({
+      packageName: '@example/plugin-example',
+      config: {
+        example: pluginFactory,
+      },
+    });
+
+    const runtime = await resolveAppRuntime(
+      defineAppRuntime({
+        packageName: '@example/app',
+        createAppConfig: createAppClientConfig,
+        defaultConfigs: defaultAppConfigs({
+          example: defineAppConfig(() => ({
+            pageSize: 50,
+            nested: { b: 20 },
+          })),
+        }),
+        plugins: defineClientPlugins([plugin({ prefix: 'Demo' })]),
+      }),
+      {
+        rawConfig: {
+          example: {
+            nested: { a: 10 },
+          },
+        },
+      },
+    );
+
+    expect(pluginFactory).toHaveBeenCalledTimes(1);
+    expect(runtime.config.get('example.labelPrefix')).toBe('Demo');
+    expect(runtime.config.get('example.pageSize')).toBe(50);
+    expect(runtime.config.get('example.nested')).toEqual({ a: 10, b: 20 });
+    const formatTitle = runtime.config.get<(title: string) => string>(
+      'example.formatTitle',
+    );
+    expect(formatTitle?.('Hello')).toBe('[Demo] Hello');
+  });
+
+  it('resolves client plugin config replaces regardless of registration order', async () => {
+    const base = defineClientPlugin({
+      packageName: '@example/plugin-base',
+      config: {
+        example: () => ({ labelPrefix: 'Base', fromBase: true }),
+      },
+    });
+    const override = defineClientPlugin({
+      packageName: '@example/plugin-override',
+      config: {
+        example: {
+          factory: () => ({ labelPrefix: 'Override', fromOverride: true }),
+          replaces: '@example/plugin-base',
+        },
+      },
+    });
+
+    for (const order of [
+      [base(), override()],
+      [override(), base()],
+    ]) {
+      const runtime = await resolveAppRuntime(
+        defineAppRuntime({
+          packageName: '@example/app',
+          createAppConfig: createAppClientConfig,
+          plugins: defineClientPlugins(order),
+        }),
+      );
+      expect(runtime.config.get('example')).toEqual({
+        labelPrefix: 'Override',
+        fromOverride: true,
+      });
+    }
+  });
+
+  it('rejects conflicting, forked, circular, and malformed client plugin config declarations', async () => {
+    expect(() =>
+      defineClientPlugin({
+        packageName: '@example/empty',
+        config: {},
+      }),
+    ).toThrow(/at least one section/u);
+
+    expect(() =>
+      defineClientPlugin({
+        packageName: '@example/bad-section',
+        config: { 'bad-name': () => ({}) },
+      }),
+    ).toThrow(/camelCase/u);
+
+    expect(() =>
+      defineClientPlugin({
+        packageName: '@example/bare-object',
+        config: {
+          example: { labelPrefix: 'nope' } as never,
+        },
+      }),
+    ).toThrow(/factory function/u);
+
+    expect(() =>
+      defineClientPlugin({
+        packageName: '@example/self-replace',
+        config: {
+          example: {
+            factory: () => ({}),
+            replaces: '@example/self-replace',
+          },
+        },
+      }),
+    ).toThrow(/cannot replace itself/u);
+
+    expect(() =>
+      defineClientPlugin({
+        packageName: '@example/bad-replace',
+        config: {
+          example: {
+            factory: () => ({}),
+            replaces: '   ',
+          },
+        },
+      }),
+    ).toThrow(/package name/u);
+
+    const pluginA = defineClientPlugin({
+      packageName: '@example/plugin-a',
+      config: { example: () => ({ source: 'a' }) },
+    });
+    const pluginB = defineClientPlugin({
+      packageName: '@example/plugin-b',
+      config: { example: () => ({ source: 'b' }) },
+    });
+    await expect(
+      resolveAppRuntime(
+        defineAppRuntime({
+          packageName: '@example/app',
+          createAppConfig: createAppClientConfig,
+          plugins: defineClientPlugins([pluginA(), pluginB()]),
+        }),
+      ),
+    ).rejects.toThrow(/declared by multiple plugins/u);
+
+    const fork1 = defineClientPlugin({
+      packageName: '@example/plugin-fork-1',
+      config: {
+        example: { factory: () => ({}), replaces: '@example/plugin-a' },
+      },
+    });
+    const fork2 = defineClientPlugin({
+      packageName: '@example/plugin-fork-2',
+      config: {
+        example: { factory: () => ({}), replaces: '@example/plugin-a' },
+      },
+    });
+    await expect(
+      resolveAppRuntime(
+        defineAppRuntime({
+          packageName: '@example/app',
+          createAppConfig: createAppClientConfig,
+          plugins: defineClientPlugins([pluginA(), fork1(), fork2()]),
+        }),
+      ),
+    ).rejects.toThrow(/multiple plugins replacing/u);
+
+    const cycle1 = defineClientPlugin({
+      packageName: '@example/plugin-cycle-1',
+      config: {
+        example: { factory: () => ({}), replaces: '@example/plugin-cycle-2' },
+      },
+    });
+    const cycle2 = defineClientPlugin({
+      packageName: '@example/plugin-cycle-2',
+      config: {
+        example: { factory: () => ({}), replaces: '@example/plugin-cycle-1' },
+      },
+    });
+    await expect(
+      resolveAppRuntime(
+        defineAppRuntime({
+          packageName: '@example/app',
+          createAppConfig: createAppClientConfig,
+          plugins: defineClientPlugins([cycle1(), cycle2()]),
+        }),
+      ),
+    ).rejects.toThrow(/circular replaces/u);
+  });
+
+  it('supports typed section and leaf reads through ClientAppConfig without breaking untyped paths', async () => {
+    const runtime = await resolveAppRuntime(
+      defineAppRuntime({
+        packageName: '@example/app',
+        createAppConfig: createAppClientConfig,
+        plugins: defineClientPlugins([]),
+      }),
+      {
+        rawConfig: {
+          app: { title: 'Demo App', basePath: '/demo' },
+          custom: { flag: true },
+        },
+      },
+    );
+
+    const appSection = runtime.config.get('app');
+    const title: string | undefined = runtime.config.get('app.title');
+    const customFlag: boolean | undefined =
+      runtime.config.get<boolean>('custom.flag');
+
+    expect(appSection?.title).toBe('Demo App');
+    expect(title).toBe('Demo App');
+    expect(customFlag).toBe(true);
+  });
 });

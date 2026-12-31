@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import locales from '../../client/locales/index.js';
+import jaJP from '../../client/locales/ja-JP.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import serverEnUS from '../../server/locales/en-US.js';
 import serverLocales from '../../server/locales/index.js';
+import serverJaJP from '../../server/locales/ja-JP.js';
 import serverZhCN from '../../server/locales/zh-CN.js';
 
 /** Every leaf, as a dotted path, so a missing or extra key names itself. */
@@ -29,9 +31,9 @@ function read(catalogue: unknown, key: string): string {
 }
 
 describe.each([
-  ['client', enUS, zhCN, locales],
-  ['server', serverEnUS, serverZhCN, serverLocales],
-] as const)('%s locales', (_runtime, english, chinese, modules) => {
+  ['client', enUS, zhCN, jaJP, locales],
+  ['server', serverEnUS, serverZhCN, serverJaJP, serverLocales],
+] as const)('%s locales', (_runtime, english, chinese, japanese, modules) => {
   it('declares the same keys in both languages', () => {
     expect(keys(chinese).toSorted()).toEqual(keys(english).toSorted());
   });
@@ -44,6 +46,18 @@ describe.each([
       return (
         value === read(chinese, key) &&
         /\p{L}/u.test(value.replace(/\{\{\w+\}\}/gu, ''))
+      );
+    });
+    expect(copied).toEqual([]);
+  });
+
+  it('leaves no English in Japanese', () => {
+    // An abbreviation such as ID reads the same in both languages.
+    const copied = keys(english).filter((key) => {
+      const value = read(english, key);
+      return (
+        value === read(japanese, key) &&
+        /\p{L}{3}/u.test(value.replace(/\{\{\w+\}\}/gu, ''))
       );
     });
     expect(copied).toEqual([]);

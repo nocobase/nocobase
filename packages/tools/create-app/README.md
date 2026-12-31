@@ -16,7 +16,7 @@ An explicit override is recorded as `@nocobase:registry` in the generated `.npmr
 
 ## About dist-tags
 
-Run the package without a tag, as above: `latest`, npm's default dist-tag, points at the current stable release. `beta` is the channel for prereleases. While stable releases have just replaced the beta line, `beta` follows them too, so older `@beta` commands keep installing current versions; afterwards it stays on the last version it pointed at until a new prerelease line uses it.
+Run the package without a tag, as above: `latest`, npm's default dist-tag, points at the newest release. `beta` points at the same version for now, so older `@beta` commands keep installing current versions, but it will stop following `latest` once the beta channel is retired.
 
 To check the current state:
 
@@ -59,7 +59,7 @@ pnpm create @nocobase/app crm --template=default   # the default, can be omitted
 pnpm create @nocobase/app crm --template-tag=beta
 ```
 
-Use `beta` only when you specifically want a prerelease; see [About dist-tags](#about-dist-tags).
+Omit it unless you specifically want the `beta` channel; see [About dist-tags](#about-dist-tags).
 
 Any other value is used as given, so a specific version or a local directory works as usual. `--template-tag` is ignored in that case: you have already said which version you want, and appending a channel would override the more specific request.
 
@@ -77,7 +77,7 @@ npm view @nocobase/app-template-enterprise version --registry=https://pkg-v3.noc
 NOCOBASE_REGISTRY=https://pkg-v3.nocobase.com/ pnpm create @nocobase/app crm --template=multi-portal
 ```
 
-The alias follows `--template-tag` like Default. Registry selection follows your configured `@nocobase` scope, or an explicit `NOCOBASE_REGISTRY` / `--nocobase-registry` override; the alias does not change global npm configuration. The generated project records the selected registry for `@nocobase` packages without copying credentials. A successful login does not prove access to the template or that the selected channel has been released: verify the package with `npm view` before creating the project. If the installed create-app predates this alias, use `--template=@nocobase/app-template-multi-portal` with the same registry instead. Do not substitute Default when the commercial package is unavailable.
+The alias follows `--template-tag` like Default. Registry selection follows your configured `@nocobase` scope, or an explicit `NOCOBASE_REGISTRY` / `--nocobase-registry` override; the alias does not change global npm configuration. The generated project records the selected registry for `@nocobase` packages without copying credentials. A successful login does not prove access to the template or that the selected channel has been released: verify the package with `npm view` before creating the project. If the installed create-app predates this alias, use a current one; the former `@nocobase/app-template-multi-portal` package is no longer released. Do not substitute Default when the commercial package is unavailable.
 
 ### Multi-app applications
 

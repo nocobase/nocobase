@@ -4,18 +4,26 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   templates: {
-    inheritHint:
-      'Leeren Sie ein Feld, um wieder den integrierten Text zu nutzen.',
+    add: 'Benachrichtigungsvorlage hinzufügen',
+    addTitle: 'Benachrichtigungsvorlage hinzufügen',
+    addHint:
+      'Benachrichtigungsvorlagen werden im Code hinzugefügt, von dem Plugin, dem das Geschäftsereignis gehört. Geben Sie diesen Prompt einem Entwicklungsagenten, um eine hinzuzufügen.',
+    agentPrompt:
+      'Füge dieser NocoBase-Anwendung eine Benachrichtigungsvorlage hinzu. Lies zuerst den Skill {{skill}}, besonders {{reference}}.\n\nLöse im serverseitigen Service-Provider des Plugins, dem das Geschäftsereignis gehört, in {{boot}} {{service}} aus {{module}} auf und rufe {{register}} auf mit: einer stabilen id wie {{id}}; contributor (dem Paketnamen) und contributorLabel; category, name, trigger, recipients und businessRule; languagePolicy; variables mit Beschreibungen; Kanalrichtlinien wie {{policies}}; {{defaults}} mit Titel und Text für jede Sprache; und einem synthetischen sample. Bewahre den Freigabe-Callback auf, den {{register}} zurückgibt, und rufe ihn in {{shutdown}} auf.\n\nSchreibe jeden Text für Administratoren als {{text}} mit dem englischen Text als defaultValue und füge die Schlüssel den Client-Sprachdateien des Plugins für jede Sprache hinzu, die es mitbringt.\n\nSende sie aus dem Geschäftscode über {{service}}: {{send}}; leite idempotencyKey aus dem Geschäftsereignis ab, damit ein wiederholtes Ereignis nur einmal sendet. Deklariere für einmalige Links oder Codes {{directOnly}} und sende sie stattdessen mit {{sendDirect}}, damit sie nie im Zustellprotokoll erscheinen.\n\nFüge neben den vorhandenen Servertests des Plugins einen Test hinzu, der die Vorlage registriert und damit benachrichtigt, führe lint, typecheck und test des Plugins aus und nenne dann die geänderten Dateien und wo die Vorlage erscheint: Systemeinstellungen › Benachrichtigungen › Benachrichtigungsvorlagen.',
     messageTitle: 'Titel',
     messageBody: 'Text',
     save: 'Speichern',
-    invalidTemplate: 'Ungültige Vorlage oder unbekannte Variable.',
-    templateChanged: 'Die Vorlage wurde geändert. Bitte neu laden.',
+    invalidTemplate: 'Unbekannte Variable oder ungültige Vorlage.',
+    directOnly: 'Nur Direktversand',
+    directOnlyHint:
+      'Wird nur synchron direkt gesendet und nie im Zustellprotokoll erfasst.',
+    conflictTitle: 'Jemand anderes hat diesen Text geändert',
+    conflictHint:
+      'Es wurde nichts gespeichert. Kopieren Sie Änderungen, die Sie behalten möchten, und laden Sie dann den neuesten Text.',
+    loadLatest: 'Meine Änderungen verwerfen und neuesten Text laden',
     title: 'Benachrichtigungsvorlagen',
-    coverage:
-      'Benachrichtigungen, die das System automatisch sendet, und ihr Inhalt. Direkt von Workflows oder eigenem Code gesendete fehlen hier.',
     filters: 'Vorlagen filtern',
-    search: 'Vorlagen durchsuchen',
+    search: 'Benachrichtigungsvorlagen suchen',
     category: 'Kategorie',
     channel: 'Kanal',
     all: 'Alle',
@@ -30,8 +38,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Eine Nachricht enthält alle Sprachen ({{languages}}). Alle Empfänger erhalten denselben Inhalt.',
     singleLocale: 'Wird nur auf {{language}} gesendet.',
     status: 'Versandkanäle',
-    statusHelp:
-      'Die Kanalrichtlinie legt das Plugin fest; hier nur lesbar. „Eingerichtet“ heißt nur, dass config.yml einen aktiven Kanal hat, nicht, dass die Zustellung gelingt.',
     configured: 'Eingerichtet',
     unconfigured: 'Nicht eingerichtet',
     enabled: 'An',
@@ -43,7 +49,7 @@ const deDE: LocaleResource<typeof enUS> = {
     synthetic: 'Nutzt erfundene Beispieldaten und sendet nie.',
     preview: 'Vorschau',
     technical: 'Technische Details',
-    templateId: 'Vorlagen-ID',
+    templateId: 'ID der Benachrichtigungsvorlage',
     package: 'Paket',
     channelTypes: {
       inApp: 'In-App-Nachricht',
@@ -55,67 +61,72 @@ const deDE: LocaleResource<typeof enUS> = {
       'Sie haben keine Berechtigung, Benachrichtigungsvorlagen anzuzeigen.',
     notFound: 'Diese Vorlage existiert nicht mehr.',
     retry: 'Erneut versuchen',
-    empty: 'Es gibt noch keine Benachrichtigungsvorlagen.',
-    noResults: 'Keine Vorlage entspricht diesen Filtern.',
+    empty: 'Es gibt noch keine Benachrichtigungsvorlagen',
+    noResults: 'Keine Vorlage entspricht diesen Filtern',
     allCategories: 'Alle Kategorien',
     allChannels: 'Alle Kanäle',
     builtIn: 'Integrierter Text',
     customized: 'Eigener Text',
     discard: 'Änderungen verwerfen',
     discardOnClose: 'Beim Schließen gehen Ihre Textänderungen verloren.',
+    discardOnChannel:
+      'Beim Wechsel des Kanals gehen nicht gespeicherte Änderungen verloren.',
     discardOnLanguage:
       'Beim Wechseln gehen ungespeicherte Änderungen der aktuellen Sprache verloren.',
     discardTitle: 'Ungespeicherte Änderungen verwerfen?',
     editForbidden:
       'Zum Ändern des Textes ist die Verwaltungsberechtigung nötig.',
-    insertVariable: 'Variable einfügen:',
+    insertVariable: 'Variable einfügen',
     keepEditing: 'Weiter bearbeiten',
-    kind: 'Benachrichtigungsart',
-    noChannel: 'Kein Kanal',
+    kind: 'Benachrichtigungsvorlage',
+    noChannel:
+      'Kein Kanal eingerichtet. Fügen Sie im Tab „Kanäle“ einen hinzu oder aktivieren Sie einen.',
     notEditable:
-      'Der Text dieser Art stammt aus dem Code des Plugins und kann hier nicht geändert werden.',
-    reload: 'Neu laden',
+      'Der Text dieser Vorlage stammt aus dem Code ihres Plugins und kann hier nicht geändert werden.',
     restore: 'Integrierten Text wiederherstellen',
     restoreDescription:
-      'Eigener Titel und Text in {{language}} werden entfernt, der integrierte Text gilt wieder.',
+      'Eigener Titel und Text auf {{language}} werden entfernt, der integrierte Text gilt wieder.',
     restoreTitle: 'Integrierten Text wiederherstellen?',
-    restored: 'Integrierter Text wiederhergestellt.',
+    restored: 'Integrierter Text wiederhergestellt',
     saveFailed: 'Der Text konnte nicht gespeichert werden.',
-    saved: 'Text gespeichert.',
+    saved: 'Text gespeichert',
     text: 'Text',
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
     unsaved: 'Ungespeicherte Änderungen',
+    emptyHint:
+      'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',
   },
   logs: {
-    deliveryOperations: 'Lieferbetriebe',
+    deliveryOperations: 'Zustellungen',
     recipeDescription:
-      'Verfolgen Sie jede Kanalübergabe und jeden Provider-Versuch.',
-    redacted: 'Nachrichtentexte, Empfänger und Lease-Tokens werden geschwärzt.',
-    providerAttempts: 'Provider-Versuche',
+      'Verfolgen Sie jede Übergabe an einen Kanal und jeden Versuch beim Anbieter.',
+    redacted:
+      'Nachrichtentexte, Empfänger und interne Sperr-Token werden unkenntlich gemacht.',
+    providerAttempts: 'Versuche beim Anbieter',
     eyebrow: 'Benachrichtigungen',
-    title: 'Benachrichtigungsprotokolle',
+    title: 'Benachrichtigungsprotokoll',
     description:
-      'Verfolgen Sie die Zustellung der Benachrichtigung und jeden Provider-Versuch. Nachrichtentexte, Empfänger und Lease-Tokens werden geschwärzt.',
-    refreshing: 'Erfrischend…',
+      'Verfolgen Sie die Zustellung von Benachrichtigungen und jeden Versuch beim Anbieter. Nachrichtentexte, Empfänger und interne Sperr-Token werden unkenntlich gemacht.',
+    refreshing: 'Wird aktualisiert…',
     refresh: 'Aktualisieren',
-    deliveriesShown: 'Lieferungen angezeigt',
-    needAttention: 'Brauche Aufmerksamkeit',
-    unavailable: 'Protokolle nicht verfügbar',
-    recent: 'Aktuelle Benachrichtigungen',
-    loading: 'Lieferhistorie wird geladen…',
-    emptyTitle: 'Noch keine Lieferungen',
+    deliveriesShown: 'Angezeigte Zustellungen',
+    needAttention: 'Zu prüfen',
+    unavailable: 'Protokoll nicht verfügbar',
+    recent: 'Neueste Benachrichtigungen',
+    loading: 'Zustellprotokoll wird geladen…',
+    emptyTitle: 'Noch keine Zustellungen',
     emptyDescription:
-      'Zustellungsdatensätze werden hier angezeigt, nachdem Benachrichtigungen gesendet wurden.',
-    expand: 'Benachrichtigung erweitern',
-    collapse: 'Kollapsbenachrichtigung',
-    noDeliveries: 'Keine Lieferungen verzeichnet.',
-    noAttempts: 'Keine Versuche aufgezeichnet.',
+      'Zustellungen erscheinen hier, sobald Benachrichtigungen gesendet wurden.',
+    expand: 'Benachrichtigung ausklappen',
+    collapse: 'Benachrichtigung einklappen',
+    noDeliveries: 'Keine Zustellungen aufgezeichnet',
+    noAttempts: 'Keine Versuche aufgezeichnet',
     columns: {
       source: 'Quelle',
       notificationId: 'Benachrichtigungs-ID',
       status: 'Status',
-      deliveries: 'Lieferungen',
+      deliveries: 'Zustellungen',
       created: 'Erstellt',
       channel: 'Kanal',
       provider: 'Anbieter',
@@ -125,263 +136,413 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   status: {
     pending: 'ausstehend',
-    processing: 'Verarbeitung',
+    processing: 'wird verarbeitet',
     completed: 'abgeschlossen',
     partial: 'teilweise',
     failed: 'fehlgeschlagen',
     unknown: 'unbekannt',
-    preparing: 'Vorbereitung',
-    submitting: 'Einreichen',
+    preparing: 'wird vorbereitet',
+    submitting: 'wird übermittelt',
     retrying: 'erneuter Versuch',
-    accepted: 'akzeptiert',
+    accepted: 'angenommen',
   },
   errors: {
-    requestFailed: 'Benachrichtigungsanforderung fehlgeschlagen.',
+    requestFailed: 'Die Benachrichtigungsanfrage ist fehlgeschlagen.',
     inAppRecipientNotFound:
-      'Der Empfänger der In-App-Benachrichtigung ist nicht vorhanden.',
+      'Der Empfänger der In-App-Nachricht existiert nicht.',
   },
   common: {
-    close: 'Close',
-    cancel: 'Cancel',
+    close: 'Schließen',
+    done: 'Fertig',
+    cancel: 'Abbrechen',
   },
   nav: {
     notifications: 'Benachrichtigungen',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
-    preferencesDescription: 'Choose how you receive each kind of notification.',
+      'Kanäle, Benachrichtigungsvorlagen, Laufzeiteinstellungen und das Zustellprotokoll.',
+    preferencesDescription:
+      'Wählen Sie, wie Sie die einzelnen Benachrichtigungen erhalten.',
   },
   authorization: {
     section: 'Nachrichten',
     title: 'Benachrichtigungen',
     read: 'Anzeigen',
     manage: 'Verwalten',
+    configure: 'Konfigurieren',
   },
   settings: {
     title: 'Benachrichtigungen',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
-      channels: 'Channels',
-      kinds: 'Notification kinds',
-      deliveries: 'Delivery log',
+      channels: 'Kanäle',
+      kinds: 'Benachrichtigungsvorlagen',
+      deliveries: 'Zustellprotokoll',
+      runtime: 'Laufzeiteinstellungen',
     },
-    loading: 'Loading…',
-    retryLoad: 'Retry',
+    loading: 'Wird geladen…',
+    retryLoad: 'Erneut versuchen',
     errors: {
       unauthorized: 'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.',
       network:
         'Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
-      forbidden: 'You do not have permission to view notification settings.',
-      notFound: 'This item no longer exists.',
-      failed: 'Could not load. Check your connection and retry.',
+      forbidden:
+        'Sie haben keine Berechtigung, die Benachrichtigungseinstellungen anzuzeigen.',
+      notFound: 'Dieser Eintrag existiert nicht mehr.',
+      failed:
+        'Laden fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
     },
-    failedBadge: '{{count}} fehlgeschlagen',
     refresh: 'Aktualisieren',
+    form: {
+      discardTitle: 'Ungespeicherte Änderungen verwerfen?',
+      discardDescription:
+        'Ihre Änderungen sind nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+      keepEditing: 'Weiter bearbeiten',
+      discard: 'Änderungen verwerfen',
+      save: 'Speichern',
+      unsaved: 'Ungespeicherte Änderungen',
+      choose: 'Auswählen…',
+      useDefault: 'Standard',
+      keepSecret: 'Unverändert',
+      notSet: 'Nicht gesetzt',
+      generate: 'Erzeugen',
+      advanced: 'Erweitert',
+      setByEnvironment: 'Durch die Umgebungsvariable {{name}} gesetzt',
+      source: {
+        config: 'In config.yml gesetzt',
+        store: 'Auf dieser Seite gespeichert',
+        default: 'Standardwert',
+        code: 'Durch den Code der Anwendung gesetzt',
+      },
+      channelSource: {
+        environment:
+          'Sein Versanddienst wird durch Umgebungsvariablen festgelegt.',
+        config: 'Dieser Kanal ist in config.yml definiert.',
+        store: 'Dieser Kanal wurde auf dieser Seite hinzugefügt.',
+        code: 'Dieser Kanal ist im Code der Anwendung definiert.',
+      },
+      errors: {
+        required: 'Pflichtfeld.',
+        range: 'Geben Sie einen Wert von {{min}} bis {{max}} ein.',
+        whole: 'Geben Sie eine ganze Zahl ein.',
+        rateLimit:
+          'Geben Sie mindestens 1 Anfrage und ein Zeitfenster von 1 bis 86400 Sekunden als ganze Zahlen ein.',
+        name: 'Beginnen Sie mit einem Buchstaben und verwenden Sie nur Buchstaben, Ziffern, - oder _; kein anderer Kanal darf so heißen.',
+        invalid: 'Prüfen Sie diesen Wert.',
+        userNeedsPassword: 'Geben Sie zum Benutzernamen auch das Passwort ein.',
+        passwordNeedsUser: 'Geben Sie zum Passwort auch den Benutzernamen ein.',
+      },
+    },
+    change: {
+      restart: 'Wird nach einem Neustart der Anwendung wirksam.',
+      shadowed:
+        'Noch nicht wirksam: Die Umgebungsvariable {{name}} bestimmt weiterhin den Wert.',
+      overridden:
+        'Noch nicht wirksam: Die Bereitstellung bestimmt weiterhin den Wert.',
+    },
+    runtime: {
+      requests: 'Anfragen',
+      requestsPer_one: 'Mal pro',
+      requestsPer_other: 'Mal pro',
+      window: 'Zeitfenster',
+      seconds_one: 'Sekunde',
+      days_one: 'Tag',
+      seconds_other: 'Sekunden',
+      days_other: 'Tage',
+      saved: 'Laufzeiteinstellungen gespeichert',
+      saveFailed: 'Die Einstellungen konnten nicht gespeichert werden.',
+      readonly: {
+        unavailable:
+          'Die Konfiguration dieser Anwendung kann hier nicht geändert werden.',
+        storeDisabled:
+          'Das Speichern von Einstellungen ist hier für diese Anwendung ausgeschaltet. Ändern Sie sie in config.yml und starten Sie neu.',
+        permission:
+          'Sie können diese Einstellungen ansehen, aber nicht ändern.',
+      },
+      generated:
+        'Ein neuer Schlüssel ist eingetragen. Nach dem Speichern muss jeder Browser Push erneut aktivieren.',
+      locked: 'Durch die Bereitstellung gesperrt.',
+      attempts_one: 'Versuch',
+      attempts_other: 'Versuche',
+    },
   },
   channels: {
-    builtin: 'Built in · no setup required',
     guideTitle: 'So fügen Sie einen Kanal hinzu oder ändern ihn',
     promptTitle: 'Prompt für einen Entwicklungsagenten',
-    copied: 'Prompt copied.',
+    copied: 'Prompt kopiert',
     manualCopy:
       'Kopieren fehlgeschlagen. Markieren Sie den Text und kopieren Sie ihn manuell.',
     agentPrompt:
-      'Konfigurieren Sie den Benachrichtigungskanal „{{type}}“ in dieser NocoBase-Anwendung. Prüfen Sie zuerst, dass das bereitstellende Plugin registriert ist, und setzen Sie dann {{fields}} über die Anwendungskonfiguration. Ordnen Sie Geheimnisse explizit aus der Bereitstellungsumgebung zu und halten Sie Zugangsdaten aus dem Repository heraus. Nennen Sie anschließend die geänderten Dateien und die nötigen Umgebungsvariablen und erklären Sie Neustart, Test und Empfänger der Testnachricht.',
+      'Konfiguriere den Benachrichtigungskanal „{{type}}“ in dieser NocoBase-Anwendung. Prüfe zuerst, ob das Plugin, das ihn bereitstellt, registriert ist, und setze dann {{fields}} über die Anwendungskonfiguration. Ordne vertrauliche Werte ausdrücklich aus der Bereitstellungsumgebung zu und halte Zugangsdaten aus dem Repository heraus. Nenne anschließend die geänderten Dateien und die Umgebungsvariablen, die die Bereitstellung benötigt, und erkläre, wie man neu startet, wie man testet und wer die Testnachricht erhält.',
     retryPrompt:
-      'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary:
+      'Prüfe notification.retry in config.yml. Setze maxAttempts (einschließlich des ersten Versuchs) und intervalMs auf die gewünschten Werte. Erkläre, wie viele Wiederholungen sich daraus ergeben und wie die Konfiguration angewendet wird.',
+    failureSummary_one:
+      '{{count}} Zustellung ist in den letzten 24 Stunden fehlgeschlagen.',
+    failureSummary_other:
       '{{count}} Zustellungen sind in den letzten 24 Stunden fehlgeschlagen.',
     guideTypes: {
-      email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
-      'web-push': 'Browser push',
+      email: 'E-Mail',
+      'feishu-webhook': 'Feishu-Gruppenbot',
+      'dingtalk-webhook': 'DingTalk-Gruppenbot',
+      'wecom-webhook': 'WeCom-Gruppenbot',
+      'web-push': 'Browser-Push',
       sms: 'SMS',
       retry: 'Wiederholungen',
     },
-    title: 'Channels',
+    title: 'Kanäle',
     failing:
-      'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
+      'Fehlgeschlagene Zustellungen über {{channel}} in den letzten 24 Stunden: {{count}}.',
     showFailures: 'Fehlgeschlagene anzeigen',
     empty:
-      'No channels are configured. Add one under notification.channels in config.yml.',
+      'Es sind keine Kanäle konfiguriert. Fügen Sie einen unter notification.channels in config.yml hinzu.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
-      contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      name: 'Name',
+      type: 'Typ',
+      contributor: 'Bereitgestellt von',
+      last24h: 'Zustellungen der letzten 24 Stunden',
+      status: 'Status',
+      actions: 'Aktionen',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
-    failedCount: '{{count}} failed',
-    acceptedCount: '{{count}} accepted',
-    test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'Wiederholung: keine nach einem Fehler',
-      retryValue:
-        'Wiederholung: bis zu {{count}} Versuche nach einem Fehler, im Abstand von {{seconds}} s',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
-    howTo: 'Channel configuration guide',
+    failedCount: '{{count}} fehlgeschlagen',
+    acceptedCount: '{{count}} angenommen',
+    test: 'Testen',
+    howTo: 'Anleitung zur Kanalkonfiguration',
     howToHint:
-      'Fügen Sie einen Kanal unter notification.channels in config.yml hinzu und starten Sie die Anwendung neu. Aufgeführt sind nur Kanaltypen installierter Plugins; Geheimnisse gehören in Umgebungsvariablen.',
-    testTitle: 'Test {{channel}}',
+      'Fügen Sie einen Kanal unter notification.channels in config.yml hinzu und starten Sie die Anwendung neu. Aufgeführt sind nur Kanaltypen installierter Plugins; vertrauliche Werte gehören in Umgebungsvariablen.',
+    testTitle: '{{channel}} testen',
     testToYou:
-      'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
+      'Sendet eine Testbenachrichtigung nur an Sie, an Ihr eigenes Konto oder Ihre Geräte. Sie erscheint im Zustellprotokoll.',
     testToGroup:
-      'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
-    testSend: 'Send test',
+      'Sendet eine Testnachricht an die Gruppe oder Adresse, für die dieser Kanal eingerichtet ist. Sie erscheint im Zustellprotokoll.',
+    testSend: 'Test senden',
     testSent:
-      'Test angenommen · Eintrag {{id}}. Die Zahlen der letzten 24 Stunden sind aktualisiert.',
-    testFailed: 'The test could not be sent.',
-    acceptedLabel: '· angenommen',
+      'Test angenommen, Eintrag {{id}}. Die Zahlen der letzten 24 Stunden sind aktualisiert.',
+    testFailed: 'Der Test konnte nicht gesendet werden.',
     attention: 'Prüfen',
     builtinBadge: 'Integriert',
     config: {
-      audience: 'Empfänger',
-      description:
-        'Aus notification.channels.{{name}} in config.yml, schreibgeschützt. Änderungen gelten nach einem Neustart.',
-      disabled: 'Deaktiviert (enabled: false)',
       enabled: 'Aktiviert',
       howToChange: 'So ändern',
       name: 'Kanalname',
-      secretHint:
-        'Geheimnisse zeigen nur, ob sie gesetzt sind, nie ihren Inhalt.',
       set: 'Gesetzt',
-      settings: 'Einstellungen',
-      status: 'Status',
       type: 'Typ',
       unset: 'Nicht gesetzt',
     },
-    configured: 'Konfigurierte Kanäle',
-    configuredHint:
-      'Aus notification.channels in config.yml; Änderungen gelten nach einem Neustart',
     copy: 'Kopieren',
     emptyHint:
-      'E-Mail, Gruppen-Bots, SMS und Browser-Push werden unter notification.channels in config.yml hinzugefügt und erscheinen nach einem Neustart hier.',
-    emptyTitle: 'Noch keine weiteren Kanäle',
-    howToAdd: 'So fügen Sie einen Kanal hinzu',
-    noFailures: 'Keine Fehler',
-    pendingCount: 'Wartend oder erneut {{count}}',
+      'E-Mail-, Gruppenbot-, SMS- und Browser-Push-Kanäle erscheinen hier, sobald sie hinzugefügt sind.',
+    emptyTitle: 'Noch keine Kanäle',
+    pendingCount: 'Ausstehend oder in Wiederholung: {{count}}',
+    showDelivery: 'Zustellungsdetails anzeigen',
+    testPending:
+      'Der Test wird noch gesendet. Das Ergebnis steht in den Zustellungsdetails.',
+    testRetrying:
+      'Der erste Versuch ist fehlgeschlagen. Es wird automatisch erneut gesendet.',
     showDeliveries: 'Zustellprotokoll anzeigen',
-    testDisabled: 'Der Kanal ist in config.yml deaktiviert.',
+    testDisabled: 'Der Kanal ist deaktiviert.',
     testSending: 'Wird gesendet…',
     testToEmail:
-      'Sendet nur an die E-Mail-Adresse Ihres Kontos eine Test-E-Mail. Sie erscheint im Zustellprotokoll.',
+      'Sendet eine Test-E-Mail nur an die E-Mail-Adresse Ihres Kontos. Sie erscheint im Zustellprotokoll.',
     testToInbox:
-      'Sendet eine Testnachricht in Ihren eigenen App-Posteingang. Sie erscheint im Zustellprotokoll.',
+      'Sendet eine Testnachricht an Ihren eigenen Posteingang in der Anwendung. Sie erscheint im Zustellprotokoll.',
     testToPhone:
-      'Sendet nur an Ihre bestätigte Telefonnummer eine Test-SMS. Sie erscheint im Zustellprotokoll.',
+      'Sendet eine Test-SMS nur an Ihre bestätigte Telefonnummer. Sie erscheint im Zustellprotokoll.',
     testUnsupported: 'Dieser Kanaltyp kann keinen Test senden.',
-    unknownCount: 'Ergebnis unbekannt {{count}}',
-    viewConfig: 'Konfiguration von {{channel}} anzeigen',
-    yamlCopied: 'Konfigurationsbeispiel kopiert.',
+    yamlCopied: 'Konfigurationsbeispiel kopiert',
     yamlTitle: 'Beispiel für config.yml',
+    add: 'Kanal hinzufügen',
+    filters: 'Kanäle filtern',
+    search: 'Kanäle suchen',
+    allTypes: 'Alle Typen',
+    allStatuses: 'Alle Status',
+    health: {
+      normal: 'Normal',
+      attention: 'Prüfen',
+      disabled: 'Deaktiviert',
+    },
+    total: 'Insgesamt {{count}}',
+    noMatches: 'Keine Kanäle entsprechen diesen Filtern',
+    actionsFor: 'Aktionen für {{name}}',
+    edit: 'Bearbeiten',
+    view: 'Ansehen',
+    delete: 'Löschen',
+    deleted: '{{name}} gelöscht',
+    deleteFailed: 'Der Kanal konnte nicht gelöscht werden.',
+    deleteTitle: '{{name}} löschen?',
+    restore: 'Werte aus config.yml wiederherstellen',
+    restoreTitle: '{{name}} auf die Werte aus config.yml zurücksetzen?',
+    restoreDescription:
+      'Was auf dieser Seite gespeichert wurde, wird entfernt, und die Werte aus config.yml gelten sofort.',
+    restored: '{{name}} auf die Werte aus config.yml zurückgesetzt',
+    restoreFailed: 'Die Werte konnten nicht wiederhergestellt werden.',
+    deleteBlocked:
+      '„{{entry}}“ wird noch von {{users}} verwendet. Stellen Sie diese auf einen anderen Versanddienst um, bevor Sie den Kanal löschen.',
+    deleteDescription:
+      'Darüber werden sofort keine Benachrichtigungen mehr gesendet. Das Zustellprotokoll bleibt erhalten.',
+    form: {
+      usedBy: 'Auch verwendet von: {{users}}',
+      addTitle: 'Kanal hinzufügen',
+      editTitle: 'Kanal bearbeiten',
+      viewTitle: 'Kanaldetails',
+      saved: '{{name}} gespeichert',
+      saveFailed: 'Der Kanal konnte nicht gespeichert werden.',
+      readonly: {
+        builtin: 'Der integrierte Posteingang braucht keine Einrichtung.',
+        config:
+          'Dieser Kanal ist in config.yml definiert und wird dort geändert.',
+        code: 'Dieser Kanal wird vom Anwendungscode definiert.',
+        permission: 'Sie können diesen Kanal ansehen, aber nicht ändern.',
+        storeDisabled:
+          'Das Speichern von Einstellungen ist hier für diese Anwendung ausgeschaltet. Ändern Sie diesen Kanal in config.yml und starten Sie neu.',
+        locked:
+          'Die Bereitstellung sperrt diesen Kanal, daher kann er hier nicht geändert werden.',
+      },
+    },
   },
   kinds: {
     policies: {
       sender: 'Vom Absender gewählt',
       required: 'Immer',
-      on: 'On by default',
-      off: 'Off by default',
+      on: 'Standardmäßig an',
+      off: 'Standardmäßig aus',
     },
-    adjustable: 'People can change: {{channels}}',
-    notAdjustable: 'People cannot change it',
-    sentDirectly: 'Sent directly to configured channels',
-    sentLast7Days: 'Sent {{count}} in 7 days',
-    policyTitle: 'Channel policy',
-    personCanChange: 'each person can change it',
+    adjustable: 'Von jedem selbst änderbar: {{channels}}',
+    notAdjustable: 'Nicht selbst änderbar',
+    sentDirectly: 'Direkt an konfigurierte Kanäle gesendet',
+    sentLast7Days: '{{count}} in 7 Tagen gesendet',
+    policyTitle: 'Kanalrichtlinie',
+    personCanChange: 'von jedem selbst änderbar',
     adjustableShort: 'Änderbar',
     notAdjustableShort: 'Nicht änderbar',
-    policyHint:
-      'Immer: kann nicht abgeschaltet werden. Standardmäßig an/aus: änderbar unter Persönliche Einstellungen › Benachrichtigungen. Die Kanalrichtlinie legt das Plugin fest, das die Art registriert.',
     senderSelects:
       'Der Absender wählt die Kanäle und sendet direkt an konfigurierte Kanäle',
   },
   channelTypes: {
-    'in-app': 'In-app messages',
-    email: 'Email',
-    'web-push': 'Browser push',
+    'in-app': 'In-App-Nachrichten',
+    email: 'E-Mail',
+    'web-push': 'Browser-Push',
     sms: 'SMS',
-    im: 'Group chat',
+    im: 'Gruppenchat',
   },
   deliveries: {
-    filters: 'Filter deliveries',
-    outcome: 'Result',
-    all: 'All',
+    filters: 'Zustellungen filtern',
+    outcome: 'Ergebnis',
+    all: 'Alle',
     outcomes: {
-      failed: 'Failed',
-      retrying: 'Retrying',
-      unknown: 'Result unknown',
-      pending: 'Pending',
-      accepted: 'Accepted',
+      failed: 'Fehlgeschlagen',
+      retrying: 'Wird erneut versucht',
+      unknown: 'Ergebnis unbekannt',
+      pending: 'Ausstehend',
+      accepted: 'Angenommen',
+      skipped: 'Übersprungen',
     },
-    channel: 'Channel',
-    kind: 'Notification kind',
-    time: 'Time',
+    skipped: {
+      search: 'Benachrichtigungs-ID, Quellname oder -ID (exakt)',
+      reasonsColumn: 'Gründe für das Überspringen',
+      back: 'Zurück zu den Zustellungsdetails',
+      deliveriesColumn: 'Zustellungen',
+      view: 'Übersprungene Empfänger anzeigen',
+      title: 'Übersprungene Empfänger',
+      hint: 'Personen, an die diese Benachrichtigung nicht gesendet wurde, und der Grund.',
+      empty: 'Bei dieser Benachrichtigung wurde niemand übersprungen.',
+      limited: 'Die ersten {{shown}} von {{total}} werden angezeigt.',
+      emptyTitle: 'Keine übersprungenen Benachrichtigungen',
+      noResults:
+        'Keine übersprungenen Benachrichtigungen entsprechen diesen Filtern',
+      nobody:
+        'Niemand hat diese Benachrichtigung erhalten: Alle Empfänger wurden übersprungen.',
+      reasons: {
+        preference: 'Vom Empfänger ausgeschaltet',
+        no_channel: 'Kein Kanal verfügbar',
+        no_recipient: 'Keine Adresse im Kanal',
+      },
+      reasonHints: {
+        preference:
+          'Die Person hat diesen Kanal in ihren Benachrichtigungseinstellungen ausgeschaltet.',
+        no_channel:
+          'Kein Kanal dieses Typs ist eingerichtet und aktiviert. Fügen Sie auf der Registerkarte „Kanäle“ einen hinzu oder aktivieren Sie einen.',
+        no_recipient:
+          'Das Konto der Person hat keine Adresse und kein Gerät für diesen Kanal.',
+      },
+    },
+    channel: 'Kanal',
+    kind: 'Benachrichtigungsvorlage',
+    time: 'Zeit',
     ranges: {
-      '24h': 'Last 24 hours',
-      '7d': 'Last 7 days',
-      '30d': 'Last 30 days',
-      all: 'All time',
+      '24h': 'Letzte 24 Stunden',
+      '7d': 'Letzte 7 Tage',
+      '30d': 'Letzte 30 Tage',
+      all: 'Gesamter Zeitraum',
     },
-    search: 'Empfänger, Benachrichtigungs- oder Quell-ID (exakt)',
+    search: 'Empfänger, Benachrichtigungs-ID, Quellname oder -ID (exakt)',
     columns: {
-      time: 'Time',
-      notification: 'Notification',
-      channel: 'Channel',
-      recipient: 'Recipient',
-      result: 'Result',
+      time: 'Zeit',
+      notification: 'Benachrichtigung',
+      channel: 'Kanal',
+      recipient: 'Empfänger',
+      result: 'Ergebnis',
       attempts: 'Versuche',
     },
-    directSend: 'Direct send',
-    empty: 'No deliveries match these filters.',
-    details: 'Delivery details',
-    source: 'Source',
-    idempotencyKey: 'Idempotency key',
-    nextRun: 'Next attempt',
-    lastError: 'Last error',
+    directSend: 'Direktversand',
+    empty: 'Keine Zustellungen entsprechen diesen Filtern',
+    details: 'Zustellungsdetails',
+    source: 'Quelle',
+    idempotencyKey: 'Idempotenzschlüssel',
+    nextRun: 'Nächster Versuch',
+    lastError: 'Letzter Fehler',
+    howToFix: 'So beheben Sie es',
     unknownHint:
-      'The provider did not confirm the result. It may have been delivered; retrying could send it twice.',
-    attempts: 'Attempts',
-    attempt: 'Attempt {{sequence}}',
-    noAttempts: 'No attempts yet.',
-    audits: 'Retry audit',
-    retry: 'Retry',
-    retryHint: 'Only failed deliveries can be retried.',
-    retryTitle: 'Retry delivery',
+      'Der Anbieter hat das Ergebnis nicht bestätigt. Die Nachricht wurde möglicherweise zugestellt; bei einem erneuten Versuch könnte sie doppelt ankommen.',
+    attempts: 'Versuche',
+    attempt: 'Versuch {{sequence}}',
+    noAttempts: 'Noch keine Versuche',
+    audits: 'Verlauf der Wiederholungen',
+    retry: 'Erneut versuchen',
+    retryHint:
+      'Nur fehlgeschlagene Zustellungen können erneut versucht werden.',
+    retryTitle: 'Zustellung erneut versuchen',
     retryDescription:
-      'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
-    reason: 'Reason',
-    retryFailed: 'The delivery could not be retried.',
+      'Sendet diese Zustellung erneut über {{channel}}. Der Grund wird im Verlauf der Wiederholungen gespeichert.',
+    reason: 'Grund',
+    retryFailed: 'Die Zustellung konnte nicht erneut versucht werden.',
     allChannels: 'Alle Kanäle',
-    allKinds: 'Alle Benachrichtigungsarten',
+    allKinds: 'Alle Benachrichtigungsvorlagen',
     clearFilters: 'Filter zurücksetzen',
     clearSearch: 'Suche löschen',
-    copied: 'Kopiert.',
+    copied: 'Kopiert',
     copy: '{{value}} kopieren',
     deliveryId: 'Zustellungs-ID',
     notificationId: 'Benachrichtigungs-ID',
     emptyHint:
       'Zustellungen erscheinen hier, sobald Benachrichtigungen gesendet werden.',
     emptyTitle: 'Noch keine Zustellungen',
-    noResults: 'Keine Zustellungen passen zu diesen Filtern.',
+    noResults: 'Keine Zustellungen entsprechen diesen Filtern',
     reasonPlaceholder: 'Zum Beispiel: SMTP-Passwort aktualisiert',
     recipientLabel: 'an',
-    retried: 'Die Zustellung wurde erneut übermittelt.',
+    retried: 'Die Zustellung wurde erneut übermittelt',
     total: '{{count}} insgesamt',
+    errors: {
+      authentication: 'Authentifizierung fehlgeschlagen',
+      channel: 'Kanal nicht verfügbar',
+      configuration: 'Kanalkonfiguration ungültig',
+      content: 'Nachrichteninhalt abgelehnt',
+      interrupted:
+        'Verarbeitung unterbrochen, Ergebnis beim Anbieter unbekannt',
+      network: 'Netzwerkfehler',
+      provider: 'Anbieter nicht verfügbar',
+      providerTimeout: 'Zeitüberschreitung, Ergebnis beim Anbieter unbekannt',
+      rateLimit: 'Vom Anbieter gedrosselt',
+      recipient: 'Empfänger abgelehnt',
+      storage: 'Speicherfehler',
+      timeout: 'Zeitüberschreitung bei der Anfrage',
+      unknown: 'Zustellung fehlgeschlagen',
+    },
+    emptyInRange: 'Keine Zustellungen in diesem Zeitraum',
+    emptyInRangeHint:
+      'Wählen Sie einen längeren Zeitraum, um ältere Zustellungen zu sehen.',
   },
   preferences: {
     title: 'Benachrichtigungen',
     description:
-      'Choose where you receive each kind of notification. Changes are saved automatically.',
+      'Wählen Sie, wo Sie die einzelnen Benachrichtigungen erhalten. Änderungen werden automatisch gespeichert.',
     methods: {
       title: 'So erhalten Sie Benachrichtigungen',
       inApp: 'Ein',
@@ -392,15 +553,15 @@ const deDE: LocaleResource<typeof enUS> = {
     tableTitle: 'Benachrichtigungseinstellungen',
     tableDescription:
       'Jeder Schalter wird einzeln gespeichert, ohne die anderen zu beeinflussen.',
-    notification: 'Notification',
-    required: 'Always sent',
+    notification: 'Benachrichtigung',
+    required: 'Immer gesendet',
     requiredHint:
-      'Mit „Immer gesendet“ gesperrte Kanäle legt die Richtlinie der Benachrichtigung fest; sie lassen sich nicht ausschalten.',
+      'Mit „Immer gesendet“ gekennzeichnete Kanäle legt die Richtlinie der Benachrichtigung fest; sie lassen sich nicht ausschalten.',
     notSent: 'Wird über diesen Kanal nicht gesendet',
-    empty: 'There are no notifications you can choose for yet.',
+    empty: 'Es gibt noch keine Benachrichtigungen mit anpassbaren Kanälen',
     emptyHint:
       'Hier erscheinen Benachrichtigungen, für die installierte Plugins Ihnen die Wahl der Kanäle lassen. Benachrichtigungen, deren Kanal der Absender wählt, etwa Einladungen, sind nicht aufgeführt.',
-    saveFailed: 'Your choice could not be saved.',
+    saveFailed: 'Ihre Auswahl konnte nicht gespeichert werden.',
     errors: {
       unauthorized:
         'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um Ihre Benachrichtigungseinstellungen zu sehen.',
@@ -421,157 +582,7 @@ const deDE: LocaleResource<typeof enUS> = {
     previousPage: 'Vorherige Seite',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     rowsPerPage: 'Zeilen pro Seite',
-    selectedCount: '{{selected}} von {{total}} Zeile(n) ausgewählt.',
-  },
-  configForms: {
-    section: {
-      title: 'Benachrichtigungskanäle',
-      description:
-        'Die Kanäle, über die Benachrichtigungen versendet werden; der In-App-Posteingang ist eingebaut',
-      channels: 'Benachrichtigungskanäle',
-    },
-    builtIn: {
-      title: 'Eingebaute Kanäle',
-      description:
-        'Immer verfügbar. Sie lassen sich hier weder ändern noch entfernen.',
-      protected: 'Eingebaut und geschützt',
-      plugin:
-        'Von einem Plugin bereitgestellt und in dessen eigenem Abschnitt konfiguriert',
-      view: 'Anzeigen',
-    },
-    variants: {
-      email: {
-        title: 'E-Mail',
-        description: 'Versendet über einen System-Mailabsender',
-        hint: 'Wählen Sie einen Absender aus den System-Mailabsendern (mailers). Absender werden dort hinzugefügt und geändert; dieser Kanal verweist nur auf einen.',
-      },
-      smtp: {
-        title: 'SMTP',
-        description: 'Ein eigener SMTP-Server',
-        hint: 'Für einen Kanal mit eigenem SMTP-Server. Wenn mehrere Funktionen Mails senden, besser ein E-Mail-Kanal mit gemeinsamem Absender.',
-      },
-      resend: {
-        title: 'Resend',
-        description: 'Die E-Mail-API von Resend',
-        hint: 'Erstellen Sie im Resend-Dashboard einen API-Schlüssel und verifizieren Sie die Domain der Absenderadresse.',
-      },
-      sms: {
-        title: 'SMS',
-        description: 'SMS von Alibaba Cloud oder Tencent Cloud',
-        hint: 'Wählen Sie den Dienst und tragen Sie dessen Zugangsdaten unter aliyun oder tencent ein. Jede Benachrichtigungsart braucht eine genehmigte Vorlage: Setzen Sie templates.<kind>.templateId und templates.<kind>.params.<name> für ihre Parameter.',
-      },
-      'feishu-webhook': {
-        title: 'Feishu-Webhook',
-        description: 'Ein Feishu-Gruppenbot',
-        hint: 'Fügen Sie der Feishu-Gruppe einen eigenen Bot hinzu und fügen Sie seine Webhook-URL ein. Bei aktiver Signaturprüfung auch das Signaturgeheimnis setzen.',
-      },
-      'dingtalk-webhook': {
-        title: 'DingTalk-Webhook',
-        description: 'Ein DingTalk-Gruppenroboter',
-        hint: 'Fügen Sie der DingTalk-Gruppe einen eigenen Roboter hinzu und fügen Sie seine Webhook-URL ein. Wenn der Roboter signiert, auch das Signaturgeheimnis setzen.',
-      },
-      'wecom-webhook': {
-        title: 'WeCom-Webhook',
-        description: 'Ein WeCom-Gruppenroboter',
-        hint: 'Fügen Sie in WeCom einen Gruppenroboter hinzu und fügen Sie seine Webhook-URL ein, die mit https://qyapi.weixin.qq.com/ beginnt.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Aktiviert',
-        description: 'Benachrichtigungen werden über diesen Kanal versendet.',
-      },
-      mailer: {
-        title: 'Mailabsender',
-        description:
-          'Der Eintrag der System-Mailabsender, über den dieser Kanal sendet.',
-      },
-      from: {
-        title: 'Von',
-        description: 'Etwa NocoBase <noreply@example.com>.',
-      },
-      replyTo: {
-        title: 'Antwortadresse',
-      },
-      host: {
-        title: 'SMTP-Host',
-      },
-      port: {
-        title: 'SMTP-Port',
-      },
-      secure: {
-        title: 'Direktes TLS',
-        description: 'Verbindet von Anfang an mit TLS, meist über Port 465.',
-      },
-      authUser: {
-        title: 'Benutzername',
-      },
-      authPass: {
-        title: 'Passwort',
-        description:
-          'Wird verschlüsselt gespeichert. Beim Bearbeiten leer lassen, um das aktuelle zu behalten.',
-      },
-      apiKey: {
-        title: 'API-Schlüssel',
-        description:
-          'Wird verschlüsselt gespeichert. Beim Bearbeiten leer lassen, um den aktuellen zu behalten.',
-      },
-      service: {
-        title: 'SMS-Dienst',
-        description:
-          'aliyun oder tencent; die passenden Zugangsdaten eintragen.',
-      },
-      signName: {
-        title: 'Signatur',
-        description: 'Die genehmigte SMS-Signatur.',
-      },
-      templateId: {
-        title: 'Vorlagen-ID',
-        description: 'Die genehmigte Vorlage für diese Benachrichtigungsart.',
-      },
-      templateParam: {
-        title: 'Vorlagenparameter',
-        description:
-          'Füllt einen Vorlagenparameter mit einem Wert der Benachrichtigung.',
-      },
-      aliyunAccessKeyId: {
-        title: 'Alibaba Cloud AccessKey-ID',
-      },
-      aliyunAccessKeySecret: {
-        title: 'Alibaba Cloud AccessKey-Secret',
-      },
-      aliyunEndpoint: {
-        title: 'Alibaba Cloud Endpoint',
-      },
-      aliyunRegionId: {
-        title: 'Alibaba Cloud Region',
-      },
-      tencentSecretId: {
-        title: 'Tencent Cloud SecretId',
-      },
-      tencentSecretKey: {
-        title: 'Tencent Cloud SecretKey',
-      },
-      tencentSdkAppId: {
-        title: 'SMS-SdkAppId',
-        description: 'Die ID der SMS-Anwendung in der Tencent-Cloud-Konsole.',
-      },
-      tencentEndpoint: {
-        title: 'Tencent Cloud Endpoint',
-      },
-      tencentRegion: {
-        title: 'Tencent Cloud Region',
-      },
-      webhookUrl: {
-        title: 'Webhook-URL',
-        description:
-          'Wird verschlüsselt gespeichert, da sie das Token des Bots enthält.',
-      },
-      secret: {
-        title: 'Signaturgeheimnis',
-        description: 'Nur wenn der Bot Signaturen prüft.',
-      },
-    },
+    selectedCount: '{{selected}} von {{total}} Zeilen ausgewählt',
   },
 };
 

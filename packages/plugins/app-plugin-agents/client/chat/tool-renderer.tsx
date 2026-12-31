@@ -8,10 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useTranslation } from '@nocobase/i18n/client';
 import type { ResolvedPageContext } from '../../shared/conversations.js';
 import type { AppUIMessage } from '../../shared/ui-message.js';
 import {
   useRegisteredToolRenderer,
+  resolveToolLabel,
   useRegisteredTools,
 } from '../ui-registry.js';
 
@@ -97,14 +99,17 @@ export interface AIToolLookup {
 export function useAIToolLookup(): (toolName: string) => AIToolLookup {
   const renderers = useContext(RendererContext);
   const registered = useRegisteredTools();
+  // Subscribes to the language, so a translated or computed label follows a switch.
+  const { t } = useTranslation();
   return (toolName) => {
     const registration = registered(toolName);
     const renderer = Object.hasOwn(renderers, toolName)
       ? renderers[toolName]
       : registration?.component;
+    const label = resolveToolLabel(registration?.label, t);
     return {
       ...(renderer ? { renderer } : {}),
-      ...(registration?.label ? { label: registration.label } : {}),
+      ...(label ? { label } : {}),
       ...(registration?.summary ? { summary: registration.summary } : {}),
     };
   };

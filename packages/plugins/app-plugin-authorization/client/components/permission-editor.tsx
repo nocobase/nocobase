@@ -10,12 +10,13 @@ import {
   ArrowUpRightIcon,
   BlocksIcon,
   BriefcaseBusinessIcon,
-  CircleCheckIcon,
   ChevronDownIcon,
+  Code2Icon,
   InfoIcon,
   LayoutGridIcon,
-  SlidersHorizontalIcon,
   SearchIcon,
+  ShieldAlertIcon,
+  SlidersHorizontalIcon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
@@ -26,9 +27,11 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 import {
@@ -65,12 +68,18 @@ import {
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { TooltipProvider } from '#components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { HumanOnlyTag } from './human-only-tag.js';
 import {
   applyQuickSet,
   applyQuickSetMany,
   quickSelection,
+  quickToggle,
   quickSetManyRemovals,
   enableDefaults,
   menuActionCount,
@@ -80,6 +89,7 @@ import {
   configurationLocked,
   dependentsOf,
   effectiveScopeValue,
+  permissionChanges,
   blockedLeaderObject,
   followedObject,
   filterObjects,
@@ -97,10 +107,12 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
+  settingsPageMissing,
   settingsPageObject,
   slotOptions,
   viewActionOf,
   viewScopeLabel,
+  viewScopeReady,
   viewScopeValue,
   type PermissionAction,
   type PermissionChange,
@@ -214,6 +226,9 @@ export interface PermissionEditorLabels {
   readonly confirmDisableTitle: string;
   /** Before turning on a high-risk action; its warning follows. */
   readonly confirmRisky: (action: string) => string;
+  /** Before turning on several high-risk actions at once in credential mode. */
+  readonly confirmRiskyMany?:
+    ((actions: readonly string[]) => string) | undefined;
   readonly confirmRiskyTitle: string;
   readonly confirmRiskyAction: string;
   readonly cancel: string;
@@ -240,6 +255,9 @@ export interface PermissionEditorLabels {
   /** Above the settings pages: the ones this role sees in System settings. */
   readonly settingsVisible: (pages: readonly string[]) => string;
   readonly settingsNoneVisible: string;
+  /** Compact summary pill in the System settings toolbar: opened pages out of pages with an entry. */
+  readonly settingsPagesOpen?:
+    ((visible: number, total: number) => string) | undefined;
   /** Beside a public page, which has no checkbox. */
   readonly publicPage: string;
   readonly searchPages: string;
@@ -264,14 +282,13 @@ export interface PermissionEditorLabels {
   readonly undo: string;
   /** Shows internal page and resource ids beside their titles. */
   readonly showIds: string;
-  /** The heading of settings capabilities without a page of their own, and their Page access cell. */
-  readonly noSettingsPage: string;
+  /** The Enter page cell of a settings capability without a page of its own, on a narrow list. */
   readonly noSettingsPageEntry: string;
   /** A settings module whose actions are on while its page is not open. */
   readonly pageNotOpen: string;
   readonly openPage: string;
-  /** A settings module whose only actions are on objects that work without its page. */
-  readonly noPageNeeded: string;
+  /** @deprecated No longer shown inline; unlinked resources work without cluttering the row. */
+  readonly noPageNeeded?: string | undefined;
   /** A settings page that opens, while what it lists cannot be viewed. */
   readonly pageMissingView: string;
   /** Turned off at once, with what needed it; the message offers Undo. */
@@ -328,6 +345,12 @@ export interface PermissionEditorProps {
     Readonly<Record<string, readonly string[]>> | undefined;
   /** The object opened first; defaults to the first one. */
   readonly defaultObjectId?: string | undefined;
+  /**
+   * Shows the first of these objects, in the table's order, each time a new request is passed: opens Business
+   * operations, clears the search and filter and unfolds its group. The host moves the focus, such as to a control
+   * of its own in that object's row.
+   */
+  readonly revealObjects?: { readonly ids: readonly string[] } | undefined;
   readonly labels?: Partial<PermissionEditorLabels> | undefined;
   readonly className?: string | undefined;
   /**
@@ -344,6 +367,11 @@ export interface PermissionEditorProps {
    * columns, a module and the actions it allows, with no page to warn about, and there is no Warnings filter.
    */
   readonly credential?: boolean | undefined;
+  /**
+   * Ask before turning on a high-risk operation. Defaults to `Boolean(credential)`: credentials confirm in place,
+   * while role editors review every high-risk grant together before saving.
+   */
+  readonly confirmHighRisk?: boolean | undefined;
 }
 
 /** A line under an object; `warning` draws attention, such as a default access that opens every record. */
@@ -392,10 +420,10 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   selectObject: (object) => `All operations on ${object}`,
   selectGroup: (group) => `All operations in ${group}`,
   selectAll: 'All operations',
-  quickAllHint: 'Turns on every operation except high-risk ones',
+  quickAllHint: 'Turns on or off all configurable operations',
   sameAsViewShort: 'Same as view',
   objectsHint:
-    'Checking a page turns on the operations it uses; adjust them here. A check takes effect at once; click a scope tag to change the data scope, and a dashed tag means it is the same as view.',
+    'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
   onlyEnabled: 'Only show enabled',
   sameAsView: (scope) => `Same as view (${scope})`,
   sameAsObjectView: (object, scope) => `Same as ${object} view (${scope})`,
@@ -407,12 +435,14 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   readOnly: 'These permissions are read-only.',
   unrestrictedTitle: 'All permissions (unrestricted)',
   unrestrictedDescription:
-    'This role can open every menu and perform every action on all data. There is nothing to set.',
+    'This role has every permission, including ones added later. Its permissions are read-only.',
   confirmDisable: (actions, dependents) =>
     `Turning off ${list(actions)} also turns off ${list(dependents)}, which ${dependents.length === 1 ? 'needs' : 'need'} it.`,
   confirm: 'Turn off',
   confirmDisableTitle: 'Turn these off too?',
   confirmRisky: (action) => `“${action}” is a high-risk operation.`,
+  confirmRiskyMany: (actions) =>
+    `This turns on ${actions.length} high-risk operations: ${list(actions)}.`,
   confirmRiskyTitle: 'Turn on a high-risk operation?',
   confirmRiskyAction: 'Turn on',
   cancel: 'Cancel',
@@ -435,6 +465,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   settingsVisible: (pages) =>
     `This role sees in System settings: ${list(pages)}.`,
   settingsNoneVisible: 'This role sees no System settings pages.',
+  settingsPagesOpen: (visible, total) => `${visible} / ${total} pages open`,
   publicPage: 'Everyone',
   searchPages: 'Search pages',
   onlyChecked: 'Only checked',
@@ -445,7 +476,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   pageClosed: 'This role cannot open this page',
   notice: (notice) =>
     notice.kind === 'scope-reset'
-      ? `${list(notice.actions)} now ${notice.actions.length === 1 ? 'follows' : 'follow'} the view scope (${notice.view}) again.`
+      ? `${list(notice.actions)} ${notice.actions.length === 1 ? 'is' : 'are'} now limited to the view scope (${notice.view}) and will not widen when view does.`
       : notice.kind === 'auto-enabled'
         ? `Also turned on ${list(notice.actions)}, which this needs.`
         : notice.kind === 'missing-requirement'
@@ -470,7 +501,6 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   searchTab: 'Search this tab',
   undo: 'Undo',
   showIds: 'Show permission IDs',
-  noSettingsPage: 'Capabilities without a settings page',
   noSettingsPageEntry: 'No page of its own',
   pageNotOpen: 'Actions are on, but this role cannot open the page.',
   openPage: 'Open the page',
@@ -600,41 +630,43 @@ function ScopeControl({
   if (slot.followsView && viewValue !== undefined) {
     const viewLabel =
       viewScopeLabel(object, grants, slot, objects) ?? viewValue;
-    const narrower = narrowerOptions(object, grants, slot, objects);
     const other = followedObject(object, slot, objects, grants);
     const same = other
       ? labels.sameAsObjectView(other.label, viewLabel)
       : labels.sameAsView(viewLabel);
+    // The scope View has now, as a value of its own that stays when View changes; then the narrower ones.
+    const offered = [
+      ...(viewScopeReady(object, grants, slot, objects)
+        ? [
+            {
+              value: viewValue,
+              label: viewLabel,
+              disabled: options.find((option) => option.value === viewValue)
+                ?.disabled,
+            },
+          ]
+        : []),
+      ...narrowerOptions(object, grants, slot, objects),
+    ];
     // Opening a role shows what it stores: a value wider than View, or one View does not list, stays visible as itself
     // until an administrator changes it or changes View.
     const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own)
-        ? {
-            value: own,
-            label: options.find((option) => option.value === own)?.label ?? own,
-          }
-        : undefined;
-    if (!narrower.length && !stored)
-      return (
-        <span className='flex min-h-7 items-center text-xs text-muted-foreground'>
-          {same}
-        </span>
-      );
-    const picked =
-      stored?.value ??
-      (narrower.some((option) => option.value === own) ? own : undefined);
+      own !== undefined && !offered.some((option) => option.value === own)
+        ? [
+            {
+              value: own,
+              label:
+                options.find((option) => option.value === own)?.label ??
+                (own === viewValue ? viewLabel : own),
+            },
+          ]
+        : [];
     return (
       <ScopeSelect
         label={accessibleName}
-        options={[
-          { value: FOLLOW, label: same },
-          ...narrower,
-          ...(stored ? [stored] : []),
-        ]}
-        value={picked ?? FOLLOW}
-        following={picked === undefined}
+        options={[{ value: FOLLOW, label: same }, ...offered, ...stored]}
+        value={own ?? FOLLOW}
+        following={own === undefined}
         disabled={disabled}
         onChange={(next) =>
           onScope(slot.id, next === FOLLOW ? undefined : next)
@@ -688,13 +720,12 @@ const OBJECT_ROW =
  * module, page and actions, once its list is wide.
  */
 const SETTINGS_ROW =
-  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[8rem_3.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[11rem_4rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
+  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[9rem_5.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[10rem_5.5rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
 /**
- * The operations of a business or settings module: four aligned columns from a list as wide as a tablet, three-column
- * rows included, two on a phone.
+ * The operations of a business or settings module: each as wide as its name and tags, wrapping to the next line when
+ * the row is full, so a long name or a risk tag never breaks inside a narrow column.
  */
-const OPERATION_GRID =
-  'grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/list:grid-cols-4';
+const OPERATION_LIST = 'flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2';
 /** The cell under or beside a module: its operations and the lines about them, aligned with the module's title. */
 const ROW_BODY =
   'col-span-full grid min-w-0 content-start gap-2 pl-6.5 @min-[40rem]/list:col-span-1 @min-[40rem]/list:pl-0';
@@ -706,8 +737,12 @@ const COLUMN_HEAD =
  * and without a fill, so the group bars below read as the next level.
  */
 const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
-const SELECT_BOX =
-  'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-indeterminate:border-primary data-indeterminate:bg-primary/60';
+/**
+ * The boxes of the editor. One that can be changed is white even on a grey group bar; one that cannot is grey and fully
+ * opaque, so a locked checked box never looks like a lighter checked or partly selected one.
+ */
+const LOCKED_BOX =
+  'bg-background data-disabled:cursor-not-allowed data-disabled:opacity-100 data-disabled:border-muted-foreground/30 data-disabled:bg-muted data-disabled:text-muted-foreground data-disabled:data-checked:border-muted-foreground/30 data-disabled:data-checked:bg-muted data-disabled:data-indeterminate:border-muted-foreground/30 data-disabled:data-indeterminate:bg-muted dark:data-disabled:data-checked:bg-muted dark:data-disabled:data-indeterminate:bg-muted';
 
 interface ScopeSummary {
   readonly text: string;
@@ -744,28 +779,18 @@ function slotSummary(
     };
   const viewValue = viewScopeValue(object, grants, slot, objects);
   if (slot.followsView && viewValue !== undefined) {
-    const narrower = narrowerOptions(object, grants, slot, objects);
-    const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own);
-    const picked =
-      stored || narrower.some((option) => option.value === own)
-        ? own
-        : undefined;
-    return picked === undefined
-      ? {
-          text: labels.sameAsViewShort,
-          following: true,
-          blocked: false,
-          choosable: narrower.length > 0 || configurable,
-        }
-      : {
-          text: labelOf(picked),
-          following: false,
-          blocked: false,
-          choosable: true,
-        };
+    // Following View reads apart from a scope of its own that happens to be the same.
+    return {
+      text:
+        own === undefined
+          ? labels.sameAsViewShort
+          : own === viewValue && !options.some((option) => option.value === own)
+            ? (viewScopeLabel(object, grants, slot, objects) ?? own)
+            : labelOf(own),
+      following: own === undefined,
+      blocked: false,
+      choosable: true,
+    };
   }
   if (!options.length) return undefined;
   const current = effectiveScopeValue(object, grants, action, slot, objects);
@@ -779,7 +804,7 @@ function slotSummary(
 
 /**
  * An enabled action's data scope as a small tag beside it. A tag with something to pick opens the scope's controls in
- * a popover; a dashed tag follows View. A follower with nothing narrower to pick shows no tag.
+ * a popover; a dashed tag follows View and a solid one is a scope of its own.
  */
 function ScopeTag({
   object,
@@ -805,14 +830,13 @@ function ScopeTag({
   const choosable = parts.some((part) => part.choosable);
   const following = parts.every((part) => part.following);
   const blocked = parts.some((part) => part.blocked);
-  // Nothing to say: a follower that can only be the same as View.
-  if (!parts.length || (following && !choosable)) return null;
+  if (!parts.length) return null;
   // Several scopes show the first one and how many more the popover holds; the accessible name lists them all.
   const text =
     parts.length > 1
       ? `${parts[0]?.text ?? ''} +${parts.length - 1}`
       : (parts[0]?.text ?? '');
-  const fullText = parts.map((part) => part.text).join(' · ');
+  const fullText = parts.map((part) => part.text).join(', ');
   const className = cn(
     'inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-full border bg-background px-2 text-xs leading-5',
     following && 'border-dashed text-muted-foreground',
@@ -882,9 +906,103 @@ function ScopeTag({
   );
 }
 
+function usePinnableTooltip() {
+  const [state, setState] = useState<'closed' | 'open' | 'pinned'>('closed');
+  const onOpenChange: ComponentProps<typeof Tooltip>['onOpenChange'] = (
+    next,
+    { reason },
+  ) => {
+    if (
+      state === 'pinned' &&
+      (reason === 'trigger-hover' || reason === 'trigger-focus')
+    )
+      return;
+    setState(next ? 'open' : 'closed');
+  };
+  return {
+    open: state !== 'closed',
+    onOpenChange,
+    togglePin: () =>
+      setState((current) => (current === 'pinned' ? 'closed' : 'pinned')),
+  };
+}
+
+/** Neutral shield icon of a high-risk action, with a hover/click tooltip explaining the risk. */
+function RiskTag({
+  label,
+  details,
+}: {
+  readonly label: string;
+  readonly details: readonly string[];
+}): ReactElement {
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
+  const hasDetail = details.length > 0;
+  return (
+    <Tooltip open={open} onOpenChange={onOpenChange}>
+      <TooltipTrigger
+        closeOnClick={false}
+        render={
+          <button
+            type='button'
+            data-slot='permission-risk'
+            data-risk='high'
+            aria-label={label}
+            onClick={togglePin}
+            className='-ml-0.5 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded text-muted-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+          />
+        }
+      >
+        <ShieldAlertIcon aria-hidden className='size-3.5' />
+      </TooltipTrigger>
+      <TooltipContent
+        className={hasDetail ? 'flex-col items-start gap-1' : undefined}
+      >
+        <span className={hasDetail ? 'font-medium' : undefined}>{label}</span>
+        {details.map((line) => (
+          <span key={line} className='leading-snug opacity-90'>
+            {line}
+          </span>
+        ))}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Compact summary pill in the System settings toolbar, with a hover/click tooltip listing open pages. */
+function SettingsPagesSummary({
+  label,
+  detail,
+}: {
+  readonly label: string;
+  readonly detail: string;
+}): ReactElement {
+  const { open, onOpenChange, togglePin } = usePinnableTooltip();
+  return (
+    <Tooltip open={open} onOpenChange={onOpenChange}>
+      <TooltipTrigger
+        closeOnClick={false}
+        render={
+          <button
+            type='button'
+            data-slot='permission-settings-summary'
+            onClick={togglePin}
+            className='inline-flex h-7 shrink-0 cursor-help items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 text-xs text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+          />
+        }
+      >
+        <InfoIcon aria-hidden className='size-3.5 shrink-0' />
+        <span className='whitespace-nowrap tabular-nums'>{label}</span>
+      </TooltipTrigger>
+      <TooltipContent className='max-w-sm leading-snug'>
+        {detail}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /**
- * One action: a checkbox with its name, its risk and, while on, its data scope. A risk tag reads softer until the action
- * is on; the tag of an action only a person may take shows only in an editor of what a credential may do.
+ * One action: a checkbox with its name, tooltip details for sensitive/described or high-risk actions, and its data
+ * scope while on.
  */
 function OperationItem({
   object,
@@ -916,48 +1034,124 @@ function OperationItem({
   const enabled = Boolean(grants[action.id]);
   const locked = readOnly || Boolean(action.managed);
   const humanOnly = credential ? action.humanOnly : undefined;
-  const description = [
-    action.description,
-    humanOnly ?? (action.managed ? labels.managed : undefined),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const highRiskDetails =
+    action.risk === 'high'
+      ? [
+          ...new Set(
+            [
+              action.warning,
+              action.description,
+              object.notice,
+              !humanOnly && action.managed ? labels.managed : undefined,
+            ].filter((item): item is string => Boolean(item)),
+          ),
+        ]
+      : [];
+  const labelTipDetails =
+    action.risk === 'high'
+      ? []
+      : [
+          ...new Set(
+            [
+              action.description,
+              !humanOnly && action.managed ? labels.managed : undefined,
+            ].filter((item): item is string => Boolean(item)),
+          ),
+        ];
+  const showLabelTooltip =
+    action.risk === 'sensitive' || labelTipDetails.length > 0;
+  const srDescription = [
+    ...new Set(
+      [
+        action.risk === 'high'
+          ? labels.highRisk
+          : action.risk === 'sensitive'
+            ? labels.sensitive
+            : undefined,
+        action.description,
+        action.risk === 'high' ? action.warning : undefined,
+        action.risk === 'high' ? object.notice : undefined,
+        humanOnly ?? (action.managed ? labels.managed : undefined),
+      ].filter((item): item is string => Boolean(item)),
+    ),
+  ].join(' ');
+  const labelEl = (
+    <label
+      htmlFor={controlId}
+      className={cn(
+        'min-w-0 cursor-pointer text-sm leading-5 break-words',
+        enabled && 'font-medium',
+        locked && 'cursor-default',
+        humanOnly && locked && 'text-muted-foreground',
+        action.lapsed
+          ? 'text-muted-foreground line-through'
+          : showLabelTooltip &&
+              'underline decoration-muted-foreground/45 decoration-dotted underline-offset-[3px] hover:decoration-muted-foreground/80',
+      )}
+    >
+      {action.label}
+    </label>
+  );
   return (
     <div
       data-slot='permission-action'
       data-enabled={enabled ? '' : undefined}
+      data-risk={action.risk}
       className='inline-flex max-w-full min-w-0 items-start gap-1.5'
     >
       <Checkbox
         id={controlId}
         checked={enabled}
         disabled={locked}
-        aria-describedby={description ? `${controlId}-description` : undefined}
-        className={cn(
-          'mt-0.5 data-disabled:cursor-not-allowed data-disabled:opacity-50',
-          action.risk === 'high' &&
-            'data-checked:border-destructive data-checked:bg-destructive',
-        )}
+        aria-describedby={
+          srDescription ? `${controlId}-description` : undefined
+        }
+        className={cn('mt-0.5', LOCKED_BOX)}
         onCheckedChange={(on: boolean) => onToggle(action, on)}
       />
       <span className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1'>
-        <label
-          htmlFor={controlId}
-          title={description || undefined}
-          className={cn(
-            'min-w-0 cursor-pointer text-sm leading-5 break-words',
-            enabled && 'font-medium',
-            locked && 'cursor-default',
-            humanOnly && locked && 'text-muted-foreground',
-            action.lapsed && 'text-muted-foreground line-through',
-          )}
-        >
-          {action.label}
-        </label>
-        {description && (
+        {showLabelTooltip ? (
+          <Tooltip>
+            <TooltipTrigger render={labelEl} />
+            <TooltipContent
+              className={
+                action.risk === 'sensitive' && labelTipDetails.length > 0
+                  ? 'flex-col items-start gap-0.5'
+                  : undefined
+              }
+            >
+              {action.risk === 'sensitive' && (
+                <span
+                  className={
+                    labelTipDetails.length > 0 ? 'font-medium' : undefined
+                  }
+                >
+                  {labels.sensitive}
+                </span>
+              )}
+              {labelTipDetails.map((line) => (
+                <span
+                  key={line}
+                  className={cn(
+                    'leading-snug',
+                    action.risk === 'sensitive' && 'opacity-90',
+                  )}
+                >
+                  {line}
+                </span>
+              ))}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          labelEl
+        )}
+        {srDescription && (
           <span id={`${controlId}-description`} className='sr-only'>
-            {description}
+            {srDescription}
           </span>
+        )}
+        {action.risk === 'high' && (
+          <RiskTag label={labels.highRisk} details={highRiskDetails} />
         )}
         {humanOnly && (
           <HumanOnlyTag title={humanOnly} label={labels.humanOnly} />
@@ -965,23 +1159,9 @@ function OperationItem({
         {action.lapsed && (
           <span
             data-slot='permission-lapsed'
-            className='inline-flex rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'
+            className='inline-flex shrink-0 rounded bg-amber-500/10 px-1.5 text-xs leading-5 whitespace-nowrap text-amber-800 dark:text-amber-300'
           >
             {labels.lapsed}
-          </span>
-        )}
-        {action.risk && (
-          <span
-            data-slot='permission-risk'
-            className={cn(
-              'inline-flex rounded px-1.5 text-[11px] leading-[1.125rem] font-medium',
-              action.risk === 'high'
-                ? 'bg-destructive/10 text-destructive'
-                : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
-              !enabled && 'opacity-75',
-            )}
-          >
-            {action.risk === 'high' ? labels.highRisk : labels.sensitive}
           </span>
         )}
         {enabled && !!action.scopes?.length && (
@@ -994,11 +1174,6 @@ function OperationItem({
             labels={labels}
             onScope={(slotId, value) => onScope(action, slotId, value)}
           />
-        )}
-        {enabled && action.warning && (
-          <span className='basis-full text-xs leading-5 text-destructive'>
-            {action.warning}
-          </span>
         )}
       </span>
     </div>
@@ -1014,7 +1189,7 @@ function InlineHint({
   action,
   children,
 }: {
-  readonly tone?: 'info' | 'warning' | 'danger' | 'success';
+  readonly tone?: 'info' | 'warning' | 'danger';
   readonly icon?: ReactNode;
   readonly slot?: string;
   readonly role?: 'note';
@@ -1033,21 +1208,12 @@ function InlineHint({
           ? 'text-amber-700 dark:text-amber-400'
           : tone === 'danger'
             ? 'text-destructive'
-            : tone === 'success'
-              ? 'text-emerald-700 dark:text-emerald-400'
-              : 'text-muted-foreground',
+            : 'text-muted-foreground',
       )}
     >
       <span className='flex min-w-0 flex-1 basis-48 items-start gap-1.5'>
         <span aria-hidden className='mt-1 flex shrink-0 [&>svg]:size-3'>
-          {icon ??
-            (tone === 'warning' ? (
-              <TriangleAlertIcon />
-            ) : tone === 'success' ? (
-              <CircleCheckIcon />
-            ) : (
-              <InfoIcon />
-            ))}
+          {icon ?? (tone === 'warning' ? <TriangleAlertIcon /> : <InfoIcon />)}
         </span>
         <span className='min-w-0'>{children}</span>
       </span>
@@ -1086,6 +1252,7 @@ function HintAction({
  */
 function GroupHeader({
   title,
+  count,
   checkbox,
   expanded,
   toggleLabel,
@@ -1093,6 +1260,7 @@ function GroupHeader({
   className,
 }: {
   readonly title: string;
+  readonly count?: string | undefined;
   readonly checkbox: ReactNode;
   readonly expanded: boolean;
   readonly toggleLabel: string;
@@ -1103,24 +1271,31 @@ function GroupHeader({
     <div
       data-slot='permission-group-header'
       className={cn(
-        'flex min-w-0 items-center gap-2.5 bg-muted/50 px-3.5 py-2',
+        'flex min-w-0 items-center gap-2.5 bg-muted px-3.5 py-2',
         className,
       )}
     >
       {checkbox}
       <h2 className='flex min-w-0 flex-1'>
+        {/* The group reads as a section label above its modules: smaller, spaced capitals in a muted colour, with the
+            arrow right after the title rather than at the far edge of a wide list. */}
         <button
           type='button'
           aria-expanded={expanded}
           aria-label={toggleLabel}
-          className='flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-sm text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+          className='flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
           onClick={onToggle}
         >
           <span className='min-w-0 break-words'>{title}</span>
+          {count && (
+            <span className='shrink-0 font-normal tracking-normal text-muted-foreground/75 normal-case tabular-nums'>
+              {count}
+            </span>
+          )}
           <ChevronDownIcon
             aria-hidden
             className={cn(
-              'size-4 shrink-0 text-muted-foreground transition-transform',
+              'size-4 shrink-0 transition-transform',
               !expanded && '-rotate-90',
             )}
           />
@@ -1128,17 +1303,6 @@ function GroupHeader({
       </h2>
     </div>
   );
-}
-
-/**
- * An action whose name would not fit one column of the four-column operations grid takes two: five or more CJK
- * characters, or more than sixteen Latin ones. A risk tag wraps under a short name rather than widening it.
- */
-function wideAction(action: PermissionAction): boolean {
-  let cjk = 0;
-  for (const char of action.label)
-    if ((char.codePointAt(0) ?? 0) >= 0x2e80) cjk += 1;
-  return cjk >= 5 || action.label.length - cjk > 16;
 }
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
@@ -1155,7 +1319,7 @@ function objectNames(
 ): string {
   return ids
     .flatMap((id) => objects.find((item) => item.id === id)?.label ?? [])
-    .join(' · ');
+    .join(', ');
 }
 
 /**
@@ -1262,7 +1426,7 @@ function MenuRows({
             checked={state === 'checked'}
             indeterminate={state === 'mixed'}
             disabled={readOnly || !isMenuToggleable(whole)}
-            className={SELECT_BOX}
+            className={LOCKED_BOX}
             onCheckedChange={(checked: boolean) =>
               onCheck(node, state === 'mixed' ? true : checked)
             }
@@ -1335,7 +1499,7 @@ function MenuRows({
                                   !warning.action.label.includes(
                                     warning.object.label,
                                   )
-                                  ? `${warning.object.label} · ${warning.action.label}`
+                                  ? `${warning.object.label}: ${warning.action.label}`
                                   : warning.action.label,
                               )}
                             </HintAction>
@@ -1532,6 +1696,7 @@ export function PermissionEditor({
   tabVariant = 'line',
   framed = true,
   defaultObjectId,
+  revealObjects,
   labels,
   className,
   tabs: extraTabs = NO_TABS,
@@ -1541,8 +1706,10 @@ export function PermissionEditor({
   lapsed,
   onRemoveLapsed,
   credential = false,
+  confirmHighRisk,
 }: PermissionEditorProps): ReactElement {
   const words: PermissionEditorLabels = { ...DEFAULT_LABELS, ...labels };
+  const shouldConfirmHighRisk = confirmHighRisk ?? credential;
   const id = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   // An unrestricted role holds everything: its tabs show every page and action on, read-only.
@@ -1596,9 +1763,10 @@ export function PermissionEditor({
   }>({ value, expected: undefined });
   if (shown.value !== value) {
     setShown({ value, expected: undefined });
+    // A host that stores the draft and reads it back may return the same permissions in another form.
     if (
       !shown.expected ||
-      JSON.stringify(shown.expected) !== JSON.stringify(value)
+      permissionChanges(shown.expected, value, menus, objects, settings).length
     ) {
       setToast(undefined);
       setPending(undefined);
@@ -1648,10 +1816,24 @@ export function PermissionEditor({
       .size > 1;
   const groupOf = (object: PermissionObject): string =>
     grouped ? (object.group ?? words.otherGroup) : '';
-  /** Shows an object in Business operations, clearing what would hide it and unfolding its group, before the focus moves to it. */
+  const objectRisky = (object: PermissionObject): boolean =>
+    object.actions.some((action) => action.risk);
+  const objectWarned = (object: PermissionObject): boolean =>
+    gaps.some((gap) => gap.object.id === object.id) ||
+    warnings.some((warning) => warning.object.id === object.id) ||
+    warnedObject(object.id);
+  /** Whether an object passes the filter pill of Business operations. */
+  const passesFilter = (object: PermissionObject): boolean =>
+    (filter !== 'enabled' || objectStatus(object, value.grants).enabled > 0) &&
+    (filter !== 'risky' || objectRisky(object)) &&
+    (filter !== 'warnings' || objectWarned(object));
+  /**
+   * Shows an object in Business operations, before the focus moves to it: clears the search only when it hides the
+   * object, resets the filter only when the object does not pass it, and unfolds its group.
+   */
   const reveal = (object: PermissionObject): void => {
-    setQuery('');
-    setFilter('all');
+    if (!filterObjects([object], query).length) setQuery('');
+    if (!passesFilter(object)) setFilter('all');
     setToast(undefined);
     setPending(undefined);
     setCollapsedGroups((current) => {
@@ -1662,6 +1844,27 @@ export function PermissionEditor({
       return next;
     });
   };
+  // A host's request to show an object applies once, while rendering, so the object is in the page it commits.
+  const [revealed, setRevealed] = useState(revealObjects);
+  if (revealed !== revealObjects) {
+    setRevealed(revealObjects);
+    // Groups list in the order they first appear, with Other last, as the table shows them.
+    const groupOrder = [...new Set(objects.map(groupOf))].sort(
+      (left, right) =>
+        Number(left === words.otherGroup) - Number(right === words.otherGroup),
+    );
+    const object = objects
+      .filter((item) => revealObjects?.ids.includes(item.id))
+      .sort(
+        (left, right) =>
+          groupOrder.indexOf(groupOf(left)) -
+          groupOrder.indexOf(groupOf(right)),
+      )[0];
+    if (object) {
+      reveal(object);
+      setRequestedTab('objects');
+    }
+  }
   const focusObject = (objectId: string): void => {
     requestAnimationFrame(() => {
       const title = document.getElementById(`${id}-object-${objectId}`);
@@ -1723,7 +1926,10 @@ export function PermissionEditor({
     ];
     const changedOthers =
       extra.length > 0 ||
-      changeNotices.some((notice) => notice.kind === 'auto-enabled');
+      changeNotices.some(
+        (notice) =>
+          notice.kind === 'auto-enabled' || notice.kind === 'scope-reset',
+      );
     setShown({ value, expected: next });
     setToast(
       messages.length
@@ -1754,11 +1960,79 @@ export function PermissionEditor({
     setFlash(undefined);
     onChange(previous);
   };
+  const confirmBatchHighRisk = (
+    candidate: PermissionChange,
+    applyDraft: (draft: PermissionValue) => PermissionChange,
+  ): boolean => {
+    if (!shouldConfirmHighRisk) return false;
+    const addedHighRisk = Object.keys(candidate.grants)
+      .filter((actionId) => !value.grants[actionId])
+      .flatMap((actionId) => {
+        const found = findAction(allObjects, actionId);
+        return found?.action.risk === 'high' ? [found] : [];
+      });
+    if (!addedHighRisk.length) return false;
+    setToast(undefined);
+    if (addedHighRisk.length === 1) {
+      const first = addedHighRisk[0];
+      if (!first) return false;
+      const { action, object } = first;
+      setPending({
+        message: [words.confirmRisky(action.label), action.warning]
+          .filter(Boolean)
+          .join(' '),
+        detail: object.notice,
+        apply: (draft) => {
+          const change = applyDraft(draft);
+          return {
+            value: { menus: draft.menus, grants: change.grants },
+            notices: change.notices,
+          };
+        },
+      });
+      return true;
+    }
+    const details = [
+      ...new Set(
+        addedHighRisk.flatMap(({ action, object }) =>
+          [action.warning, object.notice].filter((line): line is string =>
+            Boolean(line),
+          ),
+        ),
+      ),
+    ];
+    const qualifyLabels =
+      new Set(addedHighRisk.map(({ object }) => object.id)).size > 1 ||
+      new Set(addedHighRisk.map(({ action }) => action.label)).size <
+        addedHighRisk.length;
+    setPending({
+      message: (words.confirmRiskyMany ?? DEFAULT_LABELS.confirmRiskyMany!)(
+        addedHighRisk.map(({ action, object }) =>
+          qualifyLabels ? `${object.label}: ${action.label}` : action.label,
+        ),
+      ),
+      detail: details.length ? (
+        <ul className='grid list-disc gap-1 pl-4'>
+          {details.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : undefined,
+      apply: (draft) => {
+        const change = applyDraft(draft);
+        return {
+          value: { menus: draft.menus, grants: change.grants },
+          notices: change.notices,
+        };
+      },
+    });
+    return true;
+  };
   const toggle = (action: PermissionAction, enabled: boolean): void => {
     if (readOnly) return;
     if (enabled) {
-      // A high-risk action is turned on only after reading what it lets a person do.
-      if (action.risk === 'high') {
+      // Credentials confirm high-risk actions in place; role editors review them together before saving.
+      if (action.risk === 'high' && shouldConfirmHighRisk) {
         setToast(undefined);
         setPending({
           message: [words.confirmRisky(action.label), action.warning]
@@ -1787,12 +2061,14 @@ export function PermissionEditor({
         true,
       );
       // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      // A page that already has something to show opens as it is, so no unrelated permission is added.
       const page = settings.find(
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
-      const linked = page?.defaults?.length
-        ? enableDefaults(allObjects, change.grants, page.defaults)
-        : undefined;
+      const linked =
+        page?.defaults && settingsPageMissing(page, change.grants).length
+          ? enableDefaults(allObjects, change.grants, page.defaults)
+          : undefined;
       if (linked?.added.length) {
         commitValue(
           { menus: value.menus, grants: linked.grants },
@@ -1829,9 +2105,17 @@ export function PermissionEditor({
   };
   const quick = (object: PermissionObject, mode: PermissionQuickSet): void => {
     if (readOnly) return;
+    const change = applyQuickSet(allObjects, value.grants, object, mode);
+    if (
+      mode === 'all' &&
+      confirmBatchHighRisk(change, (draft) =>
+        applyQuickSet(allObjects, draft.grants, object, mode),
+      )
+    )
+      return;
     const { others } = quickSetRemovals(allObjects, value.grants, object, mode);
     commit(
-      applyQuickSet(allObjects, value.grants, object, mode),
+      change,
       others.length
         ? [
             words.turnedOff(
@@ -1848,6 +2132,14 @@ export function PermissionEditor({
     group: string,
   ): void => {
     if (readOnly) return;
+    const change = applyQuickSetMany(allObjects, value.grants, targets, mode);
+    if (
+      mode === 'all' &&
+      confirmBatchHighRisk(change, (draft) =>
+        applyQuickSetMany(allObjects, draft.grants, targets, mode),
+      )
+    )
+      return;
     const others = quickSetManyRemovals(
       allObjects,
       value.grants,
@@ -1855,7 +2147,7 @@ export function PermissionEditor({
       mode,
     );
     commit(
-      applyQuickSetMany(allObjects, value.grants, targets, mode),
+      change,
       others.length
         ? [
             words.turnedOff(
@@ -1978,72 +2270,83 @@ export function PermissionEditor({
         </AlertDialogContent>
       </AlertDialog>
       {toast && (
+        // The message stays at the top of the scrolling list while the list is in view, so a change made far down it,
+        // such as one kept off for a requirement, is explained where the person is looking, with its fix beside it. In a
+        // framed editor an opaque strip above it hides the rows scrolling underneath.
         <div
-          role='status'
-          data-slot='permission-toast'
-          data-tone={toast.blocked ? 'warning' : 'info'}
+          data-slot='permission-toast-bar'
           className={cn(
-            'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm',
-            toast.blocked
-              ? 'border-amber-500/30 bg-amber-500/10'
-              : 'border-primary/20 bg-primary/5',
+            'sticky z-20 min-w-0 bg-card',
+            framed ? 'top-0 -mt-2 pt-2' : 'top-2 rounded-md',
           )}
         >
-          {toast.blocked ? (
-            <TriangleAlertIcon
-              aria-hidden
-              className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
-            />
-          ) : (
-            <InfoIcon
-              aria-hidden
-              className='mt-0.5 size-4 shrink-0 text-primary'
-            />
-          )}
-          <div className='grid min-w-0 flex-1 basis-60 gap-0.5'>
-            {toast.messages.map((message) => (
-              <span key={message} className='min-w-0'>
-                {message}
-              </span>
-            ))}
-          </div>
-          <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
-            {!readOnly &&
-              toast.fixes?.map((fix) => {
-                const found = findAction(allObjects, fix);
-                return found ? (
-                  <Button
-                    key={fix}
-                    type='button'
-                    variant='outline'
-                    size='xs'
-                    data-slot='permission-toast-fix'
-                    onClick={() => toggle(found.action, true)}
-                  >
-                    {words.openView(found.action.label)}
-                  </Button>
-                ) : null;
-              })}
-            {toast.undo && !readOnly && (
+          <div
+            role='status'
+            data-slot='permission-toast'
+            data-tone={toast.blocked ? 'warning' : 'info'}
+            className={cn(
+              'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm shadow-md',
+              toast.blocked
+                ? 'border-amber-500/30 bg-amber-500/10'
+                : 'border-primary/20 bg-primary/5',
+            )}
+          >
+            {toast.blocked ? (
+              <TriangleAlertIcon
+                aria-hidden
+                className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+              />
+            ) : (
+              <InfoIcon
+                aria-hidden
+                className='mt-0.5 size-4 shrink-0 text-primary'
+              />
+            )}
+            <div className='grid min-w-0 flex-1 basis-60 gap-0.5'>
+              {toast.messages.map((message) => (
+                <span key={message} className='min-w-0'>
+                  {message}
+                </span>
+              ))}
+            </div>
+            <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
+              {!readOnly &&
+                toast.fixes?.map((fix) => {
+                  const found = findAction(allObjects, fix);
+                  return found ? (
+                    <Button
+                      key={fix}
+                      type='button'
+                      variant='outline'
+                      size='xs'
+                      data-slot='permission-toast-fix'
+                      onClick={() => toggle(found.action, true)}
+                    >
+                      {words.openView(found.action.label)}
+                    </Button>
+                  ) : null;
+                })}
+              {toast.undo && !readOnly && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='xs'
+                  onClick={() => toast.undo && undo(toast.undo)}
+                >
+                  {words.undo}
+                </Button>
+              )}
               <Button
                 type='button'
-                variant='outline'
-                size='xs'
-                onClick={() => toast.undo && undo(toast.undo)}
+                variant='ghost'
+                size='icon-xs'
+                aria-label={words.dismiss}
+                className='text-muted-foreground'
+                onClick={() => setToast(undefined)}
               >
-                {words.undo}
+                <XIcon aria-hidden />
               </Button>
-            )}
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              aria-label={words.dismiss}
-              className='text-muted-foreground'
-              onClick={() => setToast(undefined)}
-            >
-              <XIcon aria-hidden />
-            </Button>
+            </div>
           </div>
         </div>
       )}
@@ -2053,7 +2356,7 @@ export function PermissionEditor({
   const needle = query.trim().toLocaleLowerCase();
   const matches = (...texts: readonly (string | undefined)[]): boolean =>
     !needle || texts.some((text) => text?.toLocaleLowerCase().includes(needle));
-  const toolbar = (
+  const renderToolbar = (summary?: ReactNode): ReactElement => (
     <div
       data-slot='permission-toolbar'
       className='flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2'
@@ -2089,15 +2392,30 @@ export function PermissionEditor({
           </button>
         ))}
       </div>
-      <div className='flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2'>
-        <label className='inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground'>
-          <Switch
-            size='sm'
-            checked={showIds}
-            onCheckedChange={(on: boolean) => setShowIds(on)}
-          />
-          {words.showIds}
-        </label>
+      <div className='flex min-w-0 flex-wrap items-center gap-2'>
+        {summary}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type='button'
+                role='switch'
+                aria-checked={showIds}
+                aria-label={words.showIds}
+                data-slot='permission-show-ids'
+                onClick={() => setShowIds((on) => !on)}
+                className={cn(
+                  'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                  showIds &&
+                    'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+                )}
+              />
+            }
+          >
+            <Code2Icon aria-hidden className='size-3.5' />
+          </TooltipTrigger>
+          <TooltipContent>{words.showIds}</TooltipContent>
+        </Tooltip>
         <div className='w-full @min-[40rem]/permissions:w-56'>
           <InputGroup>
             <InputGroupAddon>
@@ -2145,18 +2463,30 @@ export function PermissionEditor({
           )
         : filterMenus(menus, query, filter === 'enabled', value);
   const filtering = Boolean(needle) || filter !== 'all';
+  const noMatches = (title: string): ReactElement => (
+    <ListNoResults
+      density='inline'
+      title={title}
+      onClear={() => {
+        setQuery('');
+        setFilter('all');
+        // The button leaves with the message it belongs to.
+        searchRef.current?.focus();
+      }}
+    />
+  );
   const panelClass = cn('grid min-w-0 gap-3 py-4', framed && 'px-4');
+  // An unrestricted role already says its permissions are read-only in the description above the tabs.
+  const readOnlyHint = readOnly && !unrestricted && (
+    <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
+  );
   const menusPanel = (
     <div className={panelClass}>
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
-      {menus.length > 0 && toolbar}
+      {readOnlyHint}
+      {menus.length > 0 && renderToolbar()}
       {messages}
       {menus.length && !shownMenus.length ? (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {words.noMatchingPages}
-        </p>
+        noMatches(words.noMatchingPages)
       ) : menus.length ? (
         <div className={LIST_FRAME}>
           <ul data-slot='permission-menus' className='min-w-0'>
@@ -2208,23 +2538,6 @@ export function PermissionEditor({
         {hint.text}
       </InlineHint>
     ));
-  /** What an object's actions allow, such as granting roles: it reads as a warning while a high-risk one is on. */
-  const noticeLine = (object: PermissionObject): ReactElement | null =>
-    object.notice ? (
-      <InlineHint
-        key={`${object.id}-notice`}
-        slot='permission-object-notice'
-        tone={
-          object.actions.some(
-            (action) => action.risk === 'high' && value.grants[action.id],
-          )
-            ? 'danger'
-            : 'info'
-        }
-      >
-        {object.notice}
-      </InlineHint>
-    ) : null;
   const footnoteLine = (object: PermissionObject): ReactElement | null =>
     object.footnote ? (
       <p
@@ -2264,10 +2577,8 @@ export function PermissionEditor({
     // View sits first among the operations, its data scope right beside it.
     const actions = [...basic, ...business];
     const status = objectStatus(object, value.grants);
-    const selection = quickSelection([object], value.grants);
-    const settable = object.actions.some(
-      (action) => !action.risk && !action.managed,
-    );
+    const selection = quickSelection([object], value.grants, allObjects);
+    const settable = object.actions.some((action) => !action.managed);
     const allHumanOnly =
       credential &&
       object.actions.length > 0 &&
@@ -2301,9 +2612,9 @@ export function PermissionEditor({
             checked={selection === 'all'}
             indeterminate={selection === 'some'}
             disabled={readOnly || !settable}
-            className={cn('mt-0.5', SELECT_BOX)}
+            className={cn('mt-0.5', LOCKED_BOX)}
             onCheckedChange={() =>
-              quick(object, selection === 'all' ? 'none' : 'all')
+              quick(object, quickToggle([object], value.grants, allObjects))
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
@@ -2332,16 +2643,9 @@ export function PermissionEditor({
         </div>
         <div className={ROW_BODY}>
           {actions.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {actions.map((action) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2367,7 +2671,6 @@ export function PermissionEditor({
             </InlineHint>
           )}
           {hintLines(object.id)}
-          {noticeLine(object)}
           {footnoteLine(object)}
         </div>
       </section>
@@ -2389,7 +2692,7 @@ export function PermissionEditor({
     if (!entry) return undefined;
     if (value.grants[entry.id])
       // The page opens, but what it lists cannot be viewed: it opens empty.
-      return page.defaults?.some((id) => !value.grants[id])
+      return settingsPageMissing(page, value.grants).length
         ? 'missing'
         : undefined;
     const on = page.objects.filter((object) =>
@@ -2410,7 +2713,7 @@ export function PermissionEditor({
     page.objects.some((object) => warnedObject(object.id));
   const shownSettings = settings.filter(
     (page) =>
-      (matches(page.label, page.code) ||
+      (matches(page.label, page.group, page.code, ...(page.parentPath ?? [])) ||
         page.objects.some((object) =>
           object.actions.some((action) => matches(action.label)),
         )) &&
@@ -2418,17 +2721,26 @@ export function PermissionEditor({
       (filter !== 'risky' || pageRisky(page)) &&
       (filter !== 'warnings' || pageWarned(page)),
   );
-  const settingsGroups = [
-    ...new Set(shownSettings.map((page) => page.group ?? '')),
-  ];
   const settingsGrouped =
     new Set(settings.map((page) => page.group ?? '')).size > 1;
-  const visibleSettings = settings.filter(canOpenPage);
+  const settingsGroupOf = (page: PermissionSettingsPage): string =>
+    settingsGrouped && !page.group && page.standalone
+      ? words.otherGroup
+      : (page.group ?? '');
+  const settingsGroups = [...new Set(shownSettings.map(settingsGroupOf))].sort(
+    (left, right) => {
+      if (left === right) return 0;
+      if (left === '') return -1;
+      if (right === '') return 1;
+      if (left === words.otherGroup) return 1;
+      if (right === words.otherGroup) return -1;
+      return 0;
+    },
+  );
+  const settingsWithEntry = settings.filter((page) => Boolean(entryOf(page)));
+  const visibleSettings = settingsWithEntry.filter(canOpenPage);
   // A credential opens no page: its rows have no page column.
   const settingsRowClass = credential ? OBJECT_ROW : SETTINGS_ROW;
-  // A settings object's notice explains what its actions allow: it shows once any of them is on.
-  const noticeShown = (object: PermissionObject): boolean =>
-    object.actions.some((action) => value.grants[action.id]);
   const toggleCollapsed = (key: string): void =>
     setCollapsedGroups((current) => {
       const next = new Set(current);
@@ -2443,9 +2755,9 @@ export function PermissionEditor({
     const entryObject = page.objects[0];
     const entryOn = Boolean(entry && value.grants[entry.id]);
     const status = objectStatus(settingsPageObject(page), value.grants);
-    const selection = quickSelection(page.objects, value.grants);
+    const selection = quickSelection(page.objects, value.grants, allObjects);
     const settable = page.objects.some((object) =>
-      object.actions.some((action) => !action.risk && !action.managed),
+      object.actions.some((action) => !action.managed),
     );
     const allHumanOnly =
       credential &&
@@ -2456,6 +2768,10 @@ export function PermissionEditor({
         ),
       );
     const access = pageAccessState(page);
+    const displayedParentPath =
+      settingsGrouped && page.group && page.parentPath?.[0] === page.group
+        ? page.parentPath.slice(1)
+        : (page.parentPath ?? []);
     // Every action of the page's objects but the one that opens it, in one aligned grid: View, then ordinary, sensitive
     // and high-risk ones. A name two objects share says which object it belongs to.
     const items = page.objects
@@ -2478,10 +2794,10 @@ export function PermissionEditor({
     const named = items.map(({ object, action }) => ({
       object,
       action: shared.has(action.label)
-        ? { ...action, label: `${object.label} · ${action.label}` }
+        ? { ...action, label: `${object.label}: ${action.label}` }
         : action,
     }));
-    const missing = (page.defaults ?? []).filter((id) => !value.grants[id]);
+    const missing = settingsPageMissing(page, value.grants);
     return (
       <section
         key={page.id}
@@ -2497,16 +2813,24 @@ export function PermissionEditor({
             checked={selection === 'all'}
             indeterminate={selection === 'some'}
             disabled={readOnly || !settable}
-            className={cn('mt-0.5', SELECT_BOX)}
+            className={cn('mt-0.5', LOCKED_BOX)}
             onCheckedChange={() =>
               quickMany(
                 page.objects,
-                selection === 'all' ? 'none' : 'all',
+                quickToggle(page.objects, value.grants, allObjects),
                 page.label,
               )
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
+            {displayedParentPath.length ? (
+              <p
+                data-slot='permission-settings-parent'
+                className='text-xs leading-4 break-words text-muted-foreground'
+              >
+                {displayedParentPath.join(' › ')}
+              </p>
+            ) : null}
             <h3
               id={titleId}
               title={page.description}
@@ -2567,16 +2891,9 @@ export function PermissionEditor({
         )}
         <div className={ROW_BODY}>
           {named.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {named.map(({ object, action }) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2624,59 +2941,88 @@ export function PermissionEditor({
               {words.pageMissingView}
             </InlineHint>
           )}
-          {access === 'fine' && (
-            <InlineHint slot='permission-settings-page-optional' tone='success'>
-              {words.noPageNeeded}
-            </InlineHint>
-          )}
           {page.objects.flatMap((object) => hintLines(object.id))}
-          {page.objects.map((object) =>
-            noticeShown(object) ? noticeLine(object) : null,
-          )}
           {page.objects.map(footnoteLine)}
         </div>
       </section>
     );
   };
+  const shownSettingsTargets = shownSettings.flatMap((page) => page.objects);
+  const allSettingsSelection = quickSelection(
+    shownSettingsTargets,
+    value.grants,
+    allObjects,
+  );
+  const anySettingsSettable = shownSettingsTargets.some((object) =>
+    object.actions.some((action) => !action.managed),
+  );
+  const settingsSummary =
+    !credential && settingsWithEntry.length > 0 ? (
+      <SettingsPagesSummary
+        label={(words.settingsPagesOpen ?? DEFAULT_LABELS.settingsPagesOpen!)(
+          visibleSettings.length,
+          settingsWithEntry.length,
+        )}
+        detail={
+          visibleSettings.length
+            ? words.settingsVisible(visibleSettings.map((page) => page.label))
+            : words.settingsNoneVisible
+        }
+      />
+    ) : undefined;
   const settingsPanel = (
     <div className={panelClass}>
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
-      {!credential && (
-        <p
-          data-slot='permission-settings-summary'
-          className='rounded-md bg-muted/50 px-3 py-2 text-sm'
-        >
-          {visibleSettings.length
-            ? words.settingsVisible(visibleSettings.map((page) => page.label))
-            : words.settingsNoneVisible}
-        </p>
-      )}
-      {toolbar}
+      {readOnlyHint}
+      {renderToolbar(settingsSummary)}
       {messages}
       {shownSettings.length ? (
         <div data-slot='permission-settings-table' className={LIST_FRAME}>
           <div
-            aria-hidden
-            className={cn(settingsRowClass, COLUMN_HEAD, COLUMN_HEAD_PLAIN)}
+            data-slot='permission-settings-head'
+            className={cn(settingsRowClass, COLUMN_HEAD)}
           >
-            <span className='pl-6.5'>{words.settingsPageColumn}</span>
+            <div className='flex min-w-0 items-center gap-2.5'>
+              <Checkbox
+                aria-label={words.selectAll}
+                title={words.quickAllHint}
+                checked={allSettingsSelection === 'all'}
+                indeterminate={allSettingsSelection === 'some'}
+                disabled={readOnly || !anySettingsSettable}
+                className={LOCKED_BOX}
+                onCheckedChange={() =>
+                  quickMany(
+                    shownSettingsTargets,
+                    quickToggle(shownSettingsTargets, value.grants, allObjects),
+                    words.selectAll,
+                  )
+                }
+              />
+              <span aria-hidden>{words.settingsPageColumn}</span>
+            </div>
             {!credential && (
-              <span className='hidden text-center @min-[40rem]/list:inline'>
+              <span
+                aria-hidden
+                className='hidden text-center whitespace-nowrap @min-[40rem]/list:inline'
+              >
                 {words.settingsEntryColumn}
               </span>
             )}
-            <span className='hidden @min-[40rem]/list:inline'>
+            <span aria-hidden className='hidden @min-[40rem]/list:inline'>
               {words.settingsActionsColumn}
             </span>
           </div>
           {settingsGroups.map((group) => {
-            const members = settings.filter(
-              (page) => (page.group ?? '') === group,
+            const shownMembers = shownSettings.filter(
+              (page) => settingsGroupOf(page) === group,
             );
-            const targets = members.flatMap((page) => page.objects);
-            const selection = quickSelection(targets, value.grants);
+            const targets = shownMembers.flatMap((page) => page.objects);
+            const selection = quickSelection(targets, value.grants, allObjects);
+            const groupSettable = targets.some((object) =>
+              object.actions.some((action) => !action.managed),
+            );
+            const enabledInGroup = shownMembers.filter(
+              (page) => settingsLevel(page, value.grants) !== 'none',
+            ).length;
             const key = `settings:${group}`;
             const folded = settingsGrouped && Boolean(group) && isFolded(key);
             return (
@@ -2691,6 +3037,7 @@ export function PermissionEditor({
                   <GroupHeader
                     className='border-t'
                     title={group}
+                    count={`${enabledInGroup}/${shownMembers.length}`}
                     expanded={!folded}
                     toggleLabel={words.toggleGroup(group)}
                     onToggle={() => toggleCollapsed(key)}
@@ -2700,12 +3047,12 @@ export function PermissionEditor({
                         title={words.quickAllHint}
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
-                        disabled={readOnly}
-                        className={SELECT_BOX}
+                        disabled={readOnly || !groupSettable}
+                        className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
                             targets,
-                            selection === 'all' ? 'none' : 'all',
+                            quickToggle(targets, value.grants, allObjects),
                             group,
                           )
                         }
@@ -2713,35 +3060,18 @@ export function PermissionEditor({
                     }
                   />
                 )}
-                {!folded &&
-                  shownSettings
-                    .filter((page) => (page.group ?? '') === group)
-                    .map(settingsRow)}
+                {!folded && shownMembers.map(settingsRow)}
               </div>
             );
           })}
         </div>
       ) : (
-        <p role='status' className='px-2 py-3 text-sm text-muted-foreground'>
-          {words.noResults}
-        </p>
+        noMatches(words.noResults)
       )}
     </div>
   );
 
-  const objectRisky = (object: PermissionObject): boolean =>
-    object.actions.some((action) => action.risk);
-  const objectWarned = (object: PermissionObject): boolean =>
-    gaps.some((gap) => gap.object.id === object.id) ||
-    warnings.some((warning) => warning.object.id === object.id) ||
-    warnedObject(object.id);
-  const shownObjects = filterObjects(objects, query).filter(
-    (object) =>
-      (filter !== 'enabled' ||
-        objectStatus(object, value.grants).enabled > 0) &&
-      (filter !== 'risky' || objectRisky(object)) &&
-      (filter !== 'warnings' || objectWarned(object)),
-  );
+  const shownObjects = filterObjects(objects, query).filter(passesFilter);
   const groups = [...new Set(shownObjects.map(groupOf))].sort(
     (left, right) =>
       Number(left === words.otherGroup) - Number(right === words.otherGroup),
@@ -2752,6 +3082,9 @@ export function PermissionEditor({
       filter !== 'risky' &&
       matches(grant.label, grant.object),
   );
+  const objectsSelection = grouped
+    ? undefined
+    : quickSelection(shownObjects, value.grants, allObjects);
   const objectsPanel = (
     <div className={panelClass}>
       {/* The hint explains how pages turn operations on; a credential opens no page. */}
@@ -2764,10 +3097,8 @@ export function PermissionEditor({
           <span className='min-w-0'>{words.objectsHint}</span>
         </p>
       )}
-      {(objects.length > 0 || Boolean(lapsed?.length)) && toolbar}
-      {readOnly && (
-        <p className='text-xs text-muted-foreground'>{words.readOnly}</p>
-      )}
+      {(objects.length > 0 || Boolean(lapsed?.length)) && renderToolbar()}
+      {readOnlyHint}
       {messages}
       {shownObjects.length ? (
         <nav
@@ -2790,18 +3121,19 @@ export function PermissionEditor({
                 <Checkbox
                   aria-label={words.selectAll}
                   title={words.quickAllHint}
-                  checked={quickSelection(objects, value.grants) === 'all'}
-                  indeterminate={
-                    quickSelection(objects, value.grants) === 'some'
+                  checked={objectsSelection === 'all'}
+                  indeterminate={objectsSelection === 'some'}
+                  disabled={
+                    readOnly ||
+                    !shownObjects.some((object) =>
+                      object.actions.some((action) => !action.managed),
+                    )
                   }
-                  disabled={readOnly}
-                  className={SELECT_BOX}
+                  className={LOCKED_BOX}
                   onCheckedChange={() =>
                     quickMany(
-                      objects,
-                      quickSelection(objects, value.grants) === 'all'
-                        ? 'none'
-                        : 'all',
+                      shownObjects,
+                      quickToggle(shownObjects, value.grants, allObjects),
                       words.selectAll,
                     )
                   }
@@ -2814,13 +3146,13 @@ export function PermissionEditor({
             </span>
           </div>
           {groups.map((group) => {
-            const members = objects.filter(
-              (object) => groupOf(object) === group,
-            );
             const shown = shownObjects.filter(
               (object) => groupOf(object) === group,
             );
-            const selection = quickSelection(members, value.grants);
+            const selection = quickSelection(shown, value.grants, allObjects);
+            const groupSettable = shown.some((object) =>
+              object.actions.some((action) => !action.managed),
+            );
             const key = `objects:${group}`;
             const folded = grouped && isFolded(key);
             return (
@@ -2844,12 +3176,12 @@ export function PermissionEditor({
                         title={words.quickAllHint}
                         checked={selection === 'all'}
                         indeterminate={selection === 'some'}
-                        disabled={readOnly}
-                        className={SELECT_BOX}
+                        disabled={readOnly || !groupSettable}
+                        className={LOCKED_BOX}
                         onCheckedChange={() =>
                           quickMany(
-                            members,
-                            selection === 'all' ? 'none' : 'all',
+                            shown,
+                            quickToggle(shown, value.grants, allObjects),
                             group,
                           )
                         }
@@ -2863,13 +3195,13 @@ export function PermissionEditor({
           })}
         </nav>
       ) : (
-        <p
-          role='status'
-          data-slot='permission-objects-empty'
-          className='rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground'
-        >
-          {objects.length ? words.noResults : words.empty}
-        </p>
+        <div data-slot='permission-objects-empty'>
+          {objects.length ? (
+            noMatches(words.noResults)
+          ) : (
+            <ListEmpty density='inline' title={words.empty} />
+          )}
+        </div>
       )}
       {shownLapsed.length > 0 && (
         <section
@@ -2890,7 +3222,7 @@ export function PermissionEditor({
               >
                 <span className='min-w-0 break-words text-muted-foreground line-through'>
                   {grant.object
-                    ? `${grant.object} · ${grant.label}`
+                    ? `${grant.object}: ${grant.label}`
                     : grant.label}
                 </span>
                 <span className='rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'>

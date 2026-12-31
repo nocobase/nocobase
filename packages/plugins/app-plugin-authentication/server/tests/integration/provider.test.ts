@@ -31,6 +31,7 @@ vi.mock('../../auth.js', async (importOriginal) => {
 import {
   AuthenticationProvider,
   createCookiePrefix,
+  redactLogDetails,
   resolvePublicPath,
   toPublicRequest,
 } from '../../providers/authentication.js';
@@ -53,7 +54,10 @@ describe('authentication provider', () => {
         Object.create(AuthenticationProvider.prototype),
         {
           app: {
-            config: { get: () => ({ emailAndPassword }) },
+            config: {
+              get: (path: string) =>
+                path === 'auth' ? { emailAndPassword } : undefined,
+            },
             container: {
               has: (token: unknown) => token === loggingToken,
               resolve: () => ({ getLogger: () => ({ warn }) }),
@@ -75,6 +79,7 @@ describe('authentication provider', () => {
   );
 
   it('closes its sender while Auth is still completing and observes both failures', async () => {
+    const releaseAccountTemplates = vi.fn();
     const authClose = Promise.withResolvers<void>();
     const authFailure = new Error('Auth close failed.');
     const senderFailure = new Error('Sender close failed.');
@@ -92,7 +97,8 @@ describe('authentication provider', () => {
             resolveIfCreated: vi.fn(() => auth),
           },
         },
-        resetSender: { sender },
+        liveSender: sender,
+        releaseAccountTemplates,
       },
     ) as AuthenticationProvider;
 
@@ -107,10 +113,15 @@ describe('authentication provider', () => {
     });
     await Promise.resolve();
     expect(settled).toBe(false);
+    expect(releaseAccountTemplates).not.toHaveBeenCalled();
 
     authClose.reject(authFailure);
     const error = await observed;
+    expect(releaseAccountTemplates).toHaveBeenCalledOnce();
     expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).message).toBe(
+      'Authentication provider shutdown failed.',
+    );
     expect((error as AggregateError).errors).toEqual([
       authFailure,
       senderFailure,
@@ -130,6 +141,7 @@ describe('authentication provider', () => {
         take: vi.fn(),
       })),
       getCounter: vi.fn(() => ({ increment: vi.fn() })),
+      describe: vi.fn(() => ({ sharing: 'local' })),
     } as unknown as Caching;
     const idGenerator = {
       generate: vi.fn(() => 1),
@@ -190,6 +202,11 @@ describe('authentication provider', () => {
       }),
     );
 
+    // A cache only this instance sees must not hold sessions and verification tokens.
+    expect(createAuthentication.mock.calls[0]?.[0]).not.toHaveProperty(
+      'secondaryStorage',
+    );
+
     const generateId =
       createAuthentication.mock.calls[0]?.[0].advanced?.database?.generateId;
     expect(generateId?.({ model: 'user', size: 12 })).toBe('generated-id');
@@ -239,7 +256,7 @@ describe('authentication provider', () => {
     );
   });
 
-  it('freezes only sender settings at registration and reads later auth defaults lazily', async () => {
+  it('reads auth settings, password reset included, as the configuration has them when Auth is created', async () => {
     const container = new ServiceContainer();
     const config = await createConfig();
     container.instance(databaseManagerToken, {
@@ -248,6 +265,7 @@ describe('authentication provider', () => {
     container.instance(cachingToken, {
       getCache: vi.fn(),
       getCounter: vi.fn(() => ({ increment: vi.fn() })),
+      describe: vi.fn(() => ({ sharing: 'local' })),
     } as unknown as Caching);
     container.instance(idGeneratorToken, {
       generate: vi.fn(() => 1),
@@ -276,7 +294,8 @@ describe('authentication provider', () => {
     expect(options?.advanced?.defaultCookieAttributes).toMatchObject({
       sameSite: 'none',
     });
-    expect(options?.passwordReset).toBeUndefined();
+    // Password reset is changed on the settings page without a restart, so it is read when Auth is built too.
+    expect(options?.passwordReset).toEqual({ enabled: true });
   });
 
   it('normalizes public paths, requests, and cookie prefixes', async () => {
@@ -302,6 +321,79 @@ describe('authentication provider', () => {
     );
     expect(publicRequest.headers.get('x-test')).toBe('value');
     await expect(publicRequest.json()).resolves.toEqual({ username: 'admin' });
+
+    // The spelling the audit records is the one Better Auth serves, with or without a base path.
+    for (const [base, expected] of [
+      ['/main', 'http://localhost/main/api/auth/sign-in/email?x=1'],
+      ['', 'http://localhost/api/auth/sign-in/email?x=1'],
+    ] as const)
+      expect(
+        toPublicRequest(
+          new Request('http://localhost/api//auth/sign-in/email//?x=1'),
+          base,
+        ).url,
+      ).toBe(expected);
+    const canonical = new Request('http://localhost/api/auth/get-session');
+    expect(toPublicRequest(canonical, '')).toBe(canonical);
+  });
+
+  it('logs Better Auth at the application level with its details redacted at any depth', async () => {
+    const log = { level: 'info', info: vi.fn(), warn: vi.fn() };
+    const container = createDependencies();
+    container.instance(loggingToken, {
+      getLogger: () => log,
+    } as never);
+    const provider = new AuthenticationProvider({
+      appName: 'main',
+      publicBasePath: '/',
+      config: await createConfig(),
+      container,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+      router: new Hono(),
+    });
+    provider.register();
+    container.resolve(authenticationToken);
+    const logger = createAuthentication.mock.lastCall?.[0]?.logger;
+    expect(logger?.level).toBe('info');
+    logger?.log?.('warn', 'Sign-in failed', {
+      body: { email: 'a@example.com', password: 'secret-value' },
+      headers: [{ authorization: 'Bearer abc', cookie: 'x=1' }],
+    });
+    expect(log.warn).toHaveBeenCalledWith(
+      {
+        details: [
+          {
+            body: { email: 'a@example.com', password: '[REDACTED]' },
+            headers: [{ authorization: '[REDACTED]', cookie: '[REDACTED]' }],
+          },
+        ],
+      },
+      'Sign-in failed',
+    );
+    expect(redactLogDetails('header Bearer abc.def')).toBe(
+      'header Bearer [REDACTED]',
+    );
+  });
+
+  it('backs Better Auth with the cache only when every instance shares it', async () => {
+    const container = createDependencies();
+    const caching = container.resolve(cachingToken) as unknown as {
+      describe: ReturnType<typeof vi.fn>;
+    };
+    caching.describe.mockReturnValue({ sharing: 'shared' });
+    const provider = new AuthenticationProvider({
+      appName: 'main',
+      publicBasePath: '/',
+      config: await createConfig(),
+      container,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+      router: new Hono(),
+    });
+    provider.register();
+    container.resolve(authenticationToken);
+    expect(createAuthentication.mock.lastCall?.[0]).toHaveProperty(
+      'secondaryStorage',
+    );
   });
 
   it('separates cookies of apps that share a host but not a port', () => {
@@ -382,6 +474,7 @@ function createDependencies(): ServiceContainer {
       take: vi.fn(),
     })),
     getCounter: vi.fn(() => ({ increment: vi.fn() })),
+    describe: vi.fn(() => ({ sharing: 'local' })),
   } as unknown as Caching);
   container.instance(idGeneratorToken, {
     generate: vi.fn(() => 1),

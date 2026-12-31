@@ -79,7 +79,7 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
   expect(scope.getByText('alice@example.test')).toBeVisible();
   expect(scope.getByText('Sales team')).toBeVisible();
   expect(
-    screen.getByRole('button', { name: 'Actions for Alice' }),
+    await scope.findByRole('button', { name: 'Actions for Alice' }),
   ).toBeVisible();
 
   const toolbar = screen
@@ -90,7 +90,10 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
     bar.queryByRole('combobox', { name: enUS.management.status }),
   ).not.toBeInTheDocument();
   expect(
-    bar.getByRole('button', { name: enUS.management.refresh }),
+    bar.queryByRole('button', { name: enUS.management.refresh }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: enUS.management.refresh }),
   ).toBeVisible();
   await user.click(bar.getByRole('button', { name: 'Sort' }));
   expect(
@@ -114,9 +117,10 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
       }),
     ),
   );
-  await user.click(bar.getByRole('button', { name: 'Filters · 1' }));
+  await user.click(bar.getByRole('button', { name: 'Filters (1)' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filters' });
   await user.click(
-    await screen.findByRole('combobox', {
+    within(sheet).getByRole('combobox', {
       name: enUS.management.status,
       expanded: false,
     }),
@@ -132,4 +136,44 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
       }),
     ),
   );
+  await user.click(
+    within(sheet).getByRole('button', { name: enUS.actions.done }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Filters' }),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it('clears only the search text from the inline clear search button without colliding with Clear filters', async () => {
+  const user = userEvent.setup();
+  const calls = vi.fn(({ path }: { path: string }) =>
+    path === 'authorization/permissions'
+      ? { data: { unrestricted: true, permissions: [] } }
+      : path === 'users/options'
+        ? options
+        : { data: [row], meta: { total: 1 } },
+  );
+  await renderWithApp(<UsersPage />, {
+    namespace: settingsNamespace,
+    namespaces,
+    services,
+    route: '/?status=enabled',
+    fetch: answerApi(calls),
+  });
+
+  await screen.findByRole('article', { name: 'Alice' });
+  const input = screen.getByRole('textbox', {
+    name: enUS.management.userSearch,
+  });
+  await user.type(input, 'ali');
+  const clearSearch = screen.getByRole('button', {
+    name: enUS.management.clearSearch,
+  });
+  expect(clearSearch).toBeVisible();
+  expect(clearSearch).not.toHaveAccessibleName(enUS.listFeedback.clear);
+  await user.click(clearSearch);
+  expect(input).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
 });

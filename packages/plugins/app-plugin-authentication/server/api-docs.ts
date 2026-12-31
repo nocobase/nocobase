@@ -1,8 +1,9 @@
 import { normalizeBasePath } from '@nocobase/app-server/support';
-import type {
-  ApiDocsAccess,
-  ApiDocumentFragment,
-  OpenAPIV3_1,
+import {
+  ApiError,
+  type ApiDocsAccess,
+  type ApiDocumentFragment,
+  type OpenAPIV3_1,
 } from '@nocobase/app-server/router';
 import { APIError } from 'better-auth';
 
@@ -57,6 +58,9 @@ export const PUBLIC_AUTH_PATHS: readonly string[] = [
   // The device authorization a CLI starts and polls (RFC 8628): the device code is its credential.
   '/device/code',
   '/device/token',
+  // The passkey() plugin of @nocobase/app-plugin-auth-passkey: signing in with a passkey.
+  '/passkey/generate-authenticate-options',
+  '/passkey/verify-authentication',
 ];
 
 /** The security scheme a signed-in session's cookie satisfies, in `components.securitySchemes`. */
@@ -72,8 +76,10 @@ const PACKAGE_NAME = '@nocobase/app-plugin-authentication';
 
 /**
  * Lets a request with a signed-in session read the API documentation. The session is resolved exactly as the
- * plugin's routes resolve it, but without extending its expiry, and the cookies Better Auth would set are discarded, so
- * reading the documentation changes no state. A credential Better Auth refuses is simply not allowed here.
+ * plugin's routes resolve it, from the stored session rather than a cached cookie and without extending its expiry,
+ * and the cookies Better Auth would set are discarded, so reading the documentation changes no state. A credential
+ * another plugin issues, such as an agent's run token, is not a person's session and is not allowed, nor is a
+ * credential that is refused.
  */
 export function createSessionApiDocsAccess(
   resolveAuth: () => Auth,
@@ -84,11 +90,12 @@ export function createSessionApiDocsAccess(
       try {
         const session = await resolveAuth().getSession(
           context.req.raw.headers,
-          { disableRefresh: true },
+          { disableRefresh: true, disableCookieCache: true },
         );
-        return session !== null;
+        return session !== null && !session.credential;
       } catch (error) {
-        if (error instanceof APIError) return false;
+        if (error instanceof APIError || error instanceof ApiError)
+          return false;
         throw error;
       }
     },

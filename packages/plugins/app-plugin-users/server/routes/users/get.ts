@@ -1,8 +1,10 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
+  cliRoute,
   dataResponse,
   defineApiRoutes,
   describeRoute,
@@ -14,7 +16,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
-  toDirectoryUser,
+  userView,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -28,9 +30,15 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
       requireSignIn(container, { scopedKeys: true }),
       guardUsers(container, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
         tags: ['Users'],
         summary: 'Get a user',
         operationId: 'usersGetUser',
+        ...cliRoute({
+          command: 'user get',
+          flags: { userId: { name: 'user' } },
+          action: 'users/view',
+        }),
         responses: {
           200: dataResponse(ManagedUserSchema),
           ...apiErrorResponses,
@@ -47,9 +55,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
           context.get('userPolicies')[0],
         );
         return context.json({
-          data: context.get('authz').identity.keyScope
-            ? toDirectoryUser(user)
-            : user,
+          data: userView(context, user),
         });
       },
     );

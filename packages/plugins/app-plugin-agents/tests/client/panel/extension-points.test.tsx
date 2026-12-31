@@ -33,7 +33,9 @@ import {
 } from '../../../client/panel/message-item.js';
 import {
   DefaultPanelHeader,
+  DefaultPanelHistoryHeader,
   type PanelHeaderProps,
+  type PanelHistoryHeaderProps,
 } from '../../../client/panel/panel-header.js';
 import {
   DefaultConfirmationCard,
@@ -125,6 +127,40 @@ describe('ChatPanel width', () => {
 });
 
 describe('replaceable components', () => {
+  it('replaces the conversation list’s header, whose own opens the full-page list and closes the panel', async () => {
+    undos.push(
+      agentsUi.components.replace<PanelHistoryHeaderProps>(
+        'PanelHistoryHeader',
+        ({ Default, ...props }) => {
+          expect(Default).toBe(DefaultPanelHistoryHeader);
+          return (
+            <div data-testid='custom-history-header'>
+              <Default {...props} />
+            </div>
+          );
+        },
+      ),
+    );
+    renderPanel('release-plan');
+    const panel = await screen.findByTestId('chat-panel');
+    fireEvent.click(await within(panel).findByTestId('chat-history-button'));
+    const custom = await within(panel).findByTestId('custom-history-header');
+    expect(
+      within(custom)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Back to conversation',
+      'New conversation',
+      'Open full screen',
+      'Close',
+    ]);
+    fireEvent.click(
+      within(custom).getByRole('button', { name: 'Open full screen' }),
+    );
+    await waitFor(() => expect(panel).not.toBeVisible());
+  });
+
   it('renders replacements of the header, the composer and the messages with their props and the plugin’s own', async () => {
     const header: PanelHeaderProps[] = [];
     const composer: ComposerProps[] = [];
@@ -454,5 +490,64 @@ describe('slots', () => {
     expect(pin.closest('[data-chat-message-actions]')).not.toBeNull();
     expect(seen.at(-1)?.conversationId).toBe('release-plan');
     expect(seen.at(-1)?.message.id).toBeTruthy();
+  });
+
+  it('shows a scope’s footer under each reply once its turn has ended', async () => {
+    const turns = new Set<string | undefined>();
+    const footer = (label: string) => ({
+      component: ({ message }: AgentSlotProps['messageFooter']) => {
+        turns.add(message.metadata?.executionId);
+        return <p>{`${label} footer`}</p>;
+      },
+    });
+    undos.push(
+      agentsUi.slots.messageFooter.add({ key: 'any', ...footer('Any') }),
+      agentsUi.slots.messageFooter.add({
+        key: 'approvals',
+        scope: 'approvals',
+        ...footer('Approvals'),
+      }),
+      agentsUi.slots.messageFooter.add({
+        key: 'orders',
+        scope: 'orders',
+        ...footer('Orders'),
+      }),
+    );
+    function OpenScoped(): null {
+      const { openScopedChat } = useChatPanel();
+      useEffect(() => {
+        void openScopedChat({ scope: 'approvals', subject: 'a1' });
+      }, [openScopedChat]);
+      return null;
+    }
+    render(
+      <Shell>
+        <OpenScoped />
+        <ChatPanel />
+      </Shell>,
+    );
+    const send = async (text: string) => {
+      const box = await screen.findByLabelText('Message to the agent');
+      fireEvent.change(box, { target: { value: text } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+    };
+    await send('Add a step');
+    await screen.findByText(/^Here is what/u);
+    expect(screen.queryByText('Approvals footer')).toBeNull();
+    await screen.findByText('Approvals footer', {}, { timeout: 5000 });
+    expect(screen.getByText('Any footer')).toBeVisible();
+    expect(screen.queryByText('Orders footer')).toBeNull();
+
+    // The next turn leaves the first one's footer in place and adds its own when it ends.
+    await send('Rename it');
+    await waitFor(() =>
+      expect(screen.getAllByText(/^Here is what/u)).toHaveLength(2),
+    );
+    expect(screen.getAllByText('Approvals footer')).toHaveLength(1);
+    await waitFor(
+      () => expect(screen.getAllByText('Approvals footer')).toHaveLength(2),
+      { timeout: 5000 },
+    );
+    expect(turns.size).toBe(2);
   });
 });

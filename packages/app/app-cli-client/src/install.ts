@@ -10,6 +10,8 @@
 //                                   script makes to the node it checked, or what an update leaves (`pinNode`)
 //   <prefix>/install.json           what the script set up: the command link (`binLink`), and `mode`, `cli` for the
 //                                   CLI alone or `runner` once the script ran with `--runner` (absent: `runner`)
+//   <prefix>/brand.json             the command name and brand the application serves the CLI under, when it has its own
+//                                   (`BRAND_OVERRIDE_FILENAME`); bin/<bin> is then a link to the packaged command
 //   <bin-dir>/<bin> -> <prefix>/current/bin/<bin>
 //
 // A service runs `<prefix>/current/bin/<bin>`, so switching `current` and restarting is an update. A CLI started from
@@ -54,6 +56,9 @@ import {
 } from '@nocobase/agent-protocol';
 
 const execFileAsync = promisify(execFile);
+
+/** `<prefix>/brand.json`: the name and brand the application serves the CLI under, over the packaged ones. */
+export const BRAND_OVERRIDE_FILENAME = 'brand.json';
 
 export interface Installation {
   prefix: string;
@@ -498,10 +503,40 @@ export async function installNpmVersion(
   }
 }
 
+/** Makes `<versionDir>/bin/<name>` start the packaged command `product`. */
+export async function linkCommand(
+  versionDir: string,
+  product: string,
+  name: string,
+): Promise<void> {
+  const link = path.join(versionDir, 'bin', name);
+  if (
+    name !== product &&
+    existsSync(path.join(versionDir, 'bin', product)) &&
+    !existsSync(link)
+  )
+    await symlink(product, link);
+}
+
+/** The names `linkCommand` gave `product` in `versionDir`. */
+async function commandLinks(
+  versionDir: string,
+  product: string,
+): Promise<string[]> {
+  const bin = path.join(versionDir, 'bin');
+  const names: string[] = [];
+  for (const name of await readdir(bin).catch(() => []))
+    if ((await readlink(path.join(bin, name)).catch(() => '')) === product)
+      names.push(name);
+  return names;
+}
+
 export interface ApplyUpdateOptions {
   installation: Pick<Installation, 'prefix' | 'current'>;
   /** The command the version carries, `bin/<bin>`; also how the log names it. */
   bin: string;
+  /** The command the package carries (`bin/<product>`), when `bin` is another name for it; `bin` by default. */
+  product?: string;
   /** Downloads a tarball; an npm update does not use it. */
   client: ArtifactDownloader;
   update: UpdateTarget;
@@ -529,6 +564,7 @@ export async function applyUpdate(
   options: ApplyUpdateOptions,
 ): Promise<AppliedUpdate> {
   const { installation, client, update, bin } = options;
+  const product = options.product ?? bin;
   if (!/^[0-9A-Za-z.+-]+$/u.test(update.version))
     throw new Error(`Not a version: ${update.version}`);
   const previous = await currentVersion(installation);
@@ -543,10 +579,10 @@ export async function applyUpdate(
   if (update.kind === 'npm') {
     // npm runs on the Node the new version will run on, so that one is pinned first.
     await pin();
-    if (!existsSync(path.join(dest, 'bin', bin)))
+    if (!existsSync(path.join(dest, 'bin', product)))
       await installNpmVersion({
         installation,
-        bin,
+        bin: product,
         package: update.package,
         version: update.version,
         node: path.join(installation.prefix, 'node'),
@@ -555,13 +591,24 @@ export async function applyUpdate(
         ...(options.log === undefined ? {} : { log: options.log }),
       });
   } else {
-    if (!existsSync(path.join(dest, 'bin', bin))) {
+    if (!existsSync(path.join(dest, 'bin', product))) {
       options.log?.(`update: downloading ${bin} ${update.version}`);
       const bytes = await client.download(update.url);
       await unpackTarball(bytes, update.sha256, dest);
     }
     if (!existsSync(path.join(dest, 'bin', 'node'))) await pin();
   }
+  // Every name the CLI has had keeps working, so links and services made under an earlier one do too.
+  for (const name of new Set([
+    bin,
+    ...(previous === undefined
+      ? []
+      : await commandLinks(
+          path.join(installation.prefix, 'versions', previous),
+          product,
+        )),
+  ]))
+    await linkCommand(dest, product, name);
   await activateVersion(installation, update.version);
   options.log?.(
     `update: ${bin} ${update.version} is current (was ${previous ?? 'none'})`,

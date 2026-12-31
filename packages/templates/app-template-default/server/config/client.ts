@@ -1,11 +1,15 @@
 import { defineAppConfig } from '@nocobase/app-server/config';
+import {
+  allowsCustomSidebarFooter,
+  appEdition,
+  type ProductEdition,
+} from '../../client/lib/edition.js';
 import { themePresets } from '../../client/theme/theme-presets.js';
 
 const schemes = ['light', 'dark', 'system'];
 const themes: readonly string[] = themePresets.map(({ id }) => id);
 const modes = ['page', 'dialog'];
 const entries = ['sidebar', 'header', 'none'];
-const menuStyles = ['collapsible', 'grouped', 'submenu'];
 const sidebarVariants = ['sidebar', 'floating', 'inset'];
 const imageUrlPattern = /^(?:\/(?![/\\])|https?:\/\/.+|data:image\/.+)/iu;
 const logoVariants = ['light', 'dark', 'mark', 'markDark'] as const;
@@ -30,13 +34,15 @@ interface ClientSettings {
     readonly defaultTheme?: string;
     readonly logo?: string | ClientLogoVariants;
     readonly favicon?: string;
-    readonly watermark?: boolean;
+    /** An image, `''` for none, or `true` / `false` as earlier versions stored them. */
+    readonly watermark?: string | boolean;
   };
   readonly personalSettings?: { readonly openMode?: string };
   readonly systemSettings?: { readonly entry?: string };
   readonly layout?: {
     readonly sidebarFooter?:
       'default' | 'compact' | false | ClientSidebarFooterText;
+    /** Deprecated legacy field kept silently accepted for existing `config.yml` files. */
     readonly settingsMenuStyle?: string;
     readonly sidebarVariant?: string;
   };
@@ -79,8 +85,11 @@ const fields = {
     description: 'Browser tab icon path, HTTP(S) URL or inline image.',
   },
   'app.watermark': {
-    type: 'boolean',
-    description: 'Show the background watermark.',
+    type: 'string',
+    // Earlier versions stored a switch here, which config.yml may still hold; the page writes an image or '' over it.
+    types: ['string', 'boolean'],
+    description:
+      'Background watermark path, HTTP(S) URL or inline image; empty for none. Left out, the NocoBase watermark.',
   },
   'personalSettings.openMode': {
     type: 'string',
@@ -93,6 +102,15 @@ const fields = {
     description: 'Where to show the System settings entry.',
     enum: entries,
   },
+  'layout.sidebarVariant': {
+    type: 'string',
+    description: 'Sidebar container style.',
+    enum: sidebarVariants,
+  },
+} as const;
+
+/** The sidebar footer's own text, a Professional and Enterprise feature: Community declares none of it. */
+const footerFields = {
   'layout.sidebarFooter.title': {
     type: 'string',
     description: 'Custom sidebar footer title.',
@@ -104,16 +122,6 @@ const fields = {
   'layout.sidebarFooter.href': {
     type: 'string',
     description: 'HTTP(S) link opened from the sidebar footer title.',
-  },
-  'layout.settingsMenuStyle': {
-    type: 'string',
-    description: 'How the settings menus group their categories.',
-    enum: menuStyles,
-  },
-  'layout.sidebarVariant': {
-    type: 'string',
-    description: 'Sidebar container style.',
-    enum: sidebarVariants,
   },
 } as const;
 
@@ -141,70 +149,91 @@ function isValidHttpUrl(value: unknown): value is string {
   }
 }
 
-export default defineAppConfig<ClientSettings>({
-  defaults: { personalSettings: { openMode: 'page' } },
-  fields,
-  writable: Object.keys(fields),
-  apply: Object.fromEntries(
-    Object.keys(fields).map((path) => [path, 'live' as const]),
-  ),
-  liveMode: 'read-on-use',
-  validate({ app, personalSettings, systemSettings, layout }, context) {
-    if (
-      app?.title !== undefined &&
-      (typeof app.title !== 'string' || !app.title.trim())
-    )
-      context.error('app.title', 'must be a non-empty string.');
-    if (app?.watermark !== undefined && typeof app.watermark !== 'boolean')
-      context.error('app.watermark', 'must be true or false.');
-    if (app?.favicon !== undefined && !isValidImageUrl(app.favicon))
-      context.error(
-        'app.favicon',
-        'Use a root-relative path, HTTP(S) URL or inline image.',
-      );
-    if (isPlainRecord(app?.logo)) {
-      for (const variant of logoVariants) {
-        const value = app.logo[variant];
-        if (value !== undefined && !isValidImageUrl(value))
-          context.error(
-            `app.logo.${variant}`,
-            'Use a root-relative path, HTTP(S) URL or inline image.',
-          );
-      }
-    }
-    if (isPlainRecord(layout?.sidebarFooter)) {
-      const { title, subtitle, href } = layout.sidebarFooter;
-      if (title !== undefined && (typeof title !== 'string' || !title.trim()))
-        context.error(
-          'layout.sidebarFooter.title',
-          'must be a non-empty string.',
-        );
-      if (title === undefined && (subtitle !== undefined || href !== undefined))
-        context.error(
-          'layout.sidebarFooter.title',
-          'must be set when subtitle or href is configured.',
-        );
+/**
+ * The `client` section for an application of the given edition. Only Professional and Enterprise declare the sidebar
+ * footer's own text; in Community the shell ignores it, so a value left in `config.yml` is not validated either.
+ */
+export function clientConfig(edition: ProductEdition | undefined) {
+  const customFooter = allowsCustomSidebarFooter(edition);
+  const declared = customFooter ? { ...fields, ...footerFields } : fields;
+  return defineAppConfig<ClientSettings>({
+    defaults: { personalSettings: { openMode: 'page' } },
+    fields: declared,
+    writable: Object.keys(declared),
+    apply: Object.fromEntries(
+      Object.keys(declared).map((path) => [path, 'live' as const]),
+    ),
+    liveMode: 'read-on-use',
+    validate({ app, personalSettings, systemSettings, layout }, context) {
       if (
-        subtitle !== undefined &&
-        (typeof subtitle !== 'string' || !subtitle.trim())
+        app?.title !== undefined &&
+        (typeof app.title !== 'string' || !app.title.trim())
+      )
+        context.error('app.title', 'must be a non-empty string.');
+      // `true` and `false` are how earlier versions showed or hid the NocoBase watermark, and keep doing so.
+      if (
+        app?.watermark !== undefined &&
+        typeof app.watermark !== 'boolean' &&
+        !(typeof app.watermark === 'string' && !app.watermark.trim()) &&
+        !isValidImageUrl(app.watermark)
       )
         context.error(
-          'layout.sidebarFooter.subtitle',
-          'must be a non-empty string.',
+          'app.watermark',
+          'Use a root-relative path, HTTP(S) URL or inline image, or leave it empty for no watermark.',
         );
-      if (href !== undefined && !isValidHttpUrl(href))
-        context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
-    }
-    for (const [path, value, choices] of [
-      ['app.defaultColorScheme', app?.defaultColorScheme, schemes],
-      ['app.defaultTheme', app?.defaultTheme, themes],
-      ['personalSettings.openMode', personalSettings?.openMode, modes],
-      ['systemSettings.entry', systemSettings?.entry, entries],
-      ['layout.settingsMenuStyle', layout?.settingsMenuStyle, menuStyles],
-      ['layout.sidebarVariant', layout?.sidebarVariant, sidebarVariants],
-    ] as const) {
-      if (value !== undefined && !choices.includes(value))
-        context.error(path, `Use one of ${choices.join(', ')}.`);
-    }
-  },
-});
+      if (app?.favicon !== undefined && !isValidImageUrl(app.favicon))
+        context.error(
+          'app.favicon',
+          'Use a root-relative path, HTTP(S) URL or inline image.',
+        );
+      if (isPlainRecord(app?.logo)) {
+        for (const variant of logoVariants) {
+          const value = app.logo[variant];
+          if (value !== undefined && !isValidImageUrl(value))
+            context.error(
+              `app.logo.${variant}`,
+              'Use a root-relative path, HTTP(S) URL or inline image.',
+            );
+        }
+      }
+      if (customFooter && isPlainRecord(layout?.sidebarFooter)) {
+        const { title, subtitle, href } = layout.sidebarFooter;
+        if (title !== undefined && (typeof title !== 'string' || !title.trim()))
+          context.error(
+            'layout.sidebarFooter.title',
+            'must be a non-empty string.',
+          );
+        if (
+          title === undefined &&
+          (subtitle !== undefined || href !== undefined)
+        )
+          context.error(
+            'layout.sidebarFooter.title',
+            'must be set when subtitle or href is configured.',
+          );
+        if (
+          subtitle !== undefined &&
+          (typeof subtitle !== 'string' || !subtitle.trim())
+        )
+          context.error(
+            'layout.sidebarFooter.subtitle',
+            'must be a non-empty string.',
+          );
+        if (href !== undefined && !isValidHttpUrl(href))
+          context.error('layout.sidebarFooter.href', 'Use an HTTP(S) URL.');
+      }
+      for (const [path, value, choices] of [
+        ['app.defaultColorScheme', app?.defaultColorScheme, schemes],
+        ['app.defaultTheme', app?.defaultTheme, themes],
+        ['personalSettings.openMode', personalSettings?.openMode, modes],
+        ['systemSettings.entry', systemSettings?.entry, entries],
+        ['layout.sidebarVariant', layout?.sidebarVariant, sidebarVariants],
+      ] as const) {
+        if (value !== undefined && !choices.includes(value))
+          context.error(path, `Use one of ${choices.join(', ')}.`);
+      }
+    },
+  });
+}
+
+export default clientConfig(appEdition);

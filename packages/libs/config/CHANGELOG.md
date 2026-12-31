@@ -1,5 +1,34 @@
 # @nocobase/config
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 0760761: `@nocobase/app-client` exports `useFirstLoadFailure()`, which keeps a failed first load and its Retry on screen while the query tries again. `@nocobase/config/plugin-sections` resolves the configuration sections plugins contribute, with one implementation for the server and the browser.
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 820f016: Simplify server and client plugin configuration with zero-template declarations, field-aggregated server rules, typed client configuration reads, and a high-level settings route facade.
+
+  - Add `envNumber()` in `@nocobase/config` to parse finite floating-point and integer environment variables.
+  - Add `config` (with `replaces`) on `defineServerPlugin()` and `defineClientPlugin()` so plugins register configuration sections without `templates/` or `nocobase.appConfig`, while keeping existing host templates and `server/config/` overrides backward compatible.
+  - Support dual-mode host overrides on server sections: a lightweight `defineAppConfig(() => ({ ... }))` merges defaults while keeping plugin rules, and a full `defineAppConfig({ ... })` with rules replaces the plugin factory completely.
+  - Allow co-locating `default`, `writable`, `readonly`, `apply`, `public`, `secret`, and `env` inside `defineAppConfig({ fields })`, merge top-level and field-level `apply` policies into one map, and change the default `liveMode` from `'subscribe'` to `'read-on-use'`.
+  - Preserve startup subscription checks for i18n, concurrency, and LDAP. Isolate nested array defaults across factory calls and honor explicit field sensitivity in environment mappings.
+  - Add `sectionSettings()` in `@nocobase/app-server/config` as a read/write facade for scalar settings routes.
+  - Add `ClientAppConfig` module augmentation and typed `config.get()` overloads in `@nocobase/app-client`, and silence development warnings on `config.public.get(path, defaultValue)` when a default value is supplied.
+  - Update plugin policy checks, `app-skills`, and add `@nocobase/app-plugin-config-example` demonstrating the neutral `example` configuration contract end to end.
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.6
 
 ### Minor Changes

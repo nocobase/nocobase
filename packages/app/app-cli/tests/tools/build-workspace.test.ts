@@ -148,15 +148,26 @@ it('selects linked plugins and their workspace dependencies, separating nonmembe
   }
   write('local/default', 'app', {
     core: 'workspace:*',
+    plugin: 'workspace:*',
     example: 'link:../../packages/example',
     private: 'link:../private',
     published: '^1',
   });
-  writeFileSync(path.join(app, 'pnpm-workspace.yaml'), "packages: ['.']\n");
+  writeFileSync(
+    path.join(app, 'pnpm-workspace.yaml'),
+    "packages: ['.', 'packages/*']\n",
+  );
+  write('local/default/packages/plugin', 'plugin');
+  write('packages/plugin', 'plugin');
   for (const name of ['core', 'example', 'shared', 'published'])
     write('packages/' + name, name);
   write('local/private', 'private', { shared: 'workspace:^' });
   const workspace = resolveBuildWorkspace(app);
+  expect(workspace.root).toBe(root);
+  expect(workspace.localMembers).toEqual(new Set(['plugin']));
+  expect(workspace.packages.get('plugin')).toBe(
+    path.join(app, 'packages/plugin'),
+  );
   expect(workspace.linkedNonMembers).toEqual(new Set(['private']));
   const aliasParent = mkdtempSync(path.join(os.tmpdir(), 'build-workspace-'));
   directories.push(aliasParent);
@@ -169,6 +180,7 @@ it('selects linked plugins and their workspace dependencies, separating nonmembe
   expect(resolveBuildWorkspacePackages(app)).toEqual([
     'core',
     'example',
+    'plugin',
     'private',
     'shared',
   ]);

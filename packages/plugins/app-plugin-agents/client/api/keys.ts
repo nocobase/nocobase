@@ -39,6 +39,8 @@ export const agentsKeys: {
     from: string,
     to: string,
   ) => readonly ['agents', 'usage', 'models', string, string];
+  /** The usage page's chart code, apart from `usage` so that refreshing the figures leaves it. */
+  readonly usageCharts: readonly ['agents', 'usage-charts'];
   readonly runners: readonly ['agents', 'runners'];
   readonly runnerRuns: (
     runnerId: string,
@@ -105,6 +107,7 @@ export const agentsKeys: {
   usage: (query) => ['agents', 'usage', query],
   usageGroups: (from, to) => ['agents', 'usage', 'groups', from, to],
   modelUsage: (from, to) => ['agents', 'usage', 'models', from, to],
+  usageCharts: ['agents', 'usage-charts'],
   runners: ['agents', 'runners'],
   runnerRuns: (runnerId) => ['agents', 'runners', 'runs', runnerId],
   variables: (scope, scopeId) => ['agents', 'variables', scope, scopeId],

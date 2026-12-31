@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { createMailMessageDocument } from '../../client/lib/mail-message-document.js';
+import {
+  createMailMessageDocument,
+  sanitizeForwardMailHtml,
+} from '../../client/lib/mail-message-document.js';
 
 const message = { accountId: 'account-1', id: 'message-1', attachments: [] };
 const parse = (html: string): Document =>
@@ -73,7 +76,9 @@ describe('received message document', () => {
       ),
     ).toBeNull();
     expect(document.querySelector('meta[http-equiv="refresh"]')).toBeNull();
-    expect(document.body?.textContent).toContain('Keep this text');
+    // Form subtrees go whole: their named controls can shadow DOM traversal.
+    expect(document.body?.textContent).not.toContain('Keep this text');
+    expect(document.body?.textContent).toContain('Good link');
     expect(document.querySelector('a')?.hasAttribute('href')).toBe(false);
     expect(document.querySelector('img')?.hasAttribute('src')).toBe(false);
     expect(document.querySelector('a[href]')?.getAttribute('target')).toBe(
@@ -125,4 +130,111 @@ describe('received message document', () => {
       expect(images[1]?.hasAttribute('src')).toBe(false);
     },
   );
+
+  it('removes forms before traversal so named controls cannot hide markup or crash it', () => {
+    for (const html of [
+      '<form><input name="children"><input name="children"><img src="x" onerror="alert(1)"></form><p>Visible</p>',
+      '<form><input name="attributes"></form><p>Visible</p>',
+      '<img name="querySelectorAll"><p>Visible</p>',
+    ]) {
+      const document = parse(html);
+      expect(
+        document.querySelector('form, input, [onerror], body [name]'),
+      ).toBeNull();
+      expect(document.body.textContent).toContain('Visible');
+    }
+  });
+
+  it('removes lowercase SVG and MathML subtrees', () => {
+    const document = parse(
+      '<svg><style>@import "/api/me";</style><image href="/api/me"/></svg><math><style>*{}</style></math><p>Visible</p>',
+    );
+    expect(document.querySelector('svg, math, image')).toBeNull();
+    expect(document.querySelectorAll('style')).toHaveLength(1);
+  });
+
+  it('keeps sender CSS away from the App origin', () => {
+    const document = parse(
+      `<style>@import url(/api/users:list); @\\69mport "/api/me"; .a { background: url('/api/users:destroy?filterByTk=1') } .b { background-image: u\\72l(/api/me) } .c { background: image-set("/api/me" 1x) } .d { background: url(https://cdn.example/bg.png); color: red } .e { background: url(/api/mail/accounts/account-1/messages/message-1/attachments/a1) } .f { background: url(${location.origin}/api/me) } .g { background: url(http://${location.hostname}:1/api/me) }</style><div background="/api/me" style="background:url(/api/auth:check);color:blue">Body</div><table background="https://cdn.example/table.png"></table>`,
+    );
+    const css = document.querySelectorAll('style')[1]?.textContent ?? '';
+    expect(css).not.toMatch(/@import|image-set\(|url\(\s*['"]?(?!https:)/u);
+    expect(css).not.toMatch(/url\([^)]*\/api\//u);
+    expect(css).toContain('url(https://cdn.example/bg.png)');
+    expect(css).toContain('color: red');
+    const div = document.querySelector('div');
+    expect(div?.hasAttribute('background')).toBe(false);
+    expect(div?.getAttribute('style')).not.toContain('/api/auth');
+    expect(div?.getAttribute('style')).toContain('color:blue');
+    expect(document.querySelector('table')?.getAttribute('background')).toBe(
+      'https://cdn.example/table.png',
+    );
+  });
+
+  it('serializes decoded sender CSS without ending its style element', () => {
+    const html = createMailMessageDocument(
+      message,
+      '<style>.a { color: red } \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e </style><p style="color: \\3c /p\\3e ">Body</p>',
+    );
+    const document = new DOMParser().parseFromString(html, 'text/html');
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(document.querySelectorAll('[onerror]')).toHaveLength(0);
+    expect(document.querySelectorAll('style')).toHaveLength(2);
+    expect(document.querySelectorAll('p')).toHaveLength(1);
+    // Serializing the parsed result again changes nothing.
+    expect(`<!doctype html>\n${document.documentElement.outerHTML}`).toBe(html);
+
+    const forwarded = sanitizeForwardMailHtml(
+      '<style>\\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e </style><p>Body</p>',
+    );
+    const reparsed = new DOMParser().parseFromString(forwarded, 'text/html');
+    expect(reparsed.querySelectorAll('img, [onerror]')).toHaveLength(0);
+    expect(`<!doctype html>\n${reparsed.documentElement.outerHTML}`).toBe(
+      forwarded,
+    );
+  });
+
+  it('turns only this message’s inline CIDs into App attachment URLs', () => {
+    const document = new DOMParser().parseFromString(
+      createMailMessageDocument(
+        {
+          ...message,
+          attachments: [
+            {
+              id: 'a1',
+              messageId: 'message-1',
+              providerAttachmentId: 'p1',
+              fileName: 'logo.png',
+              contentType: 'image/png',
+              size: 10,
+              contentId: '<logo@example.com>',
+              inline: true,
+            },
+          ],
+        },
+        `<img src="cid:logo@example.com"><img src="cid:other@example.com"><img src="/api/mail/accounts/account-1/messages/message-1/attachments/a1"><img src="${location.origin}/api/mail/attachments/upload-1"><div background="cid:logo@example.com">x</div>`,
+      ),
+      'text/html',
+    );
+    const images = document.querySelectorAll('img');
+    expect(images[0]?.getAttribute('src')).toBe(
+      '/api/mail/accounts/account-1/messages/message-1/attachments/a1',
+    );
+    expect(
+      [...images].slice(1).map((image) => image.hasAttribute('src')),
+    ).toEqual([false, false, false]);
+    expect(document.querySelector('div')?.hasAttribute('background')).toBe(
+      false,
+    );
+  });
+
+  it('keeps only rewritten inline attachment paths among root-relative images', () => {
+    const document = parse(
+      '<img src="/api/users:destroy"><img src="/api/mail/attachments/../../me"><img src="https://example.com/a.png">',
+    );
+    const images = document.querySelectorAll('img');
+    expect(images[0]?.hasAttribute('src')).toBe(false);
+    expect(images[1]?.hasAttribute('src')).toBe(false);
+    expect(images[2]?.getAttribute('src')).toBe('https://example.com/a.png');
+  });
 });

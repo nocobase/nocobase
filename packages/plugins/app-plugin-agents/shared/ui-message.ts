@@ -2,7 +2,7 @@ import { OutputBlockSchema, type OutputBlock } from '@nocobase/agent-protocol';
 import { validateUIMessages, type UIMessage } from 'ai';
 import { z } from 'zod';
 import type { ResolvedPageContext } from './conversations.js';
-import { pageUIContextSchema } from './page-ui-context.js';
+import { pageUIContextSchema } from './page-ui-context-schema.js';
 
 /** JSON persisted without a tagged codec or lossy serialization. */
 export type AppUIJson =

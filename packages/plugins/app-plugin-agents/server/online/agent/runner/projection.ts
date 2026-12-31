@@ -1,3 +1,4 @@
+import { messagePageRows } from '../../../core/conversations/message-page.js';
 import { outputBlock } from '@nocobase/agent-protocol';
 import {
   publicUIPageContext,
@@ -650,32 +651,9 @@ export async function runnerUIPage(
   cutoffSeq?: number,
 ): Promise<NativeHistoryPage> {
   const repo = messagesRepo(tx.read());
-  const rows = await repo.findMany({
-    filter: (f) =>
-      f.and([
-        f.string('conversationId').eq(id),
-        ...(cutoffSeq === undefined ? [] : [f.number('seq').lte(cutoffSeq)]),
-        ...(query.ids
-          ? [
-              f.or(
-                query.ids.map((key) =>
-                  key.startsWith('runner:')
-                    ? f.string('runId').eq(key.slice(7).split(':')[0])
-                    : f.string('id').eq(key),
-                ),
-              ),
-            ]
-          : []),
-        ...(query.before !== undefined
-          ? [f.number('seq').lt(query.before)]
-          : []),
-        ...(query.after !== undefined ? [f.number('seq').gt(query.after)] : []),
-      ]),
-    sort: (s) =>
-      query.after !== undefined || query.ids
-        ? s.field('seq').asc()
-        : s.field('seq').desc(),
-    ...(query.ids ? {} : { limit: query.limit + 1 }),
+  const rows = await messagePageRows(repo, id, query, {
+    runner: true,
+    cutoffSeq,
   });
   const selected = rows.slice(0, query.ids ? rows.length : query.limit);
   const runIds = [

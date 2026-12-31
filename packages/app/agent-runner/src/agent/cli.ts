@@ -46,12 +46,19 @@ export interface ResolveCliOptions {
 
 /** The first `name` on `searchPath` that exists. */
 export function which(name: string, searchPath: string): string | undefined {
+  return whichAll(name, searchPath)[0];
+}
+
+/** Every `name` on `searchPath` that exists, in PATH order. */
+export function whichAll(name: string, searchPath: string): string[] {
+  const found: string[] = [];
   for (const dir of searchPath.split(path.delimiter)) {
     if (dir === '') continue;
     const candidate = path.join(dir, name);
-    if (existsSync(candidate)) return candidate;
+    if (existsSync(candidate) && !found.includes(candidate))
+      found.push(candidate);
   }
-  return undefined;
+  return found;
 }
 
 async function defaultNpm(args: string[], cwd: string): Promise<void> {

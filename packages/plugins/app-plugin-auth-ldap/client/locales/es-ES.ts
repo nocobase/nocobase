@@ -95,7 +95,7 @@ const esES: AuthLdapResource = {
     test: {
       title: 'Probar la conexión',
       description:
-        'Se conecta con la configuración anterior e inicia sesión con la cuenta de servicio. Introduce un nombre de usuario para buscar también a ese usuario y listar sus grupos con los conjuntos de permisos que otorgan. No se envía ninguna contraseña y nadie inicia sesión.',
+        'Se conecta con la configuración anterior y usa las credenciales de la cuenta de servicio, si hay una configurada. Introduce un nombre de usuario para buscar también a ese usuario y ver sus grupos con los conjuntos de permisos que otorgan. No se envía la contraseña de ese usuario ni se inicia sesión en su nombre.',
       username: 'Nombre de usuario (opcional)',
       run: 'Probar',
       running: 'Probando…',
@@ -127,8 +127,6 @@ const esES: AuthLdapResource = {
   permissions: {
     directory: 'Directorio LDAP',
     testConnection: 'Probar la conexión',
-    humanOnly:
-      'La prueba vincula la cuenta de servicio del directorio; solo una persona puede ejecutarla.',
   },
   audit: {
     operations: {
@@ -191,9 +189,9 @@ const esES: AuthLdapResource = {
     ENDPOINT_FOREIGN:
       'no se puede aplicar: auth.plugins contiene un ldap(runtime) que no se creó con el runtime de esta aplicación. Créelo en el server/config/auth.ts de esta aplicación como ldap(runtime), con el runtime que recibe defineAuthConfig({ defaults: (runtime) => … }), y no comparta una instancia entre aplicaciones.',
     ENDPOINT_NOT_SERVED:
-      'es true, pero el servicio de autenticación no sirve un único endpoint ldap(runtime) creado para esta aplicación. Añada ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
+      'es true, pero el servicio de autenticación no sirve un único endpoint ldap(runtime) creado para esta aplicación. Añade ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
-      'ya es el provider id de cuenta de otro método de inicio de sesión ({{method}}), cuyos vínculos de cuenta compartiría LDAP. Dé a LDAP un id propio, como ldap o ldap-corp.',
+      'ya es el provider id de cuenta de otro método de inicio de sesión ({{method}}), cuyos vínculos de cuenta compartiría LDAP. Asigna a LDAP un id propio, como ldap o ldap-corp.',
     CLIENT_CERT_PAIR:
       'necesita tls.cert y tls.key: un certificado de cliente se presenta con su clave privada.',
     CLIENT_PASSPHRASE_WITHOUT_KEY: 'está configurado, pero tls.key no.',
@@ -256,9 +254,9 @@ const esES: AuthLdapResource = {
     DN_TEMPLATE_UNREADABLE:
       'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
     GROUPS_MAPPING_AMBIGUOUS:
-      'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigne esos grupos por su DN completo.',
+      'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigna esos grupos por su DN completo.',
     STRONGER_AUTH_REQUIRED:
-      'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): use ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
+      'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): usa ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
     CLIENT_CERT_UNREADABLE:
       'No se puede leer el certificado de cliente o su clave (tls.cert, tls.key).',
     CLIENT_CERT_REQUIRED:

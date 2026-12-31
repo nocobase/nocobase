@@ -1,5 +1,18 @@
 import type { ApiClient } from '@nocobase/app-client';
 
+import type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
+import type { UserScopeText } from '../shared/user-scope.js';
+
+export type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
+
 export type UserRoleValue = string | readonly string[];
 
 export interface UserRoleOption {
@@ -104,38 +117,6 @@ export interface InviteUsersInput {
   readonly locale?: string;
 }
 
-export type UserInvitationResult =
-  | {
-      readonly email: string;
-      readonly outcome: 'invited';
-      readonly invitationId: string;
-      readonly emailSent: boolean;
-      readonly inviteUrl?: string;
-    }
-  | {
-      readonly email: string;
-      readonly outcome: 'existingUser';
-      readonly userId: string;
-    };
-
-export interface PublicUserInvitation {
-  readonly email: string;
-  readonly inviterName: string;
-  readonly summary: readonly string[];
-  readonly expiresAt: string;
-  /** The invitation's language, which the page opens in; null for older invitations. */
-  readonly locale: string | null;
-}
-
-export interface AcceptUserInvitationInput {
-  readonly token: string;
-  readonly name: string;
-  readonly username?: string;
-  readonly password: string;
-  /** The language the page shows, kept as a new account's language. */
-  readonly locale?: string;
-}
-
 export interface AcceptedUserInvitation {
   readonly email: string;
   readonly existingAccount: boolean;
@@ -161,6 +142,33 @@ export interface ResolvedUserScope {
   readonly total: number;
   /** The first `previewSize` people, with names. */
   readonly users: readonly UserScopeUser[];
+  /** The person the scope was resolved for, when the viewer may see them. */
+  readonly subject?: UserScopePerson | null;
+  /** How the conditions that work their people out in steps found them. */
+  readonly traces?: readonly UserScopeTraceResult[];
+}
+
+export interface UserScopePerson {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** How one condition got from the person it was resolved for to its people. */
+export interface UserScopeTraceResult {
+  /** The position of the condition. */
+  readonly condition: number;
+  readonly steps: readonly UserScopeTraceStepView[];
+  readonly total: number;
+  /** The first people found, with names. */
+  readonly users: readonly UserScopePerson[];
+  /** The steps are left out, because they could tell of someone the viewer may not see. */
+  readonly withheld?: boolean;
+}
+
+export interface UserScopeTraceStepView {
+  readonly label: UserScopeText;
+  readonly note?: UserScopeText;
+  readonly users?: readonly UserScopePerson[];
 }
 
 export interface UserScopeCandidatePage {
@@ -256,24 +264,28 @@ export class UsersClient {
   disable<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
     return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/disable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
   enable<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
     return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/enable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
@@ -282,12 +294,14 @@ export class UsersClient {
     scope: string,
     value: UserRoleValue,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<ManagedUser> {
     return this.send<ManagedUser>(
       `users/${encodeURIComponent(userId)}/roleScopes/${encodeURIComponent(scope)}`,
       'PUT',
       { value },
       idempotencyKey,
+      signal,
     );
   }
 
@@ -295,31 +309,43 @@ export class UsersClient {
     userId: string,
     password: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/resetPassword`,
       method: 'POST',
       json: { password },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async remove(userId: string, idempotencyKey?: string): Promise<void> {
+  async remove(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}`,
       method: 'DELETE',
       query: { confirm: true },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async revokeSessions(userId: string, idempotencyKey?: string): Promise<void> {
+  async revokeSessions(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/revokeSessions`,
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
@@ -400,6 +426,14 @@ export class UsersClient {
     } = {},
   ): Promise<UserScopeCandidatePage> {
     const { ids, ...rest } = input;
+    // No ids name nobody; the server would read an empty list as no filter and answer with everyone.
+    if (ids && ids.length === 0)
+      return Promise.resolve({
+        items: [],
+        page: 1,
+        pageSize: rest.pageSize ?? 0,
+        total: 0,
+      });
     return this.api
       .request<ListResponse<UserScopeUser>>({
         path: 'users/scopes/candidates',

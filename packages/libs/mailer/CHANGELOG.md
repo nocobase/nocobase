@@ -1,5 +1,28 @@
 # @nocobase/mailer
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Release resources after failed startup or delivery, validate persisted job ownership, and handle long timer delays safely.
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.4
 
 ### Patch Changes

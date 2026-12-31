@@ -166,6 +166,7 @@ function firing(
   overrides: Partial<ScheduleExecutionContext> = {},
 ): ScheduleExecutionContext {
   return {
+    trigger: 'scheduled',
     jobId: 'firing:1',
     scheduledAt: new Date(),
     runAt: new Date(),

@@ -19,6 +19,53 @@ import {
 } from '../../client/lib/mail-composer-state.js';
 import { htmlToPlainText } from '../../client/lib/mail-template.js';
 
+const signatureBlock = '<div class="nocobase-mail-signature">Sales</div>';
+
+it.each([
+  ['Sales', `Sales<br><br>${signatureBlock}`],
+  [
+    'Sales<div>Details</div>',
+    `Sales<div>Details<br><br>${signatureBlock}</div>`,
+  ],
+  ['Sales<br>Details', `Sales<br>Details<br>${signatureBlock}`],
+])('replaces only the managed signature after editing %s', (body, html) => {
+  const original = {
+    id: 'team',
+    accountId: 'account',
+    name: 'Team',
+    text: 'Sales',
+    isDefault: true,
+    createdAt: '',
+    updatedAt: '',
+  };
+  const other = { ...original, id: 'other', isDefault: false, text: 'Support' };
+  const signatures = [original, other];
+  const text = htmlToPlainText(body);
+  const edited = { ...EMPTY_COMPOSER, html, text: htmlToPlainText(html) };
+
+  expect(
+    replaceComposerSignature(edited, signatures, '__none__'),
+  ).toMatchObject({
+    text,
+    html: body,
+  });
+  const modifiedHtml = html.replace('Sales</div>', 'Edited</div>');
+  const modified = {
+    ...edited,
+    html: modifiedHtml,
+    text: htmlToPlainText(modifiedHtml),
+  };
+  expect(replaceComposerSignature(modified, signatures, '__none__')).toEqual(
+    modified,
+  );
+  const switched = replaceComposerSignature(edited, signatures, other.id);
+  expect(switched.text).toBe(`${text}\n\n-- \nSupport`);
+  expect(htmlToPlainText(switched.html)).toBe(`${text}\n\nSupport`);
+  expect(replaceComposerSignature(switched, signatures, other.id)).toEqual(
+    switched,
+  );
+});
+
 describe('composer signature submission', () => {
   let database: DatabaseManager;
   let store: MailStore;

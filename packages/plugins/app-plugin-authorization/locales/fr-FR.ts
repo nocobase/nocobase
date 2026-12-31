@@ -5,19 +5,18 @@ import type enUS from './en-US.js';
 const frFR: LocaleResource<typeof enUS> = {
   audit: {
     operations: {
-      createPermissionSet: 'Créer un ensemble d’autorisations',
-      assignPermissionSet: 'Attribuer un ensemble d’autorisations',
-      unassignPermissionSet:
-        'Retirer l’attribution d’un ensemble d’autorisations',
-      updatePermissionSet: 'Modifier un ensemble d’autorisations',
-      deletePermissionSet: 'Supprimer un ensemble d’autorisations',
+      createPermissionSet: 'Créer un jeu d’autorisations',
+      assignPermissionSet: 'Attribuer un jeu d’autorisations',
+      unassignPermissionSet: 'Retirer l’attribution d’un jeu d’autorisations',
+      updatePermissionSet: 'Modifier un jeu d’autorisations',
+      deletePermissionSet: 'Supprimer un jeu d’autorisations',
     },
   },
   sections: {
-    pages: 'Autorisations des pages',
+    pages: 'Accès aux pages',
     page: 'Pages',
-    business: 'Autorisations professionnelles',
-    administration: 'Administration',
+    business: 'Opérations métier',
+    administration: 'Système et outils',
     other: 'Autres',
   },
   options: {
@@ -27,18 +26,16 @@ const frFR: LocaleResource<typeof enUS> = {
       create: 'Créer',
       edit: 'Modifier',
       delete: 'Supprimer',
-      assign: 'Attribuer des membres',
-      humanOnly:
-        'Modifier un rôle change ce que ses membres peuvent faire ; seule une personne connectée peut le faire.',
+      assign: 'Affecter des membres',
     },
-    defaultAndSharing: 'Utiliser la portée des données par défaut',
+    defaultAndSharing: 'Utiliser le périmètre de données par défaut',
     actions: {
-      assign: 'Gérer les affectations',
+      assign: 'Gérer les attributions',
       configure: 'Configurer',
-      read: 'Lire',
-      create: 'Créer',
-      update: 'Mettre à jour',
-      delete: 'Supprimer',
+      read: 'Lecture',
+      create: 'Création',
+      update: 'Modification',
+      delete: 'Suppression',
       access: 'Accès',
     },
     settingsModules: {
@@ -47,25 +44,25 @@ const frFR: LocaleResource<typeof enUS> = {
     pages: {
       all: 'Toutes les pages',
       allDescription:
-        "Autoriser l'accès à chaque page, y compris les pages ajoutées ultérieurement.",
+        'Autorise l’accès à toutes les pages, y compris celles ajoutées plus tard.',
     },
     settings: {
-      'permission-sets': 'Ensembles de permissions',
+      'permission-sets': 'Jeux d’autorisations',
       'authentication-settings': 'Connexion et authentification',
     },
     subjectTypes: {
       authenticated: 'Tous les utilisateurs connectés',
       authenticatedDescription:
-        "S'applique à chaque utilisateur disposant d'une session connectée valide.",
+        'S’applique à tout utilisateur disposant d’une session valide.',
       user: 'Utilisateurs',
     },
     recordAccessPolicies: {
       allRecords: 'Tous les enregistrements',
-      recordsIOwn: 'Dossiers que je possède',
-      recordsICreated: "Enregistrements que j'ai créés",
+      recordsIOwn: 'Mes enregistrements',
+      recordsICreated: 'Enregistrements que j’ai créés',
       customFilter: 'Filtre personnalisé',
       customFilterHint:
-        'Sélectionnez les enregistrements avec une condition de filtre personnalisée.',
+        'Sélectionne les enregistrements selon une condition de filtre personnalisée.',
     },
   },
 };

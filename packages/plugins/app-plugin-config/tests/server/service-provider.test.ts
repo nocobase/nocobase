@@ -1,13 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import { configStoreToken } from '@nocobase/app-server/config';
+import {
+  defineServerPlugin,
+  defineServerPlugins,
+} from '@nocobase/app-server/plugins';
+import {
+  defineAppConfig,
+  defineConfigVariant,
+  configStoreToken,
+} from '@nocobase/app-server/config';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { createTestApp } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { expect, it, vi } from 'vitest';
 
-import { renameConfigStoreEntry } from '../../server/index.js';
+import {
+  renameConfigStoreEntry,
+  seedConfigStoreEntries,
+} from '../../server/index.js';
 import qualitySeed from '../fixtures/quality-seed.json';
 import renamingPlugin from '../fixtures/renaming-plugin/plugin.js';
 import { defineTestRuntime, start } from '../helpers/app.js';
@@ -364,7 +375,7 @@ it('starts and unsets an entry whose sealed value is empty or whose plain value 
           path: 'feature.level',
         }),
       ]);
-      // The configuration API offers to reset what the store holds but cannot use.
+      // The runtime can reset an unusable stored value.
       expect(
         restartedConfig.items!()
           .filter(({ path }) => path === 'feature.key')
@@ -611,6 +622,261 @@ it('keeps a sealed entry where it is when a migration cannot seal it for its new
         .select(['path'])
         .execute(),
     ).resolves.toEqual([{ path: 'feature.oldKey' }]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('seals seed values in the migration transaction and keeps existing secrets', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const {
+      connection,
+      application: { container },
+    } = fixture;
+    const store = container.resolve(configStoreToken);
+    const before = await store.read();
+    const seed = (value: string, abort = false, services = container) =>
+      connection.transaction(async ({ query }) => {
+        const result = await seedConfigStoreEntries(
+          { builder: connection.builder, query, container: services },
+          [
+            { path: 'feature.label', value: 'plain' },
+            { path: 'feature.key', value, secret: true },
+          ],
+        );
+        if (abort) throw new Error('Migration aborted');
+        return result;
+      });
+    await expect(seed(secret, true)).rejects.toThrow('Migration aborted');
+    expect(await store.read()).toEqual(before);
+    await expect(
+      seed(secret, false, new ServiceContainer()),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    expect(await store.read()).toEqual(before);
+    const seal = vi
+      .spyOn(container.resolve(secretsServiceToken), 'seal')
+      .mockImplementationOnce(() => {
+        throw new Error(secret);
+      });
+    try {
+      await expect(seed(secret)).rejects.toThrow(
+        /^Cannot seal the configuration value at feature.key\. Check the value and application secrets keys\.$/u,
+      );
+    } finally {
+      seal.mockRestore();
+    }
+    expect(await store.read()).toEqual(before);
+    await expect(seed(secret)).resolves.toBe('seeded');
+    await expect(seed('replacement')).resolves.toBe('skipped');
+    const row = await connection.query
+      .selectFrom('configEntries')
+      .select(['value', 'sealedValue'])
+      .where('path', '=', 'feature.key')
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ value: null, sealedValue: expect.any(String) });
+    expect(JSON.stringify(row)).not.toContain(secret);
+    expect((await store.read()).entries).toMatchObject({
+      'feature.key': secret,
+      'feature.label': 'plain',
+    });
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('seeds values a plugin migration moves into the store without replacing saved ones', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    const saved = await store.write(
+      [{ op: 'set', path: 'feature.label', value: 'saved label' }],
+      { expectedRevision: config.status!().revision },
+    );
+    const context = {
+      builder: fixture.connection.builder,
+      query: fixture.connection.query,
+      container: new ServiceContainer(),
+    };
+    const seed = (overwrite?: boolean) =>
+      seedConfigStoreEntries(
+        context,
+        [
+          { path: 'feature.label', value: 'seeded label' },
+          { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+        ],
+        overwrite === undefined ? undefined : { overwrite },
+      );
+    const entries = () =>
+      fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['path', 'value', 'updatedBy'])
+        .orderBy('path')
+        .execute();
+    const revision = async () =>
+      String(
+        (
+          await fixture.connection.query
+            .selectFrom('configMeta')
+            .select(['revision'])
+            .where('id', '=', 'store')
+            .executeTakeFirstOrThrow<{ revision: number }>()
+        ).revision,
+      );
+
+    await expect(seed()).resolves.toBe('seeded');
+    // The value saved first is kept, the missing one is written with its author, and the revision moves once.
+    await expect(entries()).resolves.toEqual([
+      { path: 'feature.label', value: 'saved label', updatedBy: null },
+      { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+    ]);
+    await expect(revision()).resolves.toBe(String(Number(saved.revision) + 1));
+    await expect(seed()).resolves.toBe('skipped');
+    await expect(revision()).resolves.toBe(String(Number(saved.revision) + 1));
+
+    // A running instance picks the seeded live value up once it reloads the store.
+    await config.reload();
+    expect(config.get('feature.level')).toBe('debug');
+
+    await expect(seed(true)).resolves.toBe('seeded');
+    await expect(entries()).resolves.toEqual([
+      { path: 'feature.label', value: 'seeded label', updatedBy: null },
+      { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+    ]);
+    await expect(
+      seedConfigStoreEntries(context, [
+        { path: 'feature.label', value: null as never },
+      ]),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_INVALID' });
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('selects sealing by the stored or deployed discriminator on first startup and restart', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const host = defineTestRuntime();
+  const extension = defineServerPlugin({
+    packageName: renamingPlugin.packageName,
+    baseDir: renamingPlugin.baseDir,
+    configVariants: ['alpha', 'beta'].map((variant) =>
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant,
+        fields: {
+          pin: { type: 'string', secret: variant === 'beta', writable: true },
+          token: { secret: variant === 'beta', writable: true },
+        },
+      }),
+    ),
+  });
+  const runtime = {
+    ...host,
+    plugins: defineServerPlugins([extension, ...host.plugins.plugins]),
+    createAppConfig(context: Parameters<typeof host.createAppConfig>[0]) {
+      const config = host.createAppConfig(context);
+      config.defineSections(
+        new Map([
+          [
+            'delivery',
+            defineAppConfig({
+              defaults: {},
+              variants: { 'providers.*': { by: 'type', fields: {} } },
+              writable: ['providers.*.type'],
+              dynamicEntries: { 'providers.*': { keyPattern: '^[a-z]+$' } },
+            }).rules!,
+          ],
+        ]),
+      );
+      return config;
+    },
+  };
+  const fixture = await createTestApp({
+    createServer: (options) => start(options, [], undefined, runtime),
+    server: { env },
+    config: {
+      delivery: {
+        providers: { file: { type: 'beta' }, visible: { type: 'alpha' } },
+      },
+    },
+  });
+  try {
+    const { config } = fixture.application;
+    const root = 'delivery.providers.';
+    await config.update!(
+      [
+        {
+          op: 'set',
+          path: root + 'a',
+          value: { type: 'alpha', pin: 'shown', token: 'public' },
+        },
+        { op: 'set', path: root + 'b', value: { type: 'beta', pin: 'hidden' } },
+        { op: 'set', path: root + 'file.pin', value: 'override' },
+        { op: 'set', path: root + 'visible.token', value: 'alias' },
+      ],
+      { expectedRevision: config.status!().revision },
+    );
+    const rows = await fixture.connection.query
+      .selectFrom('configEntries')
+      .select(['path', 'value', 'sealedValue'])
+      .execute();
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { path: root + 'a.pin', value: 'shown', sealedValue: null },
+        { path: root + 'a.token', value: 'public', sealedValue: null },
+        { path: root + 'b.pin', value: null, sealedValue: expect.any(String) },
+        {
+          path: root + 'file.pin',
+          value: null,
+          sealedValue: expect.any(String),
+        },
+        { path: root + 'visible.token', value: 'alias', sealedValue: null },
+      ]),
+    );
+    await config.update!(
+      [{ op: 'set', path: root + 'a', value: { type: 'beta', pin: 'shown' } }],
+      { expectedRevision: config.status!().revision },
+    );
+    const resealed = await fixture.connection.query
+      .selectFrom('configEntries')
+      .select(['value', 'sealedValue'])
+      .where('path', '=', root + 'a.pin')
+      .executeTakeFirst();
+    expect(resealed).toMatchObject({
+      value: null,
+      sealedValue: expect.any(String),
+    });
+    const next = await restart(fixture, env, runtime);
+    try {
+      const loaded = next.application.config;
+      expect(loaded.status!().warnings).toEqual([]);
+      expect(loaded.layers!().store).toMatchObject({
+        delivery: {
+          providers: {
+            file: { pin: '[redacted]' },
+            visible: { token: 'alias' },
+          },
+        },
+      });
+      expect(loaded.get('delivery.providers')).toMatchObject({
+        a: { pin: 'shown', type: 'beta' },
+        b: { pin: 'hidden' },
+        file: { pin: 'override' },
+        visible: { token: 'alias' },
+      });
+    } finally {
+      await next.close();
+    }
   } finally {
     await fixture.close();
   }

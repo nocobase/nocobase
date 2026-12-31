@@ -92,10 +92,31 @@ describe('command tree', () => {
       command: 'backup capabilities',
       ok: true,
       status: 'success',
-      result: { postgres: { schemaBackup: true, schemaRestore: true } },
+      result: {
+        postgres: { schemaBackup: true, schemaRestore: true },
+        kingbase: { schemaBackup: true, schemaRestore: true },
+      },
     });
   });
 
+  it('does not infer KingbaseES support from a PostgreSQL-only library', async () => {
+    vi.doMock('@nocobase/backup', () => ({
+      getBackupCapabilities: () => ({
+        postgres: { schemaBackup: true, schemaRestore: true },
+      }),
+    }));
+    try {
+      const { stdout } = await runCommand(config, 'backup:capabilities', [
+        '--json',
+      ]);
+      expect(JSON.parse(stdout).result).toEqual({
+        postgres: { schemaBackup: true, schemaRestore: true },
+        kingbase: { schemaBackup: false, schemaRestore: false },
+      });
+    } finally {
+      vi.doUnmock('@nocobase/backup');
+    }
+  });
   it('does not claim schema support for an installed library without the query', async () => {
     vi.doMock('@nocobase/backup', () => ({ getBackupCapabilities: undefined }));
     try {

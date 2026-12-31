@@ -5,6 +5,21 @@ function: Audit logs
 ```json
 [
   {
+    "key": "audit.retention",
+    "title": "An administrator changes the default audit retention period",
+    "expected": "The configuration shows the new whole number of days immediately for values from 7 through 3650. Invalid values leave the previous period in effect."
+  },
+  {
+    "key": "audit.retention-lock",
+    "title": "An operator enforces a deployment policy for audit retention",
+    "expected": "When audit.retentionDays is locked, attempts to change it through the runtime store are rejected and the deployment value remains visible."
+  },
+  {
+    "key": "audit.file-retention",
+    "title": "An operator sets a separate retention period for one file destination",
+    "expected": "After restart, an archive older than the global period but younger than the destination override remains in the destination with the longer period and disappears from the destination using the global period."
+  },
+  {
     "key": "audit.localized-operation",
     "title": "An operator reads audit operation names in the stored default language",
     "expected": "After the application restarts with Simplified Chinese as its stored default language, the localized audit label for creating a record reads 创建记录."
@@ -22,7 +37,7 @@ function: Audit logs
   {
     "key": "audit.sensitive-values",
     "title": "An operator reads a captured request without exposing credentials",
-    "expected": "With body capture on, fields such as password, accessToken, privateKey, pin and code read ******, any value containing a Bearer or Basic credential or a JSON Web Token reads ******, URLs lose their user, query and webhook token, and business fields such as statusCode, countryCode, orderCode and state keep their values. Custom redact fields and paths hide their values whatever their letter case."
+    "expected": "With body capture on, audit entries for creating and editing a permission set show its key in both the request and response. Fields such as password, accessToken, apiKey, secretKey, privateKey, accessKey, signingKey, pin, and code read ******. Values containing a Bearer or Basic credential or a JSON Web Token read ******. URLs omit user information, query strings, and webhook tokens. Business fields such as statusCode, countryCode, orderCode, and state keep their values. Custom field and path rules mask matching values, including key, regardless of case."
   },
   {
     "key": "audit.failed-request",
@@ -34,6 +49,11 @@ function: Audit logs
     "title": "An operator sees which roles a portal user acted with",
     "expected": "An audited action performed through a portal route shows the portal user as the actor and lists the permission sets that authorized it under roles, instead of an empty list.",
     "permission": true
+  },
+  {
+    "key": "audit.account-security",
+    "title": "An operator traces account security changes in the audit log",
+    "expected": "Signing in, including with a trailing slash in the address, requesting a password reset, changing an email, revoking sessions, linking or unlinking an account, and creating or revoking an API key each add an audit entry with its operation name and the affected user or API key ID; no password or API key value appears."
   },
   {
     "key": "audit.delivery-problem",

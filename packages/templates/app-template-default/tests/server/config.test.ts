@@ -12,6 +12,10 @@ import {
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import { type AppDatabaseConfig } from '@nocobase/app-server/database';
+import {
+  applyConfigStoreChanges,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import type { AppJobsConfig } from '@nocobase/app-server/jobs';
 import {
@@ -23,6 +27,11 @@ import {
 } from '@nocobase/app-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  allowsCustomSidebarFooter,
+  appEdition,
+} from '../../client/lib/edition.js';
+import { clientConfig } from '../../server/config/client.js';
 import logging from '../../server/config/logging.js';
 import appRuntime from '../../server/runtime.ts';
 
@@ -82,6 +91,21 @@ describe('application config', () => {
     });
   });
 
+  it('warns when live providers have not subscribed at startup', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    try {
+      expect(
+        runtime.config.subscriptionIssues().map((issue) => issue.path),
+      ).toEqual(expect.arrayContaining(['i18n', 'concurrency']));
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('classifies the built-in driver fields and masks connection and disk credentials', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -130,21 +154,17 @@ describe('application config', () => {
     const { config } = runtime;
     try {
       expect(
-        config.namedEntries().find((group) => group.path === 'mail.providers'),
+        config.namedEntries().find((group) => group.path === 'drive.disks'),
       ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
       await config.attachStore(emptyStore);
       const groups = new Map(
         config.namedEntries().map((group) => [group.path, group]),
       );
-      for (const path of [
-        'drive.disks',
-        'mail.providers',
-        'mailers',
-        'notification.channels',
-      ]) {
+      for (const path of ['drive.disks', 'mailers', 'notification.channels']) {
         expect(groups.get(path)).toMatchObject({
           writable: true,
-          apply: 'restart',
+          // Application mailers and notification channels are read on use; Drive replaces its disks.
+          apply: 'live',
         });
       }
       const disks = groups.get('drive.disks')!;
@@ -165,14 +185,6 @@ describe('application config', () => {
           (field) => field.path === 'credentials.provider',
         ),
       ).toBe(false);
-      expect(
-        groups.get('mail.providers')!.variants['imap-smtp'].fields,
-      ).toContainEqual({
-        path: 'imap.port',
-        type: 'number',
-        required: true,
-        default: 993,
-      });
       expect(
         groups.get('notification.channels')!.variants.email.fields,
       ).toContainEqual({
@@ -255,8 +267,12 @@ describe('application config', () => {
         await expect(preview(disk)).resolves.toMatchObject({ dryRun: true });
       }
       expect(config.get('drive.disks.custom.location')).toBe('storage/custom');
+      // The deployment keeps its disk anywhere; only a location saved at runtime is bound to the upload directory.
       await expect(
         preview('public', 'drive.disks.custom.visibility'),
+      ).resolves.toMatchObject({ dryRun: true });
+      await expect(
+        preview('storage/logs', 'drive.disks.custom.location'),
       ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
       await expect(preview(fs('storage/logs'))).rejects.toMatchObject({
         code: 'CONFIG_INVALID',
@@ -330,10 +346,68 @@ describe('application config', () => {
     }
   });
 
+  it.each([false, true])(
+    'resolves audit retention and enforces deployment locks (locked: %s)',
+    async (locked) => {
+      const file = path.join(configRoot, 'audit.yml');
+      const key = 'audit.retentionDays';
+      await writeFile(
+        file,
+        'audit:\n  retentionDays: 45\n' +
+          (locked ? 'config:\n  locked: [audit.retentionDays]\n' : ''),
+      );
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath: file,
+        env: locked ? { AUDIT_RETENTION_DAYS: '90' } : {},
+      });
+      const { config } = runtime;
+      try {
+        let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+        await config.attachStore({
+          ...emptyStore,
+          read: async () => snapshot,
+          write: async (changes) => {
+            snapshot = {
+              revision: '1',
+              entries: applyConfigStoreChanges(snapshot.entries, changes),
+            };
+            return snapshot;
+          },
+        });
+        expect(config.get(key)).toBe(locked ? 90 : 45);
+        const update = config.update([{ op: 'set', path: key, value: 60 }], {
+          expectedRevision: '0',
+        });
+        if (locked) {
+          await expect(update).rejects.toMatchObject({
+            details: [{ reason: 'locked' }],
+          });
+          expect(snapshot.entries).toEqual({});
+        } else {
+          await expect(update).resolves.toMatchObject({
+            applied: [key],
+            pendingRestart: [],
+          });
+          expect(config.get(key)).toBe(60);
+          expect(snapshot.entries[key]).toBe(60);
+        }
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
+
   it('applies only the selected scalar settings live and validates the next restart', async () => {
+    // Mail accepts a stored push webhook only on the application's public origin.
+    const publicOriginPath = path.join(configRoot, 'public-origin.yml');
+    await writeFile(
+      publicOriginPath,
+      'app:\n  publicOrigin: https://app.example.com\n',
+    );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
-      configPath,
+      configPath: publicOriginPath,
       env: {},
     });
     const { config } = runtime;
@@ -357,18 +431,25 @@ describe('application config', () => {
         'client.app.logo.mark': 'https://cdn.example.com/mark.png',
         'client.app.logo.markDark': 'data:image/svg+xml,<svg/>',
         'client.app.favicon': '/icon.png',
-        'client.app.watermark': false,
+        'client.app.watermark': '/api/config/appearance/assets/w.png',
         'client.personalSettings.openMode': 'dialog',
         'client.systemSettings.entry': 'header',
-        'client.layout.sidebarFooter.title': 'Acme Cloud',
-        'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
-        'client.layout.sidebarFooter.href': 'https://example.com',
-        'client.layout.settingsMenuStyle': 'submenu',
+        // The sidebar footer's own text, which only Professional and Enterprise applications declare.
+        ...(allowsCustomSidebarFooter(appEdition)
+          ? {
+              'client.layout.sidebarFooter.title': 'Acme Cloud',
+              'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
+              'client.layout.sidebarFooter.href': 'https://example.com',
+            }
+          : {}),
         'client.layout.sidebarVariant': 'floating',
         'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
+        'auth.passwordReset.enabled': false,
+        'auth.emailAndPassword.enabled': false,
+        'auth.emailAndPassword.disableSignUp': true,
       };
       const restart = {
         'logging.file.retentionDays': 20,
@@ -380,13 +461,8 @@ describe('application config', () => {
         'api.timeout': '2s',
         'api.rateLimit.max': 20,
         'api.rateLimit.window': '1m',
-        'auth.passwordReset.enabled': false,
-        'auth.emailAndPassword.disableSignUp': true,
         'agents.runs.retryBaseDelayMs': 0,
         'agents.runners.sweepIntervalMs': 10000,
-        'mail.automaticSyncIntervalMs': 60000,
-        'mail.syncBatchSize': 200,
-        'mail.logRetentionDays': 0,
       };
       expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
       expect((await preview(restart)).pendingRestart).toEqual(
@@ -396,7 +472,7 @@ describe('application config', () => {
         'client.systemSettings.enabled',
         'client.app.logo',
         'client.layout.sidebarFooter',
-        'auth.emailAndPassword.enabled',
+        'client.layout.settingsMenuStyle',
         'auth.secret',
         'agents.app.id',
         'agents.cli.name',
@@ -404,25 +480,24 @@ describe('application config', () => {
         'agents.skills.disk',
         'agents.uiRecovery',
         'agents.modelServices',
-        'mail.jobs',
-        'mail.oauthCallbackUrl',
         'concurrency.backends.memory.adapter',
         'logging.file.name',
         'app.publicOrigin',
         'audit.enabled',
+        'audit.autoDetect',
+        'audit.captureBody',
+        'audit.redact.fields',
+        'audit.transports.local.driver',
         'jobs.backends.memory.adapter',
       ])
         expect(config.canWriteToStore(path)).toBe(false);
       for (const [path, value] of Object.entries({
-        'client.app.watermark': 'no',
+        'client.app.watermark': 'watermark.svg',
         'client.app.defaultTheme': 'unknown',
         'client.app.defaultColorScheme': 'unknown',
         'client.app.logo.light': 'javascript:alert(1)',
         'client.systemSettings.entry': 'unknown',
-        'client.layout.settingsMenuStyle': 'unknown',
         'client.layout.sidebarVariant': 'unknown',
-        'client.layout.sidebarFooter.subtitle': 'Without a title',
-        'client.layout.sidebarFooter.href': 'javascript:alert(1)',
         'i18n.defaultLocale': 'bad tag',
         'logging.file.retentionDays': 0,
         'api.rateLimit.window': '30s',
@@ -431,28 +506,140 @@ describe('application config', () => {
         'auth.passwordReset.enabled': 1,
         'agents.runners.sweepIntervalMs': 0,
         'agents.runs.retentionDays': -1,
-        'mail.syncBatchSize': 201,
-        'mail.automaticSyncIntervalMs': 59999,
-        'mail.logRetentionDays': -1,
       }))
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',
         });
-      for (const invalidHref of [
-        'https://',
-        'https://bad url',
-        'https://example.com/a b',
-        'https://user:pass@example.com',
-      ])
-        await expect(
-          preview({
-            'client.layout.sidebarFooter.title': 'Acme Cloud',
-            'client.layout.sidebarFooter.href': invalidHref,
-          }),
-        ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
     } finally {
       await runtime.scope.destroy();
     }
+  });
+
+  it.each([
+    ['NB12AB34', 'NB12AB34', false],
+    ['', undefined, false],
+    ['ACME', 'ACME', true],
+  ])(
+    'reads the partner’s referral code %j from the environment and never refuses to start over it',
+    async (code, expected, warns) => {
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath,
+        env: { NOCOBASE_PARTNER_CODE: code },
+      });
+      const { config } = runtime;
+      try {
+        await config.attachStore(emptyStore);
+        expect(config.get('foundation.partner.code') || undefined).toBe(
+          expected,
+        );
+        expect(config.canWriteToStore('foundation.partner.code')).toBe(false);
+        expect(config.publicValues().foundation).toEqual({
+          partner: { code },
+        });
+        const issues = (await config.validate()).filter(
+          ({ path }) => path === 'foundation.partner.code',
+        );
+        expect(issues.map(({ level }) => level)).toEqual(
+          warns ? ['warning'] : [],
+        );
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
+
+  it('declares the sidebar footer’s own text only in Professional and Enterprise applications', async () => {
+    const footerPaths = [
+      'client.layout.sidebarFooter.title',
+      'client.layout.sidebarFooter.subtitle',
+      'client.layout.sidebarFooter.href',
+    ];
+    const open = async (
+      edition: 'ce' | 'pro' | 'ee',
+      client: Record<string, unknown> = {},
+    ) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.mergeDefaults({ client });
+      config.defineSections(
+        defaultAppConfigs({ client: clientConfig(edition) }).sections!,
+      );
+      await config.attachStore(emptyStore);
+      return config;
+    };
+
+    for (const edition of ['pro', 'ee'] as const) {
+      const config = await open(edition);
+      const paths = new Set(config.items().map(({ path }) => path));
+      for (const path of footerPaths) {
+        expect(paths.has(path)).toBe(true);
+        expect(config.canWriteToStore(path)).toBe(true);
+      }
+      const preview = (values: Record<string, string>) =>
+        config.update(
+          Object.entries(values).map(([path, value]) => ({
+            op: 'set',
+            path,
+            value,
+          })),
+          { dryRun: true, expectedRevision: '0' },
+        );
+      expect(
+        (
+          await preview({
+            'client.layout.sidebarFooter.title': 'Acme Cloud',
+            'client.layout.sidebarFooter.href': 'https://example.com',
+          })
+        ).applied,
+      ).toEqual([
+        'client.layout.sidebarFooter.href',
+        'client.layout.sidebarFooter.title',
+      ]);
+      for (const invalid of [
+        { 'client.layout.sidebarFooter.subtitle': 'Without a title' },
+        { 'client.layout.sidebarFooter.href': 'javascript:alert(1)' },
+        ...[
+          'https://',
+          'https://bad url',
+          'https://example.com/a b',
+          'https://user:pass@example.com',
+        ].map((href) => ({
+          'client.layout.sidebarFooter.title': 'Acme Cloud',
+          'client.layout.sidebarFooter.href': href,
+        })),
+      ])
+        await expect(preview(invalid)).rejects.toMatchObject({
+          code: 'CONFIG_INVALID',
+        });
+    }
+
+    // Community keeps the NocoBase footer: nothing to change, and text left in config.yml neither stops a start nor
+    // becomes a setting the page offers.
+    const community = await open('ce', {
+      layout: { sidebarFooter: { subtitle: 'Without a title' } },
+    });
+    const items = new Map(community.items().map((item) => [item.path, item]));
+    for (const path of footerPaths) {
+      expect(community.canWriteToStore(path)).toBe(false);
+      if (items.has(path))
+        expect(items.get(path)).toMatchObject({
+          editable: false,
+          readonlyReason: 'notWritable',
+        });
+    }
+    expect(items.has('client.layout.sidebarFooter.subtitle')).toBe(true);
+    expect(
+      (await community.validate()).filter(({ path }) =>
+        path?.startsWith('client.layout.sidebarFooter'),
+      ),
+    ).toEqual([]);
+    // The same text is checked where the edition offers it.
+    await expect(
+      open('pro', {
+        layout: { sidebarFooter: { subtitle: 'Without a title' } },
+      }),
+    ).rejects.toThrow(/must be set when subtitle or href is configured/u);
   });
 
   it('exposes custom sidebar footer leaves and theme enum choices from config.example.yml', async () => {
@@ -466,13 +653,17 @@ describe('application config', () => {
       const items = new Map(
         runtime.config.items().map((item) => [item.path, item]),
       );
+      // As this application's edition allows.
+      const customFooter = allowsCustomSidebarFooter(appEdition);
       for (const footerPath of [
         'client.layout.sidebarFooter.title',
         'client.layout.sidebarFooter.subtitle',
         'client.layout.sidebarFooter.href',
       ]) {
-        expect(items.get(footerPath)?.editable).toBe(true);
-        expect(runtime.config.canWriteToStore(footerPath)).toBe(true);
+        expect(items.get(footerPath)?.editable).toBe(
+          customFooter ? true : undefined,
+        );
+        expect(runtime.config.canWriteToStore(footerPath)).toBe(customFooter);
       }
       expect(items.get('client.app.defaultTheme')?.enum).toEqual([
         'compact',
@@ -509,6 +700,53 @@ describe('application config', () => {
     }
   });
 
+  it.each([true, false])(
+    'saves and reads back a watermark image or none over the switch config.yml keeps from earlier versions (%s)',
+    async (legacy) => {
+      const legacyPath = path.join(configRoot, `watermark-${legacy}.yml`);
+      await writeFile(
+        legacyPath,
+        ['client:', '  app:', `    watermark: ${legacy}`].join('\n'),
+      );
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath: legacyPath,
+        env: {},
+      });
+      let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+      try {
+        await runtime.config.attachStore({
+          name: 'memory',
+          shared: false,
+          read: async () => snapshot,
+          write: async (changes) => {
+            snapshot = {
+              revision: String(Number(snapshot.revision) + 1),
+              entries: applyConfigStoreChanges(snapshot.entries, changes),
+            };
+            return snapshot;
+          },
+        });
+        const key = 'client.app.watermark';
+        expect(runtime.config.get(key)).toBe(legacy);
+        for (const value of ['/api/config/appearance/assets/w.png', '', true])
+          await runtime.config.update([{ op: 'set', path: key, value }], {
+            expectedRevision: runtime.config.status().revision,
+          });
+        await runtime.config.reload();
+        expect(runtime.config.get(key)).toBe(true);
+        expect(snapshot.entries[key]).toBe(true);
+        await runtime.config.update([{ op: 'set', path: key, value: '' }], {
+          expectedRevision: runtime.config.status().revision,
+        });
+        await runtime.config.reload();
+        expect(runtime.config.get(key)).toBe('');
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
+
   it('omits client object sub-leaves when a polymorphic parent uses its scalar shorthand', async () => {
     const shorthandPath = path.join(configRoot, 'client-shorthand.yml');
     await writeFile(
@@ -519,6 +757,7 @@ describe('application config', () => {
         '    logo: /assets/custom-logo.svg',
         '  layout:',
         '    sidebarFooter: compact',
+        '    settingsMenuStyle: collapsible',
       ].join('\n'),
     );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
@@ -545,7 +784,7 @@ describe('application config', () => {
       }
       expect(
         runtime.config.canWriteToStore('client.layout.settingsMenuStyle'),
-      ).toBe(true);
+      ).toBe(false);
       expect(
         runtime.config.canWriteToStore('client.layout.sidebarVariant'),
       ).toBe(true);
@@ -657,14 +896,19 @@ describe('application config', () => {
       rootDir: templateRootDir,
       configPath,
     });
-    expect(defaults.config.get('scheduler')).toEqual({});
+    expect(defaults.config.get('scheduler')).toEqual({
+      retentionDays: 90,
+      maxOccurrencesPerSchedule: 1000,
+      autoPrune: true,
+    });
 
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
       configPath,
-      env: { SCHEDULER_JOBS: 'redis' },
+      env: { SCHEDULER_JOBS: 'redis', SCHEDULER_RETENTION_DAYS: '42' },
     });
 
+    expect(runtime.config.get('scheduler.retentionDays')).toBe(42);
     expect(runtime.config.get('scheduler.jobs')).toBe('redis');
   });
 

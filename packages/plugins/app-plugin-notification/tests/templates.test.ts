@@ -1,3 +1,5 @@
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
@@ -12,13 +14,14 @@ import { ApiError, findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import {
   NotificationTemplateInvalidError,
   NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
 } from '../server/templates.js';
 import { Hono } from 'hono';
 import listKinds from '../server/routes/settings/kinds/list.js';
 import getKind from '../server/routes/settings/kinds/get.js';
+import { taskReminder } from './fixtures/task-reminder.js';
+import updateTemplate from '../server/routes/settings/kinds/update-template.js';
 import previewKind from '../server/routes/settings/kinds/preview.js';
 import {
   notificationRuntimeToken,
@@ -51,10 +54,38 @@ function definition(
 }
 
 describe('source-owned template directory', () => {
+  it('identifies conflicting legacy and core template stores', () => {
+    const registry = new NotificationTemplateRegistry();
+    expect(() =>
+      registry.register(
+        definition({
+          store: { get: vi.fn(), save: vi.fn() },
+          applicationTemplate: {
+            read: vi.fn(),
+            save: vi.fn(),
+            sample: vi.fn(),
+          },
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'TEMPLATE_STORE_CONFLICT',
+        message: expect.stringContaining('applicationTemplate'),
+      }),
+    );
+  });
   it('reflects registration, replacement and removal, rejecting duplicate ids', async () => {
     const registry = new NotificationTemplateRegistry();
     expect(registry.list()).toEqual([]);
-    const remove = registry.register(definition());
+    const group = { ns: 'example', key: 'task', defaultValue: 'Task' };
+    const remove = registry.register(
+      definition({
+        variables: [{ name: 'title', description: 'Task title', group }],
+      }),
+    );
+    expect(registry.get('example.assigned')?.variables[0]?.group).toEqual(
+      group,
+    );
     expect(() => registry.register(definition())).toThrow('already registered');
     expect(registry.get('example.assigned')?.name).toBe('Task assigned');
     remove();
@@ -168,6 +199,16 @@ describe('source-owned template directory', () => {
         },
       }),
     );
+    await expect(
+      registry.saveTemplate(
+        'example.assigned',
+        'en-US',
+        {},
+        1,
+        undefined,
+        'email',
+      ),
+    ).rejects.toMatchObject({ name: 'NotificationTemplateChannelError' });
     expect(
       (await registry.preview('example.assigned', 'en-US'))?.content,
     ).toEqual({ title: 'Review Budget', body: 'Saved body' });
@@ -281,7 +322,8 @@ describe('source-owned template directory', () => {
 
 async function fixture(authenticated = true, allowed = true) {
   const container = new ServiceContainer();
-  const registry = new NotificationTemplateRegistry();
+  const runtime = createTestNotificationRuntime();
+  const registry = new NotificationTemplateRegistry({}, runtime.templates);
   const render = vi.fn(definition().render);
   registry.register(definition({ render }));
   const require = vi.fn(async () => {
@@ -293,14 +335,14 @@ async function fixture(authenticated = true, allowed = true) {
         message: 'Permission denied.',
       });
   });
-  container.instance(notificationTemplateRegistryToken, registry);
+  container.instance(notificationServiceToken, runtime);
   container.instance(notificationRuntimeToken, {
     store: {
       countSendsByKind: async () => new Map([['example.assigned', 3]]),
     },
   } as unknown as NotificationRuntime);
   const auth = {
-    required: () => async (_context, next) => {
+    required: () => async (context, next) => {
       if (!authenticated)
         throw new ApiError({
           status: 'UNAUTHENTICATED',
@@ -308,6 +350,7 @@ async function fixture(authenticated = true, allowed = true) {
           reason: 'AUTHENTICATION_REQUIRED',
           message: 'Authentication required.',
         });
+      context.set('auth', { user: { id: 'editor' } });
       await next();
     },
   } as unknown as Auth;
@@ -320,7 +363,7 @@ async function fixture(authenticated = true, allowed = true) {
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
   const router = new Hono();
-  for (const route of [listKinds, getKind, previewKind])
+  for (const route of [listKinds, getKind, previewKind, updateTemplate])
     router.route('/', await route.createRouter({ container } as never));
   return {
     router,
@@ -335,6 +378,7 @@ describe('kind routes own their permission boundary', () => {
     ['GET', '/notifications/kinds'],
     ['GET', '/notifications/kinds/missing'],
     ['POST', '/notifications/kinds/missing/preview'],
+    ['PUT', '/notifications/kinds/missing/template'],
   ])(
     '%s %s checks identity and permission before existence or input',
     async (method, path) => {
@@ -349,10 +393,84 @@ describe('kind routes own their permission boundary', () => {
       expect(denied.render).not.toHaveBeenCalled();
       expect(denied.require).toHaveBeenCalledWith({
         resource: { type: 'resource', id: 'notification' },
-        action: 'read',
+        action: method === 'PUT' ? 'manage' : 'read',
       });
     },
   );
+
+  it('isolates template drafts, revisions, delivery and restoration by channel and locale', async () => {
+    const { router, registry } = await fixture();
+    const reminder = taskReminder();
+    registry.register(reminder);
+    const path = '/notifications/kinds/example.reminder';
+    const request = (action: 'preview' | 'template', input: object) =>
+      router.request(path + '/' + action, {
+        method: action === 'preview' ? 'POST' : 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', ...input }),
+      });
+    const preview = async (channelType?: string, locale = 'en-US') =>
+      (await (await request('preview', { channelType, locale })).json()).data;
+    const save = (
+      channelType: string,
+      revision: number,
+      overrides: object,
+      locale = 'en-US',
+    ) => request('template', { channelType, revision, overrides, locale });
+    expect(
+      await (await router.request(path + '?channelType=email')).json(),
+    ).toMatchObject({
+      data: { templateByChannel: true, policies: [{ type: 'email' }] },
+    });
+    for (const channelType of ['sms', 'constructor', '', ' email']) {
+      expect(
+        (
+          await router.request(
+            path + '?channelType=' + encodeURIComponent(channelType),
+          )
+        ).status,
+      ).toBe(400);
+      expect((await request('preview', { channelType })).status).toBe(400);
+      expect((await save(channelType, 0, {})).status).toBe(400);
+    }
+    expect(await preview()).toMatchObject({
+      channelType: 'in-app',
+      edition: { revision: 0 },
+      content: { body: 'Quarterly report is due soon.' },
+    });
+    const draft = { body: 'Read {{title}}' };
+    const sample = await request('preview', { channelType: 'email', draft });
+    expect(await sample.json()).toMatchObject({
+      data: {
+        channelType: 'email',
+        content: { body: 'Read Quarterly report' },
+        edition: { revision: 0, overrides: {} },
+      },
+    });
+    expect((await save('email', 0, draft)).status).toBe(200);
+    expect((await save('email', 0, {})).status).toBe(409);
+    expect((await save('in-app', 0, { body: 'Due soon' })).status).toBe(200);
+    expect((await save('email', 0, { title: '提醒' }, 'zh-CN')).status).toBe(
+      200,
+    );
+    expect(
+      await registry
+        .kind(reminder.id)!
+        .render('en-US', { title: 'Budget' }, { channelType: 'email' }),
+    ).toMatchObject({ body: 'Read Budget' });
+    expect((await save('email', 1, {})).status).toBe(200);
+    expect(await preview('email')).toMatchObject({
+      edition: { revision: 2 },
+      content: { body: 'Please review Quarterly report by Friday.' },
+    });
+    expect(await preview('email', 'zh-CN')).toMatchObject({
+      edition: { revision: 1, overrides: { title: '提醒' } },
+    });
+    expect(await preview('in-app')).toMatchObject({
+      edition: { revision: 1 },
+      content: { body: 'Due soon' },
+    });
+  });
 
   it('supports filters, detail, missing/empty results and strict synthetic-only preview', async () => {
     const { router, render, registry } = await fixture();

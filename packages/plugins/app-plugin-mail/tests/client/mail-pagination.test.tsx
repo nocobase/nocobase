@@ -12,53 +12,26 @@ const defaults = {
 };
 
 describe('shared mail pagination', () => {
-  it('disables every control during loading and does not reload the active page', () => {
+  it('moves to the first, previous, next and last page, and disables every control while loading', () => {
     const onPageChange = vi.fn();
-    const view = render(
-      <MailPagination {...defaults} onPageChange={onPageChange} />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Page 1' }));
-    expect(onPageChange).not.toHaveBeenCalled();
-    view.rerender(<MailPagination {...defaults} disabled />);
+    const props = { ...defaults, page: 4, total: 200, onPageChange };
+    const view = render(<MailPagination {...props} />);
+    for (const [name, page] of [
+      ['First page', 1],
+      ['Previous page', 3],
+      ['Next page', 5],
+      ['Last page', 10],
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(onPageChange).toHaveBeenLastCalledWith(page);
+    }
+    view.rerender(<MailPagination {...props} disabled />);
     for (const button of screen.getAllByRole('button'))
       expect(button).toBeDisabled();
-    expect(screen.getByRole('spinbutton')).toBeDisabled();
     expect(screen.getByRole('combobox')).toBeDisabled();
   });
 
-  it('validates page entry, submits with Enter, and syncs the input after navigation', () => {
-    const onPageChange = vi.fn();
-    const view = render(
-      <MailPagination {...defaults} total={200} onPageChange={onPageChange} />,
-    );
-    const input = screen.getByRole('spinbutton');
-    for (const value of ['', '0', '-1', '1.5', '11', '9007199254740992']) {
-      fireEvent.change(input, { target: { value } });
-      expect(
-        screen.getByRole('button', { name: 'Go', exact: true }),
-      ).toBeDisabled();
-    }
-    fireEvent.change(input, { target: { value: '8' } });
-    fireEvent.submit(input.closest('form')!);
-    expect(onPageChange).toHaveBeenCalledWith(8);
-    view.rerender(
-      <MailPagination
-        {...defaults}
-        page={8}
-        total={200}
-        onPageChange={onPageChange}
-      />,
-    );
-    expect(input).toHaveValue(8);
-    expect(screen.getByRole('button', { name: 'Page 8' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Page 10' }));
-    expect(onPageChange).toHaveBeenLastCalledWith(10);
-  });
-
-  it('offers only the previous and next page, without page entry, when a list is paged by token', () => {
+  it('offers only the previous and next page when a list is paged by token', () => {
     const onPageChange = vi.fn();
     render(
       <MailPagination
@@ -69,8 +42,8 @@ describe('shared mail pagination', () => {
         onPageChange={onPageChange}
       />,
     );
-    expect(screen.queryByRole('button', { name: /^Page \d+$/ })).toBeNull();
-    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'First page' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Last page' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(onPageChange).toHaveBeenLastCalledWith(3);
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
@@ -103,7 +76,6 @@ describe('shared mail pagination', () => {
       screen.getByRole('combobox', { name: 'Rows per page' }),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
-    expect(screen.queryByRole('spinbutton')).toBeNull();
 
     rerender(
       <MailTablePagination

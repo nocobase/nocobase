@@ -96,6 +96,8 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
   ['post', '/api/mail/attachments', 'mailUploadAttachment'],
   ['get', '/api/mail/attachments/{attachmentId}', 'mailDownloadAttachment'],
   ['get', '/api/mail/messages', 'mailListMessages'],
+  ['get', '/api/mail/conversations', 'mailListConversations'],
+  ['get', '/api/mail/messages/count', 'mailCountMessages'],
   ['get', '/api/mail/messages/countUnread', 'mailCountUnreadMessages'],
   ['post', '/api/mail/messages/send', 'mailSendMessage'],
   ['post', '/api/mail/messages/sendBulk', 'mailSendBulkMessages'],
@@ -165,6 +167,18 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
   ['get', '/api/mail/settings/syncRuns', 'mailListAdminSyncRuns'],
   ['get', '/api/mail/settings/submissions', 'mailListAdminSubmissions'],
   ['get', '/api/mail/settings/overview', 'mailGetSettingsOverview'],
+  ['post', '/api/mail/settings/providers', 'mailCreateSettingsProvider'],
+  [
+    'patch',
+    '/api/mail/settings/providers/{providerName}',
+    'mailUpdateSettingsProvider',
+  ],
+  [
+    'delete',
+    '/api/mail/settings/providers/{providerName}',
+    'mailDeleteSettingsProvider',
+  ],
+  ['patch', '/api/mail/settings/runtime', 'mailUpdateRuntimeSettings'],
   [
     'post',
     '/api/mail/settings/syncRuns/{syncRunId}/retry',
@@ -259,7 +273,9 @@ describe('Mail API document', () => {
       const required = path.startsWith('/api/mail/settings/')
         ? method === 'get'
           ? 'mail.admin/read'
-          : 'mail.admin/manage'
+          : /\/settings\/(?:providers|runtime)/u.test(path)
+            ? 'mail.settings/manage'
+            : 'mail.admin/manage'
         : path.startsWith('/api/mail/management/')
           ? method === 'get'
             ? 'mail.team/view'
@@ -277,14 +293,32 @@ describe('Mail API document', () => {
       const cli = (
         operation(document, method, path) as unknown as Record<string, unknown>
       )['x-cli'];
-      if (required === 'mail.admin/manage') {
-        expect(cli).toBe(false);
-      } else {
-        expect(cli).toEqual({
-          action: required,
-          ...(path.endsWith('/original') ? { hidden: true } : {}),
-        });
-      }
+      expect(cli).toEqual({
+        action: required,
+        ...(path.endsWith('/original') ? { hidden: true } : {}),
+      });
+    }
+  });
+
+  it('keeps only the configuration overview from an Agent that was given the settings', () => {
+    for (const [method, path] of expectedOperations) {
+      if (!path.startsWith('/api/mail/settings/')) continue;
+      const declared = operation(document, method, path);
+      const overview = path.endsWith('/overview');
+      expect({
+        path,
+        schemes: declared.security?.flatMap((entry) => Object.keys(entry)),
+      }).toEqual({
+        path,
+        schemes: overview
+          ? ['cookieAuth', 'apiKeyAuth']
+          : ['cookieAuth', 'apiKeyAuth', 'runToken'],
+      });
+      if (overview)
+        expect(declared).toHaveProperty(
+          'x-agent-read-opt-out',
+          expect.any(String),
+        );
     }
   });
 

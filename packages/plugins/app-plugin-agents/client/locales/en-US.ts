@@ -10,6 +10,8 @@ import skillsEnUS from './skills.en-US.js';
 import servicesEnUS from './services.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
+import mcpEnUS from './mcp.en-US.js';
+import cliSettingsEnUS from './cli-settings.en-US.js';
 
 const pages = {
   actionEditor: {
@@ -20,7 +22,7 @@ const pages = {
       callerBusiness: {
         title: 'Follow current user (business operations only)',
         description:
-          'Dynamically follows the active user’s business permissions (excludes System settings and human-only operations). New business modules work automatically.',
+          'Dynamically follows the active user’s business permissions (excludes System settings and high-risk operations). New business modules work automatically.',
       },
       custom: {
         title: 'Custom scope',
@@ -49,6 +51,7 @@ const pages = {
   },
   myConversations: 'My conversations',
   fileUsage: 'Chat attachments',
+  skillFileUsage: 'Skill files',
   modelSuggestions: {
     design:
       'Strongest reasoning: proposals, architecture, hard investigations and reviews of important changes; also routine implementation, cross-package changes and writing proposals.',
@@ -78,11 +81,13 @@ const pages = {
     back: 'Back',
     cancel: 'Cancel',
     close: 'Close',
+    done: 'Done',
     delete: 'Delete',
     edit: 'Edit',
     save: 'Save',
   },
   common: {
+    filters: 'Filters',
     refresh: 'Refresh',
     cancel: 'Cancel',
     copy: 'Copy',
@@ -125,8 +130,46 @@ const pages = {
     INVALID_INPUT: 'Some values are not valid.',
     SECRETS_KEY_MISSING:
       'Variables cannot be saved or shown: the server has no secrets key. Ask an administrator to set secrets.keys in the application configuration.',
+    details: {
+      AGENT_EXISTS: 'This model already has an agent.',
+      AGENT_CHAT_LIMITED:
+        'The team default Agent must be one everyone may chat with.',
+      AGENT_MANAGED: 'This action is not available for this agent.',
+      CHAT_AGENT_UNAVAILABLE: 'This Chat Agent is not available.',
+      EFFORT_UNSUPPORTED:
+        'This agent does not support the chosen reasoning effort. Choose another one.',
+      MODEL_KEY_REQUIRED:
+        'Enter the API key again after changing the provider, protocol, host, or port.',
+      MODEL_UNAVAILABLE: 'This model is not available.',
+      NO_CHAT_AGENT: 'There is no Chat Agent you may use.',
+      SERVICE_UNAVAILABLE:
+        'This model service does not exist or is turned off.',
+      NO_CHAT_MODEL: 'No enabled chat model is configured.',
+      SKILL_ARCHIVE_INVALID: 'This file is not a zip archive that can be read.',
+      SKILL_FILE_MISSING:
+        'The archive has no SKILL.md at its root or in its only top folder.',
+      SKILL_TOO_LARGE: 'The skill is over the total size limit.',
+      SKILL_TOO_MANY_FILES: 'The skill has too many files.',
+      tooLarge: 'A file in the skill is over the size limit.',
+    },
     AGENT_TEAM_DEFAULT:
       'This agent is the team default Agent. Choose another team default above first.',
+  },
+  modelChecks: {
+    timeout: 'the request timed out',
+    unreachable: 'the provider could not be reached',
+    httpStatus: 'the provider answered HTTP {{status}}',
+    noApiKey: 'the service has no API key',
+    baseUrlRequired: 'the provider needs a base URL',
+    invalidModelList: 'the provider’s model list is not valid JSON',
+    badResponse: 'the provider’s answer could not be read',
+    noVector: 'the model returned no vector',
+    wrongDimensions:
+      'the model returned vectors of {{size}} dimensions, not {{dimensions}}',
+    providerUnavailable:
+      'the provider “{{provider}}” is not available: its plugin is not installed or enabled',
+    kindUnsupported: '{{provider}} does not offer this kind of model',
+    unexpected: 'unknown reason',
   },
   command: {
     copy: 'Copy',
@@ -175,7 +218,9 @@ const pages = {
     loadFailed: 'Could not load the agents',
     loadMore: 'Load more',
     emptyTitle: 'No agents yet',
-    noneInFilter: 'No agent here.',
+    noneEnabled: 'No enabled agents',
+    noneEnabledHint:
+      'Every agent is disabled. Switch the state filter to see them.',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',
@@ -203,6 +248,7 @@ const pages = {
     effort: {
       default: "Tool's default",
       off: 'Off',
+      none: 'Off',
       minimal: 'Minimal',
       low: 'Low',
       medium: 'Medium',
@@ -425,7 +471,9 @@ const pages = {
     loadFailed: 'Could not load the usage',
     groupBy: 'Group by',
     groupByValue: 'Group by {{group}}',
-    empty: 'No usage in this period.',
+    empty: 'No usage in this period',
+    emptyHint: 'Choose a longer period to see earlier use.',
+    noMatch: 'No usage matches the filters in this period.',
     total: 'Total',
     noGroup: 'None',
     unknown: 'Unknown',
@@ -433,6 +481,7 @@ const pages = {
     setPrices: 'Set prices',
     chart: {
       title: 'Daily trend',
+      loadFailed: 'Unable to load the chart',
       metric: 'Show',
       cost: 'Cost',
       tokens: 'Tokens',
@@ -638,49 +687,6 @@ const pages = {
     page: 'Page {{page}} of {{pages}}',
     total: '{{count}} in total',
   },
-  configForms: {
-    section: {
-      title: 'AI agents',
-      description:
-        'How long agent runs and conversations are kept, and how runners reach this application',
-    },
-    fields: {
-      runsRetentionDays: {
-        title: 'Run retention (days)',
-        description: 'How long finished runs are kept; 0 keeps them forever.',
-      },
-      runsRetryBaseDelayMs: {
-        title: 'Retry delay (ms)',
-        description:
-          'The first wait before a failed run is retried; later retries wait longer.',
-      },
-      archivedRetentionDays: {
-        title: 'Archived conversation retention (days)',
-        description:
-          'How long archived conversations are kept; 0 keeps them forever.',
-      },
-      runnersSweepIntervalMs: {
-        title: 'Runner check interval (ms)',
-        description: 'How often runners that stopped reporting are looked for.',
-      },
-      appId: {
-        title: 'Application ID',
-        description: 'The identity runners register this application under.',
-      },
-      appName: {
-        title: 'Application name',
-        description: 'The name runners show for this application.',
-      },
-      cliName: {
-        title: 'Command line name',
-        description: 'The command runners use to run this application’s CLI.',
-      },
-      cliPackageKind: {
-        title: 'Command line package',
-        description: 'Where runners install the command line from.',
-      },
-    },
-  },
 };
 
 /** The pages' texts with the permission titles the server registers (`shared/locales`). */
@@ -692,7 +698,9 @@ const enUS: typeof pages &
   typeof servicesEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
-  typeof runWaitEnUS = {
+  typeof runWaitEnUS &
+  typeof mcpEnUS &
+  typeof cliSettingsEnUS = {
   ...pages,
   openAgentSettings: panelEnUS.openAgentSettings,
   ...runtimesEnUS,
@@ -702,6 +710,8 @@ const enUS: typeof pages &
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,
+  ...mcpEnUS,
+  ...cliSettingsEnUS,
   access: accessEnUS.access,
 };
 

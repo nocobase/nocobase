@@ -37,6 +37,7 @@ export class OfficeFlowsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = OFFICE_FLOWS_SCOPE;
   private jobs: LifecycleJobs | undefined;
   private runtime: LifecycleRuntime | undefined;
+  private store: OfficeStore | undefined;
   private topic?: RealtimePublicTopic<{ readonly kind: 'office.changed' }>;
   private releaseRealtime?: () => void;
 
@@ -46,7 +47,7 @@ export class OfficeFlowsProvider extends ServiceProvider<AppPluginApplication> {
       return new OfficeFlowsService(
         database,
         this.lifecycleRuntime(),
-        new OfficeStore(database),
+        this.officeStore(),
       );
     });
   }
@@ -81,6 +82,14 @@ export class OfficeFlowsProvider extends ServiceProvider<AppPluginApplication> {
     this.topic = undefined;
   }
 
+  /** The one store the service and the lifecycles share: `registerLifecycles()` attaches the runtime to it. */
+  private officeStore(): OfficeStore {
+    this.store ??= new OfficeStore(
+      this.app.container.resolve(databaseManagerToken),
+    );
+    return this.store;
+  }
+
   private lifecycleRuntime(): LifecycleRuntime {
     if (this.runtime) return this.runtime;
     const database = this.app.container.resolve(databaseManagerToken);
@@ -101,7 +110,7 @@ export class OfficeFlowsProvider extends ServiceProvider<AppPluginApplication> {
         error: (message, details) => logger.error({ details }, message),
       },
     });
-    registerLifecycles(runtime, new OfficeStore(database));
+    registerLifecycles(runtime, this.officeStore());
     this.runtime = runtime;
     return runtime;
   }

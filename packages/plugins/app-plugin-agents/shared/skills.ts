@@ -54,6 +54,33 @@ export interface Skill {
   readonly updatedById: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Set when an application ships this skill with its code; null for every other skill. */
+  readonly shipped: ShippedSkill | null;
+}
+
+/** What a skill an application ships says of itself. */
+export interface ShippedSkill {
+  readonly app: { readonly id: string; readonly name: string };
+  /**
+   * The application version whose content the skill last took; null when the application added the skill before it
+   * declared it.
+   */
+  readonly version: string | null;
+  /** Whether someone changed or renamed it since: it no longer updates with the application. */
+  readonly modified: boolean;
+  /** Newer content the application ships, to compare and take or dismiss by its `hash`; null when there is none. */
+  readonly update: { readonly version: string; readonly hash: string } | null;
+}
+
+/** The newer content an application ships for a changed skill (`GET /skills/:id/shippedUpdate`). */
+export interface SkillShippedUpdate {
+  readonly app: { readonly id: string; readonly name: string };
+  readonly version: string;
+  readonly hash: string;
+  readonly name: string;
+  readonly description: string;
+  readonly content: string;
+  readonly files: readonly SkillFileEntry[];
 }
 
 export interface SkillFileEntry {
@@ -128,6 +155,8 @@ export interface SkillVersion {
   readonly name: string;
   readonly description: string;
   readonly note: string | null;
+  /** The application release this content came with; null for a version saved by people. */
+  readonly app: { readonly name: string; readonly version: string } | null;
   readonly createdById: string | null;
   readonly createdByName: string | null;
   readonly createdAt: string;

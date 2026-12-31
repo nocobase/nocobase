@@ -12,6 +12,19 @@ export type NotificationStatus =
   | 'failed'
   | 'unknown';
 
+/** Why a delivery failed. The server keeps a code and a category and never the provider's own message. */
+export interface NotificationDeliveryError {
+  readonly message: string;
+  readonly code?: string;
+  readonly category?: string;
+  /** The precise cause in the page's language, when the channel type describes the error. */
+  readonly summary?: string;
+  /** How to fix it. */
+  readonly action?: string;
+  /** The page of this application that fixes it. */
+  readonly link?: { readonly text: string; readonly path: string };
+}
+
 export interface NotificationAttempt {
   readonly id: string;
   readonly sequence: number;
@@ -20,7 +33,7 @@ export interface NotificationAttempt {
   readonly startedAt: string;
   readonly finishedAt?: string;
   readonly providerMessageId?: string;
-  readonly error?: { readonly message: string; readonly code?: string };
+  readonly error?: NotificationDeliveryError;
 }
 
 export interface NotificationRetryAudit {
@@ -47,7 +60,7 @@ export interface NotificationDeliveryDetails {
     readonly attemptCount: number;
     readonly status: NotificationStatus;
     readonly nextRunAt?: string;
-    readonly lastError?: { readonly message: string; readonly code?: string };
+    readonly lastError?: NotificationDeliveryError;
     readonly createdAt: string;
     readonly updatedAt: string;
   };
@@ -58,8 +71,12 @@ export interface NotificationDeliveryDetails {
 export interface NotificationLogDetails {
   readonly log: {
     readonly id: string;
+    readonly idempotencyKey?: string;
+    readonly kind?: string;
     readonly sourceType: string;
     readonly sourceReferenceId?: string;
+    readonly sourceLabel?: string;
+    readonly sourcePath?: string;
     readonly status: NotificationStatus;
     readonly createdAt: string;
     readonly updatedAt: string;
@@ -78,7 +95,7 @@ export class NotificationClient {
   listLogs(): Promise<readonly NotificationLogDetails[]> {
     return this.api
       .request<DataResponse<readonly NotificationLogDetails[]>>({
-        path: 'notifications/logs',
+        path: 'notifications/dispatches',
         query: { pageSize: 100 },
       })
       .then((response) => response.data);

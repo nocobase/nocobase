@@ -3,14 +3,19 @@ import { PROTOCOL_VERSION } from '@nocobase/agent-protocol';
 import type { Agents } from '../../server/tokens.js';
 
 /** Issue a real Run credential through registration, enqueue and claim on an isolated host. */
-export async function createClaimedRun(agents: Agents, userId: string) {
+export async function createClaimedRun(
+  agents: Agents,
+  userId: string,
+  /** The actions the run's agent is ticked for. */
+  actions: string[] = [],
+) {
   const agentId = `fixture-${randomUUID()}`;
   await agents.agents.ensureSystem({
     id: agentId,
     name: 'Offline runner fixture',
     description: null,
     instructions: null,
-    actions: [],
+    actions,
     modelEntries: [{ tool: 'claude', model: null }],
   });
   const conversation = await agents.conversations.create(userId, { agentId });

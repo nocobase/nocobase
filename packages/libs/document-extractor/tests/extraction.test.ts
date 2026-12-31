@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from '@e965/xlsx';
 
@@ -27,6 +28,98 @@ describe('extracting a file’s text', () => {
       expect(result.hasText).toBe(true);
     },
   );
+
+  const slide = (body: string) =>
+    strToU8(
+      `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`,
+    );
+  const shape = (text: string) =>
+    `<p:sp><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`;
+
+  it('reads PPTX slides in numeric order, including grouped shapes and table cells', async () => {
+    const bytes = zipSync({
+      'ppt/slides/slide10.xml': slide(shape('Last')),
+      'ppt/notesSlides/notesSlide2.xml': slide(shape('Ignored')),
+      'ppt/slides/slide2.xml': slide(`<p:grpSp>${shape('A &amp; B')}</p:grpSp>
+        <p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>
+        <a:tc><a:txBody><a:p><a:r><a:t>One </a:t></a:r><a:r><a:t>😀</a:t></a:r></a:p></a:txBody></a:tc>
+        <a:tc><a:txBody><a:p><a:r><a:t>Two</a:t></a:r></a:p></a:txBody></a:tc>
+        </a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>`),
+    });
+    const markdown =
+      '## Slide 1\n\nA & B\n\nOne 😀\n\nTwo\n\n## Slide 2\n\nLast';
+    const request = { bytes, ext: 'pptx' };
+    expect(
+      await extract(request, { maxOutputChars: [...markdown].length }),
+    ).toEqual({ status: 'ready', hasText: true, markdown });
+    expect(
+      await extract(request, { maxOutputChars: [...markdown].length - 1 }),
+    ).toMatchObject({ status: 'failed', code: 'too-large' });
+  });
+
+  it('returns empty text for a PPTX presentation without slides', async () => {
+    const bytes = zipSync({
+      'ppt/presentation.xml': strToU8(
+        '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>',
+      ),
+    });
+    expect(await extract({ bytes, ext: 'pptx' })).toEqual({
+      status: 'ready',
+      hasText: false,
+      markdown: '',
+    });
+  });
+
+  it('reads PPTX choice text once and resumes after the compatibility fallback', async () => {
+    const bytes = zipSync({
+      'ppt/slides/slide1.xml':
+        slide(`<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+        <mc:Choice Requires="a">${shape('Title')}</mc:Choice>
+        <mc:Fallback><p:grpSp>${shape('Title')}</p:grpSp></mc:Fallback>
+      </mc:AlternateContent>${shape('Body')}`),
+    });
+    expect(await extract({ bytes, ext: 'pptx' })).toEqual({
+      status: 'ready',
+      hasText: true,
+      markdown: '## Slide 1\n\nTitle\n\nBody',
+    });
+  });
+
+  it('does not count slide headings as extracted text', async () => {
+    const bytes = zipSync({ 'ppt/slides/slide1.xml': slide('<p:pic/>') });
+    expect(await extract({ bytes, ext: 'pptx' })).toEqual({
+      status: 'ready',
+      hasText: false,
+      markdown: '## Slide 1',
+    });
+  });
+
+  it('rejects broken archives, invalid XML and excessive slide expansion', async () => {
+    const name = 'ppt/slides/slide1.xml';
+    // Forge the central directory length so the compressed stream expands past its declaration.
+    const forged = zipSync({ [name]: slide(shape('x'.repeat(65536))) });
+    const directory = new DataView(forged.buffer);
+    directory.setUint32(
+      directory.getUint32(forged.length - 6, true) + 24,
+      1,
+      true,
+    );
+    for (const bytes of [
+      strToU8('broken'),
+      forged,
+      zipSync({ [name]: slide('<a:p>') }),
+    ]) {
+      expect(await extract({ bytes, ext: 'pptx' })).toMatchObject({
+        status: 'failed',
+        code: 'invalid-document',
+      });
+    }
+    const bytes = zipSync({ [name]: new Uint8Array(8 * 1024 * 1024 + 1) });
+    expect(await extract({ bytes, ext: 'pptx' })).toMatchObject({
+      status: 'failed',
+      code: 'too-large',
+    });
+  });
 
   it('gives a section per sheet and a table per run of rows', async () => {
     const result = await extract({

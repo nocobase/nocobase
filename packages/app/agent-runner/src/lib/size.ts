@@ -1,6 +1,9 @@
 // Disk sizes as people write them (`40G`, `512M`, `1.5T`) and as the runner prints them. Units are binary: `1G` is
 // 1024³ bytes, as `du -h` counts.
 import { UsageError } from './command.ts';
+import type { FreeSpace } from '../protocol/index.ts';
+
+export type { FreeSpace };
 
 const UNITS = ['B', 'K', 'M', 'G', 'T'] as const;
 
@@ -48,10 +51,6 @@ export function parseAge(text: string, what: string): number {
   ];
   return Number(match[1]) * unit;
 }
-
-/** How much of the disk holding the working directories to keep free: a number of bytes, or a share of the disk. */
-export type FreeSpace =
-  { readonly bytes: number } | { readonly percent: number };
 
 /** Kept free unless the owner says otherwise (`config set min-free-disk`). */
 export const DEFAULT_MIN_FREE_DISK: FreeSpace = { bytes: 5 * 1024 ** 3 };

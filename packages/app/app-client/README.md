@@ -466,6 +466,24 @@ The templates' copied `FeedbackForm` component supplies native field discovery, 
 
 `usePendingFeedback(busy, identity?)` is presentation only. It returns `{ visible, longWaiting }`: visible after 300ms and longWaiting after 10 seconds of actual continuous busy state. Completion clears both immediately. A changed stable identity (compared with `Object.is`) resets the display age; unmount clears timers. No minimum waiting period is imposed. Set locks, request state and `aria-busy` from the real lifecycle, never from this delayed result. Ten seconds is guidance rather than a timeout. The request owner remains responsible for permission boundaries, cancellation and stale responses. The UI Library Loading and PendingButton recipes and the Default template provide the default visual adapters.
 
+## List placeholders
+
+`ListEmpty`, `ListNoResults` and `ListError` replace a list that has no records, no matching records or no data because its first read failed. Each shows an icon, a title, one sentence and at most one outline button, on a transparent background without a card or border; `density` is `page` (the default) for a page's main list or `inline` inside a card, drawer or panel. Default text ships in every built-in language, and `icon`, `title` and `description` override it.
+
+```tsx
+const state = resolveListState(request, rows.length, filtered);
+
+if (state === 'empty') {
+  return <ListEmpty title={t('projects.empty.title')} />;
+}
+if (state === 'no-results') return <ListNoResults onClear={clearFilters} />;
+if (state === 'failed') {
+  return <ListError onRetry={request.reload} retrying={request.loading} />;
+}
+```
+
+`resolveListState` keeps the states apart: `empty` needs a successful read with no search, filter, status or time range applied, so a query that matched nothing never shows first-use guidance. Keep the search and filters above `ListNoResults`, show no count or create action with `ListError`, and leave `onRetry` out when a retry cannot help, such as for a 403. Applications built from the template get all three through `DataTable` and `ListFeedback`.
+
 ## Correlating error notifications
 
 When reporting an API failure, pass `...errorToastOptions(error)` from `@nocobase/app-client` into `toaster.show({ type: 'error', title, ...errorToastOptions(error) })`. The helper preserves `ApiClientError.requestId` for the host toaster to display and copy; ordinary local errors have no request ID. Keep the error's translated title and any existing action unchanged.
@@ -474,7 +492,7 @@ When reporting an API failure, pass `...errorToastOptions(error)` from `@nocobas
 
 Set `excludedRouteIds` in `defineAppRuntime()` to remove routes by package-qualified ID before the application claims paths. A route exclusion also removes its descendants and their component overrides. A header action may declare its target's `routeId` to hide it when its target is excluded. In a header action, `app:<routeName>` always targets the host application's route, including when a plugin declares the action. Use a package-qualified ID for a plugin's route. The standard shells also hide linked actions while page permissions are pending or denied. A missing route ID or a group used as a target raises an error during Client runtime setup. Set `placement: 'beforeAccount'` to keep an action beside the account menu on desktop and mobile, including when other actions move into More. To hide, reposition or replace an action, use the application's `headerActionOverrides`.
 
-For system and personal settings, exclude individual pages or modules. Excluding a shared settings category ID raises an error. Categories emptied by exclusions disappear from navigation. Use `defineSettingsCategories()` to hide a category and move its pages to the fallback category.
+For system and personal settings, exclude individual pages or modules. Excluding a shared settings category ID raises an error. Categories emptied by exclusions disappear from navigation. To rearrange, flatten, or regroup settings entries without excluding routes, configure `client/config/settings-menu.ts`.
 
 A plugin can offer an option that turns off its own pages, such as `agents({ chatRoutes: false })`, by passing `{ disabled: true }` to `defineAppRoutes()`, `defineSystemSettingsRoutes()` or `definePersonalSettingsRoutes()`. Disabled routes behave exactly like excluded ones: their paths stay free, and component overrides and header actions that target their IDs are dropped instead of failing. Prefer the plugin's option when it has one; use `excludedRouteIds` for any other page or for finer control. Both may name the same route.
 

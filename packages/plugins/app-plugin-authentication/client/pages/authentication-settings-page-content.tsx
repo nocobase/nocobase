@@ -1,283 +1,652 @@
 import { pageAccess } from '@nocobase/authorization/core/access';
-import { TriangleAlertIcon, CheckIcon, XIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useService } from '@nocobase/app-client';
-import { useLocale } from '@nocobase/i18n/client';
-import { Button } from '../components/ui/button.js';
-import { usePermission } from '../permissions.js';
-import { authenticationClientSettingsToken } from '../tokens.js';
-import { providerEntries, signInEntryName } from './sign-in-entries.js';
-import {
-  type AuthenticationSettings,
-  type AuthenticationSignInMethod,
-  type ConfigOrigin,
-} from '../settings/data.js';
-import {
-  HowToChange,
-  Panel,
-  SettingHeader,
-  SettingRow,
-  SourceBadge,
-  StatusBadge,
-} from './shared.js';
-import { useAuthenticationTranslation, useDuration } from './i18n.js';
-import type { Tab } from './use-authentication-settings-page.js';
-/**
- * The guide each built-in method links to, relative to this page: while it is not configured, and for single sign-on
- * and social sign-in also once it is, since another provider can always be added.
- */
-const GUIDE_PATHS: Record<
-  NonNullable<AuthenticationSignInMethod['guide']>,
-  string
-> = {
-  sso: 'sso?type=sso',
-  social: 'sso?type=social',
-  twoFactor: 'two-factor',
-  passkey: 'passkey',
-};
 
-const ADDS_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
-  new Set(['sso', 'social']);
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.js';
+import { usePermission } from '../permissions.js';
+import type { AuthenticatorView } from '../settings/authenticators.js';
+import type {
+  AuthenticationSettings,
+  InvitationSenderDescription,
+} from '../settings/data.js';
+import { StatusBadge } from './shared.js';
+import {
+  ChoiceSetting,
+  DurationSetting,
+  NumberSetting,
+  SettingsForm,
+  SwitchSetting,
+  type SettingsEditor,
+} from './settings-editor.js';
+import {
+  canEditSettings,
+  hasNoMailSender,
+  LIMITS,
+  PASSWORD_SECTIONS,
+  sectionOf,
+  type PasswordSection,
+} from './settings-form.js';
+import {
+  CompanionRow,
+  SettingsCard,
+  SettingsGroup,
+  SettingsPair,
+  SettingsRow,
+} from './settings-rows.js';
+import {
+  useCompanionSwitch,
+  type CompanionSwitch,
+} from './use-companion-switch.js';
+import { useAuthenticationTranslation, useDuration } from './i18n.js';
+import {
+  PASSWORD_ITEM,
+  type AuthenticationSettingsPageState,
+} from './use-authentication-settings-page.js';
 
 const READ_USERS = pageAccess('settings.users');
+const READ_NOTIFICATIONS = pageAccess('settings.notifications');
 
-const ISSUE_TABS: Record<
-  AuthenticationSettings['issues'][number]['code'],
-  Tab
-> = {
-  passwordResetUnavailable: 'password',
-  publicOriginMissing: 'password',
-  registrationFeedback: 'registration',
-};
-/** Links configuration warnings to their settings tab. */
-export function Issues({
-  settings,
-  onOpen,
-}: {
-  readonly settings: AuthenticationSettings;
-  readonly onOpen: (tab: Tab) => void;
-}): ReactElement | null {
+/**
+ * Leads to System settings › Notifications with the dialog adding an email channel open, for those who may open it:
+ * the email channel created there is the application mailer these emails are sent through. Those who may not open it
+ * read that no mail sender is configured.
+ */
+function AddMailChannelLink(): ReactElement {
   const { t } = useAuthenticationTranslation();
-  if (!settings.issues.length) return null;
+  if (!usePermission(READ_NOTIFICATIONS))
+    return (
+      <span className='text-muted-foreground'>
+        {t('settings.reset.sender_none')}
+      </span>
+    );
   return (
-    <div
-      role='status'
-      className='rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200'
+    <Link
+      className='text-sm text-primary underline-offset-4 hover:underline'
+      to='/settings/notifications?add=email'
     >
-      <div className='flex items-center gap-2 font-semibold'>
-        <TriangleAlertIcon className='size-4' aria-hidden />
-        {t('settings.issues.title', { count: settings.issues.length })}
-      </div>
-      <ul className='mt-2 space-y-1.5'>
-        {settings.issues.map((issue) => (
-          <li
-            key={issue.code}
-            className='flex flex-wrap items-baseline gap-x-2'
-          >
-            <span>{t(`settings.issues.${issue.code}`)}</span>
-            <button
-              type='button'
-              className='font-medium underline underline-offset-2'
-              onClick={() => onOpen(ISSUE_TABS[issue.code])}
-            >
-              {t('settings.issues.view')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+      {t('settings.reset.addMailChannel')}
+    </Link>
   );
 }
 
-function methodText(
-  t: ReturnType<typeof useAuthenticationTranslation>['t'],
-  text: AuthenticationSignInMethod['title'] | undefined,
-): string {
-  return text
-    ? t(text.key, { ns: text.ns, defaultValue: text.defaultValue })
-    : '';
+/** What every form of settings receives: the settings, and how to show what a save answered or read them again. */
+export interface SettingsTabProps {
+  readonly settings: AuthenticationSettings;
+  /** Shows the settings a save answered, so the page follows at once. */
+  readonly onSaved?: (settings: AuthenticationSettings) => void;
+  /** Reads the settings again, as after someone else saved first. */
+  readonly onReload?: () => void;
+  readonly reloading?: boolean;
 }
 
-/** Shows the configured sign-in methods and their guides. */
-export function MethodsTab({
-  settings,
+function OnOff({
+  on,
+  children,
 }: {
-  readonly settings: AuthenticationSettings;
+  readonly on: boolean;
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
-  const { locale } = useLocale();
-  const page = settings.signInPage;
-  const declared = useService(authenticationClientSettingsToken);
-  const providers = providerEntries(
-    settings.methods,
-    declared.signInButtons,
-    declared.signInMethods,
+  return (
+    <StatusBadge on={on}>
+      {children ?? (on ? t('settings.status.enabled') : t('settings.off'))}
+    </StatusBadge>
   );
-  const entryName = (method: AuthenticationSignInMethod): string =>
-    signInEntryName(method.entryLabel, locale) ??
-    methodText(t, method.entryTitle ?? method.title);
+}
+
+/** Why the settings below cannot be changed here, when they cannot. */
+export function ReadOnlyNotice({
+  settings,
+}: {
+  readonly settings: AuthenticationSettings;
+}): ReactElement | null {
+  const { t } = useAuthenticationTranslation();
+  if (canEditSettings(settings)) return null;
+  const configuration = settings.configuration;
+  const message = !configuration
+    ? t('settings.form.noStore')
+    : !configuration.storeEnabled
+      ? t('settings.form.storeDisabled')
+      : t('settings.form.viewOnly');
+  return <p className='text-sm text-muted-foreground'>{message}</p>;
+}
+
+/** Self-registration and invitations. */
+function RegistrationSection({ editor, settings }: SectionProps): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const registration = settings.registration;
+  const usersVisible = usePermission(READ_USERS);
   return (
     <>
-      <Panel>
-        <div className='hidden gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem]'>
-          <div>{t('settings.columns.method')}</div>
-          <div>{t('settings.columns.config')}</div>
-          <div>{t('settings.columns.status')}</div>
-          <div>{t('settings.columns.source')}</div>
-          <div />
-        </div>
-        {settings.methods.map((method) => (
-          <div
-            key={method.id}
-            data-testid={`sign-in-method-${method.id}`}
-            className='grid gap-2 border-t px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_8rem_9rem_7rem] lg:items-center lg:gap-4'
-          >
-            <div className='min-w-0'>
-              <div className='text-sm font-semibold'>
-                {methodText(t, method.title)}
-              </div>
-              {method.description ? (
-                <div className='text-xs text-muted-foreground'>
-                  {methodText(t, method.description)}
-                </div>
-              ) : null}
-              {method.providers.length ? (
-                <div className='mt-1 text-xs text-muted-foreground'>
-                  {method.providers.join(', ')}
-                </div>
-              ) : null}
-            </div>
-            <div className='min-w-0'>
-              {method.config ? (
-                <code className='rounded bg-muted px-1.5 py-0.5 text-xs break-words'>
-                  {method.config}
-                </code>
-              ) : null}
-              {method.configNote ? (
-                <span className='ml-1.5 text-xs text-muted-foreground'>
-                  + {methodText(t, method.configNote)}
-                </span>
-              ) : null}
-            </div>
-            <div className='flex flex-wrap items-center gap-2 lg:contents'>
-              <div>
-                <StatusBadge on={method.status === 'enabled'}>
-                  {t(`settings.status.${method.status}`)}
-                </StatusBadge>
-              </div>
-              <div>
-                {method.origin ? (
-                  <SourceBadge origin={method.origin} />
-                ) : (
-                  <span className='text-muted-foreground'>—</span>
-                )}
-              </div>
-            </div>
-            <div className='lg:text-right'>
-              {method.detailsPath ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  render={<Link to={method.detailsPath} />}
-                  nativeButton={false}
-                >
-                  {t('settings.methods.details')}
-                </Button>
-              ) : method.guide &&
-                (method.status === 'notConfigured' ||
-                  ADDS_PROVIDERS.has(method.guide)) ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  render={<Link to={GUIDE_PATHS[method.guide]} />}
-                  nativeButton={false}
-                >
-                  {method.status === 'notConfigured'
-                    ? t('settings.methods.howToEnable')
-                    : t('settings.methods.addProvider')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </Panel>
-      <Panel title={t('settings.signInPage.title')}>
-        <div
-          className='flex flex-wrap gap-2 px-4 py-3'
-          data-testid='sign-in-page-entries'
+      <SettingsGroup title={t('settings.registration.title')}>
+        <SwitchSetting
+          editor={editor}
+          label={t('settings.registration.selfSignUp')}
+          name='selfSignUp'
+          text={
+            <OnOff on={registration.selfSignUp.value}>
+              {registration.selfSignUp.value
+                ? t('settings.registration.allowed')
+                : t('settings.registration.notAllowed')}
+            </OnOff>
+          }
+        />
+        <SwitchSetting
+          editor={editor}
+          label={t('settings.registration.autoSignIn')}
+          name='autoSignIn'
+          text={yesNo(t, registration.autoSignIn.value)}
+        />
+        <SwitchSetting
+          after={
+            !registration.verificationSender && hasNoMailSender(settings) ? (
+              <AddMailChannelLink />
+            ) : undefined
+          }
+          editor={editor}
+          label={t('settings.registration.requireEmailVerification')}
+          name='requireEmailVerification'
+          text={
+            registration.requireEmailVerification.value
+              ? t('settings.registration.required')
+              : t('settings.registration.notRequired')
+          }
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t('settings.registration.invite')}>
+        <SettingsRow
+          anchor='invitationLinks'
+          label={t('settings.registration.inviteLabel')}
         >
-          <Entry on={page.password}>{t('settings.signInPage.password')}</Entry>
-          <Entry on={page.signUp}>{t('settings.signInPage.signUp')}</Entry>
-          <Entry on={page.forgotPassword}>
-            {t('settings.signInPage.forgotPassword')}
-          </Entry>
-          {providers.methods.map((method) => (
-            <Entry key={method.id} on>
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.notRendered.map((method) => (
-            <Entry
-              key={method.id}
-              on={false}
-              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
+          {/* Only those who may open User management get the way there; the others read where links are sent. */}
+          {usersVisible ? (
+            <Link
+              className='text-sm text-primary underline-offset-4 hover:underline'
+              to='/settings/users'
             >
-              {entryName(method)}
-            </Entry>
-          ))}
-          {providers.shown.length ? (
-            <Entry on>
-              {t('settings.signInPage.providers', {
-                names: providers.shown.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.withoutButton.length ? (
-            <Entry on={false} note={t('settings.signInPage.noButton')}>
-              {t('settings.signInPage.providers', {
-                names: providers.withoutButton.join(', '),
-              })}
-            </Entry>
-          ) : null}
-          {providers.shown.length ||
-          providers.withoutButton.length ||
-          providers.methods.length ||
-          providers.notRendered.length ? null : (
-            <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
+              {t('settings.registration.inviteAction')}
+            </Link>
+          ) : (
+            <span className='text-muted-foreground'>
+              {t('settings.registration.inviteValue')}
+            </span>
           )}
-        </div>
-      </Panel>
-      <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
-        <li>{t('settings.methods.noteRedeploy')}</li>
-        <li>{t('settings.methods.noteUsers')}</li>
-      </ul>
+        </SettingsRow>
+        {registration.invitations ? (
+          <InvitationMailer
+            editor={editor}
+            invitations={registration.invitations}
+            mailers={settings.passwordReset.mailers}
+          />
+        ) : null}
+      </SettingsGroup>
     </>
   );
 }
 
-function Entry({
-  on,
-  note,
-  children,
+/**
+ * How many accounts a row holds: none, muted, or the number, which links to the list it counts for those who may open
+ * User management.
+ */
+function AccountCount({
+  count,
+  to,
 }: {
-  readonly on: boolean;
-  /** Why it is not shown; defaults to "not shown". */
-  readonly note?: string;
-  readonly children: ReactNode;
+  readonly count: number | undefined;
+  /** User management filtered to these accounts, where it can show them. */
+  readonly to?: string;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const usersVisible = usePermission(READ_USERS);
+  if (count === undefined)
+    return <span className='text-muted-foreground'>—</span>;
+  if (count === 0)
+    return (
+      <span className='text-muted-foreground'>
+        {t('settings.blocked.none')}
+      </span>
+    );
+  const text = t('settings.blocked.count', { count });
+  return to && usersVisible ? (
+    <Link className='text-primary underline-offset-4 hover:underline' to={to}>
+      {text}
+    </Link>
+  ) : (
+    <span>{text}</span>
+  );
+}
+
+type Translate = ReturnType<typeof useAuthenticationTranslation>['t'];
+type MailerOption = AuthenticationSettings['passwordReset']['mailers'][number];
+
+/**
+ * The choices of a mailer select: first what leaving it unset follows (the default mailer as a rule, or a sender the
+ * deployment sets), then every other mailer by name. The followed mailer is not listed again, unless it is the saved
+ * choice.
+ */
+function mailerChoices(
+  mailers: readonly MailerOption[],
+  fallbackLabel: string,
+  followed: string | undefined,
+  saved: string | null,
+): { readonly value: string; readonly label: string }[] {
+  return [
+    { value: '', label: fallbackLabel },
+    ...mailers
+      .filter((mailer) => mailer.name !== followed || mailer.name === saved)
+      .map((mailer) => ({ value: mailer.name, label: mailer.name })),
+  ];
+}
+
+/** How an invitation sender reads: the default mailer it follows, a mailer by name or a legacy channel. */
+function invitationSenderLabel(
+  t: Translate,
+  sender: InvitationSenderDescription,
+): string {
+  if (sender.kind === 'mailer')
+    return sender.followsDefault
+      ? t('settings.reset.mailerDefault', { name: sender.mailer })
+      : sender.mailer;
+  return sender.kind === 'legacyChannel'
+    ? t('settings.reset.sender_legacyChannel')
+    : t('settings.reset.mailerDefaultNone');
+}
+
+/**
+ * The mailer invitation emails are sent through (`users.invitations.mailer`), chosen like the password reset mailer;
+ * with nothing to send them at all, only the way to add a mailer.
+ */
+function InvitationMailer({
+  editor,
+  invitations,
+  mailers,
+}: {
+  readonly editor: SettingsEditor;
+  readonly invitations: NonNullable<
+    AuthenticationSettings['registration']['invitations']
+  >;
+  readonly mailers: readonly MailerOption[];
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const label = t('settings.registration.inviteEmail');
+  const { fallback, sender } = invitations;
+  if (!mailers.length && fallback.kind === 'none' && sender.kind === 'none')
+    return (
+      <SettingsRow anchor='invitationMailer' label={label}>
+        <AddMailChannelLink />
+      </SettingsRow>
+    );
   return (
-    <span
-      className={
-        on
-          ? 'rounded-full border px-3 py-0.5 text-sm'
-          : 'rounded-full border border-dashed px-3 py-0.5 text-sm text-muted-foreground'
+    <ChoiceSetting
+      editor={editor}
+      label={label}
+      name='invitationMailer'
+      options={mailerChoices(
+        mailers,
+        invitationSenderLabel(t, fallback),
+        fallback.kind === 'mailer' ? fallback.mailer : undefined,
+        invitations.mailer.value,
+      )}
+      text={invitationSenderLabel(t, sender)}
+    />
+  );
+}
+
+/** What each part of the password settings is drawn from. */
+interface SectionProps {
+  readonly editor: SettingsEditor;
+  readonly settings: AuthenticationSettings;
+  /** Whether people can sign in with a username, where the application has usernames. */
+  readonly username?: CompanionSwitch;
+}
+
+/** Whether usernames sign people in, and how long passwords are. */
+function RulesSection({ editor, username }: SectionProps): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const characters = t('settings.password.characters');
+  return (
+    <div className='divide-y'>
+      {username ? (
+        <SettingsGroup>
+          <CompanionRow
+            canEdit={editor.canEdit}
+            companion={username}
+            disabled={editor.saving}
+            hint={t('authenticatorUi.password.usernameHint')}
+            label={t('authenticatorUi.password.username')}
+          />
+        </SettingsGroup>
+      ) : null}
+      <SettingsPair>
+        <NumberSetting
+          editor={editor}
+          label={t('settings.password.minLength')}
+          limits={LIMITS.passwordLength}
+          name='minPasswordLength'
+          stacked
+          unit={characters}
+        />
+        <NumberSetting
+          editor={editor}
+          label={t('settings.password.maxLength')}
+          limits={LIMITS.passwordLength}
+          name='maxPasswordLength'
+          stacked
+          unit={characters}
+        />
+      </SettingsPair>
+    </div>
+  );
+}
+
+/** Password recovery by email. */
+function RecoverySection({ editor, settings }: SectionProps): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const { passwordReset: reset, app } = settings;
+  const sender = reset.sender;
+  const senderName =
+    sender.kind === 'mailer'
+      ? t('settings.reset.senderMailer', { name: sender.mailer })
+      : sender.kind === 'inline'
+        ? t('settings.reset.senderInline', { provider: sender.provider ?? '' })
+        : t(`settings.reset.sender_${sender.kind}`);
+  // Leaving the mailer unset follows what the configuration selects then, the default mailer as a rule; that mailer
+  // is not listed again by name, unless it is the one saved.
+  const fallback = reset.fallback;
+  const followed = fallback.kind === 'mailer' ? fallback.mailer : undefined;
+  const mailerOptions = mailerChoices(
+    reset.mailers,
+    fallback.kind === 'inline'
+      ? t('settings.reset.senderInline', { provider: fallback.provider ?? '' })
+      : fallback.kind === 'legacyChannel'
+        ? t('settings.reset.sender_legacyChannel')
+        : followed
+          ? t('settings.reset.mailerDefault', { name: followed })
+          : t('settings.reset.mailerDefaultNone'),
+    followed,
+    reset.mailer.value,
+  );
+  return (
+    <SettingsGroup>
+      {reset.customSender ? (
+        <SettingsRow
+          label={t('settings.reset.customLabel')}
+          origin={sender.origin}
+        >
+          {t('settings.reset.sender_custom')}
+        </SettingsRow>
+      ) : (
+        <>
+          <SwitchSetting
+            editor={editor}
+            label={t('settings.reset.enabled')}
+            name='passwordResetEnabled'
+            text={<OnOff on={reset.enabled.value === true} />}
+          />
+          {hasNoMailSender(settings) ? (
+            // Nothing to choose from: the row leads to adding the first mailer instead.
+            <SettingsRow
+              anchor='passwordResetMailer'
+              label={t('settings.reset.mailer')}
+            >
+              <AddMailChannelLink />
+            </SettingsRow>
+          ) : (
+            <ChoiceSetting
+              editor={editor}
+              label={t('settings.reset.mailer')}
+              name='passwordResetMailer'
+              options={mailerOptions}
+              text={senderName}
+            />
+          )}
+        </>
+      )}
+      <SettingsRow
+        anchor='publicOrigin'
+        label={t('settings.reset.publicOrigin')}
+        origin={app.publicOrigin.origin}
+      >
+        {app.publicOrigin.value ? (
+          <code className='rounded bg-muted px-1.5 py-0.5 text-xs break-all'>
+            {app.publicOrigin.value}
+          </code>
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('settings.reset.publicOriginMissing')}
+          </span>
+        )}
+      </SettingsRow>
+    </SettingsGroup>
+  );
+}
+
+const SECTIONS = {
+  rules: RulesSection,
+  registration: RegistrationSection,
+  recovery: RecoverySection,
+} as const;
+
+/**
+ * The settings of password sign-in, on a tab for each part and saved together: moving between the parts keeps what was
+ * changed.
+ */
+export function PasswordSettings({
+  settings,
+  section,
+  onSection,
+  onReveal,
+  staysOnItem,
+  username,
+  onSaved = () => undefined,
+  onReload = () => undefined,
+  reloading = false,
+}: SettingsTabProps & {
+  readonly section: PasswordSection;
+  readonly onSection: (section: PasswordSection) => void;
+  /** Moves to a setting of another part, such as one that is not accepted. */
+  readonly onReveal: AuthenticationSettingsPageState['open'];
+  readonly staysOnItem: AuthenticationSettingsPageState['staysOnItem'];
+  /** The authenticator that lets people sign in with a username, saved with these settings. */
+  readonly username?: AuthenticatorView;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const companion = useCompanionSwitch(username);
+  return (
+    <SettingsForm
+      companion={companion}
+      onReload={onReload}
+      onSaved={onSaved}
+      reloading={reloading}
+      reveal={(key) =>
+        onReveal({ item: PASSWORD_ITEM, section: sectionOf(key) }, key)
       }
+      settings={settings}
+      stays={staysOnItem}
+      tab='password'
     >
-      {children}
-      {on ? null : ` (${note ?? t('settings.signInPage.hidden')})`}
-    </span>
+      {(editor) => (
+        <Tabs
+          value={section}
+          onValueChange={(value) => {
+            const next = PASSWORD_SECTIONS.find((name) => name === value);
+            if (next) onSection(next);
+          }}
+        >
+          <div className='-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'>
+            <TabsList variant='line'>
+              {PASSWORD_SECTIONS.map((name) => (
+                <TabsTrigger key={name} value={name}>
+                  {t(`authenticatorUi.password.${name}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {PASSWORD_SECTIONS.map((name) => {
+            const Section = SECTIONS[name];
+            return (
+              <TabsContent key={name} value={name} className='mt-3 space-y-5'>
+                <Section
+                  editor={editor}
+                  settings={settings}
+                  username={companion}
+                />
+              </TabsContent>
+            );
+          })}
+        </Tabs>
+      )}
+    </SettingsForm>
+  );
+}
+
+/** Sessions and the sign-in rate limit, changed in place by those who may; keys and cookies are shown only. */
+export function SessionTab({
+  settings,
+  onSaved = () => undefined,
+  onReload = () => undefined,
+  reloading = false,
+}: SettingsTabProps): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const duration = useDuration();
+  const { session, security } = settings;
+  const keys = security.signingKeys;
+  const older = keys.versions.filter(
+    (version) => version !== keys.currentVersion,
+  ).length;
+  const limits = (range: { readonly min: number; readonly max: number }) => ({
+    min: duration(range.min),
+    max: duration(range.max),
+  });
+  return (
+    <SettingsForm
+      onReload={onReload}
+      onSaved={onSaved}
+      reloading={reloading}
+      settings={settings}
+      tab='session'
+    >
+      {(editor) => (
+        <>
+          <ReadOnlyNotice settings={settings} />
+          <SettingsCard title={t('settings.session.title')}>
+            <DurationSetting
+              editor={editor}
+              label={t('settings.session.expiresIn')}
+              limits={limits(LIMITS.sessionExpiresIn)}
+              name='sessionExpiresIn'
+              text={duration(session.expiresIn.value)}
+            />
+            <DurationSetting
+              editor={editor}
+              label={t('settings.session.updateAge')}
+              limits={limits(LIMITS.sessionUpdateAge)}
+              name='sessionUpdateAge'
+              text={t('settings.session.updateAgeValue', {
+                duration: duration(session.updateAge.value),
+              })}
+            />
+            <ChoiceSetting
+              editor={editor}
+              label={t('settings.session.storage')}
+              className='max-w-72'
+              name='storeSessionInDatabase'
+              options={[
+                {
+                  value: 'true',
+                  label: t('settings.session.storage_database'),
+                },
+                { value: 'false', label: t('settings.session.storage_cache') },
+              ]}
+              text={t(`settings.session.storage_${session.storage.value}`)}
+            />
+            <SwitchSetting
+              editor={editor}
+              label={t('settings.session.cookieCache')}
+              name='cookieCache'
+              text={<OnOff on={session.cookieCache.value} />}
+            />
+          </SettingsCard>
+          <SettingsCard title={t('settings.security.rateLimit')}>
+            <SwitchSetting
+              editor={editor}
+              label={t('settings.security.rateLimitEnabled')}
+              name='rateLimitEnabled'
+              text={<OnOff on={security.rateLimit.enabled.value} />}
+            />
+            <NumberSetting
+              editor={editor}
+              label={t('settings.security.rateLimitWindow')}
+              limits={LIMITS.rateLimitWindow}
+              name='rateLimitWindow'
+              unit={t('settings.form.units.seconds')}
+            />
+            <NumberSetting
+              editor={editor}
+              label={t('settings.security.rateLimitMax')}
+              limits={LIMITS.rateLimitMax}
+              name='rateLimitMax'
+              unit={t('settings.security.requests')}
+            />
+          </SettingsCard>
+          <SettingsCard title={t('settings.security.title')}>
+            <SettingsRow
+              label={t('settings.security.signingKeys')}
+              origin={keys.origin}
+            >
+              {keys.kind === 'authSecret'
+                ? t('settings.security.keys_authSecret')
+                : t(`settings.security.keys_${keys.kind}`, {
+                    version: keys.currentVersion ?? '—',
+                    count: older,
+                  })}
+            </SettingsRow>
+            <SettingsRow
+              label={t('settings.session.cookie')}
+              origin={session.cookie.origin}
+            >
+              {[
+                session.cookie.secure
+                  ? t('settings.session.httpsOnly')
+                  : t('settings.session.httpAndHttps'),
+                `SameSite=${session.cookie.sameSite[0]?.toUpperCase() ?? ''}${session.cookie.sameSite.slice(1)}`,
+                ...(session.cookie.httpOnly ? ['HttpOnly'] : []),
+              ].join(', ')}
+            </SettingsRow>
+            <SettingsRow
+              label={t('settings.security.oauthTokens')}
+              origin={security.encryptOAuthTokens.origin}
+            >
+              {security.encryptOAuthTokens.value
+                ? t('settings.security.encrypted')
+                : t('settings.security.notEncrypted')}
+            </SettingsRow>
+          </SettingsCard>
+          <SettingsCard title={t('settings.blocked.title')}>
+            <SettingsRow
+              anchor='disabledUsers'
+              label={t('settings.blocked.disabled')}
+            >
+              <AccountCount
+                count={security.blockedAccounts?.disabledUsers}
+                to='/settings/users?status=disabled'
+              />
+            </SettingsRow>
+            <SettingsRow
+              anchor='serviceAccounts'
+              label={t('settings.blocked.service')}
+            >
+              <AccountCount count={security.blockedAccounts?.serviceAccounts} />
+            </SettingsRow>
+          </SettingsCard>
+        </>
+      )}
+    </SettingsForm>
   );
 }
 
@@ -286,432 +655,4 @@ function yesNo(
   value: boolean,
 ): string {
   return value ? t('settings.yes') : t('settings.no');
-}
-
-/**
- * A YAML snippet, with a note for each value an environment variable sets, which `config.yml` cannot override. Its
- * comments are translated; its keys and values are configuration and stay as they are.
- */
-function snippet(
-  t: ReturnType<typeof useAuthenticationTranslation>['t'],
-  yaml: string,
-  origins: readonly (ConfigOrigin | undefined)[],
-): string {
-  const variables = origins.filter(
-    (origin): origin is ConfigOrigin => origin?.env !== undefined,
-  );
-  return [
-    '# config.yml',
-    yaml,
-    ...variables.map(
-      (origin) =>
-        `# ${t('settings.snippet.setByEnv', { path: origin.path, env: origin.env })}`,
-    ),
-  ].join('\n');
-}
-
-/** Shows the registration policy and its configuration sources. */
-export function RegistrationTab({
-  settings,
-}: {
-  readonly settings: AuthenticationSettings;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  const registration = settings.registration;
-  const usersVisible = usePermission(READ_USERS);
-  return (
-    <>
-      <Panel>
-        <SettingHeader title={t('settings.registration.title')} />
-        <SettingRow
-          label={t('settings.registration.selfSignUp')}
-          hint={t('settings.registration.selfSignUpHint')}
-          value={
-            <StatusBadge on={registration.selfSignUp.value}>
-              {registration.selfSignUp.value
-                ? t('settings.registration.allowed')
-                : t('settings.registration.notAllowed')}
-            </StatusBadge>
-          }
-          origin={registration.selfSignUp.origin}
-        />
-        <SettingRow
-          label={t('settings.registration.autoSignIn')}
-          value={yesNo(t, registration.autoSignIn.value)}
-          origin={registration.autoSignIn.origin}
-        />
-        <SettingRow
-          label={t('settings.registration.requireEmailVerification')}
-          hint={t('settings.registration.requireEmailVerificationHint')}
-          value={
-            registration.requireEmailVerification.value
-              ? t('settings.registration.required')
-              : t('settings.registration.notRequired')
-          }
-          origin={registration.requireEmailVerification.origin}
-        />
-        <HowToChange
-          snippet={snippet(
-            t,
-            [
-              'auth:',
-              '  emailAndPassword:',
-              `    disableSignUp: true # ${t('settings.snippet.invitationOnly')}`,
-              '    autoSignIn: true',
-              `    requireEmailVerification: false # ${t('settings.snippet.needsMailer')}`,
-            ].join('\n'),
-            [
-              registration.selfSignUp.origin,
-              registration.autoSignIn.origin,
-              registration.requireEmailVerification.origin,
-            ],
-          )}
-        />
-      </Panel>
-      <Panel
-        title={t('settings.registration.invite')}
-        actions={
-          // Only for those who may open User management.
-          usersVisible ? (
-            <Button
-              size='sm'
-              variant='outline'
-              render={<Link to='/settings/users' />}
-              nativeButton={false}
-            >
-              {t('settings.registration.inviteAction')}
-            </Button>
-          ) : undefined
-        }
-      >
-        <p className='px-4 py-3 text-sm text-muted-foreground'>
-          {t('settings.registration.inviteDescription')}
-        </p>
-      </Panel>
-      <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
-        <li>{t('settings.registration.noteDisable')}</li>
-        <li>{t('settings.registration.noteFeedback')}</li>
-      </ul>
-    </>
-  );
-}
-
-/** Shows the effective password policy and recovery configuration. */
-export function PasswordTab({
-  settings,
-}: {
-  readonly settings: AuthenticationSettings;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  const { password, passwordReset: reset, app } = settings;
-  const sender = reset.sender;
-  const senderName =
-    sender.kind === 'mailer'
-      ? t('settings.reset.senderMailer', { name: sender.mailer })
-      : sender.kind === 'inline'
-        ? t('settings.reset.senderInline', { provider: sender.provider ?? '' })
-        : t(`settings.reset.sender_${sender.kind}`);
-  const mailer =
-    sender.kind === 'mailer' && sender.mailer ? sender.mailer : 'system';
-  return (
-    <>
-      <Panel>
-        <SettingHeader title={t('settings.password.title')} />
-        <SettingRow
-          label={t('settings.password.length')}
-          value={t('settings.password.lengthValue', {
-            min: password.minLength.value,
-            max: password.maxLength.value,
-          })}
-          origin={password.minLength.origin}
-        />
-        {password.username ? (
-          <SettingRow
-            label={t('settings.password.username')}
-            value={t('settings.password.usernameValue', {
-              min: password.username.minLength,
-              max: password.username.maxLength,
-            })}
-            origin={password.username.origin}
-          />
-        ) : null}
-        <HowToChange
-          snippet={snippet(
-            t,
-            [
-              'auth:',
-              '  emailAndPassword:',
-              '    minPasswordLength: 10',
-              '    maxPasswordLength: 128',
-            ].join('\n'),
-            [
-              password.minLength.origin,
-              password.maxLength.origin,
-              password.username?.origin,
-            ],
-          )}
-        />
-      </Panel>
-      <Panel
-        title={t('settings.reset.title')}
-        meta={
-          <StatusBadge on={reset.available} tone='warning'>
-            {reset.available
-              ? t('settings.status.enabled')
-              : t('settings.reset.off')}
-          </StatusBadge>
-        }
-      >
-        <div className='space-y-3 px-4 py-3'>
-          {reset.customSender ? (
-            <p className='text-sm'>{t('settings.reset.custom')}</p>
-          ) : (
-            <ul className='space-y-3'>
-              <Check
-                ok={reset.enabled.value === true}
-                title={t('settings.reset.enabled')}
-                detail={
-                  <>
-                    <code className='rounded bg-muted px-1.5 py-0.5 text-xs'>
-                      auth.passwordReset.enabled
-                    </code>{' '}
-                    {reset.enabled.value === null
-                      ? t('settings.reset.notSet')
-                      : String(reset.enabled.value)}
-                  </>
-                }
-                origin={reset.enabled.origin}
-              />
-              <Check
-                ok={sender.configured}
-                title={t('settings.reset.sender')}
-                detail={senderName}
-                origin={sender.origin}
-              />
-              <Check
-                ok={reset.publicOrigin}
-                title={t('settings.reset.publicOrigin')}
-                detail={
-                  <>
-                    <code className='rounded bg-muted px-1.5 py-0.5 text-xs'>
-                      app.publicOrigin
-                    </code>{' '}
-                    {app.publicOrigin.value ??
-                      t('settings.reset.publicOriginMissing')}
-                  </>
-                }
-                origin={app.publicOrigin.origin}
-              />
-            </ul>
-          )}
-          <p
-            className={
-              reset.available
-                ? 'rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200'
-                : 'rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200'
-            }
-          >
-            {reset.available
-              ? t('settings.reset.availableNote')
-              : t('settings.reset.unavailableNote')}
-          </p>
-        </div>
-        <HowToChange
-          snippet={snippet(
-            t,
-            [
-              'app:',
-              '  publicOrigin: https://apps.example.com',
-              'auth:',
-              '  passwordReset:',
-              '    enabled: true',
-              `    mailer: ${mailer}`,
-            ].join('\n'),
-            [reset.enabled.origin, app.publicOrigin.origin, sender.origin],
-          )}
-        />
-      </Panel>
-      <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
-        <li>{t('settings.reset.noteRateLimit')}</li>
-        <li>{t('settings.reset.noteSessions')}</li>
-      </ul>
-    </>
-  );
-}
-
-function Check({
-  ok,
-  title,
-  detail,
-  origin,
-}: {
-  readonly ok: boolean;
-  readonly title: ReactNode;
-  readonly detail: ReactNode;
-  readonly origin?: ConfigOrigin;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  return (
-    <li className='flex items-start gap-3'>
-      <span
-        className={
-          ok
-            ? 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-            : 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300'
-        }
-      >
-        {ok ? (
-          <CheckIcon
-            className='size-3.5'
-            aria-label={t('settings.check.met')}
-          />
-        ) : (
-          <XIcon
-            className='size-3.5'
-            aria-label={t('settings.check.missing')}
-          />
-        )}
-      </span>
-      <div className='min-w-0 flex-1'>
-        <div className='text-sm font-semibold'>{title}</div>
-        <div className='text-xs break-words text-muted-foreground'>
-          {detail}
-        </div>
-      </div>
-      {origin ? <SourceBadge origin={origin} /> : null}
-    </li>
-  );
-}
-
-/** Shows sign-in session and cookie settings. */
-export function SessionTab({
-  settings,
-}: {
-  readonly settings: AuthenticationSettings;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  const duration = useDuration();
-  const { session, security } = settings;
-  const keys = security.signingKeys;
-  const older = keys.versions.filter(
-    (version) => version !== keys.currentVersion,
-  ).length;
-  return (
-    <>
-      <Panel>
-        <SettingHeader title={t('settings.session.title')} />
-        <SettingRow
-          label={t('settings.session.expiresIn')}
-          hint={t('settings.session.expiresInHint')}
-          value={duration(session.expiresIn.value)}
-          origin={session.expiresIn.origin}
-        />
-        <SettingRow
-          label={t('settings.session.updateAge')}
-          value={t('settings.session.updateAgeValue', {
-            duration: duration(session.updateAge.value),
-          })}
-          origin={session.updateAge.origin}
-        />
-        <SettingRow
-          label={t('settings.session.storage')}
-          hint={t('settings.session.storageHint')}
-          value={t(`settings.session.storage_${session.storage.value}`)}
-          origin={session.storage.origin}
-        />
-        <SettingRow
-          label={t('settings.session.cookieCache')}
-          hint={t('settings.session.cookieCacheHint')}
-          value={yesNo(t, session.cookieCache.value)}
-          origin={session.cookieCache.origin}
-        />
-        <SettingRow
-          label={t('settings.session.cookie')}
-          value={[
-            session.cookie.secure
-              ? t('settings.session.httpsOnly')
-              : t('settings.session.httpAndHttps'),
-            `SameSite=${session.cookie.sameSite[0]?.toUpperCase() ?? ''}${session.cookie.sameSite.slice(1)}`,
-            ...(session.cookie.httpOnly ? ['HttpOnly'] : []),
-          ].join(' · ')}
-          origin={session.cookie.origin}
-        />
-        <HowToChange
-          snippet={snippet(
-            t,
-            [
-              'auth:',
-              '  session:',
-              `    expiresIn: 604800 # ${t('settings.snippet.seconds', { duration: duration(604_800) })}`,
-              `    updateAge: 86400 # ${t('settings.snippet.seconds', { duration: duration(86_400) })}`,
-            ].join('\n'),
-            [session.expiresIn.origin, session.updateAge.origin],
-          )}
-        />
-      </Panel>
-      <Panel>
-        <SettingHeader title={t('settings.security.title')} />
-        <SettingRow
-          label={t('settings.security.signingKeys')}
-          hint={t('settings.security.signingKeysHint')}
-          value={
-            keys.kind === 'authSecret'
-              ? t('settings.security.keys_authSecret')
-              : t(`settings.security.keys_${keys.kind}`, {
-                  version: keys.currentVersion ?? '—',
-                  count: older,
-                })
-          }
-          origin={keys.origin}
-        />
-        <SettingRow
-          label={t('settings.security.oauthTokens')}
-          value={
-            security.encryptOAuthTokens.value
-              ? t('settings.security.encrypted')
-              : t('settings.security.notEncrypted')
-          }
-          origin={security.encryptOAuthTokens.origin}
-        />
-        <SettingRow
-          label={t('settings.security.rateLimit')}
-          value={
-            security.rateLimit.enabled
-              ? t('settings.security.rateLimitOn', {
-                  max: security.rateLimit.max,
-                  window: duration(security.rateLimit.window),
-                })
-              : t('settings.security.rateLimitOff')
-          }
-          origin={security.rateLimit.origin}
-        />
-        <HowToChange
-          snippet={snippet(
-            t,
-            [
-              'auth:',
-              '  rateLimit:',
-              '    enabled: true',
-              '    window: 10',
-              '    max: 100',
-            ].join('\n'),
-            [security.rateLimit.origin],
-          )}
-          note={t('settings.security.keysNote')}
-        />
-      </Panel>
-      <Panel title={t('settings.blocked.title')}>
-        <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[10rem_1fr]'>
-          <dt className='text-muted-foreground'>
-            {t('settings.blocked.disabled')}
-          </dt>
-          <dd>{t('settings.blocked.disabledDescription')}</dd>
-          <dt className='text-muted-foreground'>
-            {t('settings.blocked.service')}
-          </dt>
-          <dd>{t('settings.blocked.serviceDescription')}</dd>
-        </dl>
-      </Panel>
-    </>
-  );
 }

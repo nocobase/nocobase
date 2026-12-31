@@ -28,6 +28,7 @@ export async function createApplicationFixture(options: {
   readonly installed: readonly FixturePlugin[];
   readonly builtAt?: string;
   readonly developmentPlugins?: Record<string, unknown>;
+  readonly pluginSources?: Record<string, string>;
   /**
    * The CLI registrations to write: a source checkout's `cli/plugins.ts`, parsed with the TypeScript this package
    * resolves, or, `deployed`, the `cli/plugins.json` a build writes in its place.
@@ -57,6 +58,7 @@ export async function createApplicationFixture(options: {
             nocobase: {
               builtAt: options.builtAt,
               developmentPlugins: options.developmentPlugins,
+              pluginSources: options.pluginSources,
             },
           }
         : {}),

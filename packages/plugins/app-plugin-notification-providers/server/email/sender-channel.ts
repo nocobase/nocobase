@@ -1,20 +1,29 @@
 import type { MailSender, MailSendOptions } from '@nocobase/app-server/mailers';
-import type { ServiceContainer } from '@nocobase/service-provider';
+import { notificationProviderText } from '../i18n.js';
 import type {
   ChannelCapabilities,
+  ChannelContext,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelInstance,
+  ChannelIssue,
   NotificationContent,
   ChannelPreparationInput,
   ChannelSendInput,
   ProviderSendResult,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
+import {
+  resolveNotificationTargetUrl,
+  notificationPublicOrigin,
+} from '@nocobase/notification';
 import {
   emailMailbox,
   prepareEmailMessage,
   validateEmailMessage,
 } from './channel.js';
+import { describeEmailError } from './guidance.js';
 import type {
   EmailMessage,
   EmailRecipient,
@@ -61,28 +70,73 @@ export class MailSenderChannel implements ChannelInstance<
   EmailRecipient,
   PreparedEmailMessage
 > {
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeEmailError(error);
+  }
   public readonly capabilities?: ChannelCapabilities;
   public constructor(
     private readonly sender: MailSender,
     capabilities: ChannelCapabilities | undefined,
-    /** Where `notify()` finds each user's account address. */
-    private readonly container?: ServiceContainer | undefined,
+    private readonly context: ChannelContext,
   ) {
     if (capabilities) this.capabilities = capabilities;
+  }
+  resolveExternalRecipients(
+    addresses: readonly string[],
+  ): readonly EmailRecipient[] {
+    if (!addresses.length) return [];
+    return validateEmailMessage({
+      to: [...addresses],
+      subject: 'Validation',
+      text: 'Validation',
+    }).recipients;
   }
   /** Each enabled person's account email address. */
   resolveUsers(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly EmailRecipient[]>> {
-    return this.container
-      ? resolveAccountAddresses(this.container, userIds)
-      : Promise.resolve(new Map());
+    return resolveAccountAddresses(this.context.container, userIds);
   }
   compose(
     content: NotificationContent,
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
-    return composeEmail(content, recipients);
+    const message = composeEmail(content, recipients);
+    if (content.html) return message;
+    const url = resolveNotificationTargetUrl(content.target, this.context);
+    const link = url
+      ? '<p><a href="' +
+        escapeHtml(url) +
+        '">' +
+        escapeHtml(content.title) +
+        '</a></p>'
+      : '';
+    return {
+      ...message,
+      text:
+        content.body + (url && !content.body.includes(url) ? '\n\n' + url : ''),
+      html:
+        '<h1>' +
+        escapeHtml(content.title) +
+        '</h1><p>' +
+        escapeHtml(content.body).replaceAll('\n', '<br>') +
+        '</p>' +
+        link,
+    };
+  }
+  diagnose(): readonly ChannelIssue[] {
+    return notificationPublicOrigin(this.context.publicOrigin)
+      ? []
+      : [
+          {
+            message: notificationProviderText(
+              'issues.emailOrigin',
+              'Set app.publicOrigin or APP_PUBLIC_ORIGIN to include links to this app in emails.',
+            ),
+          },
+        ];
   }
   /** The bare mailbox, so the delivery log searches and masks it without the display name; sending keeps both. */
   recipientKey(recipient: EmailRecipient): string {
@@ -109,4 +163,13 @@ export class MailSenderChannel implements ChannelInstance<
   close(): Promise<void> {
     return this.sender.close();
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }

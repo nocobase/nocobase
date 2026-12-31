@@ -7,13 +7,12 @@ const viVN: LocaleResource<typeof enUS> = {
     inApp: 'Trong ứng dụng',
   },
   providers: {
-    builtIn: 'Tích hợp',
+    builtIn: 'Tích hợp sẵn',
   },
   errors: {
-    authenticationRequired: 'Yêu cầu xác thực.',
-    invalidPageToken:
-      'pageToken không phải là mã thông báo mà danh sách này trả về.',
-    notFound: 'Không tìm thấy tin nhắn thông báo.',
+    authenticationRequired: 'Bạn cần đăng nhập.',
+    invalidPageToken: 'pageToken không phải là token do danh sách này trả về.',
+    notFound: 'Không tìm thấy thông báo.',
   },
 };
 

@@ -5,9 +5,11 @@ import {
   scopedApiKeysToken,
   ApiKeyParams,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  identity,
+  personalKeyGuards,
   tags,
-  signInOnly,
+  keyManagementSecurity,
+  personalKeyAccess,
   keyNotFound,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
@@ -35,13 +37,14 @@ const apiKeysGetKeyCatalog: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/:keyId/catalog',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List the permission catalogue of my key',
         operationId: 'apiKeysGetKeyCatalog',
-        ...cliRoute(false),
-        description: `${signInOnly} The authorization catalogue limited to what the caller holds today, plus the actions of this key the caller no longer holds, so its detail can show them as lapsed. Answers 404 without the authorization plugin.`,
+        ...cliRoute({ identities: ['person'], hidden: true }),
+        description: `${personalKeyAccess} The authorization catalogue limited to what the caller holds today, plus the actions of this key the caller no longer holds, so its detail can show them as lapsed. Answers 404 without the authorization plugin.`,
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,
@@ -63,7 +66,7 @@ const apiKeysGetKeyCatalog: AppApiRouteContribution<AppPluginApplication> =
         const authz = container.resolve(authorizationToken);
         const [options, snapshot] = await Promise.all([
           authorizationOptions(authz),
-          authz.for(await keys.identityOf(userId(context))).snapshot(),
+          authz.for(await identity(context, keys)).snapshot(),
         ]);
         return context.json({
           data: grantableAuthorizationOptions(

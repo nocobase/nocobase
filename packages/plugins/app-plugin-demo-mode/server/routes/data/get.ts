@@ -1,9 +1,11 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
+  cliRoute,
   apiErrorHandler,
   apiErrorResponses,
   dataResponse,
@@ -15,6 +17,8 @@ import {
   demoDataToken,
   tags,
   DemoDataStatusSchema,
+  dataView,
+  hasResetPassphrase,
   description,
   requireDataAccess,
 } from '@nocobase/app-plugin-demo-mode/server/route-kit/data';
@@ -40,6 +44,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       authorization.middleware(),
       requireDataAccess(container, 'read'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'demoMode.data/read' }),
         tags,
         summary: 'Get the demo data status',
         operationId: 'demoModeGetData',
@@ -51,7 +57,13 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           ...apiErrorResponses,
         },
       }),
-      async (context) => context.json({ data: await service.status() }),
+      async (context) =>
+        context.json({
+          data: {
+            ...(await dataView(context, await service.status())),
+            canResetWithPassphrase: hasResetPassphrase(app),
+          },
+        }),
     );
     return new Hono().route('/', router);
   });

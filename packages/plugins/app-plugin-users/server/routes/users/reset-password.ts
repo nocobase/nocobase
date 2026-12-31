@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -28,14 +29,17 @@ const usersResetUserPassword: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users/:userId/resetPassword',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('resetUserPassword'),
       guardUsers(container, 'resetPassword'),
       describeRoute({
         tags: ['Users'],
         summary: "Reset a user's password",
         operationId: 'usersResetUserPassword',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/resetPassword',
+          requiresAll: ['users/view'],
           command: 'user reset-password',
           flags: { userId: { name: 'user' }, password: { prompt: true } },
         }),

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   CollectionMetadataValidationError,
   DirectoryCollectionMetadataStore,
+  ModuleCollectionMetadataStore,
   serializeCollectionArtifact,
 } from '../../../src/index.js';
 import { CollectionMetadataStoreOptionsError } from '../../../src/metadata/document-store-errors.js';
@@ -68,6 +69,33 @@ describe('DirectoryCollectionMetadataStore', () => {
       'orders',
     ]);
     expect(await store.get('missing')).toBeUndefined();
+  });
+
+  it('retries a failed load and caches only the first complete snapshot', async () => {
+    const directory = artifactDirectory();
+    writeMetadataFile(directory, 'orders', metadataFile(ordersDocument));
+    writeMetadataFile(directory, 'products', '{');
+    const store = new DirectoryCollectionMetadataStore({ directory });
+    await expect(store.initialize()).rejects.toThrow(
+      'products.json is not valid JSON',
+    );
+    const revised = { ...ordersDocument, title: 'Revised' };
+    writeMetadataFile(directory, 'orders', metadataFile(revised));
+    writeMetadataFile(
+      directory,
+      'products',
+      metadataFile({ version: 1, name: 'products' }),
+    );
+    const moduleStore = new ModuleCollectionMetadataStore({
+      documents: [revised],
+    });
+    const snapshot = await moduleStore.get('orders');
+    expect(await store.get('orders')).toEqual(snapshot);
+    writeMetadataFile(directory, 'orders', metadataFile(ordersDocument));
+    expect((await store.list()).items).toMatchObject([
+      { name: 'orders', title: 'Revised', revision: snapshot?.revision },
+      { name: 'products' },
+    ]);
   });
 
   it('treats a missing directory as no metadata', async () => {

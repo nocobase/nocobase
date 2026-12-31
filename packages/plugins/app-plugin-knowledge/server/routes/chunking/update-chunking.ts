@@ -26,7 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeUpdateChunkingRoute(
-  { knowledge, viewer, spaceOf }: KnowledgeRouteContext,
+  { knowledge, viewer, spaceOf, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -38,6 +38,7 @@ export function knowledgeUpdateChunkingRoute(
       tags,
       summary: 'Set how a space is cut into sections',
       operationId: 'knowledgeUpdateChunking',
+      ...readSecurity,
       description:
         'Requires a registered knowledge indexer and `manage` on the space. `override` replaces the application’s default for this space, or null follows it again. When the chunking in effect changes, every document of the space is cut again in the background, and re-indexed when semantic search is on.',
       responses: {
@@ -50,6 +51,7 @@ export function knowledgeUpdateChunkingRoute(
         404: spaceNotFound,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb chunking set',
         flags: { scopeId: OWNER_FLAG },
         bodyFile: 'file',
@@ -73,7 +75,10 @@ export function knowledgeUpdateChunkingRoute(
 
 const knowledgeUpdateChunking: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'manage',
+    );
     return knowledgeUpdateChunkingRoute(context, authenticate);
   });
 

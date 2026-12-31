@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Standarddatenbereich',
+  resourceTitle: 'Standardzugriff',
 };
 
 export default deDE;

@@ -20,8 +20,6 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const {
   limitBytes,
   jsonSafe,
-  MESSAGE_CONTENT_MAX,
-  invalid,
   tags,
   noConversation,
   NativeSendSchema,
@@ -33,8 +31,7 @@ const agentsQueueConversationMessage: AppApiRouteContribution<AppPluginApplicati
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
     const {
-      conversations,
-      me,
+      messageContext,
       trusted,
       mayChatWith,
       requireConversationChatAgent,
@@ -86,18 +83,7 @@ const agentsQueueConversationMessage: AppApiRouteContribution<AppPluginApplicati
       async (context) => {
         const id = context.req.valid('param').conversationId;
         const request = context.req.valid('json');
-        const text = request.message.parts.map((part) => part.text).join('\n');
-        if ([...text].length > MESSAGE_CONTENT_MAX)
-          throw invalid('The message is too long.');
-        if (!text.trim() && !request.attachmentIds?.length)
-          throw invalid('A message or attachment is required.');
-        const workContext = request.context
-          ? await conversations.contextKinds.resolve(
-              services.tx.read(),
-              me(context),
-              request.context,
-            )
-          : undefined;
+        const workContext = await messageContext(context, request);
         const actor = trusted(context);
         const agent = await services.onlineAgent.realtime(
           {

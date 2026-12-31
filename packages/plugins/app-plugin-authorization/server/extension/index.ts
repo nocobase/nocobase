@@ -47,6 +47,7 @@ export {
 } from './schemas.js';
 export {
   validateDataScopeRule,
+  validateRuleFields,
   type DataScopeRuleInput,
 } from './rule-validation.js';
 export {

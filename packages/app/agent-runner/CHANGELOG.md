@@ -1,5 +1,97 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- 710f1e7: Keep headings, tables and lists formatted in saved agent replies when the text follows a tool step.
+- 621892f: Keep conversation progress streaming when one event upload repeatedly times out.
+- 621892f: Keep conversation replies available when a gateway rejects activity uploads.
+- acb9823: Report Claude Code as unavailable, with the reason and the fix, when it refuses to run because the runner's user is root; a root user that Claude Code accepts, such as in a sandbox, keeps working. A spent allowance or an empty prepaid balance that a service answers with a 429, 401 or 402 now ends the run as out of quota instead of being retried or reported as a sign-in problem. A Codex run that fails while Codex checks its ChatGPT workspace is reported as a network or a sign-in problem instead of an unknown error. When several runners cannot run a tool, one that only needs a sign-in is reported before one that runs as root.
+- Updated dependencies [621892f]
+- Updated dependencies [acb9823]
+  - @nocobase/agent-protocol@3.0.0-beta.3
+  - @nocobase/app-cli-client@3.0.0-beta.4
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 0ceb3cc: Keep collecting expired workspaces when a directory cannot be removed and retry cleanup of read-only files owned by the runner.
+
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 9932395: Update LDAP, mail and agent dependencies to address security advisories and preserve token reporting for agents using earlier ACP responses.
+- Updated dependencies [9932395]
+  - @nocobase/acp-bridge@3.0.0-beta.3
+
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 4e47726: Share tool version checks and event preview limits across runner adapters.
+- Updated dependencies [2632174]
+- Updated dependencies [e0db229]
+- Updated dependencies [71dbb67]
+  - @nocobase/app-cli-client@3.0.0-beta.3
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 31e1633: Install a code host's official CLI (gh, glab, gt or gitee) into the runner's own directory the first time a run calls one the machine lacks, checked against its published SHA-256, without delaying runs that never call it. A failed installation fails only that call, with the reason and how to install it by hand. Add `nocobase-runner host-tools install <github|gitlab|gitea|gitee>`, show each CLI's state in `nocobase-runner status`, and report it in heartbeats as the optional `hostTools`.
+
+### Patch Changes
+
+- 89c33e2: Report retained directories on cancellation. JSON failures now preserve exit codes and use INVALID_RESPONSE for malformed replies. Dry runs return success-noop instead of success.
+- 4c6a7f7: Make locally installed Codex skills available in isolated runner sessions while preserving custom skills in existing sessions.
+- Updated dependencies [89c33e2]
+- Updated dependencies [2bab457]
+- Updated dependencies [31e1633]
+  - @nocobase/acp-bridge@3.0.0-beta.2
+  - @nocobase/app-cli-client@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- dc7da7d: Apply disk reserves received in heartbeats to workspace cleanup, disk reports and task claiming, keeping the strictest active reserve on shared runners.
+- 86a85a2: Report host CPU usage, memory, swap, load averages and uptime in runner heartbeats when available. Older runners and servers remain compatible.
+
+### Patch Changes
+
+- 7975080: Retry isolated empty long polls immediately on single-app runners and include inactive pages in available memory on macOS.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [dc7da7d]
+- Updated dependencies [86a85a2]
+- Updated dependencies [cf23bfe]
+  - @nocobase/agent-protocol@3.0.0-beta.1
+  - @nocobase/acp-bridge@3.0.0-beta.1
+  - @nocobase/app-cli-client@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.47
+
+### Patch Changes
+
+- 897f436: Report Antigravity quota windows for the active model group, distinguish exhausted ACP accounts from temporary throttling, and retain token usage on interrupted turns.
+- Updated dependencies [897f436]
+  - @nocobase/agent-protocol@0.1.0-beta.29
+  - @nocobase/app-cli-client@0.1.0-beta.35
+
+## 0.1.0-beta.46
+
+### Patch Changes
+
+- Updated dependencies [88259c1]
+  - @nocobase/app-cli-client@0.1.0-beta.34
+
 ## 0.1.0-beta.45
 
 ### Patch Changes

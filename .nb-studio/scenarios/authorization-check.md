@@ -38,6 +38,12 @@ function: Authorization checks
     "key": "authorization-check.credentials",
     "title": "A developer checks whether a human-only operation accepts scoped keys",
     "expected": "The command fails and identifies the action that requires a person."
+  },
+  {
+    "key": "authorization-check.custom-key",
+    "title": "An administrator checks access to records identified by a custom primary key",
+    "expected": "The inspector shows exactly the selected records the subject can reach, including records identified by a field other than id.",
+    "permission": true
   }
 ]
 ```

@@ -25,6 +25,8 @@ const viVN: LocaleResource<typeof enUS> = {
     close: 'Đóng',
     cancel: 'Hủy',
     create: 'Tạo',
+    createdWithoutNotification:
+      'Đã tạo nhiệm vụ nhưng không gửi được thông báo.',
     created: 'Đã tạo nhiệm vụ "{{title}}"',
     status: {
       open: 'Để làm',
@@ -35,6 +37,12 @@ const viVN: LocaleResource<typeof enUS> = {
       'in-progress': 'Bắt đầu',
       done: 'Hoàn thành',
       open: 'Mở lại',
+    },
+    discard: {
+      title: 'Bỏ thay đổi?',
+      description: 'Nội dung bạn đã nhập chưa được lưu và sẽ bị mất.',
+      keep: 'Tiếp tục chỉnh sửa',
+      confirm: 'Bỏ thay đổi',
     },
     form: {
       help: 'Mô tả công việc và chọn người sẽ xử lý nó.',

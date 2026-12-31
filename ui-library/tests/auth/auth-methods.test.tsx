@@ -71,5 +71,18 @@ describe('AuthMethods', () => {
     expect(
       screen.getByRole('button', { name: 'Continue with GitHub' }),
     ).toBeVisible();
+
+    // One without an icon would be squeezed into an icon's width, so all keep their names.
+    rerender(
+      <AuthMethods
+        providers={[
+          { icon, id: 'google', label: 'Google' },
+          { icon, id: 'github', label: 'GitHub' },
+          { id: 'oidc', label: 'Contoso' },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Continue with GitHub')).toBeVisible();
+    expect(screen.getByText('Continue with Contoso')).toBeVisible();
   });
 });

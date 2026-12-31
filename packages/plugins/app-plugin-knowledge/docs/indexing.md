@@ -8,7 +8,7 @@ An application that never uses a vector index composes the plugin with `createKn
 
 ## Deployment configuration
 
-Register `defineKnowledgeConfig()` from `@nocobase/app-plugin-knowledge/config` as the `knowledge` member of the application's existing `defaultAppConfigs(...)`. Keep its other sections and the existing Knowledge server plugin registration. This factory validates JSON without opening a connection, loading native storage, calling a model or publishing server-only settings to the browser.
+`pnpm nocobase plugin register knowledge` registers the `knowledge` section: it creates `server/config/knowledge.ts`, which exports `defineKnowledgeConfig()` from `@nocobase/app-plugin-knowledge/config`, and adds it to the `defaultAppConfigs(...)` map of `server/config/index.ts`. Run it again in an application that registered the plugin without the section. This factory validates JSON without opening a connection, loading native storage, calling a model or publishing server-only settings to the browser.
 
 The application's private configuration can declare several named instances, including several of the same type:
 
@@ -193,7 +193,7 @@ export const knowledgePlugin = createKnowledgePlugin({
 });
 ```
 
-Use those two values in the host's existing configuration and plugin lists, not a duplicate Knowledge registration. A late runtime registry entry alone cannot make an earlier configuration factory recognize a type. Text-only extensions return a text input plan, do not require an Embedding service and return an empty vector-cache map. The package's `tests/fixtures/text-indexing-extension.ts` and `tests/indexing-extensions.test.ts` demonstrate the real host jobs path without registering Agents; that fixture is intentionally non-durable and test-only.
+Use those two values in the host's `server/config/knowledge.ts` and plugin list, not a duplicate Knowledge registration. A late runtime registry entry alone cannot make an earlier configuration factory recognize a type. Text-only extensions return a text input plan, do not require an Embedding service and return an empty vector-cache map. The package's `tests/fixtures/text-indexing-extension.ts` and `tests/indexing-extensions.test.ts` demonstrate the real host jobs path without registering Agents; that fixture is intentionally non-durable and test-only.
 
 On the client, pass an `indexingForms` definition for the same type to the normal Knowledge client factory. Import `IndexingFormProps` from `client/indexing`; implement a controlled options fragment using `value`, `onChange`, `errors`, `disabled` and the provided model catalog state, without nested forms, persistence, probe or model calls. A definition supplies either a component or a lazy `load()` returning its default export, and declares `requiresEmbedding: true` only when its form needs the Embedding catalog. This is a type-owned form dependency, not an inference from channel names. Both built-ins opt in; text-only types can load, edit, validate on the server and save without any Agents model dependency. Only the selected type is loaded and only its controlled options are submitted. The application-local registry is created during register, populated during boot, sealed during start and cleared by its owning provider during shutdown. Duplicate types fail instead of silently replacing one another. The public token and `useIndexingForms` do not create a second global map.
 

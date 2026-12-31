@@ -1,5 +1,12 @@
 import type { LocaleResource } from '@nocobase/i18n';
 const resource = {
+  scheduler: {
+    reset: {
+      title: 'Reset demo data',
+      description:
+        'Check whether the daily reset is due and restore demo data.',
+    },
+  },
   authorization: {
     title: 'Demo data',
     read: 'View',

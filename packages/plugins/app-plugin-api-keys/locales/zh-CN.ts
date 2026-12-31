@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const zhCN: AuditLocaleResource = {
+  authenticator: {
+    label: 'API 密钥',
+  },
   audit: {
     operations: {
       createPersonalKey: '创建个人 API 密钥',

@@ -6,20 +6,50 @@ Implement `ChannelInstance` in a class, and register the class once with `regist
 
 `registerChannelType(ChannelClass)` checks the constructor and static members against `ChannelTypeClass<TConfig, TMessage, TRecipient, TPrepared>`. `implements ChannelInstance` checks instance methods; it does not check statics by itself. Duplicate identifiers, including collisions with legacy Provider definitions, fail registration.
 
-| Member                          | Responsibility                                                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static `type`                   | Required, globally unique, non-empty trimmed identifier.                                                                                        |
-| Static `label`                  | Optional safe display label or translation descriptor.                                                                                          |
-| Static `validateConfig(config)` | Optional synchronous configuration validation, before constructing instances.                                                                   |
-| Constructor `(context, config)` | Receive this named channel's context and normalized configuration. Avoid allocating resources that cannot be cleaned up if construction throws. |
-| `initialize()`                  | Optional asynchronous resource initialization.                                                                                                  |
-| `validateMessage(unknown)`      | Validate and normalize the complete message; expand native recipient snapshots before persistence.                                              |
-| `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                            |
-| `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.        |
-| `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                         |
-| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                |
-| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
-| `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                         |
+| Member                          | Responsibility                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Static `type`                   | Required, globally unique, non-empty trimmed identifier.                                                                                               |
+| Static `label`                  | Optional safe display label or translation descriptor.                                                                                                 |
+| Static `validateConfig(config)` | Optional synchronous configuration validation, before constructing instances.                                                                          |
+| Constructor `(context, config)` | Receive this named channel's context and normalized configuration. Avoid allocating resources that cannot be cleaned up if construction throws.        |
+| `initialize()`                  | Optional asynchronous resource initialization.                                                                                                         |
+| `validateMessage(unknown)`      | Validate and normalize the complete message; expand native recipient snapshots before persistence.                                                     |
+| `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                                   |
+| `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.               |
+| `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                                |
+| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                       |
+| Static `fields`                 | Optional settings an administrator fills in on the settings page, one input each. See below for a list of choices.                                     |
+| Static `describeError(error)`   | Optional cause and fix of a failed delivery, from its `code` and `category` alone. See below.                                                          |
+| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest?, link? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
+| `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                                |
+
+A `select` field lists fixed `options`, or the entry names of another configuration section with `optionsFrom`. Add `optionsWhere` to keep only the entries of one type, such as the authenticator an identity provider's channel sends through:
+
+```ts
+{
+  key: 'authenticator',
+  label: 'Authenticator',
+  input: 'select',
+  required: true,
+  optionsFrom: 'auth.authenticators',
+  optionsWhere: { field: 'type', equals: 'team-sso' },
+}
+```
+
+A problem's `link` leads to what fixes it, where `{{link}}` stands in the message: a tab of the notification settings page (`{ text, tab, field? }`) or another page of the application (`{ text, path: '/settings/authentication' }`). A path to another site is shown as text.
+
+`describeError({ code, category })` turns the stable codes `send()` returns into what an administrator reads in the delivery log, the delivery details and the result of a test send: `summary`, the precise cause in one short sentence without a final period, `action`, the steps that fix it, and optionally `link`, the page of this application where it is fixed (`{ text, path: '/settings/notifications' }`). Give translation descriptors (`{ ns, key, defaultValue }`) rather than strings, because the texts are resolved in the reader's language each time a delivery is shown and nothing is stored, so deliveries that failed earlier are explained too. Match `code` first and fall back to `category`; return `undefined` for anything else, and the page shows the general text of the category. The method never receives the provider's message, and codes the notification service sets itself (`LEASE_EXPIRED`, `PROVIDER_TIMEOUT`, `PROVIDER_UNAVAILABLE`) are not passed.
+
+```ts
+static describeError({ code }: ChannelErrorInput): ChannelErrorGuidance | undefined {
+  if (code !== 'KEY_REVOKED') return undefined;
+  return {
+    summary: { ns: NAMESPACE, key: 'errors.keyRevoked.summary', defaultValue: 'The API key was revoked' },
+    action: { ns: NAMESPACE, key: 'errors.keyRevoked.action', defaultValue: 'Create a new key and enter it in the channel.' },
+    link: { text: { ns: NAMESPACE, key: 'errors.channelsLink', defaultValue: 'Notification channels' }, path: '/settings/notifications' },
+  };
+}
+```
 
 The context has exactly these members:
 
@@ -27,6 +57,8 @@ The context has exactly these members:
 interface ChannelContext {
   readonly channelName: string;
   readonly container: ServiceContainer;
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
 }
 ```
 
@@ -40,7 +72,7 @@ This example assumes a team webhook contract where HTTP 2xx confirms acceptance,
 
 ```ts
 import {
-  notificationExtensionRegistryToken,
+  notificationServiceToken,
   type ChannelConfig,
   type ChannelContext,
   type ChannelInstance,
@@ -48,7 +80,7 @@ import {
   type ChannelSendInput,
   type ChannelSendResult,
   type ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
@@ -175,12 +207,12 @@ export class TeamNotificationsProvider extends ServiceProvider<AppPluginApplicat
   readonly name = 'app/team-notifications';
   override async boot(): Promise<void> {
     this.app.container
-      .resolve(notificationExtensionRegistryToken)
-      .registerChannelType(TeamWebhookChannel);
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(TeamWebhookChannel);
   }
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     'team-webhook': {
       readonly message: TeamMessage;
@@ -207,7 +239,8 @@ Map the key to `channels.team-alerts.apiKey` using the host configuration's envi
 const notification = app.container.resolve(notificationServiceToken);
 await notification.send({
   idempotencyKey: 'approval-123:team-alerts',
-  messages: { 'team-alerts': { text: 'Approval 123 is complete.' } },
+  to: { channel: 'team-alerts' },
+  message: { text: 'Approval 123 is complete.' },
 });
 ```
 
@@ -219,9 +252,9 @@ await notification.send({
 
 `NotificationChannelConfig` and the default legacy factory callback types keep their required `provider` field. Use `NotificationChannelConfigInput` for unnormalized configuration accepting either discriminator, and `ChannelConfig` for a class constructor's normalized `type` config. Dedicated compatibility modules in the built-in server plugins install the legacy `email`, `im`, `in-app` and `web-push` handlers so third-party Providers can reuse them through `messageType` alongside the built-in channel classes. Keep this setup separate from normal class registration and preserve lazy resolution of application-owned services. Registering a class directly does not install these legacy handlers.
 
-Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the two webhooks) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
+Built-in class registration preserves historical `channelType` (`email` for SMTP/Resend, `im` for the three webhooks (Feishu, DingTalk and WeCom)) and `providerType`, so pending deliveries, retries, status results retain their identities. These storage and response fields are compatibility details, not additional registration concepts. Custom legacy extensions can keep their existing factories to retain their historical message-family identity; migrating a custom type with a different historical message family requires an explicit history migration or draining that work first.
 
-`send()` and `sendTransient()` inputs, outputs, message maps, recipient rules, queue behavior and retry classification are unchanged. There is no new `submit()` API. SMTP and Resend still share email helpers; Feishu and DingTalk share IM helpers. SMS is a built-in `sms` channel type of `@nocobase/app-plugin-notification-providers`: register another SMS service through its service registry, as that package's Skill describes, instead of writing a new channel class.
+Implement `resolveExternalRecipients(addresses)` for named channels accepting external recipients. Validate each address separately, reject invalid lists and expose only a mailbox or phone number through `recipientKey` so the log can mask it. Implement `resolveUsers` for application users and `compose` for rendered content.
 
 ## Result classification
 

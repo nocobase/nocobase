@@ -48,4 +48,38 @@ describe('ApiClient below a base path', () => {
     await client.get('/api/cli/manifest', schema);
     expect(urls).toEqual(['https://acme.example.com/main/api/cli/manifest']);
   });
+
+  it('keeps structured download errors and omits query values from HTTP fallbacks', async () => {
+    const error = {
+      code: 403,
+      status: 'PERMISSION_DENIED',
+      domain: 'files',
+      reason: 'DOWNLOAD_DENIED',
+      message: 'Access denied',
+      metadata: { file: 'report' },
+    };
+    const client = new ApiClient({
+      server,
+      headers: {},
+      fetch: async () => Response.json({ error }, { status: 403 }),
+    });
+    await expect(client.download('/api/files/report')).rejects.toMatchObject({
+      status: 403,
+      apiStatus: error.status,
+      reason: error.reason,
+      message: error.message,
+      metadata: error.metadata,
+    });
+    const unavailable = new ApiClient({
+      server,
+      headers: {},
+      fetch: async () => new Response('Bad gateway', { status: 502 }),
+    });
+    await expect(
+      unavailable.get('/api/files?name=report', schema),
+    ).rejects.toMatchObject({
+      reason: 'HTTP_502',
+      message: 'GET /main/api/files answered 502',
+    });
+  });
 });

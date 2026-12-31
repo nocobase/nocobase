@@ -15,12 +15,7 @@ import {
   CollectionMetadataStoreOptionsError,
   CollectionMetadataStoreReadOnlyError,
 } from './document-store-errors.js';
-import {
-  cloneStoredCollectionMetadata,
-  contentRevision,
-  paginateCollectionMetadata,
-  validateCollectionMetadataStoreName,
-} from './document-store-helpers.js';
+import { CollectionMetadataSnapshot } from './document-store-helpers.js';
 import type {
   CollectionMetadataDocument,
   StoredCollectionMetadata,
@@ -59,8 +54,7 @@ export class DirectoryCollectionMetadataStore implements CollectionMetadataStore
   });
 
   readonly directory: string;
-  private readonly documents = new Map<string, StoredCollectionMetadata>();
-  private initialized = false;
+  private snapshot?: CollectionMetadataSnapshot;
 
   constructor(options: DirectoryCollectionMetadataStoreOptions) {
     if (
@@ -75,29 +69,24 @@ export class DirectoryCollectionMetadataStore implements CollectionMetadataStore
   }
 
   async initialize(): Promise<void> {
-    if (this.initialized) return;
-    const next = new Map<string, StoredCollectionMetadata>();
+    if (this.snapshot) return;
+    const next = new CollectionMetadataSnapshot();
     for (const [name, file] of this.metadataFiles()) {
-      const document = readMetadataDocument(name, file);
-      next.set(name, { document, revision: contentRevision(document) });
+      next.add(readMetadataDocument(name, file));
     }
-    this.documents.clear();
-    for (const [name, stored] of next) this.documents.set(name, stored);
-    this.initialized = true;
+    this.snapshot = next;
   }
 
   async get(name: string): Promise<StoredCollectionMetadata | undefined> {
     await this.initialize();
-    validateCollectionMetadataStoreName(name);
-    const stored = this.documents.get(name);
-    return stored ? cloneStoredCollectionMetadata(stored) : undefined;
+    return this.snapshot!.get(name);
   }
 
   async list(
     options: ListCollectionMetadataOptions = {},
   ): Promise<CollectionMetadataPage> {
     await this.initialize();
-    return paginateCollectionMetadata([...this.documents.values()], options);
+    return this.snapshot!.list(options);
   }
 
   async put(

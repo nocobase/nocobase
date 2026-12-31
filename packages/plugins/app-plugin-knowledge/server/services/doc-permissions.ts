@@ -284,8 +284,8 @@ export function createPermissionService(
       const doc = await findDoc(context.read(), docId);
       if (!doc) throw docNotFound();
       const access = accessFor(viewer);
-      await access.requireDoc(doc, 'read');
-      if (doc.archivedAt && viewer.actor) throw docNotFound();
+      const rights = await access.requireDoc(doc, 'read');
+      if (doc.archivedAt && viewer.actor && !rights.edit) throw docNotFound();
       const { node, space } = await access.doc(doc);
       const conn = context.read();
       let source: KnowledgeAccessSource;

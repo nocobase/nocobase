@@ -46,7 +46,7 @@ export async function indexingFixture(
     id: 'kb.indexing',
     title: 'Index',
     surface: 'settings',
-    actions: { read: {}, manage: { humanOnly: 'Only people' }, rebuild: {} },
+    actions: { read: {}, manage: { risk: 'sensitive' }, rebuild: {} },
   });
   const context = authorization.for({
     principal: { type: 'user', id: 'admin' },

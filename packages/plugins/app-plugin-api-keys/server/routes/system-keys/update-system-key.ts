@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   SystemKeyViewSchema,
   systemKeyAudit,
   systemKeyNotFound,
@@ -40,11 +41,16 @@ const apiKeysUpdateSystemKey: AppApiRouteContribution<AppPluginApplication> =
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).patch(
       '/systemApiKeys/:identityId',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       systemKeyAudit('updateSystemKey'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system update',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+        }),
         tags,
         summary: 'Edit a system key',
         operationId: 'apiKeysUpdateSystemKey',

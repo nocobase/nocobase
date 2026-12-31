@@ -437,6 +437,7 @@ export const AuthorizationOptionsSchema: z.ZodType = z
           description: 'The title the collection was registered with.',
         }),
         fields: z.array(z.string()),
+        recordAccess: z.array(z.string()).optional(),
       }),
     ),
   })

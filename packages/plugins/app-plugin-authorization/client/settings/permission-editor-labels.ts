@@ -54,6 +54,11 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       confirm: k('confirm'),
       confirmDisableTitle: k('confirmDisableTitle'),
       confirmRisky: (action) => k('confirmRisky', { action }),
+      confirmRiskyMany: (actions) =>
+        k('confirmRiskyMany', {
+          actions: list(actions),
+          count: actions.length,
+        }),
       confirmRiskyTitle: k('confirmRiskyTitle'),
       confirmRiskyAction: k('confirmRiskyAction'),
       cancel: t('settings.cancel'),
@@ -79,6 +84,8 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       searchSettings: k('searchSettings'),
       settingsVisible: (pages) => k('settingsVisible', { pages: list(pages) }),
       settingsNoneVisible: k('settingsNoneVisible'),
+      settingsPagesOpen: (visible, total) =>
+        k('settingsPagesOpen', { visible, total }),
       publicPage: k('publicPage'),
       searchPages: k('searchPages'),
       onlyChecked: k('onlyChecked'),
@@ -96,7 +103,6 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       searchTab: k('searchTab'),
       undo: k('undo'),
       showIds: k('showIds'),
-      noSettingsPage: k('noSettingsPage'),
       noSettingsPageEntry: k('noSettingsPageEntry'),
       pageNotOpen: k('pageNotOpen'),
       openPage: k('openPage'),

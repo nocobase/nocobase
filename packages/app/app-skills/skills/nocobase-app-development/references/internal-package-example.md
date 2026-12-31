@@ -8,7 +8,7 @@ Run the [example creator](../scripts/create-internal-package.mjs) from an instal
 node .agents/skills/nocobase-app-development/scripts/create-internal-package.mjs
 ```
 
-It creates `packages/shared` and refuses to overwrite it. The generated package includes `src/index.ts`, a behavior test, `tsconfig.json`, ESLint and Vitest configurations, ignore files, and `build`, `dev:types`, `typecheck`, `lint`, `format`, `test`, `check` and `fix` scripts. Tooling dependencies use the application's installed versions, including `@nocobase/dev-config`; no registry lookup chooses unrelated newer versions. The sample has no Node-only runtime imports, so its `greet` function and `Greeting` type work in both application halves. Adapt the package name and behavior to the application after trying it.
+It creates `packages/shared` and refuses to overwrite it. The generated package includes `src/index.ts`, a behavior test, `tsconfig.json`, Oxlint and Vitest configurations, ignore files, and `build`, `dev:types`, `typecheck`, `lint`, `format`, `test`, `check` and `fix` scripts. Tooling dependencies use the application's installed versions, including `@nocobase/dev-config`; no registry lookup chooses unrelated newer versions. The sample has no Node-only runtime imports, so its `greet` function and `Greeting` type work in both application halves. Adapt the package name and behavior to the application after trying it.
 
 Ensure `pnpm-workspace.yaml` includes `packages/*`, retaining its other settings. Add `"@my-app/shared": "workspace:*"` to the application's `dependencies` for this shared server/client example. A client-only package belongs in `devDependencies`. Then run:
 

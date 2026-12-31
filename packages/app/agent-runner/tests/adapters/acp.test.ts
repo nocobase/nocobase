@@ -1,3 +1,4 @@
+import * as detection from '../../src/agent/adapters/detect-exec.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   chmod,
@@ -983,6 +984,93 @@ it('merges a turn’s small consecutive text chunks into about one event instead
   );
 });
 
+const say = (text: string, sessionUpdate = 'agent_message_chunk') => ({
+  sessionUpdate,
+  content: { type: 'text', text },
+});
+const step = (toolCallId: string, status = 'completed') => ({
+  sessionUpdate: 'tool_call',
+  toolCallId,
+  title: 'Read',
+  status,
+});
+const think = say('Checking.', 'agent_thought_chunk');
+
+it.each([
+  [
+    'a heading',
+    [say('Looking.'), step('1'), say('## Sa'), say('les\n\nDone.')],
+    'Looking.\n\n## Sales\n\nDone.',
+  ],
+  [
+    'a table',
+    [say('Looking.'), think, say('| A |\n| - |\n'), say('| 1 |')],
+    'Looking.\n\n| A |\n| - |\n| 1 |',
+  ],
+  [
+    'a list',
+    [
+      say('Looking.'),
+      { sessionUpdate: 'plan', entries: [] },
+      step('1'),
+      say('- one\n'),
+      say('- two'),
+    ],
+    'Looking.\n\n- one\n- two',
+  ],
+  [
+    'text that already has line breaks',
+    [say('One.\n'), step('1'), say('\nTwo.\n\n'), step('2'), say('Three.')],
+    'One.\n\nTwo.\n\nThree.',
+  ],
+  [
+    'a sentence interrupted by reports that are not steps',
+    [
+      think,
+      step('1', 'in_progress'),
+      say('The to'),
+      { sessionUpdate: 'usage_update', used: 1, size: 10 },
+      say('tal is '),
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: '1',
+        status: 'completed',
+      },
+      say('12.'),
+      step('2'),
+    ],
+    'The total is 12.',
+  ],
+])(
+  'separates passages in the summary only where a step came between them: %s',
+  async (_name, updates, summary) => {
+    const f = await fixture(
+      '',
+      {},
+      { ACP_FIXTURE_UPDATES: JSON.stringify(updates) },
+    );
+    const handle = f.adapter.start({ ...f.session, outputBlocks: true });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) events.push(event);
+    expect(await handle.result).toMatchObject({ exit: 'completed', summary });
+    // The streamed text itself is untouched.
+    expect(
+      events
+        .filter((e) => e.type === 'text' && e.meta?.output?.phase === 'end')
+        .map((e) => e.content)
+        .join(''),
+    ).toBe(
+      updates
+        .flatMap((u) =>
+          'content' in u && u.sessionUpdate === 'agent_message_chunk'
+            ? [u.content.text]
+            : [],
+        )
+        .join(''),
+    );
+  },
+);
+
 it.each([false, true])(
   'cancels a running turn before reaping its process (outputBlocks=%s)',
   async (outputBlocks) => {
@@ -1125,5 +1213,245 @@ it.each(['max_tokens', 'refusal', 'cancelled', 'crash'])(
     expect(ends[0].content).toBe(
       variant === 'crash' ? undefined : 'Partial safe answer.',
     );
+  },
+);
+
+it.each([
+  [429, 'Quota exceeded', 'toolQuota'],
+  [-32603, 'Your quota has been exhausted', 'toolQuota'],
+  [429, 'Usage limit reached', 'toolQuota'],
+  [-32603, 'insufficient credit balance', 'toolQuota'],
+  [429, 'Rate limit exceeded. Try again later.', 'toolRateLimit'],
+  [429, 'Service error', 'toolRateLimit'],
+  [-32603, 'RESOURCE_EXHAUSTED', 'toolRateLimit'],
+  [-32603, 'Resource has been exhausted', 'toolRateLimit'],
+  [-32603, 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [429, 'RESOURCE_EXHAUSTED: Requests per day exceeded', 'toolQuota'],
+  [
+    429,
+    'RESOURCE_EXHAUSTED: requests per minute quota exceeded',
+    'toolRateLimit',
+  ],
+  [503, 'upstream unavailable', 'toolNetwork'],
+  [-32603, 'Connection closed', 'toolNetwork'],
+  [401, 'Sign in', 'toolAuth'],
+  [403, 'model not found', 'modelUnavailable'],
+])('classifies ACP request errors (%s %s)', async (code, message, reason) => {
+  const f = await fixture(
+    '',
+    {},
+    { ACP_FIXTURE_ERROR: JSON.stringify({ code, message }) },
+  );
+  const handle = f.adapter.start(f.session);
+  expect(await handle.result).toMatchObject({
+    exit: 'error',
+    error: { reason },
+  });
+  const events: AdapterEvent[] = [];
+  for await (const event of handle.events) events.push(event);
+  expect(events.some((event) => event.meta?.quota)).toBe(
+    reason === 'toolQuota',
+  );
+});
+
+it.each([
+  ['gemini', undefined, 'toolRateLimit'],
+  ['antigravity', undefined, 'toolRateLimit'],
+  ['gemini', 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [
+    'antigravity',
+    'No capacity available for model gemini-4-neon',
+    'toolRateLimit',
+  ],
+  ['gemini', 'Quota exhausted', 'toolQuota'],
+  ['antigravity', 'Quota exhausted', 'toolQuota'],
+])(
+  'classifies structured %s service errors (%s) without reading the prompt',
+  async (id, message, reason) => {
+    const f = await fixture(
+      '',
+      { id },
+      {
+        ACP_FIXTURE_TURNS: '[]',
+        ACP_FIXTURE_ERROR: JSON.stringify({
+          code: -32603,
+          message: 'Service error',
+          data: {
+            error: { code: 429, status: 'RESOURCE_EXHAUSTED', message },
+            prompt: 'HTTP 503 or quota exhausted',
+          },
+        }),
+      },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(async () => ({
+      code: 0,
+      stdout: JSON.stringify({
+        command: {
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [{ window: '5h', remaining_fraction: 0.5 }],
+              },
+            ],
+          },
+        },
+      }),
+    }));
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const handle = f.adapter.start({ ...f.session, model: 'gemini-4-neon' });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) events.push(event);
+    expect((await handle.result).error?.reason).toBe(reason);
+    const quota = events.find((event) => event.meta?.quota)?.meta?.quota;
+    if (reason === 'toolRateLimit') {
+      expect(probe).not.toHaveBeenCalled();
+      expect(quota).toBeUndefined();
+    } else {
+      expect(quota).toMatchObject({
+        windows: [
+          ...(id === 'antigravity'
+            ? [{ window: 'five_hour', usedPercent: 50, exhausted: false }]
+            : []),
+          { window: 'account', exhausted: true },
+        ],
+      });
+    }
+  },
+);
+
+const steps = JSON.stringify([
+  {
+    inputTokens: 9187,
+    outputTokens: 21,
+    cachedReadTokens: 0,
+    cachedWriteTokens: 0,
+    thoughtTokens: 19,
+    totalTokens: 9208,
+  },
+  { inputTokens: 'bad', outputTokens: 10 },
+  {
+    inputTokens: 10,
+    outputTokens: 4,
+    cachedReadTokens: 3,
+    cachedWriteTokens: 1,
+    thoughtTokens: 2,
+    totalTokens: 14,
+  },
+]);
+it.each([
+  ['quota', 'error', 'ok'],
+  ['usageWarning', 'error', 'ok'],
+  ['notice', 'error', 'ok'],
+  ['explanation', 'completed', 'ok'],
+  ['quota', 'error', 'timeout'],
+  ['quota', 'error', 'invalid'],
+  ['usage', 'completed', 'timeout'],
+  ['usage', 'completed', 'ok'],
+  ['hang', 'aborted', 'skip'],
+  ['crash', 'error', 'skip'],
+])(
+  'retains Antigravity usage on %s with %s result and %s quota query',
+  async (variant, exit, query) => {
+    const f = await fixture(
+      variant,
+      { id: 'antigravity' },
+      { ACP_FIXTURE_TURNS: steps },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(async () => {
+      if (query === 'timeout')
+        throw new DOMException('Timed out', 'TimeoutError');
+      return {
+        code: 0,
+        stdout:
+          query === 'invalid'
+            ? '{'
+            : JSON.stringify({
+                command: {
+                  data: {
+                    groups: [
+                      {
+                        name: 'Gemini Models',
+                        buckets: [
+                          {
+                            window: '5h',
+                            remaining_fraction: exit === 'completed' ? 0.5 : 0,
+                            reset_time: '2030-12-21T06:18:27Z',
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              }),
+      };
+    });
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const control = new AbortController();
+    const handle = f.adapter.start({
+      ...f.session,
+      model: 'gemini-4-neon',
+      abort: control.signal,
+    });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      if (
+        variant === 'hang' &&
+        event.content === 'context' &&
+        events.filter((e) => e.content === 'context').length === 3
+      )
+        control.abort();
+    }
+    const usage = [
+      {
+        tool: 'antigravity',
+        model: 'gemini-4-neon',
+        ...(variant === 'usage'
+          ? { inputTokens: 5, outputTokens: 3 }
+          : {
+              inputTokens: 9197,
+              outputTokens: 25,
+              cacheReadTokens: 3,
+              cacheWriteTokens: 1,
+              reasoningTokens: 21,
+            }),
+      },
+    ];
+    const result = await handle.result;
+    expect(result.exit).toBe(exit);
+    expect(result.usage).toEqual(usage);
+    expect(
+      events.filter((e) => e.type === 'usage').map((e) => e.meta?.usage),
+    ).toEqual([usage]);
+    expect(execute).toHaveBeenCalledTimes(query === 'skip' ? 0 : 1);
+    if (query === 'skip') return;
+    expect(probe).toHaveBeenCalledWith(f.env);
+    expect(execute.mock.calls[0][1]).toEqual(['usage', '--json']);
+    expect(execute.mock.calls[0][2]?.signal).toBeDefined();
+    if (exit === 'error') expect(result.error?.reason).toBe('toolQuota');
+    const reports = events
+      .filter((e) => e.content === 'quota')
+      .map((e) => e.meta?.quota);
+    if (query !== 'ok' && exit === 'completed') expect(reports).toEqual([]);
+    else
+      expect(reports).toEqual([
+        {
+          windows: [
+            {
+              scope: 'provider',
+              target: 'gemini',
+              exhausted: exit === 'error',
+              ...(query === 'ok'
+                ? {
+                    window: 'five_hour',
+                    usedPercent: exit === 'error' ? 100 : 50,
+                    resetsAt: '2030-12-21T06:18:27.000Z',
+                  }
+                : { window: 'account', resetsAt: null }),
+            },
+          ],
+        },
+      ]);
   },
 );

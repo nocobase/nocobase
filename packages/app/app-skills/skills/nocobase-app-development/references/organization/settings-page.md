@@ -66,7 +66,8 @@ authz.resources.define({
     view: { title: label('authz.view') },
     assign: {
       title: label('authz.assign'),
-      humanOnly: label('authz.membershipReason'),
+      // Membership decides who may do what: a key or an Agent needs this ticked.
+      risk: 'high',
     },
   },
 });

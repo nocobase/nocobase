@@ -20,7 +20,7 @@ export const schedulerSettingsRoutes: AppClientSystemSettingsRoutesContribution 
       parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       auth: 'required',
       authz: pageAccess('settings.schedules'),
-      navigation: { title: 'nav.schedules', icon: CalendarClock },
+      navigation: { title: 'nav.schedules', icon: CalendarClock, order: 100 },
       breadcrumb: { title: 'nav.schedules' },
       componentLoader: () => import('./pages/schedules/index.js'),
     },

@@ -1,7 +1,7 @@
 import { ApiClientError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
-import type { NotificationTemplateText } from '../shared/templates.js';
+import type { NotificationTemplateText } from '@nocobase/notification/shared';
 
 export const NOTIFICATION_NAMESPACE = '@nocobase/app-plugin-notification';
 
@@ -47,11 +47,71 @@ export function requestFailure(cause: unknown): RequestFailure {
   return 'failed';
 }
 
-/** The server's message for a failed request, else `fallback`. */
+/** The server's message for a failed request, in the request's language when it gives one, else `fallback`. */
 export function failureMessage(cause: unknown, fallback: string): string {
-  return cause instanceof ApiClientError && cause.message
-    ? cause.message
-    : fallback;
+  if (!(cause instanceof ApiClientError)) return fallback;
+  const localized = errorBody(cause)?.localizedMessage;
+  const message: unknown =
+    localized && typeof localized === 'object'
+      ? (localized as { readonly message?: unknown }).message
+      : undefined;
+  if (typeof message === 'string' && message.trim()) return message;
+  return cause.message || fallback;
+}
+
+/** The fields a refused request names, such as a required setting left empty. */
+export function failedFields(cause: unknown): readonly string[] {
+  const violations =
+    cause instanceof ApiClientError ? errorBody(cause)?.fieldViolations : [];
+  return Array.isArray(violations)
+    ? violations.flatMap((item: unknown) => {
+        const field: unknown =
+          item && typeof item === 'object'
+            ? (item as { readonly field?: unknown }).field
+            : undefined;
+        return typeof field === 'string' ? [field] : [];
+      })
+    : [];
+}
+
+/** A path a refusal of the configuration names, with the reason the server gives, from `error.metadata.paths`. */
+export interface RefusedPath {
+  readonly path: string;
+  readonly message: string;
+}
+
+/** The paths a `CONFIG_INVALID` refusal names, such as `mailers.ops.auth` with why it was not accepted. */
+export function refusedPaths(cause: unknown): readonly RefusedPath[] {
+  if (!(cause instanceof ApiClientError)) return [];
+  const metadata: unknown = errorBody(cause)?.metadata;
+  const paths: unknown =
+    metadata && typeof metadata === 'object'
+      ? (metadata as { readonly paths?: unknown }).paths
+      : undefined;
+  if (!Array.isArray(paths)) return [];
+  return paths.flatMap((item: unknown) => {
+    if (!item || typeof item !== 'object') return [];
+    const { path, message } = item as {
+      readonly path?: unknown;
+      readonly message?: unknown;
+    };
+    return typeof path === 'string'
+      ? [{ path, message: typeof message === 'string' ? message : '' }]
+      : [];
+  });
+}
+
+function errorBody(
+  cause: ApiClientError,
+): Readonly<Record<string, unknown>> | undefined {
+  const payload = cause.payload;
+  const error: unknown =
+    payload && typeof payload === 'object'
+      ? (payload as { readonly error?: unknown }).error
+      : undefined;
+  return error && typeof error === 'object'
+    ? (error as Readonly<Record<string, unknown>>)
+    : undefined;
 }
 
 /** A date and time in the interface language. */

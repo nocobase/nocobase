@@ -5,6 +5,10 @@ import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
 } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import { rawRows } from '@nocobase/db';
 import { installDecimalAggregates } from './numeric.js';
 import { preciseIntegerClient } from './precise-integers.js';
@@ -93,6 +97,14 @@ export const sqliteDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) =>
         client.raw('?? collate binary', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (node.operator === '$in') {
+          const column = field?.type === 'enum' ? '(?? collate binary)' : '??';
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
+            `${column} in (select value from json_each(?))`,
+            [name, JSON.stringify(node.value)],
+          );
+          return { handled: true };
+        }
         if (
           field?.db?.preciseAggregate &&
           node.value != null &&
@@ -239,29 +251,6 @@ export default sqlite;
 
 function quoteSqlite(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
-}
-
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 export { sqliteTypes } from './inspectors/sqlite.js';

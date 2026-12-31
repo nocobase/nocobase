@@ -15,6 +15,11 @@ export const DEFAULT_TEMPLATE_DIRECTORY = fileURLToPath(
 
 const placeholderPattern = /__NOCOBASE_[A-Z0-9_]+__/gu;
 
+// Every NocoBase 3 package is on the 3.x line; `scripts/check-package-versions.mjs` in the source repository rejects a
+// version below 3.0.0. A new plugin starts at the placeholder of its first release: a beta release publishes it as
+// 3.0.0-beta.1, alongside the rest of the workspace, and a stable release as 3.0.0.
+export const INITIAL_PLUGIN_VERSION = '3.0.0-beta.0';
+
 export interface PluginTemplateContext extends PluginNames {
   readonly resolveDependency?: (name: string, range: string) => Promise<string>;
   readonly privatePackage?: boolean;
@@ -250,6 +255,7 @@ function replacementEntries(
     ['__NOCOBASE_SHORT_NAME_LITERAL__', literal(context.shortName)],
     ['__NOCOBASE_SHORT_NAME__', context.shortName],
     ['__NOCOBASE_SYMBOL_NAME__', context.symbolName],
+    ['__NOCOBASE_VERSION__', INITIAL_PLUGIN_VERSION],
     [
       '__NOCOBASE_WELCOME_MESSAGE_LITERAL__',
       literal(`Welcome from ${context.packageName}`),
@@ -531,7 +537,7 @@ export async function renderManifest(
     ...(context.privatePackage ? { private: true } : {}),
     displayName: context.displayName,
     description: context.description,
-    version: '0.0.1',
+    version: INITIAL_PLUGIN_VERSION,
     type: 'module',
     prettier: '@nocobase/dev-config/prettier',
     ...(serverPlugin ? { engines: { node: '>=24.0.0' } } : {}),

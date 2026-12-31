@@ -108,6 +108,10 @@ const authorizationGetConfiguredAccess: AppApiRouteContribution<AppPluginApplica
             sets: sets.map((set) => ({
               key: set.key,
               ...(set.title === undefined ? {} : { title: set.title }),
+              // An owner's implementation detail, such as a system key's own set: not a role anyone manages.
+              ...(permissionSets.protection(set.key)?.hidden
+                ? { hidden: true }
+                : {}),
               sources: assignments
                 .filter(
                   (assignment) =>

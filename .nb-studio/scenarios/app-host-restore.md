@@ -6,24 +6,24 @@ function: App Host deployment set recovery
 [
   {
     "key": "app-host-restore.tenant-schema",
-    "title": "An operator restores a PostgreSQL tenant while another tenant uses the same database",
+    "title": "An operator restores a PostgreSQL or KingbaseES tenant while another tenant uses the same database",
     "expected": "The tenant has its original records again. The second tenant stays online with its latest records.",
     "requires": ["docker"]
   },
   {
     "key": "app-host-restore.wrong-schema",
-    "title": "An operator tries to restore another tenant's PostgreSQL backup",
+    "title": "An operator tries to restore another tenant's PostgreSQL or KingbaseES backup",
     "expected": "The error identifies the schema mismatch even when the tenants have different encryption keys. Both tenants keep their current records.",
     "requires": ["docker"]
   },
   {
     "key": "app-host-restore.capabilities",
-    "title": "An operator checks whether a release can back up and restore a PostgreSQL schema",
+    "title": "An operator checks whether a release can back up and restore a PostgreSQL or KingbaseES schema",
     "expected": "The release CLI reports schema backup and restore support separately for its installed backup library without opening the database."
   },
   {
     "key": "app-host-restore.unsupported-deployment",
-    "title": "An operator deploys an older application to PostgreSQL",
+    "title": "An operator deploys an older application to PostgreSQL or KingbaseES",
     "expected": "The deployment asks the operator to rebuild with schema backup and restore support. The older release never starts and any previous release keeps serving with its original configuration."
   },
   {
@@ -51,12 +51,12 @@ function: App Host deployment set recovery
   },
   {
     "key": "app-host-restore.unsupported-backup",
-    "title": "An operator backs up a PostgreSQL application whose release cannot confirm schema isolation",
+    "title": "An operator backs up a PostgreSQL or KingbaseES application whose release cannot confirm schema isolation",
     "expected": "The backup reports the missing capability. The application stays online and existing archives remain available."
   },
   {
     "key": "app-host-restore.unsupported-restore",
-    "title": "An operator restores a PostgreSQL backup made with an older release",
+    "title": "An operator restores a PostgreSQL or KingbaseES backup made with an older release",
     "expected": "The restore reports that the backup release needs schema backup and restore support. The current application stays online with its latest data."
   },
   {

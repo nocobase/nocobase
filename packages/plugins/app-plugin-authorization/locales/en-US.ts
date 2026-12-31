@@ -29,8 +29,6 @@ const enUS = {
       edit: 'Edit',
       delete: 'Delete',
       assign: 'Assign members',
-      humanOnly:
-        'Changing roles changes what their members may do, so only a signed-in person may do it.',
     },
     defaultAndSharing: 'Use default data scope',
     actions: {

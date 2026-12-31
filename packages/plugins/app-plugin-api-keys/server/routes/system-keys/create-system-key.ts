@@ -6,7 +6,10 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  identity,
+  keyManagementSecurity,
+  scopedApiKeysToken,
   tags,
   manageAccess,
   CreatedSystemKeySchema,
@@ -37,9 +40,10 @@ const apiKeysCreateSystemKey: AppApiRouteContribution<AppPluginApplication> =
     )
       return router;
     const systemKeys = container.resolve(systemApiKeysToken);
+    const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/systemApiKeys',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       describeAudit({
         operationName: auditOperationName('createSystemKey'),
@@ -52,7 +56,12 @@ const apiKeysCreateSystemKey: AppApiRouteContribution<AppPluginApplication> =
         }),
       }),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system create',
+          action: 'apiKeys/manage',
+          bodyFile: 'file',
+        }),
         tags,
         summary: 'Create a system key',
         operationId: 'apiKeysCreateSystemKey',
@@ -70,6 +79,8 @@ const apiKeysCreateSystemKey: AppApiRouteContribution<AppPluginApplication> =
             data: await systemKeys.create(
               userId(context),
               context.req.valid('json'),
+              null,
+              { identity: await identity(context, keys) },
             ),
           },
           201,

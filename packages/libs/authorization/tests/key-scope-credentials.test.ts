@@ -29,6 +29,8 @@ function catalog(received: AccessConstraint[][]): AuthorizationPlugin {
         actions: [
           'read',
           { name: 'manage', humanOnly: 'Manages people', risk: 'high' },
+          { name: 'purge', risk: 'high' },
+          { name: 'export', risk: 'sensitive' },
         ],
       });
       authz.resourceTypes.add({
@@ -178,6 +180,25 @@ describe('actions a person only may take', () => {
         .for({ principal: alice, keyScope: scoped })
         .can({ ...accountsManage, action: 'read' }),
     ).resolves.toBe(true);
+  });
+
+  it('lets a credential that follows its holder take actions of any risk', async () => {
+    const actions = ['read', 'export', 'purge'];
+    const { authorization } = setup([
+      {
+        resource: accountsManage.resource,
+        actions: actions.map((action) => ({ action })),
+      },
+    ]);
+    const follows = authorization.for({
+      principal: alice,
+      keyScope: unbounded,
+    });
+    for (const action of actions)
+      await expect(follows.can({ ...accountsManage, action })).resolves.toBe(
+        true,
+      );
+    expect(authorization.risk(accountsManage.resource, 'purge')).toBe('high');
   });
 
   it('leaves human-only actions out of a credential snapshot', async () => {

@@ -39,7 +39,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'beta',
     version: '2026-11-12.1',
     date: '2026-11-12',
-    title: 'NocoBase Core · 2026-11-12.1',
+    title: 'NocoBase · 2026-11-12.1',
     id: 'beta-2026-11-12.1',
   });
   assert.equal(
@@ -55,7 +55,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'stable',
     version: '2026-12-01.1',
     date: '2026-12-01',
-    title: 'NocoBase Core · 2026-12-01.1',
+    title: 'NocoBase · 2026-12-01.1',
     id: 'stable-2026-12-01.1',
   });
   assert.deepEqual(
@@ -86,7 +86,7 @@ test('builds the entry from each language section without its heading', () => {
     tag,
     channel: 'beta',
     version: '2026-11-12.1',
-    title: 'NocoBase Core · 2026-11-12.1',
+    title: 'NocoBase · 2026-11-12.1',
     date: '2026-11-12',
     publishedAt: '2026-11-12T08:31:00Z',
     url: 'https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1',
@@ -101,7 +101,7 @@ test('builds the entry from each language section without its heading', () => {
     `tag: "${tag}"`,
     'channel: "beta"',
     'version: "2026-11-12.1"',
-    'title: "NocoBase Core · 2026-11-12.1"',
+    'title: "NocoBase · 2026-11-12.1"',
     'date: "2026-11-12"',
     'publishedAt: "2026-11-12T08:31:00Z"',
     'url: "https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1"',
@@ -317,7 +317,7 @@ test('the GitHub Release workflow publishes the entry to website-v3 as a best-ef
   }
 });
 
-test('drops the author credits older sections carry after each pull request link', () => {
+test('drops the pull request links and the author credits older sections carry after them', () => {
   const pr = (number) =>
     `([#${number}](https://github.com/nocobase/nocobase/pull/${number}))`;
   assert.equal(
@@ -359,9 +359,9 @@ test('drops the author credits older sections carry after each pull request link
       tag,
     ),
     {
-      en: `- **[Agents]** Quota ${pr(11483)}`,
-      'zh-CN': `- **[Agents]** 额度 ${pr(11483)}`,
-      'ja-JP': `- **[Agents]** クォータ ${pr(11483)}`,
+      en: '- **[Agents]** Quota',
+      'zh-CN': '- **[Agents]** 额度',
+      'ja-JP': '- **[Agents]** クォータ',
     },
   );
 });

@@ -109,7 +109,9 @@ it('rejects external, traversal and sibling-base click destinations', () => {
 it.each([...Object.keys(locales), 'de-DE-u-co-phonebk'])(
   'uses the device language for a test notification in %s',
   async (locale) => {
-    const sendTransient = vi.fn(async () => [{ status: 'accepted' }]);
+    const sendDirect = vi.fn(async () => ({
+      results: [{ status: 'accepted' }],
+    }));
     const i18n = await createTestI18nRuntime({
       namespaces: { '@nocobase/app-plugin-notification-web-push': locales },
     });
@@ -120,13 +122,13 @@ it.each([...Object.keys(locales), 'de-DE-u-co-phonebk'])(
     const service = createWebPushService({
       subscriptions: { get: async () => ({ enabled: true, locale }) } as never,
       i18n,
-      notifications: () => ({ sendTransient }) as never,
+      notifications: () => ({ sendDirect }) as never,
       transport: async () => 201,
       base: '/',
     });
     await service.test('alice', 'device');
-    expect(sendTransient).toHaveBeenCalledWith({
-      channel: 'webPush',
+    expect(sendDirect).toHaveBeenCalledWith({
+      to: { channel: 'webPush' },
       message: expect.objectContaining({ title: copy.testNotification }),
     });
   },
@@ -165,6 +167,24 @@ it.each([
     );
   },
 );
+it.each([
+  [401, 'PUSH_AUTH_REJECTED', 'authentication', 'never'],
+  [410, 'PUSH_SUBSCRIPTION_EXPIRED', 'recipient', 'never'],
+  [413, 'PUSH_PAYLOAD_INVALID', 'provider', 'never'],
+  [429, 'PUSH_RATE_LIMITED', 'rate_limit', 'same_provider'],
+  [400, 'PUSH_REJECTED', 'provider', 'never'],
+  [503, 'PUSH_SERVICE_UNAVAILABLE', 'provider', 'same_provider'],
+])(
+  'files HTTP %s of the push service as %s',
+  async (status, code, category, disposition) => {
+    const f = fixture();
+    f.service.beforeSend('policy', async () => ({}));
+    f.transport.mockResolvedValue(status);
+    expect(
+      await f.service.deliver(input, new AbortController().signal),
+    ).toMatchObject({ disposition, error: { code, category } });
+  },
+);
 it('reports an expired subscription even when removing it fails', async () => {
   const f = fixture();
   f.service.beforeSend('policy', async () => ({}));
@@ -185,17 +205,17 @@ it('joins application paths onto any base path without doubled slashes', () => {
   expect(appPath('/')).toBe('/');
 });
 it('tests through the configured channel and keeps the cooldown only when the test was accepted', async () => {
-  const sendTransient = vi
+  const sendDirect = vi
     .fn()
-    .mockResolvedValueOnce([
-      { status: 'failed', error: { category: 'network' } },
-    ])
-    .mockResolvedValue([{ status: 'accepted' }]);
+    .mockResolvedValueOnce({
+      results: [{ status: 'failed', error: { category: 'network' } }],
+    })
+    .mockResolvedValue({ results: [{ status: 'accepted' }] });
   const service = createWebPushService({
     subscriptions: {
       get: async () => ({ enabled: true, locale: 'en-US' }),
     } as never,
-    notifications: () => ({ sendTransient }) as never,
+    notifications: () => ({ sendDirect }) as never,
     transport: async () => 201,
     base: '/main/',
     channel: () => 'browserPush',
@@ -207,9 +227,9 @@ it('tests through the configured channel and keeps the cooldown only when the te
   await expect(service.test('alice', 'device')).rejects.toMatchObject({
     code: 'limited',
   });
-  expect(sendTransient).toHaveBeenCalledTimes(2);
-  expect(sendTransient).toHaveBeenLastCalledWith({
-    channel: 'browserPush',
+  expect(sendDirect).toHaveBeenCalledTimes(2);
+  expect(sendDirect).toHaveBeenLastCalledWith({
+    to: { channel: 'browserPush' },
     message: expect.objectContaining({ url: '/main/' }),
   });
 });

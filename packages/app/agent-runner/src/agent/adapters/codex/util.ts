@@ -1,5 +1,4 @@
 /** Small helpers of the Codex adapter. */
-import { MAX_EVENT_TEXT_BYTES } from '../types.ts';
 
 /** An unbounded async queue that one consumer iterates. */
 export class Channel<T> implements AsyncIterable<T> {
@@ -39,45 +38,9 @@ export class Channel<T> implements AsyncIterable<T> {
   }
 }
 
-export function capText(text: string): { text: string; truncated: boolean } {
-  if (Buffer.byteLength(text, 'utf8') <= MAX_EVENT_TEXT_BYTES)
-    return { text, truncated: false };
-  return {
-    text: Buffer.from(text, 'utf8')
-      .subarray(0, MAX_EVENT_TEXT_BYTES)
-      .toString('utf8'),
-    truncated: true,
-  };
-}
+export { capText, capInput } from '../event-preview.ts';
 
-export function capInput(input: unknown): {
-  input: unknown;
-  truncated: boolean;
-} {
-  let json: string;
-  try {
-    json = JSON.stringify(input) ?? '';
-  } catch {
-    return { input: String(input), truncated: false };
-  }
-  if (Buffer.byteLength(json, 'utf8') <= MAX_EVENT_TEXT_BYTES)
-    return { input, truncated: false };
-  return { input: { preview: capText(json).text }, truncated: true };
-}
-
-export function parseVersion(text: string): string | undefined {
-  return /(\d+\.\d+\.\d+)/.exec(text)?.[1];
-}
-
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
+export { parseVersion, compareVersions } from '../tool-version.ts';
 
 /** Splits a POSIX shell word list, honoring single and double quotes. */
 export function shellWords(line: string): string[] | undefined {

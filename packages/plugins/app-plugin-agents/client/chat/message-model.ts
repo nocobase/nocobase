@@ -20,6 +20,8 @@ export interface PendingMessage {
   readonly attachments?: readonly MessageAttachment[];
   readonly createdAt: string;
   readonly status: 'sending' | 'failed' | 'unknown';
+  /** A failed message whose files the server no longer keeps: they have to be added again. */
+  readonly attachmentsGone?: boolean;
 }
 export interface UIMessagePage {
   readonly items: readonly AppUIMessage[];

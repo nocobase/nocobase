@@ -678,3 +678,103 @@ describeMigration('202612150001_ag_agent_action_scope', {
     ).toBe(false);
   },
 });
+
+const resource = (id: string, ...names: string[]): Grant => ({
+  resource: { type: 'resource', id },
+  actions: names.map((action) => ({ action })),
+});
+const oldUse = resource('agents.mcp', 'use');
+const use = resource('agents.mcpClient', 'use');
+const read = resource('agents.mcp', 'read');
+const configure = resource('agents.mcp', 'read', 'manage');
+const oldRoles = {
+  client: [oldUse],
+  viewer: [read],
+  manager: [page('settings.mcp'), configure],
+  combined: [resource('agents.mcp', 'read', 'use', 'manage')],
+  'system-key-service': [oldUse],
+};
+const oldKeys = {
+  personal: [resource('agents.mcp', 'read', 'use')],
+  system: [oldUse],
+  reader: [read],
+};
+async function keyGrants(connection: DatabaseConnection) {
+  const rows = await connection.query
+    .selectFrom('apikey')
+    .select(['id', 'permissions'])
+    .execute();
+  return Object.fromEntries(
+    rows.map(({ id, permissions }) => [id, JSON.parse(String(permissions))]),
+  );
+}
+
+describeMigration('202612170001_ag_mcp_client_access', {
+  sources: [
+    ...sources,
+    ...['authorization', 'api-keys'].map((plugin) => ({
+      packageName: '@nocobase/app-plugin-' + plugin,
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../../app-plugin-' + plugin + '/database/migrations',
+      ),
+    })),
+  ],
+  before: async ({ connection }) => {
+    const { query } = connection;
+    const dates = { createdAt: NOW, updatedAt: NOW };
+    for (const [key, grants] of Object.entries(oldRoles))
+      await query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          ...dates,
+          id: key,
+          key,
+          grants: JSON.stringify(grants),
+          revision: 'before',
+        })
+        .execute();
+    for (const [id, grants] of Object.entries(oldKeys))
+      await query
+        .insertInto('apikey')
+        .values({
+          ...dates,
+          id,
+          key: 'unused-' + id,
+          referenceId: id === 'system' ? 'service' : 'user',
+          permissions: JSON.stringify({ $v: '2', grants }),
+        })
+        .execute();
+    await query
+      .insertInto('apiKeySystemKeys')
+      .values({ ...dates, identityId: 'service', keyId: 'system' })
+      .execute();
+  },
+  up: async ({ connection }) => {
+    const roles = await grantsOf(connection);
+    expect(roles.client.grants).toEqual([use]);
+    expect(roles.combined.grants).toEqual([configure, use]);
+    expect(roles.viewer).toEqual({
+      grants: oldRoles.viewer,
+      revision: 'before',
+    });
+    expect(roles.manager).toEqual({
+      grants: oldRoles.manager,
+      revision: 'before',
+    });
+    expect(roles['system-key-service'].grants).toEqual([use]);
+    expect(await keyGrants(connection)).toEqual({
+      personal: { $v: '2', grants: [read, use] },
+      system: { $v: '2', grants: [use] },
+      reader: { $v: '2', grants: [read] },
+    });
+  },
+  down: async ({ connection }) => {
+    const roles = await grantsOf(connection);
+    for (const [key, grants] of Object.entries(oldRoles))
+      expect(roles[key].grants).toEqual(grants);
+    const keys = await keyGrants(connection);
+    for (const [id, grants] of Object.entries(oldKeys))
+      expect(keys[id]).toEqual({ $v: '2', grants });
+  },
+});

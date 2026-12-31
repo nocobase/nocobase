@@ -316,6 +316,10 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
         appClientDir: this.clientDir,
         appApiBasePath: this.apiBasePath,
         signal: this.abortSignal,
+        // The App reads it as the transport peer (rate limits, a session's IP address): it has no socket of its own.
+        ...(metadata.clientAddress
+          ? { clientAddress: metadata.clientAddress }
+          : {}),
       });
 
       if (response.status !== 401 && response.status !== 403)

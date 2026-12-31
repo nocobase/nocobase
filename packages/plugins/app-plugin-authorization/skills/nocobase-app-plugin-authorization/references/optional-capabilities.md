@@ -1,6 +1,6 @@
 # Record access and optional rules
 
-Start with action grants and per-role selections. Built-in record access includes `allRecords`, `recordsIOwn` (`ownerId`), `recordsICreated` (`createdById`) and `customFilter`. Inspect the actual fields. Declare reusable strategies in provider boot with `defineRecordAccess` from `@nocobase/authorization/core` and `anyScope` and `condition` from `@nocobase/app-plugin-authorization/server`.
+Start with action grants and per-role selections. Built-in record access includes `allRecords`, `recordsIOwn` (`ownerId`), `recordsICreated` (`createdById`) and `customFilter`. Inspect the actual fields. Declare reusable strategies in provider boot with `defineRecordAccess` from `@nocobase/authorization/core` and `condition` from `@nocobase/app-plugin-authorization/server`.
 
 ```ts
 authz.recordAccess.define(
@@ -12,13 +12,13 @@ authz.recordAccess.define(
       .resolver(async ({ principal }) => {
         if (principal.type !== 'user') return false;
         const ids = await departmentsFor(principal.id);
-        return ids.length
-          ? anyScope(ids.map((id) => condition('departmentId', '$eq', id)))
-          : false;
+        return ids.length ? condition('departmentId', '$in', ids) : false;
       }),
   ),
 );
 ```
+
+For a rule that also grants personally owned records, use `anyScope([condition('ownerId', '$eq', principal.id), condition('departmentId', '$in', ids)])` from the same server entry point. An empty set grants only personally owned rows in this union. A NULL department never matches the set. Keep the entire array in one condition so the driver can bind it efficiently.
 
 Resolve memberships from trusted data and test the empty set. Mark person-dependent resolvers `.personal()`. A personless system key gains no rows from personal positive selections. Restrictions still apply. Add the key to the resource's `recordAccess` list when it has one.
 

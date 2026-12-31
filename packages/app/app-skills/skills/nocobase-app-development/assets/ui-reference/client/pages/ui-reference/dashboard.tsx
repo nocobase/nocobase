@@ -318,7 +318,8 @@ function DueNextCard({
             getRowId={(project) => project.id}
             pagination={false}
             showSelectedCount={false}
-            // On a phone the rows are cards, as in every list: the name opens the drawer, then its status and date.
+            // Opt-in phone cards (lists keep the table by default): this short glance list in a narrow card reads
+            // better as cards. The name opens the drawer, then its status and date.
             renderCard={(row) => (
               <div className='flex flex-col items-start gap-1.5 rounded-lg border p-3'>
                 <RecordLink

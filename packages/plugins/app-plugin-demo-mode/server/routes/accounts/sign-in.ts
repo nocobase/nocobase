@@ -38,7 +38,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         operationId: 'demoModeSignInAccount',
         security: [],
         description:
-          'Ends the request’s own session, if any, and creates an ordinary session for the selected enabled person account. Requires Demo Mode and quick sign-in. Neither dataset ownership nor a known password is required.',
+          'Ends the request’s own session, if any, and creates a session without demo management access for the selected enabled person account. Requires Demo Mode and quick sign-in. Neither dataset ownership nor a known password is required.',
         responses: {
           200: dataResponse(DemoSignInAccountSchema),
           400: apiErrorResponse(

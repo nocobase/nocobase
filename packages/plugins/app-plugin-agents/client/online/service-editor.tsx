@@ -11,7 +11,6 @@
  * header is sent automatically.
  */
 import {
-  ApiClientError,
   useGuardedClose,
   useUnsavedChanges,
   useUnsavedChangesGuard,
@@ -38,6 +37,7 @@ import {
 import { agentsKeys } from '../api/keys.js';
 import { SecretInput } from '../components/secret-input.js';
 import { UnsavedChangesBoundary } from '../components/unsaved-changes.js';
+import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
@@ -69,7 +69,13 @@ import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { useSetting } from '../hooks/use-access.js';
-import { errorText, useNotify } from '../hooks/use-notify.js';
+import {
+  errorText,
+  failureReason,
+  ModelAnswerError,
+  modelFailureText,
+  useNotify,
+} from '../hooks/use-notify.js';
 import {
   baseUrlOf,
   chatModelsToAdd,
@@ -92,15 +98,6 @@ let editorSessions = 0;
 
 /** Saving the service, so its dialog stays open until the answer arrives. */
 const SAVE_KEY = ['agents', 'services', 'save'] as const;
-
-/** A failed request in words: the API's reason translated, or the provider's own message for a check it answered. */
-function useMessageOf(): (error: unknown) => string {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
-  return (error) =>
-    error instanceof ApiClientError || !(error instanceof Error)
-      ? errorText(t, error, t('common.requestFailed'))
-      : error.message || t('common.requestFailed');
-}
 
 /** A model's own test: running, or what it answered when checked as `kind`. */
 type ModelTest =
@@ -173,7 +170,6 @@ function ServiceForm({
   readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const messageOf = useMessageOf();
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -237,7 +233,7 @@ function ServiceForm({
           ],
     queryFn: async () => {
       const answer = await api.providerModels(connection());
-      if (!answer.ok) throw new Error(answer.message);
+      if (!answer.ok) throw new ModelAnswerError(answer);
       return answer.items;
     },
     enabled:
@@ -264,7 +260,7 @@ function ServiceForm({
         dimensions: kind === 'embedding' ? dimensions : null,
       });
     } catch (error) {
-      check = { ok: false, message: messageOf(error) };
+      check = { ok: false, message: failureReason(t, error) };
     }
     // The connection changed while it ran: its answer is about another one.
     if (revisionRef.current !== asked) return;
@@ -334,7 +330,6 @@ function ServiceForm({
       );
       onDone();
     },
-    onError: (error) => notify.error(error),
   });
 
   /** Forgets what was fetched and tested over the connection as it was. */
@@ -366,8 +361,8 @@ function ServiceForm({
   };
 
   const urlMalformed = !validBaseUrl(url);
-  const urlMissing =
-    provider !== null && !provider.defaultBaseUrl && !url.trim();
+  const urlRequired = provider !== null && !provider.defaultBaseUrl;
+  const urlMissing = urlRequired && !url.trim();
   const urlInvalid = urlMalformed || urlMissing;
   const dimensionsInvalid = (id: string): boolean =>
     dimensionsText[id] !== undefined && !validDimensions(dimensionsText[id]);
@@ -447,10 +442,18 @@ function ServiceForm({
           });
       }}
     >
+      {/* Above the fields and outside their scrolling, so it shows wherever the form is scrolled to. */}
+      {save.isError ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {errorText(t, save.error, t('common.requestFailed'))}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <FieldGroup className='-mx-4 min-h-0 flex-1 gap-5 overflow-y-auto px-4'>
         {service ? null : (
           <Field>
-            <FieldLabel htmlFor={id('provider')}>
+            <FieldLabel htmlFor={id('provider')} required>
               {t('services.add.provider')}
             </FieldLabel>
             <Select
@@ -459,7 +462,11 @@ function ServiceForm({
               onValueChange={(value: string | null) => choose(value)}
               disabled={save.isPending}
             >
-              <SelectTrigger id={id('provider')} className='w-full'>
+              <SelectTrigger
+                id={id('provider')}
+                aria-required='true'
+                className='w-full'
+              >
                 <SelectValue placeholder={t('services.add.provider')} />
               </SelectTrigger>
               <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
@@ -474,11 +481,12 @@ function ServiceForm({
         )}
 
         <Field>
-          <FieldLabel htmlFor={id('title')}>
+          <FieldLabel htmlFor={id('title')} required>
             {t('services.service.name')}
           </FieldLabel>
           <Input
             id={id('title')}
+            aria-required='true'
             value={title}
             disabled={!canManage}
             onChange={(event) => setTitle(event.target.value)}
@@ -486,7 +494,7 @@ function ServiceForm({
         </Field>
 
         <Field data-invalid={urlInvalid || undefined}>
-          <FieldLabel htmlFor={id('url')}>
+          <FieldLabel htmlFor={id('url')} required={urlRequired}>
             {t('services.connection.baseUrl')}
           </FieldLabel>
           <Input
@@ -494,7 +502,7 @@ function ServiceForm({
             className='font-mono'
             value={url}
             disabled={!canManage}
-            required={urlMissing || undefined}
+            aria-required={urlRequired || undefined}
             aria-invalid={urlInvalid || undefined}
             aria-describedby={id('url-hint')}
             placeholder={provider?.defaultBaseUrl ?? 'https://'}
@@ -573,9 +581,9 @@ function ServiceForm({
                 <span className='text-destructive'>
                   {t('services.connection.testFailed', {
                     model: test.variables?.model.value,
-                    message: test.isError
-                      ? messageOf(test.error)
-                      : (test.data?.message ?? ''),
+                    message: test.data
+                      ? modelFailureText(t, test.data)
+                      : failureReason(t, test.error),
                   })}
                 </span>
               ) : test.data ? (
@@ -623,7 +631,7 @@ function ServiceForm({
           ) : listed.isError ? (
             <p role='alert' className='text-sm text-destructive'>
               {t('services.models.fetchFailed', {
-                message: messageOf(listed.error),
+                message: failureReason(t, listed.error),
               })}
             </p>
           ) : null}
@@ -926,7 +934,9 @@ function ModelTestResult({
               notKind: t(`services.models.notKind.${kind}`),
               kind: noun(check.looksLike),
             })
-          : t('services.models.testFailed', { message: check.message ?? '' })}
+          : t('services.models.testFailed', {
+              message: modelFailureText(t, check),
+            })}
     </p>
   );
 }

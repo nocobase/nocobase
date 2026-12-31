@@ -19,6 +19,10 @@ export * as modelsRoutes from './route-support/models.js';
 export * as chatRolesRoutes from './route-support/chat-roles.js';
 /** HTTP contracts and helpers for admin operations. */
 export * as adminRoutes from './route-support/admin.js';
+/** HTTP contracts and helpers for the MCP Server and its settings. */
+export * as mcpRoutes from './route-support/mcp.js';
+/** HTTP contracts and helpers for external CLI access settings. */
+export * as cliAccessRoutes from './route-support/cli-access.js';
 export {
   agentsGuards,
   canUseAppCli,
@@ -38,12 +42,14 @@ export { domainRouter, errorHandler } from './kernel/http.js';
 export {
   distributionOpenapi,
   requireDistributionAccess,
+  type DistributionAccessOptions,
   type DistRoutesOptions,
 } from './route-support/distribution.js';
 export {
   installOpenapi,
   installScript,
   requestedServer,
+  type AgentsInstallScriptOptions,
   type InstallRoutesOptions,
 } from './route-support/install.js';
 /** Services used by handlers in an ejected Agents endpoint. */

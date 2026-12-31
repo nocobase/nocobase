@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -20,6 +21,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
   UpdateUserInput,
   UserParams,
@@ -30,14 +32,17 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).patch(
       '/users/:userId',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('updateUser'),
       guardUsers(container, ['edit', 'assignRole']),
       describeRoute({
         tags: ['Users'],
         summary: 'Update a user',
         operationId: 'usersUpdateUser',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/view',
+          requiresAny: ['users/edit', 'users/assignRole'],
           command: 'user update',
           flags: { userId: { name: 'user' } },
         }),
@@ -76,7 +81,7 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
             roleScope,
             roles: typeof value === 'string' ? [value] : [...value],
           });
-        return context.json({ data: user });
+        return context.json({ data: userView(context, user) });
       },
     ),
   );

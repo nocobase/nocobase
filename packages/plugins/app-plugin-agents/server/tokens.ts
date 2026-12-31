@@ -132,6 +132,11 @@ export type {
   WorkSink,
   CancelRequest,
 } from './core/runs/index.js';
+export type {
+  ShippedSkillOutcome,
+  ShippedSkillResult,
+  ShippedSkillsDeclaration,
+} from './core/skills/index.js';
 export type { AgentAvailability, Availability } from './core/runs/index.js';
 export type { Tx } from './kernel/tx.js';
 export type {
@@ -224,3 +229,22 @@ export interface UsagePolicy {
 
 export const usagePolicyToken: ServiceToken<UsagePolicy> =
   createServiceToken<UsagePolicy>('@nocobase/app-plugin-agents/usage-policy');
+
+export { mcpServiceToken } from './mcp/index.js';
+export type {
+  McpCall,
+  McpCatalog,
+  McpService,
+  McpSettings,
+} from './mcp/index.js';
+export { cliAccessServiceToken } from './cli-access/index.js';
+export type {
+  CliAccessConfig,
+  CliAccessService,
+  CliAccessSettings,
+  CliArtifactInfo,
+  CliCatalog,
+  CliCatalogCommand,
+  CliCatalogModule,
+  ResolvedCliBrand,
+} from './cli-access/index.js';

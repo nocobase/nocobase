@@ -278,6 +278,9 @@ it('turns on the operations a page declares when it is checked and lists where e
     name: editor.selectObject.replace('{{object}}', 'Customers'),
   });
   expect(customers).toHaveAttribute('aria-checked', 'mixed');
+  // A partly checked box shows a dash, never the check of a fully checked one.
+  expect(customers.querySelector('.lucide-minus')).not.toBeNull();
+  expect(customers.querySelector('.lucide-check')).toBeNull();
   expect(
     screen.getByRole('checkbox', { name: 'View customers' }),
   ).toBeChecked();
@@ -285,6 +288,8 @@ it('turns on the operations a page declares when it is checked and lists where e
   // Every operation but high-risk ones in one tap, and off again.
   await user.click(customers);
   expect(customers).toBeChecked();
+  expect(customers.querySelector('.lucide-check')).not.toBeNull();
+  expect(customers.querySelector('.lucide-minus')).toBeNull();
   await user.click(customers);
   expect(customers).not.toBeChecked();
   expect(
@@ -321,18 +326,23 @@ it('reviews every change before saving and marks high-risk permissions', async (
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
-  // A high-risk setting is turned on only after confirming it.
-  await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
-  const confirmation = await screen.findByRole('alertdialog');
-  expect(confirmation).toHaveTextContent(editWarning);
-  await user.click(
-    within(confirmation).getByRole('button', {
-      name: editor.confirmRiskyAction,
-    }),
-  );
-  expect(screen.getByRole('checkbox', { name: 'Change roles' })).toBeChecked();
+  // High-risk settings turn on directly in role mode (reviewed together before save), with their warning in a tooltip.
+  const changeRoles = screen.getByRole('checkbox', { name: 'Change roles' });
+  await user.click(changeRoles);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(changeRoles).toBeChecked();
   expect(
-    screen.getByText(editWarning, { selector: ':not(.sr-only)' }),
+    screen.queryByText(editWarning, { selector: ':not(.sr-only)' }),
+  ).toBeNull();
+  await user.click(
+    within(
+      changeRoles.closest('[data-slot=permission-action]') as HTMLElement,
+    ).getByRole('button', { name: editor.highRisk }),
+  );
+  expect(
+    await screen.findByText(editWarning, {
+      selector: '[data-slot="tooltip-content"] *',
+    }),
   ).toBeVisible();
   expect(screen.getByText(words.unsavedRisky)).toBeVisible();
 
@@ -343,9 +353,9 @@ it('reviews every change before saving and marks high-risk permissions', async (
     name: words.review.title,
   });
   expect(within(dialog).getByText(crmTitle)).toBeVisible();
-  expect(within(dialog).getByText('Customers · View customers')).toBeVisible();
+  expect(within(dialog).getByText('Customers: View customers')).toBeVisible();
   const risky = within(dialog)
-    .getByText(/· Change roles$/)
+    .getByText(/: Change roles$/)
     .closest('li');
   expect(risky).toHaveAttribute('data-risk', 'high');
   expect(within(dialog).getByRole('alert')).toHaveTextContent(
@@ -451,6 +461,184 @@ it('adds and removes members at once and keeps the last one', async () => {
   );
   expect(await screen.findByText(words.members.keepOne)).toBeVisible();
   expect(assignments).toHaveLength(1);
+});
+
+it('loads more people to add twenty at a time, starting again for another member type', async () => {
+  const user = userEvent.setup();
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    id: `p${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  const calls = api(role());
+  const answer = calls.getMockImplementation()!;
+  calls.mockImplementation((request) => {
+    if (request.path === 'authorization/permissionSets/options')
+      return {
+        data: {
+          ...options,
+          subjectTypes: [
+            ...options.subjectTypes,
+            {
+              type: 'department',
+              title: 'Departments',
+              selection: { type: 'collection' },
+            },
+          ],
+        },
+      };
+    if (request.path === 'authorization/permissionSets/subjects/department')
+      return {
+        data: [{ id: 'd1', title: 'Sales department' }],
+        meta: { total: 1 },
+      };
+    if (request.path === 'authorization/permissionSets/subjects/user') {
+      const page = Number(request.query?.page);
+      return {
+        data: many.slice((page - 1) * 20, page * 20),
+        meta: { total: many.length },
+      };
+    }
+    return answer(request);
+  });
+  await mount(calls);
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: words.members.add }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: words.members.addTitle,
+  });
+  const loadMore = await within(dialog).findByRole('button', {
+    name: 'Load more (20 of 25)',
+  });
+  expect(within(dialog).queryByText('Person 21')).toBeNull();
+  await user.click(loadMore);
+  expect(await within(dialog).findByText('Person 25')).toBeVisible();
+  expect(
+    within(dialog).queryByRole('button', { name: /Load more/ }),
+  ).toBeNull();
+
+  // Another member type lists its own first page, and coming back starts the people again from the first page.
+  await user.click(within(dialog).getByRole('button', { name: 'Departments' }));
+  expect(await within(dialog).findByText('Sales department')).toBeVisible();
+  expect(within(dialog).queryByText('Person 1')).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'User' }));
+  expect(
+    await within(dialog).findByRole('button', { name: 'Load more (20 of 25)' }),
+  ).toBeVisible();
+  expect(within(dialog).queryByText('Person 25')).toBeNull();
+});
+
+it('offers only the member types a role accepts and explains a refused type', async () => {
+  const user = userEvent.setup();
+  const assignments: PermissionSetAssignment[] = [];
+  const roles: PermissionSet[] = [
+    ...role(),
+    {
+      key: 'member',
+      title: 'Member',
+      grants: [],
+      revision: 'one',
+      protection: {
+        owner: '@nocobase/app-plugin-authorization',
+        allow: ['update', 'assign', 'revoke'],
+        assignableTo: ['user'],
+      },
+    },
+  ];
+  const calls = api(roles, assignments);
+  const answer = calls.getMockImplementation()!;
+  calls.mockImplementation((request) => {
+    if (request.path === 'authorization/permissionSets/options')
+      return {
+        data: {
+          ...options,
+          subjectTypes: [
+            ...options.subjectTypes,
+            {
+              type: 'department',
+              title: 'Departments',
+              selection: { type: 'collection' },
+            },
+          ],
+        },
+      };
+    if (request.path === 'authorization/permissionSets/subjects/department')
+      return {
+        data: [{ id: 'd1', title: 'Sales department' }],
+        meta: { page: 1, pageSize: 20, total: 1 },
+      };
+    // The server refuses a type the role does not accept, as it does for the built-in Member role.
+    if (
+      request.method === 'POST' &&
+      request.json?.subject?.type === 'department'
+    )
+      return Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'PERMISSION_SET_SUBJECT_NOT_ALLOWED',
+            message: 'The sales Permission Set cannot be assigned.',
+          },
+        },
+        { status: 400 },
+      );
+    return answer(request);
+  });
+  const view = await mount(calls, '/settings/roles/member/edit');
+  const openAdd = async () => {
+    await user.click(
+      await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: words.members.add }),
+    );
+    return screen.findByRole('dialog', { name: words.members.addTitle });
+  };
+
+  // Member accepts only users, so the dialog says so and offers no department to pick.
+  let dialog = await openAdd();
+  expect(
+    within(dialog).getByText(
+      words.members.onlyTypes.replace('{{types}}', 'User'),
+    ),
+  ).toBeVisible();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Departments' }),
+  ).toBeNull();
+  await user.click(
+    await within(dialog).findByRole('button', {
+      name: words.members.addMember.replace('{{name}}', 'Bob'),
+    }),
+  );
+  expect(
+    await screen.findByText(words.members.added.replace('{{name}}', 'Bob')),
+  ).toBeVisible();
+  expect(assignments.map((item) => item.subject)).toEqual([
+    { type: 'user', id: 'u2' },
+  ]);
+  await user.keyboard('{Escape}');
+  view.unmount();
+
+  // A role open to every type still offers departments; a refusal names the type instead of a generic error.
+  await mount(calls);
+  dialog = await openAdd();
+  expect(within(dialog).queryByText(/can only be given to/)).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Departments' }));
+  await user.click(
+    await within(dialog).findByRole('button', {
+      name: words.members.addMember.replace('{{name}}', 'Sales department'),
+    }),
+  );
+  expect(
+    await within(dialog).findByText(
+      words.members.typeNotAllowed.replace('{{type}}', 'Departments'),
+    ),
+  ).toBeVisible();
+  expect(within(dialog).queryByText(words.invalidRequest)).toBeNull();
 });
 
 it('keeps unsaved permission changes while members change on the Members tab', async () => {

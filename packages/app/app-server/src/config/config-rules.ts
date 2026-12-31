@@ -1,4 +1,6 @@
+import type { NormalizedConfigVariant } from './config-variants.js';
 import type { ConfigMap } from '@nocobase/config';
+import { isSecretPath } from '@nocobase/config/providers/env';
 
 export type ConfigApplyMode = 'live' | 'restart' | 'restart-all';
 export type ConfigApplyPolicy = Readonly<Record<string, ConfigApplyMode>>;
@@ -19,6 +21,17 @@ export interface ConfigDynamicEntryRule {
   readonly reserved?: readonly string[];
   /** Built-in entries that cannot be replaced or removed. */
   readonly protected?: readonly string[];
+  /**
+   * The only fields of a protected entry that can change at runtime, whatever its variant declares writable. Unset,
+   * its fields are as writable as those of any other entry.
+   */
+  readonly protectedWritable?: readonly string[];
+  /**
+   * The owner of the section leaves an entry that breaks a rule out and runs without it. Such an error is still
+   * reported by `config check` and refuses the change that would introduce it, but an entry that is already broken
+   * neither stops the application nor blocks changes to other settings; it is reported as a warning.
+   */
+  readonly isolated?: boolean;
 }
 
 export interface ConfigRuleDeclarations {
@@ -34,6 +47,9 @@ export interface ConfigRuleDeclarations {
 }
 
 export interface ConfigRules {
+  readonly scopedVariants?: Readonly<
+    Record<string, Readonly<Record<string, NormalizedConfigVariant>>>
+  >;
   readonly dynamicEntries?: ConfigRuleDeclarations['dynamicEntries'];
   readonly bootstrap: boolean;
   readonly writable: readonly string[];
@@ -80,8 +96,21 @@ function matchPath(
   path: string,
   allowDescendants: boolean,
 ): boolean {
+  if (!allowDescendants && !pattern.includes('*'))
+    return path !== '' && pattern === path;
   const parts = pattern.split('.');
   const segments = path ? path.split('.') : [];
+  if (!parts.includes('**')) {
+    if (
+      allowDescendants
+        ? segments.length > parts.length
+        : segments.length !== parts.length
+    )
+      return false;
+    return segments.every(
+      (segment, i) => parts[i] === '*' || parts[i] === segment,
+    );
+  }
   // Each set contains the lengths of the path prefix matched so far. This also handles multiple globstars.
   let matched = new Set([0]);
   for (const part of parts) {
@@ -163,23 +192,131 @@ export function matchApply(
   return strictest ?? 'restart';
 }
 
+type VariantRules = Partial<
+  Pick<ConfigRules, 'variants' | 'scopedVariants' | 'dynamicEntries'>
+>;
+export interface ScopedVariantMatch {
+  readonly entryPath: string;
+  readonly group: string;
+  readonly by: string;
+  readonly field: string;
+  readonly scoped?: NormalizedConfigVariant;
+  readonly selector?: string;
+}
+
+export function scopedVariantOf(
+  rules: VariantRules,
+  relative: string,
+  selectorOrSectionValue?: unknown,
+): ScopedVariantMatch | undefined {
+  if (!rules.scopedVariants || !rules.variants) return;
+  const parts = relative.split('.');
+  let match: ScopedVariantMatch | undefined;
+  for (const [group, variants] of Object.entries(rules.scopedVariants)) {
+    const rule = own(rules.variants, group);
+    const depth = group.split('.').length;
+    const entryPath = parts.slice(0, depth).join('.');
+    if (
+      !rule ||
+      !matchesConfigPath(group, entryPath) ||
+      rules.dynamicEntries?.[group]?.reserved?.includes(parts[depth - 1]) ||
+      (match && match.entryPath.length >= entryPath.length)
+    )
+      continue;
+    const raw =
+      typeof selectorOrSectionValue === 'string'
+        ? selectorOrSectionValue
+        : configValueAt(selectorOrSectionValue, entryPath + '.' + rule.by);
+    const selector =
+      typeof raw === 'string' && own(rule.fields, raw) ? raw : undefined;
+    const scoped = (selector && own(variants, selector)) || undefined;
+    const field = parts.slice(depth).join('.');
+    match = {
+      entryPath,
+      group,
+      by: rule.by,
+      field: (scoped?.aliases && own(scoped.aliases, field)) || field,
+      selector,
+      scoped,
+    };
+  }
+  return match;
+}
+
+function scopedSecret(
+  rules: VariantRules,
+  path: string,
+  value: unknown,
+  overlap = false,
+): boolean {
+  if (!rules.scopedVariants) return false;
+  const match = scopedVariantOf(rules, path, value);
+  if (!match)
+    return (
+      overlap &&
+      Object.entries(rules.scopedVariants).some(
+        ([group, variants]) =>
+          matchPath(group, path, true) &&
+          Object.values(variants).some((v) => v.secret.length),
+      )
+    );
+  const candidates = match.scoped
+    ? [match.scoped]
+    : match.selector
+      ? []
+      : Object.values(rules.scopedVariants[match.group]);
+  return candidates.some((v) => {
+    const field = (v.aliases && own(v.aliases, match.field)) || match.field;
+    return v.secret.some(
+      (key) =>
+        field === key ||
+        field.startsWith(key + '.') ||
+        (overlap && (!field || key.startsWith(field + '.'))),
+    );
+  });
+}
+
+export function entryWritable(
+  rules: ConfigRules,
+  entryPath: string,
+  by: string,
+): boolean {
+  const selector = entryPath + '.' + by;
+  return (
+    !rules.bootstrap &&
+    rules.writable.some((p) => matchesConfigPath(p, selector)) &&
+    !rules.readonly.some((p) => matchesConfigPath(p, selector))
+  );
+}
+
 /** Secret patterns also cover the descendants of a matching object or list. */
 export function isSecret(
-  rules: Pick<ConfigRules, 'secret'>,
+  rules: Pick<ConfigRules, 'secret'> & VariantRules,
   path: string,
+  selectorOrSectionValue?: unknown,
 ): boolean {
-  return prefixes(path, true).some((prefix) =>
-    rules.secret.some((pattern) => matchesConfigPath(pattern, prefix)),
-  );
+  if (scopedSecret(rules, path, selectorOrSectionValue)) return true;
+  if (!path) return false;
+  // Literal rules need only a segment boundary. Keep glob matching and variant
+  // selection live so edits never reuse a previous redaction decision.
+  let candidates: string[] | undefined;
+  return rules.secret.some((pattern) => {
+    if (!pattern.includes('*') && pattern)
+      return path === pattern || path.startsWith(pattern + '.');
+    candidates ??= prefixes(path, true);
+    return candidates.some((prefix) => matchesConfigPath(pattern, prefix));
+  });
 }
 
 /** Publishing an entire path also exposes any secret list members below it. */
 export function overlapsSecret(
-  rules: Pick<ConfigRules, 'secret'>,
+  rules: Pick<ConfigRules, 'secret'> & VariantRules,
   path: string,
+  selectorOrSectionValue?: unknown,
 ): boolean {
   return (
-    isSecret(rules, path) ||
+    isSecret(rules, path, selectorOrSectionValue) ||
+    scopedSecret(rules, path, selectorOrSectionValue, true) ||
     rules.secret.some((pattern) => matchPath(pattern, path, true))
   );
 }
@@ -235,7 +372,9 @@ export function variantOf(
     )
       return { ...match, status: 'field' };
     const variantAliases = aliases && own(aliases, value);
-    const canonicalField = variantAliases && own(variantAliases, field);
+    const canonicalField =
+      variantAliases &&
+      (own(variantAliases, relative) ?? own(variantAliases, field));
     return canonicalField === undefined
       ? { ...match, status: 'residual' }
       : { ...match, status: 'alias', canonicalField };
@@ -256,6 +395,9 @@ export interface DynamicEntry {
   readonly variant: ConfigVariantRule;
   readonly valid: boolean;
   readonly protected: boolean;
+  /** `field` belongs to a protected entry that does not let it change. */
+  readonly fixed: boolean;
+  readonly isolated: boolean;
 }
 
 /** Resolve both an entry and a descendant without consulting the deployment or the store. */
@@ -273,19 +415,58 @@ export function dynamicEntryOf(
     if (rule.reserved?.includes(name)) continue;
     const variant = own(rules.variants, pattern);
     if (!variant) continue;
+    const field = parts.slice(depth).join('.');
+    const isProtected = rule.protected?.includes(name) ?? false;
     return {
       path: entry,
-      field: parts.slice(depth).join('.'),
+      field,
       variant,
       valid: new RegExp(rule.keyPattern, 'u').test(name),
-      protected: rule.protected?.includes(name) ?? false,
+      protected: isProtected,
+      fixed:
+        isProtected &&
+        rule.protectedWritable !== undefined &&
+        !rule.protectedWritable.includes(field),
+      isolated: rule.isolated ?? false,
     };
   }
   return undefined;
 }
 
+/**
+ * Whether a full path reads as a secret by its last segment, as `isSecretPath` judges it. Whoever adds a dynamic entry
+ * chooses its name, so a name such as `corp-token` says nothing about the settings below it: the entry's own fields
+ * decide. A bare value in an entry's place is still judged by its name, because it may be a credential.
+ */
+export function isSecretName(
+  rules: ConfigRules | undefined,
+  key: string,
+  holdsSettings: boolean,
+): boolean {
+  if (!isSecretPath(key)) return false;
+  if (!rules || !holdsSettings) return true;
+  const entry = dynamicEntryOf(rules, key.split('.').slice(1).join('.'));
+  return !entry?.valid || entry.field !== '';
+}
+
 export function isFixedPath(path: string): boolean {
   return path.length > 0 && !path.includes('*');
+}
+
+export function matchesReadonlyRule(
+  rules: ConfigRules,
+  path: string,
+  match: ScopedVariantMatch | undefined,
+): boolean {
+  if (dynamicEntryOf(rules, path)?.fixed) return true;
+  const canonical = match?.scoped && match.entryPath + '.' + match.field;
+  return rules.readonly.some(
+    (pattern) =>
+      matchesConfigPath(pattern, path) ||
+      (canonical &&
+        canonical !== path &&
+        matchesConfigPath(pattern, canonical)),
+  );
 }
 
 /** Explain why a configuration leaf cannot be changed through runtime configuration. */
@@ -302,7 +483,10 @@ export function readonlyReason(
     (value === undefined &&
       (!isFixedPath(path) ||
         (!rules.writable.includes(path) &&
-          !(dynamic && variant?.status === 'field')) ||
+          !(
+            dynamic &&
+            (variant?.status === 'field' || variant?.status === 'alias')
+          )) ||
         variant?.status === 'entry' ||
         prefixes(path, false).some((parent) => {
           const ancestor = configValueAt(context.value, parent);
@@ -316,9 +500,13 @@ export function readonlyReason(
     return 'unknownPath';
   if (rules.bootstrap) return 'bootstrap';
   if (variant?.status === 'selector') return 'variantKey';
+  const scoped = scopedVariantOf(rules, path, context.value);
   if (
-    !rules.writable.some((pattern) => matchesConfigPath(pattern, path)) ||
-    rules.readonly.some((pattern) => matchesConfigPath(pattern, path))
+    (dynamic && !entryWritable(rules, dynamic.path, dynamic.variant.by)) ||
+    (scoped?.scoped
+      ? !dynamic || !scoped.scoped.writable.includes(scoped.field)
+      : !rules.writable.some((pattern) => matchesConfigPath(pattern, path))) ||
+    matchesReadonlyRule(rules, path, scoped)
   )
     return 'notWritable';
   if (

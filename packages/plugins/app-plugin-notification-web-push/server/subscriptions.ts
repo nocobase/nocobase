@@ -133,6 +133,11 @@ export interface Subscriptions {
     row: Pick<SubscriptionRow, 'id' | 'userId' | 'endpointHash'>,
   ): Promise<boolean>;
   open(row: SubscriptionRow): SubscriptionInputValue['subscription'];
+  /**
+   * Whether the browser subscribed for another VAPID key than the current one, so the push service would refuse it.
+   * The device stays for its browser to renew in place; a device saved before keys were recorded is never stale here.
+   */
+  stale?(row: SubscriptionRow): boolean;
 }
 /** Runs `run` while no other new-device save of the same person runs, in this or, with a shared lock, any instance. */
 export type PerUserExclusive = <T>(
@@ -160,9 +165,26 @@ export function createSubscriptions(
   /** Read on each new device, so a configuration change applies without a restart. */
   maxDevices: () => number = () => DEFAULT_MAX_PUSH_DEVICES,
   exclusive: PerUserExclusive = memoryExclusive(),
+  /** The VAPID public key browsers subscribe with now, read on each use; recorded with each subscription. */
+  serverKey: () => string | undefined = () => undefined,
 ): Subscriptions {
   const rows = () =>
     connection().repository<SubscriptionRow>('webPushSubscriptions');
+  /** The sealed subscription with the VAPID key it was made for, which the push service checks on every send. */
+  const unseal = (
+    row: SubscriptionRow,
+  ): { readonly subscription: unknown; readonly serverKey?: string } => {
+    const { serverKey: key, ...subscription } = JSON.parse(
+      secrets.open(row.subscriptionSealed, {
+        purpose: PUSH_SECRET_PURPOSE,
+        aad: [row.id, row.userId],
+      }),
+    ) as Record<string, unknown>;
+    return {
+      subscription,
+      ...(typeof key === 'string' ? { serverKey: key } : {}),
+    };
+  };
   return {
     get ready(): boolean {
       return secrets.ready;
@@ -208,9 +230,11 @@ export function createSubscriptions(
       input: z.infer<typeof SubscriptionInput>,
     ): Promise<Device> {
       if (!secrets.ready) throw new PushError('unavailable');
+      const key = serverKey();
       const subscription = {
         endpoint: validateEndpoint(input.subscription.endpoint).href,
         keys: input.subscription.keys,
+        ...(key ? { serverKey: key } : {}),
       };
       const endpointHash = createHash('sha256')
         .update(subscription.endpoint)
@@ -342,13 +366,13 @@ export function createSubscriptions(
       return SubscriptionInput.parse({
         name: row.name,
         locale: row.locale,
-        subscription: JSON.parse(
-          secrets.open(row.subscriptionSealed, {
-            purpose: PUSH_SECRET_PURPOSE,
-            aad: [row.id, row.userId],
-          }),
-        ) as unknown,
+        subscription: unseal(row).subscription,
       }).subscription;
+    },
+    stale(row: SubscriptionRow): boolean {
+      const current = serverKey();
+      const saved = unseal(row).serverKey;
+      return current !== undefined && saved !== undefined && saved !== current;
     },
   };
 }

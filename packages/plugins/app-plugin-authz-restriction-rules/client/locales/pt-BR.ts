@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Regras de Restrição',
+  resourceTitle: 'Regras de restrição',
 };
 
 export default ptBR;

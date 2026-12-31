@@ -55,6 +55,28 @@ describe('short private run temporary directories', () => {
     return allocation;
   };
 
+  it.skipIf(process.getuid?.() === 0)(
+    'removes a read-only subtree alongside ordinary directories in one pass',
+    async () => {
+      const { dir } = await allocate(path.join(paths.workRoot, 'mixed'));
+      const locked = path.join(dir, 'a-read-only');
+      await mkdir(locked);
+      await writeFile(path.join(locked, 'file'), 'keep until repaired');
+      for (let i = 0; i < 50; i++) {
+        const sibling = path.join(dir, `sibling-${i}`, 'one', 'two', 'three');
+        await mkdir(sibling, { recursive: true });
+        await writeFile(path.join(sibling, 'file'), 'ordinary');
+      }
+      await chmod(locked, 0o555);
+      try {
+        await removeRunTemp(dir);
+        expect(existsSync(dir)).toBe(false);
+      } finally {
+        if (existsSync(locked)) await chmod(locked, 0o700);
+      }
+    },
+  );
+
   it.each([
     'completed',
     'failed',
@@ -133,7 +155,7 @@ describe('short private run temporary directories', () => {
       stopTool: async () => {},
       updateRecord: async () => {},
     });
-    await worker['saveLocal'](false);
+    await worker['saveLocal']();
     expect(existsSync(allocation.dir)).toBe(true);
   });
 

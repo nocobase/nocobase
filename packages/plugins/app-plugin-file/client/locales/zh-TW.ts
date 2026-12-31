@@ -10,37 +10,30 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '重試',
     retrying: '正在重試…',
     signIn: '登入',
-    empty: '尚無資料',
-    noResults: '沒有結果',
     forbidden: '無權存取',
     unauthenticated: '工作階段已過期',
-    failed: '清單載入失敗',
   },
   pendingFeedback: {
     longWait: '耗時比平常更長，您可以繼續等待。',
     working: '正在處理…',
   },
-  status: {
-    loading: '載入中',
-    refreshing: '正在重新整理',
-  },
+  status: { loading: '載入中', refreshing: '正在重新整理' },
   storage: {
     title: '檔案儲存',
     navDescription: '上傳的檔案存在哪裡，以及哪些功能在存檔案',
-    description: '查看檔案儲存設定及使用這些儲存空間的功能。',
+    description: '管理檔案的儲存位置，並查看使用各個磁碟的功能。',
     checkAction: '檢查儲存',
+    configureAction: '設定儲存',
+    separator: '，',
     refresh: '重新整理',
-    refreshing: '正在重新整理…',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
-      forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
+      forbidden: '您已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
       unauthenticated:
         '登入已過期，請重新登入後再重新整理。目前顯示上次載入的資料。',
     },
     justNow: '剛剛',
     back: '返回檔案儲存',
-    emptyDisks:
-      '尚未設定任何磁碟。請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
     tabs: { disks: '儲存', usages: '使用方' },
     hints: {
       title_one: '{{count}} 則提示',
@@ -50,30 +43,24 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: '名稱',
-      type: '類型 · 位置',
+      type: '類型和位置',
       visibility: '可見性',
       maxFileSize: '單檔上限',
       usages: '使用方',
       status: '狀態',
       feature: '功能',
-      collection: '檔案表',
+      collection: '檔案資料表',
       disk: '存到',
       download: '下載',
       files: '檔案',
-      setting: '設定',
-      value: '目前值',
-      source: '來源',
       actions: '操作',
     },
     default: '預設',
+    builtin: '內建',
+    builtinHelp: '系統內建儲存空間，受保護無法刪除',
     usageCount_one: '{{count}} 個功能',
     usageCount_other: '{{count}} 個功能',
-    drivers: {
-      fs: '本機磁碟',
-      s3: 'S3 相容儲存',
-      oss: '阿里雲 OSS',
-      custom: '自訂驅動',
-    },
+    drivers: { custom: '自訂驅動' },
     location: {
       inApp: '{{path}}（在應用程式目錄內）',
       outsideApp: '在應用程式目錄外',
@@ -81,6 +68,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       endpoint: '端點 {{host}}',
       domain: '網域 {{host}}',
       unknown: '在程式碼中設定',
+      notDescribed: '外掛未提供說明',
     },
     visibility: {
       private: '私有',
@@ -110,8 +98,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       CREDENTIALS_INVALID: '憑證同時使用了兩種來源或無效',
       SETTINGS_INVALID: 'timeout 或 domain 無效',
       NOT_LOADED: '未被應用程式載入',
+      DRIVER_NOT_REGISTERED: '提供此儲存類型的外掛未安裝或未啟用',
     },
-    sources: { code: '程式碼', config: '設定', default: '預設值' },
+    sources: {
+      code: '程式碼',
+      config: '設定',
+      default: '預設值',
+      store: '設定頁面',
+    },
     settings: {
       driver: '類型',
       location: '位置',
@@ -123,7 +117,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     defaultSubtitle: '新上傳的檔案預設存到這裡。',
     notDefaultSubtitle: '只被指定它的功能使用。',
     notFound: '未設定磁碟 {{disk}}。',
-    howToChange: '如何修改',
+    configuration: '基本設定',
+    rowActions: '{{disk}} 的操作',
+    viewDetails: '檢視設定與診斷',
+    unavailableActions: '暫時無法使用的操作',
+    howToChange: '如何修改設定',
+    howToChangeIntro:
+      '在 `config.yml` 中設定 `drive.disks.{{disk}}`，然後重新部署應用程式。',
     howToChangeNote:
       '也支援阿里雲 OSS（`oss`）和自訂驅動。修改後需要重新部署，並把反向代理的請求本文上限調到不低於單檔上限。',
     snippet: {
@@ -142,20 +142,13 @@ const zhTW: LocaleResource<typeof enUS> = {
         '也可改用 provider: aliyun-ecs-ram-role，兩者不可同時使用',
     },
     check: {
-      title: '檢查',
-      run: '檢查',
-      rerun: '重新檢查',
+      title: '讀寫檢查',
+      run: '檢查磁碟',
       all: '檢查全部磁碟',
-      allRunning: '正在檢查磁碟…',
-      runDisk: '檢查 {{disk}}',
       announce: '{{disk}}：{{result}}',
       announceAll: '全部磁碟已檢查。正常：{{ok}}；失敗或未能執行：{{failed}}。',
       leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
-      stepStatus: {
-        passed: '通過',
-        failed: '失敗',
-        skipped: '已略過',
-      },
+      stepStatus: { passed: '通過', failed: '失敗', skipped: '已略過' },
       running: '正在檢查…',
       failed: '無法執行檢查。',
       never: '本執行個體啟動以來尚未檢查過這個磁碟。',
@@ -166,6 +159,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         read: '讀取並核對內容',
         url: '產生下載連結',
         delete: '刪除暫存檔',
+        existing: '讀取既有檔案',
       },
       details: {
         bytes: '{{bytes}} 位元組一致',
@@ -174,6 +168,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         SIGNED: '已產生簽章 URL',
         deleted: '已刪除',
         skipped: '已略過',
+        existing: '既有檔案可以讀取',
       },
       reasons: {
         CONFIG_INCOMPLETE: '設定不完整：{{detail}}',
@@ -184,28 +179,25 @@ const zhTW: LocaleResource<typeof enUS> = {
         URL_FAILED: '無法產生連結',
         DELETE_FAILED: '刪除失敗',
         unknown: '失敗',
+        EXISTING_FILE_UNREADABLE: '使用這些設定無法讀取既有檔案',
+        EXISTING_FILES_UNKNOWN: '無法列出此磁碟上既有的檔案',
       },
     },
-    usedBy: '使用這個磁碟的功能',
+    usedBy: '使用此磁碟的功能',
     noUsagesOnDisk: '沒有功能在這個磁碟上存檔案。',
-    download: {
-      authenticated: '需登入與權限',
-      public: '公開連結',
-    },
+    download: { authenticated: '需登入與權限', public: '公開連結' },
     diskDefault: '預設（{{disk}}）',
     diskConfig: '{{path}} → {{disk}}',
     diskConfigDefault: '{{path}} → 預設（{{disk}}）',
     plugin: '{{plugin}} 外掛',
     application: '應用程式',
-    filesValue_one: '{{files}} 個檔案 · {{size}}',
-    filesValue_other: '{{files}} 個檔案 · {{size}}',
+    filesValue_one: '{{files}} 個檔案（{{size}}）',
+    filesValue_other: '{{files}} 個檔案（{{size}}）',
     filesUnavailable: '無法統計',
     empty: {
       title: '還沒有功能在存檔案',
-      description:
-        '檔案表由外掛或應用程式碼建立。安裝帶附件的外掛（如專案、知識庫或智慧代理）後，它會自動出現在這裡，無需額外設定。',
       defaultDisk:
-        '儲存設定依然生效：之後新增的檔案表預設把檔案存到 {{disk}}。',
+        '儲存設定依然生效：之後新增的檔案資料表預設把檔案存到 {{disk}}。',
     },
     notes: {
       changeDefault: '變更預設儲存空間只會影響之後上傳的檔案。',
@@ -214,7 +206,143 @@ const zhTW: LocaleResource<typeof enUS> = {
         '公開連結無需登入，任何知道連結的人都能開啟。敏感檔案應透過外掛自己的驗證路由提供。',
       noBrowser: '沒有全域檔案瀏覽器：檔案屬於各自的功能，依各功能的權限檢視。',
       readOnly:
-        '使用方由外掛或應用程式碼宣告（檔案表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案表。',
+        '使用方由外掛或應用程式程式碼宣告（檔案資料表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案資料表。',
+    },
+    loadFailed: '無法載入檔案儲存',
+    noDisks: {
+      title: '尚未設定任何磁碟',
+      description:
+        '請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
+    },
+    filesOnDisk: '{{disk}}：{{files}}',
+    actions: {
+      add: '新增儲存空間',
+      edit: '編輯',
+      default: '設為預設',
+      restore: '還原部署設定',
+      delete: '刪除',
+    },
+    readonly: {
+      storeDisabled:
+        '無法在此變更儲存空間，因為此應用程式未開啟執行期間儲存設定。請修改 `config.yml` 並重新部署。',
+      locked: '無法在此變更儲存空間，因為部署設定鎖定了這些設定。',
+      notWritable: '無法在此變更儲存空間，因為部署設定不允許儲存這些設定。',
+    },
+    reasons: {
+      builtin: '這是應用程式內建的磁碟。',
+      code: '此磁碟在應用程式的程式碼中定義。',
+      incomplete: '請先在部署設定中補齊設定。',
+      driver: '提供此儲存類型的外掛未安裝或未啟用。',
+      locked: '部署設定鎖定了這些設定。',
+      storeDisabled: '未開啟執行期間儲存設定。',
+      notWritable: '無法在此儲存這些設定。',
+      deployment: '此磁碟由部署設定定義，請在部署設定中移除。',
+      readonly: '無法在此變更此磁碟。',
+      default: '這是預設磁碟，請先選擇其他預設磁碟。',
+      referenced: '設定 {{settings}} 正在使用此磁碟，請先變更這些設定。',
+      written: '有功能將新檔案儲存在此磁碟上。',
+      hasFiles: '此磁碟上仍有檔案。',
+      unknown: '無法統計此磁碟上的檔案。',
+      notPrivate: '只有私有磁碟可以設為預設。',
+      notConfigured: '請先補齊設定。',
+      checkFailed: '上次檢查未通過，請先重新檢查該磁碟。',
+      restorePublic: '這是預設磁碟，還原後會變為公開，請先選擇其他預設磁碟。',
+    },
+    failures: {
+      network: '無法連線到伺服器。請檢查網路後再試一次。',
+      conflict: '其他人變更了設定。已載入最新設定，請確認後再試一次。',
+      check: '未儲存：儲存空間沒有通過檢查。',
+      overlap: '此目錄與磁碟 {{disk}} 的目錄重疊，請換一個名稱。',
+      notDeletable: '磁碟未刪除。{{reason}}',
+      notFound: '此磁碟已不存在。',
+      notPrivate: '只有私有磁碟可以設為預設。',
+      readonly: '無法在此變更此磁碟。',
+      busy: '正在儲存另一項變更，請稍後再試。',
+      unsealed:
+        '無法儲存憑證，因為此應用程式沒有用於加密的金鑰。請聯絡伺服器管理員設定。',
+      forbidden: '您沒有變更檔案儲存的權限。',
+      unauthenticated: '登入已過期，請重新登入。',
+      failed: '發生錯誤，未儲存任何變更。',
+    },
+    form: {
+      addTitle: '新增儲存空間',
+      editTitle: '編輯儲存空間',
+      addDescription: '儲存前會使用這些設定實際檢查儲存空間。',
+      type: '儲存類型',
+      name: '名稱',
+      namePlaceholder: '名稱',
+      nameHelp: '以字母開頭，可使用字母、數字、連字號和底線。之後無法變更。',
+      advanced: '進階設定',
+      choose: '請選擇',
+      fixed: '磁碟建立後無法變更。',
+      setByDeployment: '此值由部署設定決定。',
+      builtin: '此儲存空間為系統內建，只能變更單檔上限。',
+      defaultPrivate:
+        '預設儲存空間必須為私有；如需改為公開，請先將其他儲存空間設為預設',
+      secretSet: '已設定，留空則維持不變。',
+      secretRemoved: '儲存後移除',
+      removeSecret: '移除',
+      removeSecretOf: '移除{{field}}',
+      keepSecret: '保留',
+      keepSecretOf: '保留{{field}}',
+      test: '測試連線',
+      testOk: '連線正常。',
+      testFailed: '連線測試失敗。',
+      close: '關閉',
+      cancel: '取消',
+      add: '新增',
+      save: '儲存',
+      discardTitle: '捨棄未儲存的變更？',
+      discardDescription: '您的變更尚未儲存，捨棄後將會遺失。',
+      discard: '捨棄變更',
+      keepEditing: '繼續編輯',
+      errors: {
+        required: '請輸入值。',
+        name: '請以字母開頭，只使用字母、數字、連字號和底線，最多 100 個字元。',
+        nameTaken: '已有同名的磁碟。',
+        number: '請輸入數字。',
+        min: '請輸入不小於 {{min}} 的值。',
+        max: '請輸入不大於 {{max}} 的值。',
+      },
+    },
+    confirm: {
+      visibility: {
+        public: {
+          title: '將可見性改為公開？',
+          description:
+            '變更可見性不會自動批次修改此儲存空間上既有檔案的權限。改為公開後，舊的私有檔案將會暴露，新上傳的檔案也會設為公開。',
+          confirm: '改為公開',
+        },
+        private: {
+          title: '將可見性改為私有？',
+          description:
+            '變更可見性不會自動批次修改此儲存空間上既有檔案的權限。改為私有後，舊的公開直接連結將會失效。',
+          confirm: '改為私有',
+        },
+      },
+      default: {
+        title: '將 {{disk}} 設為預設？',
+        description:
+          '使用預設磁碟的新上傳檔案將儲存到 {{disk}}，不再儲存到 {{current}}。既有檔案不會移動。設定前會先檢查此磁碟。',
+      },
+      restore: {
+        title: '還原 {{disk}} 的部署設定？',
+        description:
+          '在此頁面儲存的變更將被捨棄，重新使用部署設定。還原前會先檢查此磁碟。',
+      },
+      delete: {
+        title: '刪除 {{disk}}？',
+        description: '只刪除設定，儲存空間中的內容會保留。',
+      },
+    },
+    saved: {
+      added: '已新增儲存空間 {{disk}}',
+      updated: '已更新儲存空間 {{disk}}',
+      default: '{{disk}} 已設為預設磁碟',
+      restore: '已還原 {{disk}} 的部署設定',
+      delete: '已刪除儲存空間 {{disk}}',
+      later: '重新啟動應用程式後生效。',
+      shadowed: '部署設定指定了其他值，目前仍以該值為準。',
     },
   },
   'files.ooxmlLoadFailed': '無法呈現此 Office Open XML 檔案。',
@@ -254,110 +382,6 @@ const zhTW: LocaleResource<typeof enUS> = {
   'files.status.uploading': '上傳中',
   'files.status.pending': '待處理',
   'files.status.error': '失敗',
-  configForms: {
-    section: {
-      title: '檔案儲存',
-      description: '存放檔案的磁碟，以及新上傳檔案的預設磁碟',
-      disks: '儲存磁碟',
-    },
-    setDefault: '設為預設',
-    check: {
-      run: '測試連線',
-      pending: '此磁碟尚未執行，重新啟動生效後即可測試。',
-      pendingNote: '等待重新啟動的磁碟在重新啟動生效後即可測試。',
-    },
-    variants: {
-      fs: {
-        title: '本機磁碟',
-        description: '應用程式伺服器上的一個目錄',
-        hint: '在這裡新增的磁碟把檔案存放在 storage/uploads/ 下：位置填相對路徑，如 storage/uploads/archive。其他目錄只能在 config.yml 中設定。',
-      },
-      s3: {
-        title: 'Amazon S3 或相容服務',
-        description: 'Amazon S3、MinIO、Cloudflare R2 等相容 S3 的服務',
-        hint: '存取金鑰留空即使用 AWS SDK 預設憑證鏈，例如伺服器的 IAM 角色。只有相容 S3 的服務才需要填寫 Endpoint。',
-      },
-      oss: {
-        title: '阿里雲 OSS',
-        description: '阿里雲物件儲存服務',
-        hint: '使用 AccessKey，或把憑證來源設為 aliyun-ecs-ram-role 以使用 ECS 執行個體的 RAM 角色，兩者只能擇一。地域固定為 oss-<region> 格式，如 oss-cn-hangzhou。',
-      },
-    },
-    fields: {
-      default: {
-        title: '預設磁碟',
-        description: '新上傳的檔案存放在這裡，既有檔案不會移動。',
-      },
-      visibility: {
-        title: '可見性',
-        description: 'private：下載需要登入並有權限。public：檔案有公開連結。',
-      },
-      maxFileSizeMb: {
-        title: '最大檔案大小（MB）',
-        description: '此磁碟接受的最大檔案。',
-      },
-      location: {
-        title: '位置',
-        description:
-          'storage/uploads/ 下的相對路徑，如 storage/uploads/archive。',
-      },
-      url: {
-        title: '公開網址',
-        description: '由 Web 伺服器直接提供此目錄時，公開檔案的存取網址。',
-      },
-      bucket: {
-        title: 'Bucket',
-      },
-      region: {
-        title: '地域',
-        description: '例如 us-east-1。',
-      },
-      ossRegion: {
-        title: '地域',
-        description: '固定為 oss-<region> 格式，如 oss-cn-hangzhou。',
-      },
-      accessKeyId: {
-        title: 'Access Key ID',
-      },
-      secretAccessKey: {
-        title: 'Secret Access Key',
-        description: '加密儲存。兩個金鑰都留空則使用 IAM 角色。',
-      },
-      accessKeySecret: {
-        title: 'AccessKey Secret',
-        description: '加密儲存。使用 ECS RAM 角色時兩個金鑰都留空。',
-      },
-      endpoint: {
-        title: 'Endpoint',
-        description: '僅用於相容 S3 的服務，如 https://minio.example.com。',
-      },
-      cdnUrl: {
-        title: 'CDN 網址',
-        description: 'Bucket 前的 CDN，用於公開連結。',
-      },
-      forcePathStyle: {
-        title: '路徑樣式 URL',
-        description: '部分相容 S3 的服務（如 MinIO）需要開啟。',
-      },
-      domain: {
-        title: '自訂網域',
-        description: '可選，綁定到 Bucket 的 HTTPS 自訂網域。',
-      },
-      internal: {
-        title: '內網存取',
-        description: '同地域的 ECS 透過阿里雲內網存取 OSS。',
-      },
-      credentialsProvider: {
-        title: '憑證來源',
-        description:
-          'aliyun-ecs-ram-role 表示用 ECS 執行個體的 RAM 角色取代 AccessKey。',
-      },
-      roleName: {
-        title: 'RAM 角色名稱',
-        description: '使用的 ECS RAM 角色，留空則用執行個體已綁定的角色。',
-      },
-    },
-  },
 };
 
 export default zhTW;

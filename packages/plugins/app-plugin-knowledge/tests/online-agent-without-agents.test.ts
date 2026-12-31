@@ -41,5 +41,6 @@ test('production Knowledge reads and API documentation work without a registered
       .status,
   ).toBe(200);
   const document = await app.container.resolve(apiDocsToken).getDocument();
-  expect(JSON.stringify(document)).not.toContain('runToken');
+  for (const path of ['/api/knowledge/search', '/api/knowledge/docs/{docId}'])
+    expect(JSON.stringify(document.paths?.[path])).not.toContain('runToken');
 });

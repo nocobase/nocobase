@@ -1,5 +1,12 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: 'Restablecer datos de demostración',
+      description:
+        'Comprobar la hora de reinicio diario y restaurar los datos cuando corresponda.',
+    },
+  },
   authorization: {
     title: 'Datos de demostración',
     read: 'Ver',

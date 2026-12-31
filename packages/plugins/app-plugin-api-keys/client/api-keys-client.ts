@@ -4,9 +4,9 @@ import type { apiKeyClient } from '@better-auth/api-key/client';
 import type {} from '@nocobase/app-plugin-authentication/client';
 
 /**
- * Better Auth's API Key client plugin, which an application adds to `plugins`
- * in `client/config/auth.ts` so `authClient.apiKey.*` reaches the endpoints
- * the server plugin mounts.
+ * Better Auth's API Key client plugin, which adds `authClient.apiKey.*`. This package's client plugin adds it to the
+ * application's authentication client by itself; an application that lists it in `plugins` in `client/config/auth.ts`
+ * keeps its own.
  */
 export { apiKeyClient } from '@better-auth/api-key/client';
 

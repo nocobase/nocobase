@@ -292,6 +292,12 @@ describe('the permission inspector endpoint', () => {
     });
     await authz.permissionSets.create({ key: 'audit', grants: grant('logs') });
     await authz.permissionSets.create({ key: 'hr', grants: grant('people') });
+    // A set its owner hides, such as a system key's own, says so: it is no role.
+    authz.permissionSets.protect({
+      owner: 'test',
+      keys: ['audit'],
+      hidden: true,
+    });
     for (const [permissionSet, subject] of [
       ['sales', { type: 'department', id: 'sales' }],
       ['sales', { type: 'user', id: 'alice' }],
@@ -321,7 +327,11 @@ describe('the permission inspector endpoint', () => {
     expect(
       [...data.sets].sort((left, right) => left.key.localeCompare(right.key)),
     ).toEqual([
-      { key: 'audit', sources: [{ type: 'department', id: 'east' }] },
+      {
+        key: 'audit',
+        hidden: true,
+        sources: [{ type: 'department', id: 'east' }],
+      },
       {
         key: 'sales',
         title: 'Sales',
@@ -467,7 +477,9 @@ describe('the configuration health endpoint', () => {
         title: 'Sales',
         resource: { type: 'resource', id: 'orders' },
         action: 'archive',
+        code: 'UNKNOWN_ACTION',
         reason: expect.any(String),
+        problem: { code: 'UNKNOWN_ACTION', action: 'orders.archive' },
       },
     ]);
     expect(data.unplaced).toEqual([]);

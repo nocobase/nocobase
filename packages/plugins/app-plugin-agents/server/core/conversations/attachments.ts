@@ -35,6 +35,15 @@ import {
 } from '../../kernel/errors.js';
 import type { TxRunner } from '../../kernel/tx.js';
 
+import { attachmentView, type StoredAttachment } from './stored-attachments.js';
+
+export {
+  attachmentView,
+  chatAttachmentUrl,
+  storedAttachments,
+  type StoredAttachment,
+} from './stored-attachments.js';
+
 export const CHAT_ATTACHMENTS = 'agChatAttachments';
 
 /** Required by the file repository; nothing is served there (the content route checks who may read). */
@@ -56,15 +65,6 @@ export interface ChatAttachmentRecord {
   readonly messageId: string | null;
   readonly createdAt: Date | string;
   readonly updatedAt: Date | string;
-}
-
-/** What a message keeps of each file it was sent with (`agConversationMessages.attachments`). */
-export interface StoredAttachment {
-  readonly id: string;
-  readonly filename: string;
-  readonly ext: string;
-  readonly mimeType: string;
-  readonly size: number;
 }
 
 /** The file plugin's server repository, as far as uploading goes (`ServerFileRepositoryManager`). */
@@ -93,11 +93,11 @@ export interface ChatFileUploader {
 
 /** A Drive manager, as far as reading and deleting go. */
 export interface ChatFileDisks {
-  use(disk: string): {
+  useRecorded(disk: string): Promise<{
     getBytes(key: string): Promise<Uint8Array>;
     getStream(key: string): Promise<Readable>;
     delete(key: string): Promise<void>;
-  };
+  }>;
 }
 
 /** Where a stored file's bytes are. */
@@ -159,14 +159,19 @@ export function createChatFileStorage(
         .uploadOne({ file });
       return String(record.id);
     },
-    bytes: (object) => disks().use(object.disk).getBytes(object.key),
+    async bytes(object) {
+      const disk = await disks().useRecorded(object.disk);
+      return disk.getBytes(object.key);
+    },
     async stream(object) {
-      const stream = await disks().use(object.disk).getStream(object.key);
+      const disk = await disks().useRecorded(object.disk);
+      const stream = await disk.getStream(object.key);
       return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
     },
     async remove(object) {
       try {
-        await deps.disks()?.use(object.disk).delete(object.key);
+        const disk = await deps.disks()?.useRecorded(object.disk);
+        await disk?.delete(object.key);
       } catch (error) {
         deps.onError?.(error);
       }
@@ -191,6 +196,7 @@ export interface ChatAttachmentContent {
 }
 
 export interface ChatAttachmentService {
+  /** The default disk's limit now; read it on each use. */
   readonly uploadLimit: DriveUploadLimit;
   /** An upload of the person's, attached to nothing yet. */
   upload(userId: string, file: File): Promise<MessageAttachment>;
@@ -275,29 +281,6 @@ async function findFiles(
   });
 }
 
-/** The content route of a file, with the application's base path. */
-export function chatAttachmentUrl(basePath: string, id: string): string {
-  return `${basePath.replace(/\/+$/u, '')}/api/agents/chatAttachments/${encodeURIComponent(id)}/content`;
-}
-
-/** A file as the API answers it. */
-export function attachmentView(
-  basePath: string,
-  file: StoredAttachment,
-): MessageAttachment {
-  const contentUrl = chatAttachmentUrl(basePath, file.id);
-  return {
-    id: file.id,
-    filename: file.filename,
-    ext: file.ext,
-    mimeType: file.mimeType,
-    size: Number(file.size),
-    contentUrl,
-    downloadUrl: `${contentUrl}?download=true`,
-    previewable: isInlineImage(file.mimeType, file.ext),
-  };
-}
-
 function stored(row: ChatAttachmentRecord): StoredAttachment {
   return {
     id: row.id,
@@ -306,36 +289,6 @@ function stored(row: ChatAttachmentRecord): StoredAttachment {
     mimeType: row.mimeType,
     size: Number(row.size),
   };
-}
-
-/** What a message stored as its files; anything malformed is left out. */
-export function storedAttachments(value: unknown): StoredAttachment[] {
-  if (typeof value === 'string') {
-    try {
-      return storedAttachments(JSON.parse(value) as unknown);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item: unknown): StoredAttachment[] => {
-    if (typeof item !== 'object' || item === null) return [];
-    const record = item as Record<string, unknown>;
-    return typeof record.id === 'string' && typeof record.filename === 'string'
-      ? [
-          {
-            id: record.id,
-            filename: record.filename,
-            ext: typeof record.ext === 'string' ? record.ext : '',
-            mimeType:
-              typeof record.mimeType === 'string'
-                ? record.mimeType
-                : 'application/octet-stream',
-            size: Number(record.size ?? 0),
-          },
-        ]
-      : [];
-  });
 }
 
 /** The `attachmentIds` of a request: absent is none; otherwise at most the maximum distinct non-empty strings. */
@@ -361,7 +314,6 @@ export function createChatAttachments(deps: ChatAttachmentDeps): {
   readonly service: ChatAttachmentService;
   readonly links: ChatAttachmentLinks;
 } {
-  const uploadLimit = deps.limitForDisk();
   const now = deps.now ?? (() => new Date());
   const view = (row: ChatAttachmentRecord): MessageAttachment =>
     attachmentView(deps.basePath(), stored(row));
@@ -509,9 +461,11 @@ export function createChatAttachments(deps: ChatAttachmentDeps): {
   };
 
   const service: ChatAttachmentService = {
-    uploadLimit,
+    get uploadLimit() {
+      return deps.limitForDisk();
+    },
     async upload(userId, file) {
-      assertFileUploadSize(file, uploadLimit);
+      assertFileUploadSize(file, deps.limitForDisk());
       const id = await deps.storage.store(file, userId);
       const row = await findFile(deps.tx.read(), id);
       if (!row) throw notFound('Attachment');

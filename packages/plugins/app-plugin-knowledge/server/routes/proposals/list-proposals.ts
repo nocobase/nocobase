@@ -15,7 +15,6 @@ import {
   KnowledgeProposalSchema,
   ProposalsQuery,
   OWNER_FLAG,
-  pageOf,
   unknownSpace,
   knowledgeRouteContext,
   type KnowledgeRouteContext,
@@ -67,24 +66,25 @@ export function knowledgeListProposalsRoute(
     apiValidator('query', ProposalsQuery),
     async (c) => {
       const query = c.req.valid('query');
-      return c.json(
-        pageOf(
-          await proposals.list(viewer(c), {
-            status: query.status,
-            ...(query.scope
-              ? {
-                  space: spaceOf({
-                    scope: query.scope,
-                    scopeId: query.scopeId,
-                  }),
-                }
-              : {}),
-            ...(query.docId ? { docId: query.docId } : {}),
-            decidable: query.decidable === 'true',
-          }),
-          query,
-        ),
+      const { page, pageSize } = query;
+      const { data, total } = await proposals.listPage(
+        viewer(c),
+        {
+          status: query.status,
+          ...(query.scope
+            ? {
+                space: spaceOf({
+                  scope: query.scope,
+                  scopeId: query.scopeId,
+                }),
+              }
+            : {}),
+          ...(query.docId ? { docId: query.docId } : {}),
+          decidable: query.decidable === 'true',
+        },
+        { page, pageSize },
       );
+      return c.json({ data, meta: { page, pageSize, total } });
     },
   );
 }

@@ -62,8 +62,8 @@ describe('reading the Authentication settings', () => {
       expect(
         authorization.resources.get(AUTHENTICATION_SETTINGS_ID),
       ).toMatchObject({
-        humanOnly: expect.anything(),
         usedOn: ['settings.authentication'],
+        actions: { configure: { risk: 'high' } },
       });
       const access = container.resolve(authenticationSettingsAccessToken);
       const request = (userId: string) => {

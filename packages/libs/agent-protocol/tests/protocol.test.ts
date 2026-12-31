@@ -469,6 +469,17 @@ describe('agent protocol', () => {
   });
 
   it('requires handled input ids on complete', () => {
+    const legacy = { summary: 'done', handledInputIds: [] };
+    expect(CompleteRequestSchema.parse(legacy)).toEqual(legacy);
+    expect(
+      CompleteRequestSchema.parse({ ...legacy, undeliveredEvents: 2 })
+        .undeliveredEvents,
+    ).toBe(2);
+    for (const count of [-1, 0.5])
+      expect(
+        CompleteRequestSchema.safeParse({ ...legacy, undeliveredEvents: count })
+          .success,
+      ).toBe(false);
     expect(CompleteRequestSchema.safeParse({ summary: 'done' }).success).toBe(
       false,
     );
@@ -564,6 +575,123 @@ describe('agent protocol', () => {
     ).toBeUndefined();
     expect(readErrorBody({ message: 'no code' })).toBeUndefined();
     expect(readErrorBody('Bad gateway')).toBeUndefined();
+  });
+
+  it('accepts legacy, partial and complete host measurements on heartbeats', () => {
+    const heartbeat = {
+      version: '1',
+      features: [],
+      tools: [],
+      active: [],
+      load: { slots: 1, free: 1 },
+    };
+    expect(HeartbeatRequestSchema.parse(heartbeat)).toEqual(heartbeat);
+    for (const hostResources of [
+      {},
+      { cpuPercent: 0, swapTotalBytes: 0, uptimeSeconds: 0 },
+      {
+        cpuPercent: 100,
+        cpuCores: 8,
+        loadAvg: [0, 1.5, 2],
+        memoryTotalBytes: 2 ** 34,
+        memoryAvailableBytes: 2 ** 33,
+        swapTotalBytes: 4096,
+        swapUsedBytes: 1024,
+        uptimeSeconds: 42.5,
+        measuredAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]) {
+      expect(
+        HeartbeatRequestSchema.parse({ ...heartbeat, hostResources })
+          .hostResources,
+      ).toEqual(hostResources);
+    }
+  });
+
+  it.each([
+    { cpuPercent: -1 },
+    { cpuPercent: 100.1 },
+    { cpuCores: 0 },
+    { cpuCores: 1.5 },
+    { loadAvg: [0, 1] },
+    { loadAvg: [0, -1, 2] },
+    { loadAvg: [0, 1, Infinity] },
+    { memoryTotalBytes: -1 },
+    { memoryAvailableBytes: 0.5 },
+    { swapTotalBytes: -1 },
+    { swapUsedBytes: -1 },
+    { uptimeSeconds: -1 },
+    { measuredAt: 'yesterday' },
+  ])('rejects invalid host measurements %j', (hostResources) => {
+    expect(
+      HeartbeatRequestSchema.safeParse({
+        version: '1',
+        features: [],
+        tools: [],
+        active: [],
+        load: { slots: 1, free: 1 },
+        hostResources,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts code host CLI reports on heartbeats and registrations, and refuses paths or unknown platforms', () => {
+    const heartbeat = {
+      version: '1',
+      features: [],
+      tools: [],
+      active: [],
+      load: { slots: 1, free: 1 },
+    };
+    const hostTools = {
+      installSupported: true,
+      tools: [
+        {
+          platform: 'github',
+          bin: 'gh',
+          status: 'ready',
+          source: 'system',
+          version: '2.108.0',
+        },
+        {
+          platform: 'gitlab',
+          bin: 'glab',
+          status: 'ready',
+          source: 'managed',
+          version: '1.140.0',
+        },
+        { platform: 'gitea', bin: 'gt', status: 'missing' },
+        {
+          platform: 'gitee',
+          bin: 'gitee',
+          status: 'failed',
+          error: 'download timed out',
+        },
+      ],
+    };
+    expect(
+      HeartbeatRequestSchema.parse({ ...heartbeat, hostTools }).hostTools,
+    ).toEqual(hostTools);
+    expect(HeartbeatRequestSchema.parse(heartbeat).hostTools).toBeUndefined();
+    for (const tools of [
+      [{ platform: 'bitbucket', bin: 'bb', status: 'ready' }],
+      [{ platform: 'github', bin: '/usr/bin/gh', status: 'ready' }],
+      [{ platform: 'github', bin: 'gh', status: 'broken' }],
+      [
+        {
+          platform: 'gitee',
+          bin: 'gitee',
+          status: 'failed',
+          error: 'x'.repeat(301),
+        },
+      ],
+    ])
+      expect(
+        HeartbeatRequestSchema.safeParse({
+          ...heartbeat,
+          hostTools: { installSupported: false, tools },
+        }).success,
+      ).toBe(false);
   });
 
   it('keeps heartbeats free of labels', () => {

@@ -53,13 +53,12 @@ const esES: TableViewsResource = {
       title: 'Configuración de tabla',
       description:
         'Solo se aplica a ti. Los cambios se aplican al instante y se guardan automáticamente.',
-      saving: 'Guardando…',
       saved: 'Guardado',
       tabs: {
         columns: 'Columnas',
         sort: 'Orden',
-        filters: 'Filtro predeterminado',
-        display: 'Visualización',
+        filters: 'Filtro',
+        display: 'Vista',
       },
       show: 'Mostrar {{name}}',
       label: 'Nombre visible de {{name}}',
@@ -98,7 +97,7 @@ const esES: TableViewsResource = {
       },
       pageSize: 'Filas por página',
       reset: 'Restaurar valores predeterminados',
-      done: 'Listo',
+      close: 'Cerrar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Establecer como predeterminado para todos',
       publishTitle:

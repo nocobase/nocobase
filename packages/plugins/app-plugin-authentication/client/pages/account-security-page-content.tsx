@@ -1,4 +1,4 @@
-import { useClientApplication, useToaster } from '@nocobase/app-client';
+import { useService, useToaster } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   KeyRoundIcon,
@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import {
   useId,
-  useRef,
   useState,
   type FormEvent,
   type ReactElement,
@@ -16,16 +15,6 @@ import {
 } from 'react';
 import { useAuthenticationErrorResolver } from '../actions/errors.js';
 import type { AuthClient } from '../auth-client.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../components/ui/alert-dialog.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -42,11 +31,17 @@ import {
   useAuthenticationProviders,
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
+import { authenticatorIcon } from '../authenticator-icon.js';
+import { usePasswordResetCapability } from '../password-reset-capability.js';
+import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
-import { canUnlink, passwordSignInKnownOn } from './linked-accounts.js';
+import { canUnlink, linkCallbackUrl } from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
+import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
+import { useLeaveGuard } from './use-leave-guard.js';
 import {
+  needsFreshSignIn,
   unwrap,
   type DeviceSession,
   type LinkedAccount,
@@ -61,25 +56,38 @@ function useDateTime(): (value: Date | string) => string {
     });
 }
 
-/** A list that has not been read: a spinner while it loads, or what failed and a retry. */
+/**
+ * A list that has not been read: a spinner while it loads, or what failed and a retry. A read refused until the person
+ * signs in again (`SESSION_NOT_FRESH`) says so instead, without a retry that would only fail again.
+ */
 function ListPending({
   failed,
   loading,
   onRetry,
   message,
+  error,
 }: {
   readonly failed: boolean;
   readonly loading: boolean;
   readonly onRetry: () => void;
   readonly message: ReactNode;
+  /** Why the read failed. */
+  readonly error?: unknown;
 }): ReactElement {
+  const resolveError = useAuthenticationErrorResolver();
   return failed ? (
     <div
       role='alert'
       className='flex flex-wrap items-center justify-center gap-3 px-4 py-6 text-sm text-muted-foreground'
     >
-      {message}
-      <RetryButton onRetry={onRetry} retrying={loading} />
+      {needsFreshSignIn(error) ? (
+        resolveError(error)?.message
+      ) : (
+        <>
+          {message}
+          <RetryButton onRetry={onRetry} retrying={loading} />
+        </>
+      )}
     </div>
   ) : (
     <div className='flex justify-center py-6' aria-busy>
@@ -88,43 +96,140 @@ function ListPending({
   );
 }
 
-/** Asks before an action the person cannot undo from this page. */
-function ConfirmDialog({
-  open,
-  title,
-  description,
-  action,
-  onCancel,
-  onConfirm,
+/** Shows the signed-in person's display name and opens its editor. */
+export function ProfilePanel({
+  client,
+  name,
+  onChanged,
 }: {
-  readonly open: boolean;
-  readonly title: ReactNode;
-  readonly description: ReactNode;
-  readonly action: ReactNode;
-  readonly onCancel: () => void;
-  readonly onConfirm: () => void;
+  readonly client: AuthClient;
+  readonly name: string;
+  /** Reads the session again; the editor closes once it settles. */
+  readonly onChanged: () => Promise<void>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog
+    <Panel
+      title={t('account.profile.title')}
+      actions={
+        <Button size='sm' variant='outline' onClick={() => setOpen(true)}>
+          {t('account.profile.change')}
+        </Button>
+      }
+    >
+      <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>
+        <dt className='text-muted-foreground'>{t('account.profile.name')}</dt>
+        <dd className='break-words'>{name}</dd>
+      </dl>
+      <DisplayNameDialog
+        client={client}
+        name={name}
+        open={open}
+        onOpenChange={setOpen}
+        onChanged={onChanged}
+      />
+    </Panel>
+  );
+}
+
+function DisplayNameDialog({
+  client,
+  name,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  readonly client: AuthClient;
+  readonly name: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onChanged: () => Promise<void>;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const resolveError = useAuthenticationErrorResolver();
+  const toaster = useToaster();
+  const nameId = useId();
+  // What was typed; until then the field shows the current name.
+  const [draft, setDraft] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const value = draft ?? name;
+  const next = value.trim();
+  const leave = useLeaveGuard(open && value !== name, { busy: pending });
+  const close = (): void => {
+    setDraft(undefined);
+    setError(undefined);
+    onOpenChange(false);
+  };
+  const requestClose = async (): Promise<void> => {
+    if (await leave.confirm()) close();
+  };
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (pending || !next || next === name) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      await unwrap(client.updateUser({ name: next }));
+      await onChanged();
+      toaster.show({ type: 'success', title: t('account.profile.changed') });
+      close();
+    } catch (failure) {
+      setError(resolveError(failure)?.message ?? t('account.failed'));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) onCancel();
+        if (!value) void requestClose();
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('account.cancel')}</AlertDialogCancel>
-          <AlertDialogAction variant='destructive' onClick={onConfirm}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <DialogContent className='sm:max-w-md'>
+        <form className='grid gap-4' onSubmit={(event) => void submit(event)}>
+          <DialogHeader>
+            <DialogTitle>{t('account.profile.change')}</DialogTitle>
+          </DialogHeader>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          <div className='grid gap-2'>
+            <Label htmlFor={nameId} required>
+              {t('account.profile.name')}
+            </Label>
+            <Input
+              id={nameId}
+              autoComplete='name'
+              required
+              maxLength={255}
+              disabled={pending}
+              value={value}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={pending}
+              onClick={() => void requestClose()}
+            >
+              {t('account.cancel')}
+            </Button>
+            <Button type='submit' disabled={pending || !next || next === name}>
+              {pending ? <Spinner /> : null}
+              {t('account.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+        {leave.dialog}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -170,6 +275,7 @@ export function PasswordPanel({
       {hasPassword === undefined ? (
         <ListPending
           failed={accounts?.failed ?? false}
+          error={accounts?.error}
           loading={accounts?.loading ?? true}
           onRetry={() => accounts?.reload()}
           message={t('account.loadFailed')}
@@ -189,6 +295,15 @@ export function PasswordPanel({
     </Panel>
   );
 }
+
+type PasswordField = 'current' | 'next' | 'confirm';
+
+/** The refusals of a password change that are about one field, told beside it. */
+const PASSWORD_FIELD_ERRORS: Readonly<Record<string, PasswordField>> = {
+  INVALID_PASSWORD: 'current',
+  PASSWORD_TOO_SHORT: 'next',
+  PASSWORD_TOO_LONG: 'next',
+};
 
 function ChangePasswordDialog({
   client,
@@ -213,31 +328,36 @@ function ChangePasswordDialog({
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [revokeOthers, setRevokeOthers] = useState(true);
-  const [error, setError] = useState<string>();
-  // Whether a password change is still being answered. It belongs to the request, not to the form: closing the
-  // dialog empties the form but leaves it set, so a reopened dialog cannot send a second change until the first ends.
+  // Known to be the only signed-in device: there is nothing to sign out.
+  const offerRevoke = otherDevices !== 0;
+  // `field` when the failure is about one field, which then shows it; otherwise it stands above the form.
+  const [error, setError] = useState<{
+    readonly field?: PasswordField;
+    readonly message: string;
+  }>();
   const [pending, setPending] = useState(false);
-  const inFlight = useRef(false);
-  // Each submission's number; closing the dialog moves it on, so a late answer no longer touches the form.
-  const submission = useRef(0);
-  const reset = (): void => {
-    submission.current += 1;
+  const leave = useLeaveGuard(
+    open && (current !== '' || next !== '' || confirm !== '' || !revokeOthers),
+    { busy: pending },
+  );
+  const close = (): void => {
     setCurrent('');
     setNext('');
     setConfirm('');
     setError(undefined);
     setRevokeOthers(true);
+    onOpenChange(false);
+  };
+  const requestClose = async (): Promise<void> => {
+    if (await leave.confirm()) close();
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (pending) return;
     if (next !== confirm) {
-      setError(t('account.password.mismatch'));
+      setError({ field: 'confirm', message: t('account.password.mismatch') });
       return;
     }
-    if (inFlight.current) return;
-    const attempt = (submission.current += 1);
-    const stillOpen = (): boolean => submission.current === attempt;
-    inFlight.current = true;
     setPending(true);
     setError(undefined);
     try {
@@ -245,30 +365,76 @@ function ChangePasswordDialog({
         client.changePassword({
           currentPassword: current,
           newPassword: next,
-          revokeOtherSessions: revokeOthers,
+          // With no other device there is nothing to sign out, and this one keeps its session.
+          revokeOtherSessions: offerRevoke && revokeOthers,
         }),
       );
-      // The password changed even if the dialog was closed meanwhile: say so and take the new session.
       toaster.show({ type: 'success', title: t('account.password.changed') });
-      if (stillOpen()) {
-        reset();
-        onOpenChange(false);
-      }
+      close();
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      if (stillOpen()) setError(resolveError(failure)?.message);
+      const resolved = resolveError(failure);
+      const field = PASSWORD_FIELD_ERRORS[resolved?.code ?? ''];
+      setError({
+        ...(field ? { field } : {}),
+        message: resolved?.message ?? t('account.failed'),
+      });
     } finally {
-      inFlight.current = false;
       setPending(false);
     }
+  };
+  /**
+   * One password input with its own error below it, which typing in it takes away. Typing the new password also takes
+   * away that its confirmation differs.
+   */
+  const passwordField = (
+    field: PasswordField,
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+  ): ReactElement => {
+    const problem = error?.field === field ? error.message : undefined;
+    return (
+      <div className='grid gap-2'>
+        <Label htmlFor={id} required>
+          {label}
+        </Label>
+        <Input
+          id={id}
+          type='password'
+          autoComplete={
+            field === 'current' ? 'current-password' : 'new-password'
+          }
+          required
+          disabled={pending}
+          value={value}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${id}-error` : undefined}
+          onChange={(event) => {
+            if (problem || (field === 'next' && error?.field === 'confirm'))
+              setError(undefined);
+            onChange(event.target.value);
+          }}
+        />
+        {problem ? (
+          <p
+            id={`${id}-error`}
+            role='alert'
+            className='text-sm text-destructive'
+          >
+            {problem}
+          </p>
+        ) : null}
+      </div>
+    );
   };
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) reset();
-        onOpenChange(value);
+        if (!value) void requestClose();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -276,63 +442,52 @@ function ChangePasswordDialog({
           <DialogHeader>
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
-          <div className='grid gap-2'>
-            <Label htmlFor={currentId}>{t('account.password.current')}</Label>
-            <Input
-              id={currentId}
-              type='password'
-              autoComplete='current-password'
-              required
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-            />
-          </div>
-          <div className='grid gap-2'>
-            <Label htmlFor={nextId}>{t('account.password.new')}</Label>
-            <Input
-              id={nextId}
-              type='password'
-              autoComplete='new-password'
-              required
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-            />
-          </div>
-          <div className='grid gap-2'>
-            <Label htmlFor={confirmId}>{t('account.password.confirm')}</Label>
-            <Input
-              id={confirmId}
-              type='password'
-              autoComplete='new-password'
-              required
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </div>
-          <Label className='flex items-center gap-2 font-normal'>
-            <Checkbox
-              checked={revokeOthers}
-              onCheckedChange={(value) => setRevokeOthers(value)}
-            />
-            {otherDevices === undefined
-              ? t('account.password.revokeOthers')
-              : t('account.password.revokeOthersCount', {
-                  count: otherDevices,
-                })}
-          </Label>
-          {error ? (
+          {error && !error.field ? (
             <p role='alert' className='text-sm text-destructive'>
-              {error}
+              {error.message}
             </p>
+          ) : null}
+          {passwordField(
+            'current',
+            currentId,
+            t('account.password.current'),
+            current,
+            setCurrent,
+          )}
+          {passwordField(
+            'next',
+            nextId,
+            t('account.password.new'),
+            next,
+            setNext,
+          )}
+          {passwordField(
+            'confirm',
+            confirmId,
+            t('account.password.confirm'),
+            confirm,
+            setConfirm,
+          )}
+          {offerRevoke ? (
+            <Label className='flex items-center gap-2 font-normal'>
+              <Checkbox
+                checked={revokeOthers}
+                disabled={pending}
+                onCheckedChange={(value) => setRevokeOthers(value)}
+              />
+              {otherDevices === undefined
+                ? t('account.password.revokeOthers')
+                : t('account.password.revokeOthersCount', {
+                    count: otherDevices,
+                  })}
+            </Label>
           ) : null}
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
-              onClick={() => {
-                reset();
-                onOpenChange(false);
-              }}
+              disabled={pending}
+              onClick={() => void requestClose()}
             >
               {t('account.cancel')}
             </Button>
@@ -342,6 +497,7 @@ function ChangePasswordDialog({
             </Button>
           </DialogFooter>
         </form>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );
@@ -351,10 +507,13 @@ function ChangePasswordDialog({
 export function DevicesPanel({
   client,
   currentToken,
+  syncing = false,
   sessions,
 }: {
   readonly client: AuthClient;
   readonly currentToken?: string;
+  /** This device's session was replaced and has not been read since; see `useAccountSecurity`. */
+  readonly syncing?: boolean;
   readonly sessions: ListQuery<DeviceSession>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
@@ -363,8 +522,9 @@ export function DevicesPanel({
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
   const [confirming, setConfirming] = useState(false);
-  // While the list is read again, or after that read failed, it may be out of date: nothing acts on it.
-  const settled = !sessions.loading && !sessions.failed;
+  // While the list is read again, or after that read failed, it may be out of date, and while this device's renewed
+  // session has not been read it may not be known which device is this one: nothing acts on it.
+  const settled = !syncing && !sessions.loading && !sessions.failed;
   const items = [...(sessions.items ?? [])].sort((a, b) =>
     a.token === currentToken
       ? -1
@@ -373,6 +533,8 @@ export function DevicesPanel({
         : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
   const others = items.filter((item) => item.token !== currentToken).length;
+  // Signing out one device is offered only once this device is found in the list, so it can never be this one.
+  const knowsThisDevice = items.some((item) => item.token === currentToken);
   const run = async (
     key: string,
     action: () => Promise<unknown>,
@@ -435,6 +597,7 @@ export function DevicesPanel({
       {sessions.items === undefined ? (
         <ListPending
           failed={sessions.failed}
+          error={sessions.error}
           loading={sessions.loading}
           onRetry={sessions.reload}
           message={t('account.devices.loadFailed')}
@@ -444,6 +607,7 @@ export function DevicesPanel({
           {sessions.failed ? (
             <ListPending
               failed
+              error={sessions.error}
               loading={sessions.loading}
               onRetry={sessions.reload}
               message={t('account.devices.loadFailed')}
@@ -497,7 +661,9 @@ export function DevicesPanel({
                       <Button
                         size='sm'
                         variant='outline'
-                        disabled={busy !== undefined || !settled}
+                        disabled={
+                          busy !== undefined || !settled || !knowsThisDevice
+                        }
                         onClick={() =>
                           void run(
                             item.id,
@@ -539,6 +705,7 @@ export function LinkedAccountsPanel({
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const providers = useAuthenticationProviders();
+  const types = useService(clientAuthenticatorTypesToken);
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
@@ -546,9 +713,11 @@ export function LinkedAccountsPanel({
     readonly provider: AuthenticationProviderSummary;
     readonly account: LinkedAccount;
   }>();
-  const passwordSignIn = passwordSignInKnownOn(
-    useClientApplication().config.public,
-  );
+  const unlinkingName =
+    unlinking?.provider.label ?? unlinking?.provider.name ?? '';
+  // As the server has it now, not as it was when the page loaded. Until it has answered, a password does not count.
+  const passwordSignIn =
+    usePasswordResetCapability().data?.passwordSignInAvailable === true;
   // No provider to link: nothing to show once that is known.
   if (providers.data?.length === 0) return null;
   const panel = (children: ReactNode): ReactElement => (
@@ -566,6 +735,7 @@ export function LinkedAccountsPanel({
     return panel(
       <ListPending
         failed={failed && !providers.isPending}
+        error={accounts.items ? undefined : accounts.error}
         loading={providers.isFetching || accounts.loading}
         onRetry={() => {
           if (!providers.data) providers.refetch();
@@ -587,20 +757,28 @@ export function LinkedAccountsPanel({
   ): Promise<void> => {
     setBusy(provider.id);
     try {
-      const callbackURL = window.location.href;
       // `genericOAuth()` providers are Better Auth social providers too, so every provider links through
-      // `linkSocial`; a failure is reported as it is.
+      // `linkSocial`; a failure is reported as it is. The page leaves for the provider once, here: Better Auth's
+      // client would otherwise leave as well.
       const result = await unwrap(
-        client.linkSocial({ provider: provider.id, callbackURL }),
+        client.linkSocial({
+          provider: provider.id,
+          callbackURL: linkCallbackUrl(window.location.href),
+          disableRedirect: true,
+        }),
       );
       const url = (result as { url?: string } | null)?.url;
-      if (url) window.location.assign(url);
+      if (url) {
+        // Stays busy while the provider's page loads, so a second click starts no second link.
+        window.location.assign(url);
+        return;
+      }
+      setBusy(undefined);
     } catch (failure) {
       toaster.show({
         type: 'error',
         title: resolveError(failure)?.message ?? t('account.failed'),
       });
-    } finally {
       setBusy(undefined);
     }
   };
@@ -627,6 +805,7 @@ export function LinkedAccountsPanel({
       {accounts.failed ? (
         <ListPending
           failed
+          error={accounts.error}
           loading={accounts.loading}
           onRetry={accounts.reload}
           message={t('account.linked.loadFailed')}
@@ -637,18 +816,24 @@ export function LinkedAccountsPanel({
           const account = linked.find(
             (item) => item.providerId === provider.id,
           );
+          const Icon =
+            authenticatorIcon(
+              types,
+              // A provider the application's code configures has no authenticator, only its kind.
+              provider.authenticatorType ?? provider.type,
+              provider.id,
+            ) ?? KeyRoundIcon;
           return (
             <li
               key={provider.id}
               data-testid={`linked-account-${provider.id}`}
               className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
             >
-              <KeyRoundIcon
-                className='size-4 text-muted-foreground'
-                aria-hidden
-              />
+              <span className='flex text-muted-foreground' aria-hidden>
+                <Icon className='size-4' />
+              </span>
               <div className='min-w-32 flex-1 text-sm font-medium'>
-                {provider.name}
+                {provider.label ?? provider.name}
               </div>
               <span className='text-sm text-muted-foreground'>
                 {account
@@ -690,10 +875,10 @@ export function LinkedAccountsPanel({
       <ConfirmDialog
         open={unlinking !== undefined}
         title={t('account.linked.unlinkTitle', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         description={t('account.linked.unlinkDescription', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         action={t('account.linked.unlink')}
         onCancel={() => setUnlinking(undefined)}

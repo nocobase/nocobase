@@ -45,8 +45,13 @@ describe('app client runtime', () => {
       '/chat',
       '/chat/:conversationId',
       '/inbox',
+      '/mailboxes',
+      '/mailboxes/team',
+      '/mailboxes/accounts',
+      // The Mail workspace's former addresses, which redirect while the plugin registers its workspace.
       '/mail',
       '/mail/team',
+      '/mail/accounts',
       '/settings/mail',
       '/me/mail',
     ];

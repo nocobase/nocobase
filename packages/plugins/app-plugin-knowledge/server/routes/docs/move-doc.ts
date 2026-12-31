@@ -25,7 +25,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeMoveDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -37,6 +37,7 @@ export function knowledgeMoveDocRoute(
       tags,
       summary: 'Move a document',
       operationId: 'knowledgeMoveDoc',
+      ...readSecurity,
       description:
         'Requires `edit` on the document and on where it goes. `parentId: null` moves it to the top of its space. No new version.',
       responses: {
@@ -53,6 +54,7 @@ export function knowledgeMoveDocRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc move',
         flags: { docId: { name: 'doc' }, parentId: { name: 'parent' } },
       }),
@@ -72,7 +74,10 @@ export function knowledgeMoveDocRoute(
 
 const knowledgeMoveDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeMoveDocRoute(context, authenticate);
   });
 

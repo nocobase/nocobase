@@ -6,12 +6,12 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
  * a template: front matter naming (`name`, the skill's directory) and describing it, and the sections a skill usually
  * has. Files and folders can be added before it is created. "Create" saves version 1 and opens the skill's page; the
  * front matter's problems, the browser's and the server's (a name another skill has), are listed above the source.
- * Creating needs managing skills, as the route itself does: who only reads skills is told so instead of a workbench
- * whose "Create" would be refused. Leaving with a draft asks first (`leave-guard.tsx`).
+ * Creating needs managing skills, which this page checks itself rather than its route: who only reads skills is told so,
+ * with the way back, instead of a workbench whose "Create" would be refused. Leaving with a draft asks first (`leave-guard.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LockIcon } from 'lucide-react';
+import { CircleAlertIcon, LockIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -29,7 +29,7 @@ import { useLeaveGuard } from './leave-guard.js';
 import { Button } from '../../components/ui/button.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { useNotify } from '../../hooks/use-notify.js';
+import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { useSkillsListPath } from './paths.js';
 import { filesInput, SKILL_MD, skillTemplate } from './workbench/model.js';
 import { SkillWorkbench } from './workbench/skill-workbench.js';
@@ -100,6 +100,8 @@ function NewSkillWorkbench(): ReactElement {
     readonly content: string;
     readonly problems: readonly SkillFrontMatterProblem[];
   } | null>(null);
+  // Why creating failed stays above the draft until it is tried again, so it can be read while fixing the draft.
+  const [failure, setFailure] = useState<string>();
   const listPath = useSkillsListPath();
   const guard = useLeaveGuard(state.dirty);
   const leave = () => void navigate(listPath);
@@ -112,6 +114,7 @@ function NewSkillWorkbench(): ReactElement {
         content: state.draft.content,
         files: filesInput(state.draft),
       }),
+    onMutate: () => setFailure(undefined),
     onSuccess: (skill) => {
       guard.release();
       notify.success(t('skills.created', { name: skill.name }));
@@ -127,7 +130,7 @@ function NewSkillWorkbench(): ReactElement {
         state.setSelected(SKILL_MD);
         return;
       }
-      notify.error(error);
+      setFailure(errorText(t, error, t('common.requestFailed')));
     },
   });
   return (
@@ -156,6 +159,12 @@ function NewSkillWorkbench(): ReactElement {
           </>
         }
       />
+      {failure ? (
+        <Alert variant='destructive' data-testid='skill-create-failed'>
+          <CircleAlertIcon />
+          <AlertDescription>{failure}</AlertDescription>
+        </Alert>
+      ) : null}
       <SkillWorkbench
         state={state}
         editable

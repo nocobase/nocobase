@@ -6,7 +6,7 @@ export interface LinkedAccountRecord {
 
 /** The ways to sign in the application offers right now. */
 export interface AvailableSignInMethods {
-  /** Password sign-in is on (`auth.emailAndPassword.enabled` is not `false`). */
+  /** Whether password sign-in is known to be on. */
   readonly password: boolean;
   /** The single sign-on and social providers the application configures. */
   readonly providers: readonly string[];
@@ -37,20 +37,13 @@ export function canUnlink(
   );
 }
 
-/** The part of the browser's public configuration `passwordSignInKnownOn` reads. */
-export interface PublicConfigReader {
-  has(path: string): boolean;
-  get(path: string): unknown;
-}
-
 /**
- * Whether password sign-in is known to be on, from what `defineAuthConfig` publishes. An application that does not
- * declare its `auth` section with `defineAuthConfig` publishes nothing; password sign-in may be off there, so a
- * stored password is not counted as a way to sign in, and the person keeps the account they could still use.
+ * Where a provider returns after linking: this page without the `error` a failed earlier link appended, so a later
+ * success does not come back still reporting it.
  */
-export function passwordSignInKnownOn(config: PublicConfigReader): boolean {
-  return (
-    config.has('auth.emailAndPassword.enabled') &&
-    config.get('auth.emailAndPassword.enabled') !== false
-  );
+export function linkCallbackUrl(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('error');
+  url.searchParams.delete('error_description');
+  return url.href;
 }

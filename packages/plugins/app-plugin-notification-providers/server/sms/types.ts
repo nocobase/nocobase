@@ -41,5 +41,5 @@ export interface SmsChannelConfig {
   readonly [service: string]: unknown;
 }
 
-/** The name of the template `notify()` uses, with the variables `title` and `body`. */
+/** The name of the template `send()` uses, with the variables `title` and `body`. */
 export const SMS_NOTIFICATION_TEMPLATE = 'notification';

@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Portée des données par défaut',
+  resourceTitle: 'Accès par défaut',
 };
 
 export default frFR;

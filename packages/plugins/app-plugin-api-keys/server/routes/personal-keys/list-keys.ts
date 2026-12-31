@@ -5,9 +5,10 @@ import {
   OwnApiKeysListMeta,
   ApiKeyViewSchema,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyManagementSecurity,
+  personalKeyGuards,
   tags,
-  signInOnly,
+  personalKeyAccess,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -27,12 +28,14 @@ const apiKeysListKeys: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List my API keys',
         operationId: 'apiKeysListKeys',
         ...cliRoute({
+          identities: ['person'],
           command: 'api-key list',
           columns: [
             'id',
@@ -43,7 +46,7 @@ const apiKeysListKeys: AppApiRouteContribution<AppPluginApplication> =
             'lastUsedAt',
           ],
         }),
-        description: `${signInOnly} Never returns a key's secret. \`meta\` says whether the caller may create keys, and keys that act as them in full.`,
+        description: `${personalKeyAccess} Never returns a key's secret. \`meta\` says whether the caller may create keys, and keys that act as them in full.`,
         responses: {
           200: listResponse(ApiKeyViewSchema, OwnApiKeysListMeta),
           ...apiErrorResponses,

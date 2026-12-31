@@ -158,7 +158,7 @@ const navButton = (page: Page): Locator =>
 const drawer = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Mailboxes and folders', exact: true });
 const list = (page: Page): Locator =>
-  pane(page, 'list').getByRole('region', { name: 'Mail', exact: true });
+  pane(page, 'list').getByRole('region', { name: 'Mailboxes', exact: true });
 const select = async (page: Page, index: number): Promise<void> => {
   await pane(page, 'list')
     .getByRole('button', {
@@ -168,7 +168,7 @@ const select = async (page: Page, index: number): Promise<void> => {
 };
 
 async function open(page: Page, query = ''): Promise<void> {
-  await page.goto(`mail${query}`);
+  await page.goto(`mailboxes${query}`);
   await expect(
     pane(page, 'list').getByRole('button', {
       name: /Fixture message 0(?:\D|$)/,
@@ -187,7 +187,6 @@ async function open(page: Page, query = ''): Promise<void> {
     ),
   ).toEqual({
     production: true,
-    realMailClient: true,
     host: 'ClientApplication + AppClientRoot',
   });
 }
@@ -334,7 +333,7 @@ for (const width of [320, 390]) {
     const offset = await region.evaluate((element) => element.scrollTop);
     expect(offset).toBeGreaterThan(0);
     const feedCount = mailApi.requests.filter(
-      (request) => request.path === 'mail/messages',
+      (request) => request.path === 'mail/conversations',
     ).length;
     // Select a visible scrolled row so Playwright itself does not change the saved scroll position.
     const index = await region.evaluate((element) => {
@@ -393,8 +392,9 @@ for (const width of [320, 390]) {
     ).toBe(true);
     expect(await region.evaluate((element) => element.scrollTop)).toBe(offset);
     expect(
-      mailApi.requests.filter((request) => request.path === 'mail/messages')
-        .length,
+      mailApi.requests.filter(
+        (request) => request.path === 'mail/conversations',
+      ).length,
     ).toBe(feedCount);
   });
 }
@@ -427,7 +427,7 @@ test('keyboard selection focuses Back and returning restores the original row wi
   const offset = await list(page).evaluate((element) => element.scrollTop);
   expect(offset).toBeGreaterThan(0);
   const feedCount = mailApi.requests.filter(
-    (request) => request.path === 'mail/messages',
+    (request) => request.path === 'mail/conversations',
   ).length;
   await page.keyboard.press('Enter');
   const back = page.getByRole('button', {
@@ -447,7 +447,7 @@ test('keyboard selection focuses Back and returning restores the original row wi
     offset,
   );
   expect(
-    mailApi.requests.filter((request) => request.path === 'mail/messages')
+    mailApi.requests.filter((request) => request.path === 'mail/conversations')
       .length,
   ).toBe(feedCount);
 });
@@ -495,7 +495,7 @@ test('current navigation closes the drawer, returns to the retained list without
   await navButton(page).click();
   await expect(drawer(page)).toBeVisible();
   const count = mailApi.requests.filter(
-    (request) => request.path === 'mail/messages',
+    (request) => request.path === 'mail/conversations',
   ).length;
   await drawer(page)
     .getByRole('button', { name: 'Inbox', exact: true })
@@ -505,7 +505,7 @@ test('current navigation closes the drawer, returns to the retained list without
   await expect(pane(page, 'conversation')).toBeHidden();
   await expect(navButton(page)).toBeFocused();
   expect(
-    mailApi.requests.filter((request) => request.path === 'mail/messages')
+    mailApi.requests.filter((request) => request.path === 'mail/conversations')
       .length,
   ).toBe(count);
 });
@@ -533,7 +533,7 @@ test('drawer folder, account, smart view and label use the existing MailClient q
       .poll(
         () =>
           mailApi.requests
-            .filter((request) => request.path === 'mail/messages')
+            .filter((request) => request.path === 'mail/conversations')
             .at(-1)?.query,
       )
       .toMatchObject(query);
@@ -579,7 +579,7 @@ test('drawer folder, account, smart view and label use the existing MailClient q
     { accountId: 'beta', labelId: 'priority' },
   );
   const final = mailApi.requests
-    .filter((request) => request.path === 'mail/messages')
+    .filter((request) => request.path === 'mail/conversations')
     .at(-1)!.query;
   expect(final).not.toHaveProperty('folderId');
   expect(final).not.toHaveProperty('unread');
@@ -724,7 +724,7 @@ test('1440px with an application sidebar downgrades by actual container width', 
   await screenshot(page, info, '1440-constrained-reading.png');
   expect(
     mailApi.requests
-      .filter((request) => request.path === 'mail/messages')
+      .filter((request) => request.path === 'mail/conversations')
       .every(
         (request) => request.query.folderId === '__nocobase_default_inbox__',
       ),
@@ -755,8 +755,8 @@ test('wide three-column layout retains built-in compose, sync, links and applica
     0,
   );
   await expect(
-    page.getByRole('link', { name: 'Mail accounts', exact: true }),
-  ).toHaveAttribute('href', '/main/mail/accounts');
+    page.getByRole('link', { name: 'Mail settings', exact: true }),
+  ).toHaveAttribute('href', '/main/mailboxes/accounts');
   await page
     .getByRole('button', { name: 'Application action', exact: true })
     .click();
@@ -805,7 +805,7 @@ test('fixture APIs require explicit synthetic permission, not route metadata', a
   mailApi,
 }) => {
   await page.context().clearCookies();
-  await page.goto('mail');
+  await page.goto('mailboxes');
   const denied = page.waitForResponse(
     (response) =>
       response.url().includes('/api/mail/accounts') &&

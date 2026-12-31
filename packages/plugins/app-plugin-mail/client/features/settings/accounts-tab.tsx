@@ -1,9 +1,15 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Search, X } from 'lucide-react';
+import { Mail, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
 import { MailDataList } from '../../components/mail-data-list.js';
 import { MailSelect } from '../../components/mail-select.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../../components/use-is-phone.js';
 import {
   MailStatusBadge,
   type MailStatusTone,
@@ -16,9 +22,12 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '../../components/ui/input-group.js';
-import { useMailLogPage } from '../../hooks/use-mail-log-page.js';
+import {
+  useMailLogPage,
+  useReportLoading,
+} from '../../hooks/use-mail-log-page.js';
 import { formatMailDateTime } from '../../lib/mail-format.js';
-import { cn } from '../../lib/utils.js';
+import { mailProviderLabel } from '../../lib/mail-provider-label.js';
 import {
   mailAdminAccountStatus,
   type MailAdminAccountView,
@@ -28,7 +37,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle } from './hooks.js';
 import { MAIL_ADMIN_ACCOUNT_STATUSES } from './model.js';
-import { TabError } from '../../components/mail-tab-error.js';
+import { StatusFilter } from './shared.js';
 
 const STATUS_TONES: Readonly<Record<string, MailStatusTone>> = {
   active: 'success',
@@ -66,12 +75,15 @@ export function AccountsTab({
   initialProvider = '',
   refreshKey,
   onShowRuns,
+  onLoadingChange,
 }: {
   readonly overview?: MailSettingsOverview;
   readonly initialStatus?: string;
   readonly initialProvider?: string;
   readonly refreshKey: number;
   readonly onShowRuns: (account: MailAdminAccountView) => void;
+  /** Told whether the page of accounts shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -104,6 +116,7 @@ export function AccountsTab({
     [mail, provider, search, status],
   );
   const accounts = useMailLogPage(load);
+  useReportLoading(onLoadingChange, accounts.loading);
   // The page header's refresh reloads the page shown, keeping the filters.
   const [refreshed, setRefreshed] = useState(refreshKey);
   if (refreshed !== refreshKey) {
@@ -113,125 +126,205 @@ export function AccountsTab({
   const providers = (overview?.providers ?? []).filter(
     (item) => item.source === 'config',
   );
-  const all = Object.values(statusCounts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  const filtered = Boolean(status || provider || query.trim());
+  // The applied search counts until a cleared one has been read again.
+  const filtered = Boolean(status || provider || query.trim() || search);
+  const clearFilters = () => {
+    setStatus('');
+    setProvider('');
+    setQuery('');
+    setSearch('');
+  };
+  const isEmpty =
+    !accounts.loading && !accounts.error && accounts.total === 0 && !filtered;
+  // The message in place of the list clears the filters then.
+  const unmatched =
+    !accounts.loading && !accounts.error && accounts.items.length === 0;
+  // A first read that failed leaves nothing to search or filter; a page read before keeps its filters.
+  const [everRead, setEverRead] = useState(false);
+  if (!everRead && !accounts.loading && !accounts.error) setEverRead(true);
+  const unread = Boolean(accounts.error) && !everRead;
+  const statusOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.filter.all', {
+        defaultValue: 'All',
+      }),
+      count: Object.values(statusCounts).reduce((sum, count) => sum + count, 0),
+    },
+    ...MAIL_ADMIN_ACCOUNT_STATUSES.filter(
+      (value) => statusCounts[value] || value === status,
+    ).map((value) => ({
+      value,
+      label: t(`pages.settings.accounts.statuses.${value}`, {
+        defaultValue: value,
+      }),
+      count: statusCounts[value] ?? 0,
+    })),
+  ];
+  const isPhone = useIsPhone();
+  const filterCount = (status ? 1 : 0) + (provider ? 1 : 0);
+  const providerOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.allProviders', {
+        defaultValue: 'All Providers',
+      }),
+    },
+    ...providers.map((item) => ({
+      value: item.name,
+      label: mailProviderLabel(item, providerTitle(item), t),
+    })),
+  ];
   return (
     <div className='space-y-4'>
-      <div
-        aria-label={t('pages.settings.accounts.status', {
-          defaultValue: 'Status',
-        })}
-        className='flex flex-wrap gap-2'
-        role='group'
-      >
-        {(['', ...MAIL_ADMIN_ACCOUNT_STATUSES] as const).map((value) => {
-          const count = value ? (statusCounts[value] ?? 0) : all;
-          if (value && !count && status !== value) return null;
-          const selected = status === value;
-          return (
-            <Button
-              aria-pressed={selected}
-              className='rounded-full'
-              key={value || 'all'}
-              onClick={() => setStatus(value)}
-              size='sm'
-              variant={selected ? 'default' : 'outline'}
-            >
-              {value
-                ? t(`pages.settings.accounts.statuses.${value}`, {
-                    defaultValue: value,
-                  })
-                : t('pages.settings.accounts.filter.all', {
-                    defaultValue: 'All',
-                  })}
-              <span
-                className={cn(
-                  'rounded-full px-1.5 text-xs tabular-nums',
-                  selected ? 'bg-primary-foreground/20' : 'bg-muted',
-                )}
-              >
-                {count}
-              </span>
-            </Button>
-          );
-        })}
-      </div>
-      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='h-9 sm:w-72'>
-          <InputGroupAddon>
-            <Search aria-hidden='true' />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t('pages.settings.accounts.search', {
-              defaultValue: 'Member or address',
-            })}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('pages.settings.accounts.search', {
-              defaultValue: 'Member or address',
-            })}
-            value={query}
-          />
-          {query ? (
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton
-                aria-label={t('pages.settings.clearSearch', {
-                  defaultValue: 'Clear search',
-                })}
-                onClick={() => setQuery('')}
-                size='icon-xs'
-              >
-                <X aria-hidden='true' />
-              </InputGroupButton>
+      {isEmpty || unread ? null : isPhone ? (
+        <div className='flex items-center gap-2'>
+          <InputGroup className='min-w-0 flex-1'>
+            <InputGroupAddon>
+              <Search aria-hidden='true' />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-        <MailSelect
-          aria-label={t('pages.settings.accounts.provider', {
-            defaultValue: 'Provider',
-          })}
-          className='sm:w-60'
-          emptyText={t('pages.settings.noMatches', {
-            defaultValue: 'No matches',
-          })}
-          onValueChange={setProvider}
-          options={[
-            {
-              value: '',
-              label: t('pages.settings.accounts.allProviders', {
-                defaultValue: 'All Providers',
-              }),
-            },
-            ...providers.map((item) => ({
-              value: item.name,
-              label: `${providerTitle(item)} · ${item.name}`,
-            })),
-          ]}
-          searchable
-          value={provider}
-        />
-        {filtered ? (
-          <Button
-            onClick={() => {
-              setStatus('');
-              setProvider('');
-              setQuery('');
-              setSearch('');
-            }}
-            size='sm'
-            variant='ghost'
-          >
-            {t('pages.settings.clearFilters', {
+            <InputGroupInput
+              aria-label={t('pages.settings.accounts.search', {
+                defaultValue: 'Member or address',
+              })}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('pages.settings.accounts.search', {
+                defaultValue: 'Member or address',
+              })}
+              value={query}
+            />
+            {query ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  aria-label={t('pages.settings.clearSearch', {
+                    defaultValue: 'Clear search',
+                  })}
+                  onClick={() => setQuery('')}
+                  size='icon-xs'
+                >
+                  <X aria-hidden='true' />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+          <MobileFilterSheet
+            title={t('workspace.filter', { defaultValue: 'Filter' })}
+            count={filterCount}
+            clearLabel={t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
             })}
-          </Button>
-        ) : null}
-      </div>
-      {accounts.error ? (
-        <TabError message={accounts.error} onRetry={accounts.reload} />
-      ) : null}
+            onClear={clearFilters}
+          >
+            {statusOptions.length > 1 ? (
+              <MobileFilterField
+                label={t('pages.settings.accounts.status', {
+                  defaultValue: 'Status',
+                })}
+              >
+                <MailSelect
+                  aria-label={t('pages.settings.accounts.status', {
+                    defaultValue: 'Status',
+                  })}
+                  className='w-full'
+                  onValueChange={setStatus}
+                  options={statusOptions.map((option) => ({
+                    value: option.value,
+                    label:
+                      option.count !== undefined
+                        ? `${option.label} (${option.count})`
+                        : option.label,
+                  }))}
+                  value={status}
+                />
+              </MobileFilterField>
+            ) : null}
+            <MobileFilterField
+              label={t('pages.settings.accounts.provider', {
+                defaultValue: 'Provider',
+              })}
+            >
+              <MailSelect
+                aria-label={t('pages.settings.accounts.provider', {
+                  defaultValue: 'Provider',
+                })}
+                className='w-full'
+                emptyText={t('pages.settings.noMatches', {
+                  defaultValue: 'No matches',
+                })}
+                onValueChange={setProvider}
+                options={providerOptions}
+                searchable
+                value={provider}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+      ) : (
+        <>
+          {/* Only "All" and no chosen status: there is nothing to choose, so the row is left out. A chosen status stays
+              listed, even at 0, so it can be cleared. */}
+          {statusOptions.length > 1 ? (
+            <StatusFilter
+              label={t('pages.settings.accounts.status', {
+                defaultValue: 'Status',
+              })}
+              onChange={setStatus}
+              options={statusOptions}
+              value={status}
+            />
+          ) : null}
+          <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+            <InputGroup className='sm:w-72'>
+              <InputGroupAddon>
+                <Search aria-hidden='true' />
+              </InputGroupAddon>
+              <InputGroupInput
+                aria-label={t('pages.settings.accounts.search', {
+                  defaultValue: 'Member or address',
+                })}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('pages.settings.accounts.search', {
+                  defaultValue: 'Member or address',
+                })}
+                value={query}
+              />
+              {query ? (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton
+                    aria-label={t('pages.settings.clearSearch', {
+                      defaultValue: 'Clear search',
+                    })}
+                    onClick={() => setQuery('')}
+                    size='icon-xs'
+                  >
+                    <X aria-hidden='true' />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+            <MailSelect
+              aria-label={t('pages.settings.accounts.provider', {
+                defaultValue: 'Provider',
+              })}
+              className='sm:w-60'
+              emptyText={t('pages.settings.noMatches', {
+                defaultValue: 'No matches',
+              })}
+              onValueChange={setProvider}
+              options={providerOptions}
+              searchable
+              value={provider}
+            />
+            {filtered && !unmatched ? (
+              <Button onClick={clearFilters} variant='ghost'>
+                {t('pages.settings.clearFilters', {
+                  defaultValue: 'Clear filters',
+                })}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      )}
       <MailDataList
         columns={[
           {
@@ -257,16 +350,13 @@ export function AccountsTab({
               const configured = overview?.providers.find(
                 (item) => item.name === account.provider.name,
               );
-              return (
-                <span className='inline-flex flex-wrap items-baseline gap-x-1.5'>
-                  {providerTitle({
-                    type: account.provider.type,
-                    label: configured?.label,
-                  })}
-                  <code className='font-mono text-xs text-muted-foreground'>
-                    {account.provider.name}
-                  </code>
-                </span>
+              return mailProviderLabel(
+                configured ?? account.provider,
+                providerTitle({
+                  type: account.provider.type,
+                  label: configured?.label,
+                }),
+                t,
               );
             },
           },
@@ -301,9 +391,9 @@ export function AccountsTab({
                   defaultValue: 'Sync logs of {{address}}',
                   address: account.address,
                 })}
-                className='h-auto p-0 text-primary hover:bg-transparent hover:underline'
+                className='h-auto p-0'
                 onClick={() => onShowRuns(account)}
-                variant='ghost'
+                variant='link'
               >
                 {t('pages.settings.accounts.showRuns', {
                   defaultValue: 'Sync logs',
@@ -313,15 +403,24 @@ export function AccountsTab({
           },
         ]}
         empty={
-          filtered
-            ? t('pages.settings.accounts.noMatches', {
-                defaultValue: 'No accounts match these filters.',
-              })
-            : t('pages.settings.accounts.empty', {
-                defaultValue: 'No member has connected an account yet.',
-              })
+          isEmpty ? (
+            <ListEmpty
+              description={t('pages.settings.accounts.emptyHint', {
+                defaultValue:
+                  'Accounts appear here once members connect their mailboxes.',
+              })}
+              icon={<Mail />}
+              title={t('pages.settings.accounts.empty', {
+                defaultValue: 'No member has connected an account yet',
+              })}
+            />
+          ) : (
+            <ListNoResults onClear={filtered ? clearFilters : undefined} />
+          )
         }
+        error={accounts.error}
         loading={accounts.loading}
+        onRetry={accounts.reload}
         rowKey={(account) => account.id}
         rows={accounts.items}
         slot='mail-admin-account-row'
@@ -337,7 +436,7 @@ export function AccountsTab({
       <p className='text-xs text-muted-foreground'>
         {t('pages.settings.accounts.note', {
           defaultValue:
-            'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Personal settings › Mail accounts.',
+            'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
         })}
       </p>
     </div>

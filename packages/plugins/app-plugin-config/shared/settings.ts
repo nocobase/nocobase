@@ -1,5 +1,5 @@
 /**
- * Interface and appearance: the `client` settings the application shell reads, and the default language. Each field the
+ * Appearance: the `client` settings the application shell reads, and the default language. Each field the
  * route accepts writes the one configuration path named here; a request never names a path.
  */
 export const APPEARANCE_FIELDS = {
@@ -13,7 +13,6 @@ export const APPEARANCE_FIELDS = {
   defaultColorScheme: 'client.app.defaultColorScheme',
   defaultTheme: 'client.app.defaultTheme',
   sidebarVariant: 'client.layout.sidebarVariant',
-  settingsMenuStyle: 'client.layout.settingsMenuStyle',
   systemSettingsEntry: 'client.systemSettings.entry',
   personalSettingsOpenMode: 'client.personalSettings.openMode',
   sidebarFooterTitle: 'client.layout.sidebarFooter.title',

@@ -68,7 +68,8 @@ function EnabledDemoModeMenu(): ReactElement {
           aria-hidden
           className='size-1.5 shrink-0 rounded-full bg-primary'
         />
-        <span className='font-medium'>{t('menu.label')}</span>
+        <span className='font-medium sm:hidden'>{t('menu.shortLabel')}</span>
+        <span className='hidden font-medium sm:inline'>{t('menu.label')}</span>
         {accounts?.length ? (
           <span className='hidden font-normal text-primary/80 sm:inline'>
             · {t('menu.switchAccount')}

@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.37",
+  "version": "3.0.0-beta.6",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -11,6 +11,20 @@
   "sideEffects": false,
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    },
+    "#lib/*": {
+      "development": "./client/lib/*.js",
+      "default": "./client/lib/*.js"
+    },
+    "#hooks/*": {
+      "development": "./client/hooks/*.js",
+      "default": "./client/hooks/*.js"
+    }
+  },
   "exports": {
     ".": {
       "types": "./server/index.ts",
@@ -63,41 +77,52 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "skills",
     "README.md",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map"
   ],
   "nocobase": {
-    "pluginPolicy": "preinstall-and-enable",
+    "pluginPolicy": "preinstall-only",
     "title": {
-      "en-US": "Mail",
-      "zh-CN": "邮件"
+      "en-US": "Mailboxes",
+      "zh-CN": "邮箱",
+      "zh-TW": "信箱",
+      "ja-JP": "メールボックス",
+      "ko-KR": "메일함",
+      "ru-RU": "Почта",
+      "de-DE": "Postfächer",
+      "es-ES": "Buzones",
+      "fr-FR": "Boîtes mail",
+      "pt-BR": "Caixas de correio",
+      "id-ID": "Kotak surat",
+      "vi-VN": "Hộp thư"
     },
     "description": {
-      "en-US": "Team mail and personal mailboxes",
-      "zh-CN": "团队邮件和个人邮箱"
+      "en-US": "Team and personal mailboxes",
+      "zh-CN": "团队邮箱和个人邮箱",
+      "zh-TW": "團隊信箱和個人信箱",
+      "ja-JP": "チーム用と個人用のメールボックス",
+      "ko-KR": "팀 메일함과 개인 메일함",
+      "ru-RU": "Командные и личные почтовые ящики",
+      "de-DE": "Team- und persönliche Postfächer",
+      "es-ES": "Buzones de equipo y personales",
+      "fr-FR": "Boîtes mail d’équipe et personnelles",
+      "pt-BR": "Caixas de correio de equipe e pessoais",
+      "id-ID": "Kotak surat tim dan pribadi",
+      "vi-VN": "Hộp thư nhóm và cá nhân"
     },
     "appConfig": {
       "namespace": "mail",
-      "configFile": "server/config/mail.ts",
-      "factory": "@nocobase/app-plugin-mail/server",
-      "environmentVariables": [
-        "MAIL_OAUTH_CALLBACK_URL",
-        "MAIL_OAUTH_RETURN_URL",
-        "MAIL_AUTOMATIC_SYNC_INTERVAL_MS",
-        "MAIL_SYNC_BATCH_SIZE",
-        "MAIL_PUSH_WEBHOOK_URL",
-        "MAIL_PUSH_WEBHOOK_SECRET",
-        "MAIL_JOBS",
-        "MAIL_LOG_RETENTION_DAYS"
-      ]
+      "configFile": "server/config/mail.ts"
     },
     "ejectable": {
       "client": {
         "mail": "client/pages/mail-page.tsx",
         "mailTeam": "client/pages/mail-team-page.tsx",
         "mailAccounts": "client/pages/mail-accounts-settings-page.tsx",
+        "mailAccountsLegacy": "client/pages/mail-accounts-legacy-page.tsx",
         "mailSettings": "client/pages/mail-settings-page.tsx"
       },
       "server": {
@@ -127,6 +152,8 @@
         "mailUploadAttachment": "server/routes/attachments/upload-attachment.ts",
         "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
         "mailListMessages": "server/routes/messages/list-messages.ts",
+        "mailListConversations": "server/routes/messages/list-conversations.ts",
+        "mailCountMessages": "server/routes/messages/count-messages.ts",
         "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
         "mailSendMessage": "server/routes/messages/send-message.ts",
         "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",
@@ -149,6 +176,10 @@
         "mailRetrySubmission": "server/routes/submissions/retry-submission.ts",
         "mailCancelSubmission": "server/routes/submissions/cancel-submission.ts",
         "mailGetSettingsOverview": "server/routes/settings/get-settings-overview.ts",
+        "mailCreateSettingsProvider": "server/routes/settings/create-settings-provider.ts",
+        "mailUpdateSettingsProvider": "server/routes/settings/update-settings-provider.ts",
+        "mailDeleteSettingsProvider": "server/routes/settings/delete-settings-provider.ts",
+        "mailUpdateRuntimeSettings": "server/routes/settings/update-runtime-settings.ts",
         "mailListAdminAccounts": "server/routes/settings/list-admin-accounts.ts",
         "mailListAdminSyncRuns": "server/routes/settings/list-admin-sync-runs.ts",
         "mailRetryAdminSyncRun": "server/routes/settings/retry-admin-sync-run.ts",
@@ -167,6 +198,20 @@
   },
   "publishConfig": {
     "access": "public",
+    "imports": {
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
+    },
     "exports": {
       ".": {
         "types": "./dist/server/index.d.ts",
@@ -217,7 +262,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/fixtures/composer-callback-types/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/fixtures/composer-callback-types/tsconfig.json && tsc -p tsconfig.templates.json",
     "test": "vitest run --coverage",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
@@ -231,9 +276,12 @@
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-api-keys": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-file": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
@@ -241,19 +289,18 @@
     "@nocobase/service-provider": "workspace:^",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "date-fns": "^4.4.0",
+    "date-fns": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
-    "react-day-picker": "^10.0.1",
+    "react-day-picker": "catalog:",
     "react-dom": "^19.0.0",
     "react-router": "catalog:"
   },
   "dependencies": {
-    "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
     "imapflow": "^2.2.9",
-    "mailparser": "^3.9.24",
-    "nodemailer": "^10.1.4",
+    "mailparser": "^3.15.15",
+    "nodemailer": "^11.4.1",
     "zod": "catalog:"
   },
   "devDependencies": {

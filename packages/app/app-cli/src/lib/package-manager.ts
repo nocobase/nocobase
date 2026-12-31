@@ -1,13 +1,15 @@
-import { access } from 'node:fs/promises';
+import { access, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { findWorkspaceRoot } from '../tools/scripts/utils/workspace-packages.mjs';
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 
-const LOCKFILES: Array<[string, PackageManager]> = [
-  ['pnpm-lock.yaml', 'pnpm'],
-  ['yarn.lock', 'yarn'],
-  ['package-lock.json', 'npm'],
-];
+const LOCKFILES: Record<PackageManager, string> = {
+  pnpm: 'pnpm-lock.yaml',
+  yarn: 'yarn.lock',
+  npm: 'package-lock.json',
+};
 
 async function exists(target: string): Promise<boolean> {
   try {
@@ -33,11 +35,36 @@ export async function detectPackageManager(
     return fromField;
   }
 
-  for (const [lockfile, manager] of LOCKFILES) {
-    if (await exists(path.join(directory, lockfile))) {
+  for (const manager of Object.keys(LOCKFILES) as PackageManager[]) {
+    if (await exists(path.join(directory, LOCKFILES[manager]))) {
       return manager;
     }
   }
 
   return 'pnpm';
+}
+
+/** Save one install's inputs so a rejected plugin cannot become a direct dependency. */
+export async function snapshotDependencyFiles(
+  appRoot: string,
+  packageManager: PackageManager,
+): Promise<() => Promise<void>> {
+  const manifest = path.join(appRoot, 'package.json');
+  const root =
+    packageManager === 'pnpm'
+      ? (findWorkspaceRoot(appRoot) ?? appRoot)
+      : appRoot;
+  const lockfile = path.join(root, LOCKFILES[packageManager]);
+  const original = await readFile(manifest);
+  const lock = await readFile(lockfile).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined;
+      throw error;
+    },
+  );
+  return async () => {
+    await writeFile(manifest, original);
+    if (lock === undefined) await rm(lockfile, { force: true });
+    else await writeFile(lockfile, lock);
+  };
 }

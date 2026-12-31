@@ -1,3 +1,5 @@
+import { parseRetryAfter } from '../oauth.js';
+export { parseRetryAfter } from '../oauth.js';
 import type { MailFetch } from '../../diagnostic-fetch.js';
 import type {
   MailProviderError,
@@ -109,18 +111,29 @@ export function graphBase(config: MicrosoftMailProviderConfig): string {
 export async function responseError(
   response: Response,
 ): Promise<MailProviderError> {
+  let code = `MICROSOFT_HTTP_${response.status}`;
   let message = `Microsoft Graph request failed with status ${response.status}.`;
   try {
     const body = await readJson<{
       error?: { code?: string; message?: string };
     }>(response);
     message = body.error?.message ?? message;
+    const reason = body.error?.code ?? '';
+    if (
+      [400, 404].includes(response.status) &&
+      /^(?:Error)?(?:SyncStateNotFound|InvalidSyncStateData|InvalidSyncState|ResyncRequired|ResyncChangesApplyDifferences|ResyncChangesUploadDifferences)$/i.test(
+        reason,
+      )
+    )
+      code = 'MICROSOFT_SYNC_CURSOR_INVALID';
+    if (response.status === 404 && /^(?:Error)?FolderNotFound$/i.test(reason))
+      code = 'MICROSOFT_FOLDER_NOT_FOUND';
   } catch {
     // Some Provider errors do not use a JSON response body.
   }
   const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
   return {
-    code: `MICROSOFT_HTTP_${response.status}`,
+    code,
     message,
     category:
       response.status === 401 || response.status === 403
@@ -134,17 +147,6 @@ export async function responseError(
 }
 
 /** The delay a `Retry-After` header asks for, in milliseconds, given as seconds or as an HTTP date. */
-export function parseRetryAfter(value: string | null): number | undefined {
-  if (value === null || value.trim() === '') return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return seconds > 0 ? seconds * 1000 : undefined;
-  }
-  const retryAt = Date.parse(value);
-  const delay = retryAt - Date.now();
-  return Number.isFinite(retryAt) && delay > 0 ? delay : undefined;
-}
-
 export async function submissionResponse(
   response: Response,
 ): Promise<MailProviderSendResult> {

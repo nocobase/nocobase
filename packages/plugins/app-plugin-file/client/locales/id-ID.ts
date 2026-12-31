@@ -10,30 +10,25 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
     signIn: 'Masuk',
-    empty: 'Belum ada data',
-    noResults: 'Tidak ada hasil',
     forbidden: 'Akses ditolak',
     unauthenticated: 'Sesi berakhir',
-    failed: 'Tidak dapat memuat daftar',
   },
   pendingFeedback: {
     longWait:
       'Ini memakan waktu lebih lama dari biasanya. Anda dapat terus menunggu.',
     working: 'Memproses…',
   },
-  status: {
-    loading: 'Memuat',
-    refreshing: 'Menyegarkan',
-  },
+  status: { loading: 'Memuat', refreshing: 'Menyegarkan' },
   storage: {
     title: 'Penyimpanan file',
     navDescription:
       'Tempat file yang diunggah disimpan, dan fitur mana yang menyimpannya',
     description:
-      'Lihat pengaturan penyimpanan dan fitur yang menggunakan setiap disk.',
+      'Kelola tempat penyimpanan file dan lihat fitur yang menggunakan setiap disk.',
     checkAction: 'Periksa penyimpanan',
+    configureAction: 'Konfigurasikan penyimpanan',
+    separator: ', ',
     refresh: 'Muat ulang',
-    refreshing: 'Memuat ulang…',
     refreshErrors: {
       failed: 'Gagal memuat ulang. Menampilkan data yang terakhir dimuat.',
       forbidden:
@@ -43,8 +38,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     justNow: 'baru saja',
     back: 'Kembali ke penyimpanan file',
-    emptyDisks:
-      'Belum ada disk yang dikonfigurasi. Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
     tabs: { disks: 'Penyimpanan', usages: 'Fitur' },
     hints: {
       title_one: '{{count}} pemberitahuan',
@@ -54,7 +47,7 @@ const idID: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nama',
-      type: 'Tipe · lokasi',
+      type: 'Tipe dan lokasi',
       visibility: 'Visibilitas',
       maxFileSize: 'Ukuran file maks.',
       usages: 'Fitur',
@@ -64,20 +57,15 @@ const idID: LocaleResource<typeof enUS> = {
       disk: 'Disimpan di',
       download: 'Unduhan',
       files: 'File',
-      setting: 'Pengaturan',
-      value: 'Nilai saat ini',
-      source: 'Sumber',
       actions: 'Tindakan',
     },
-    default: 'Default',
+    default: 'Bawaan',
+    builtin: 'Bawaan sistem',
+    builtinHelp:
+      'Penyimpanan bawaan sistem. Dilindungi dan tidak dapat dihapus.',
     usageCount_one: '{{count}} fitur',
     usageCount_other: '{{count}} fitur',
-    drivers: {
-      fs: 'Disk lokal',
-      s3: 'Penyimpanan kompatibel S3',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'Driver kustom',
-    },
+    drivers: { custom: 'Driver kustom' },
     location: {
       inApp: '{{path}} (di dalam direktori aplikasi)',
       outsideApp: 'Di luar direktori aplikasi',
@@ -85,6 +73,7 @@ const idID: LocaleResource<typeof enUS> = {
       endpoint: 'endpoint {{host}}',
       domain: 'domain {{host}}',
       unknown: 'Diatur di kode',
+      notDescribed: 'Tidak dijelaskan oleh plugin',
     },
     visibility: {
       private: 'Privat',
@@ -114,8 +103,15 @@ const idID: LocaleResource<typeof enUS> = {
       CREDENTIALS_INVALID: 'kredensial mencampur dua sumber atau tidak valid',
       SETTINGS_INVALID: 'timeout atau domain tidak valid',
       NOT_LOADED: 'tidak dimuat oleh aplikasi',
+      DRIVER_NOT_REGISTERED:
+        'plugin yang menyediakan tipe penyimpanan ini tidak terpasang atau tidak aktif',
     },
-    sources: { code: 'Kode', config: 'Konfigurasi', default: 'Nilai default' },
+    sources: {
+      code: 'Kode',
+      config: 'Konfigurasi',
+      default: 'Nilai default',
+      store: 'Halaman pengaturan',
+    },
     settings: {
       driver: 'Tipe',
       location: 'Lokasi',
@@ -127,7 +123,13 @@ const idID: LocaleResource<typeof enUS> = {
     defaultSubtitle: 'Unggahan baru disimpan di sini secara default.',
     notDefaultSubtitle: 'Hanya digunakan oleh fitur yang menyebutkannya.',
     notFound: 'Disk {{disk}} belum dikonfigurasi.',
+    configuration: 'Konfigurasi dasar',
+    rowActions: 'Tindakan untuk {{disk}}',
+    viewDetails: 'Lihat konfigurasi dan diagnostik',
+    unavailableActions: 'Tindakan yang tidak tersedia',
     howToChange: 'Cara mengubah',
+    howToChangeIntro:
+      'Atur `drive.disks.{{disk}}` di `config.yml`, lalu deploy ulang aplikasi.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) dan driver kustom juga didukung. Deploy ulang setelah perubahan, dan naikkan batas ukuran body permintaan reverse proxy setidaknya sebesar ukuran file maks.',
     snippet: {
@@ -148,22 +150,15 @@ const idID: LocaleResource<typeof enUS> = {
         'atau provider: aliyun-ecs-ram-role sebagai ganti kunci, jangan keduanya',
     },
     check: {
-      title: 'Pemeriksaan',
-      run: 'Periksa',
-      rerun: 'Periksa lagi',
+      title: 'Pemeriksaan baca dan tulis',
+      run: 'Periksa disk',
       all: 'Periksa semua disk',
-      allRunning: 'Memeriksa disk…',
-      runDisk: 'Periksa {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Semua disk telah diperiksa. OK: {{ok}}. Gagal atau tidak berjalan: {{failed}}.',
       leftBehind:
         'File sementara {{key}} masih ada di disk. Hapus secara manual.',
-      stepStatus: {
-        passed: 'Lulus',
-        failed: 'Gagal',
-        skipped: 'Dilewati',
-      },
+      stepStatus: { passed: 'Lulus', failed: 'Gagal', skipped: 'Dilewati' },
       running: 'Memeriksa…',
       failed: 'Pemeriksaan tidak dapat dijalankan.',
       never: 'Disk ini belum diperiksa pada instans ini sejak dimulai.',
@@ -174,6 +169,7 @@ const idID: LocaleResource<typeof enUS> = {
         read: 'Baca kembali dan bandingkan',
         url: 'Buat tautan unduhan',
         delete: 'Hapus file sementara',
+        existing: 'Baca file yang sudah ada',
       },
       details: {
         bytes: '{{bytes}} byte cocok',
@@ -182,6 +178,7 @@ const idID: LocaleResource<typeof enUS> = {
         SIGNED: 'URL bertanda tangan dibuat',
         deleted: 'Dihapus',
         skipped: 'Dilewati',
+        existing: 'File yang sudah ada dapat dibaca',
       },
       reasons: {
         CONFIG_INCOMPLETE: 'Konfigurasi belum lengkap: {{detail}}',
@@ -192,26 +189,25 @@ const idID: LocaleResource<typeof enUS> = {
         URL_FAILED: 'Tautan tidak dapat dibuat',
         DELETE_FAILED: 'Penghapusan gagal',
         unknown: 'Gagal',
+        EXISTING_FILE_UNREADABLE:
+          'File yang sudah ada tidak dapat dibaca dengan pengaturan ini',
+        EXISTING_FILES_UNKNOWN:
+          'File yang sudah ada di disk ini tidak dapat didaftar',
       },
     },
     usedBy: 'Fitur yang menggunakan disk ini',
     noUsagesOnDisk: 'Tidak ada fitur yang menyimpan file di disk ini.',
-    download: {
-      authenticated: 'Masuk dan izin',
-      public: 'Tautan publik',
-    },
-    diskDefault: 'Default ({{disk}})',
+    download: { authenticated: 'Masuk dan izin', public: 'Tautan publik' },
+    diskDefault: 'Bawaan ({{disk}})',
     diskConfig: '{{path}} → {{disk}}',
-    diskConfigDefault: '{{path}} → Default ({{disk}})',
+    diskConfigDefault: '{{path}} → Bawaan ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplikasi',
-    filesValue_one: '{{files}} file · {{size}}',
-    filesValue_other: '{{files}} file · {{size}}',
+    filesValue_one: '{{files}} file ({{size}})',
+    filesValue_other: '{{files}} file ({{size}})',
     filesUnavailable: 'Tidak dapat dihitung',
     empty: {
       title: 'Belum ada fitur yang menyimpan file',
-      description:
-        'Tabel file dibuat oleh plugin atau kode aplikasi. Setelah plugin dengan lampiran dipasang (seperti proyek, basis pengetahuan, atau agen), plugin itu muncul di sini tanpa pengaturan tambahan.',
       defaultDisk:
         'Pengaturan penyimpanan tetap berlaku: tabel file yang ditambahkan kemudian menyimpan file di {{disk}} secara default.',
     },
@@ -225,6 +221,156 @@ const idID: LocaleResource<typeof enUS> = {
         'Tidak ada penjelajah file global: file adalah milik fiturnya masing-masing dan dilihat sesuai izin setiap fitur.',
       readOnly:
         'Fitur dideklarasikan oleh kode plugin atau aplikasi (tabel file, disk, metode unduhan). Daftar ini hanya-baca; tabel file tidak dapat dibuat di sini.',
+    },
+    loadFailed: 'Penyimpanan file tidak dapat dimuat',
+    noDisks: {
+      title: 'Belum ada disk yang dikonfigurasi',
+      description:
+        'Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
+    },
+    filesOnDisk: 'Di {{disk}}: {{files}}',
+    actions: {
+      add: 'Tambah penyimpanan',
+      edit: 'Edit',
+      default: 'Jadikan default',
+      restore: 'Pulihkan pengaturan deployment',
+      delete: 'Hapus',
+    },
+    readonly: {
+      storeDisabled:
+        'Penyimpanan tidak dapat diubah di sini karena penyimpanan pengaturan saat aplikasi berjalan dinonaktifkan. Ubah `config.yml`, lalu deploy ulang.',
+      locked:
+        'Penyimpanan tidak dapat diubah di sini karena deployment mengunci pengaturan ini.',
+      notWritable:
+        'Penyimpanan tidak dapat diubah di sini karena deployment tidak mengizinkan pengaturan ini disimpan.',
+    },
+    reasons: {
+      builtin: 'Disk ini merupakan bawaan aplikasi.',
+      code: 'Disk ini didefinisikan dalam kode aplikasi.',
+      incomplete: 'Lengkapi dahulu pengaturannya di deployment.',
+      driver:
+        'Plugin yang menyediakan tipe penyimpanan ini tidak terpasang atau tidak aktif.',
+      locked: 'Deployment mengunci pengaturan ini.',
+      storeDisabled:
+        'Penyimpanan pengaturan saat aplikasi berjalan dinonaktifkan.',
+      notWritable: 'Pengaturan ini tidak dapat disimpan di sini.',
+      deployment: 'Disk ini didefinisikan oleh deployment. Hapus di sana.',
+      readonly: 'Disk ini tidak dapat diubah di sini.',
+      default: 'Ini adalah disk default. Pilih default lain terlebih dahulu.',
+      referenced:
+        'Digunakan oleh pengaturan {{settings}}. Ubah pengaturan itu terlebih dahulu.',
+      written: 'Ada fitur yang menyimpan file barunya di disk ini.',
+      hasFiles: 'Masih ada file yang tersimpan di disk ini.',
+      unknown: 'File di disk ini tidak dapat dihitung.',
+      notPrivate: 'Hanya disk privat yang dapat menjadi default.',
+      notConfigured: 'Lengkapi dahulu pengaturannya.',
+      checkFailed:
+        'Pemeriksaan terakhir gagal. Periksa kembali disk terlebih dahulu.',
+      restorePublic:
+        'Ini adalah disk default, dan pemulihan akan menjadikannya publik. Pilih default lain terlebih dahulu.',
+    },
+    failures: {
+      network:
+        'Server tidak dapat dihubungi. Periksa koneksi Anda, lalu coba lagi.',
+      conflict:
+        'Orang lain telah mengubah pengaturan. Versi terbaru sudah dimuat, periksa lalu coba lagi.',
+      check: 'Tidak disimpan: penyimpanan tidak lolos pemeriksaan.',
+      overlap:
+        'Direktori ini tumpang tindih dengan direktori disk {{disk}}. Pilih nama lain.',
+      notDeletable: 'Disk tidak dihapus. {{reason}}',
+      notFound: 'Disk ini sudah tidak ada.',
+      notPrivate: 'Hanya disk privat yang dapat menjadi default.',
+      readonly: 'Disk ini tidak dapat diubah di sini.',
+      busy: 'Perubahan lain sedang disimpan. Coba lagi sebentar lagi.',
+      unsealed:
+        'Kredensial tidak dapat disimpan karena aplikasi ini tidak memiliki kunci untuk mengenkripsinya. Minta administrator server untuk mengaturnya.',
+      forbidden: 'Anda tidak memiliki izin untuk mengubah penyimpanan file.',
+      unauthenticated: 'Sesi Anda telah berakhir. Masuk lagi.',
+      failed: 'Terjadi kesalahan. Tidak ada yang disimpan.',
+    },
+    form: {
+      addTitle: 'Tambah penyimpanan',
+      editTitle: 'Edit penyimpanan',
+      addDescription:
+        'Pengaturan diperiksa langsung pada penyimpanan sebelum disimpan.',
+      type: 'Tipe penyimpanan',
+      name: 'Nama',
+      namePlaceholder: 'nama',
+      nameHelp:
+        'Huruf, angka, tanda hubung, dan garis bawah, diawali huruf. Tidak dapat diubah nanti.',
+      advanced: 'Pengaturan lanjutan',
+      choose: 'Pilih',
+      fixed: 'Tidak dapat diubah setelah disk dibuat.',
+      setByDeployment: 'Nilai ini diatur oleh deployment.',
+      builtin:
+        'Penyimpanan ini merupakan bawaan sistem, jadi hanya ukuran file maksimumnya yang dapat diubah.',
+      defaultPrivate:
+        'Penyimpanan default harus privat. Untuk menjadikannya publik, tetapkan dahulu penyimpanan lain sebagai default.',
+      secretSet: 'Sudah diatur. Kosongkan untuk mempertahankannya.',
+      secretRemoved: 'Dihapus saat disimpan',
+      removeSecret: 'Hapus',
+      removeSecretOf: 'Hapus {{field}}',
+      keepSecret: 'Pertahankan',
+      keepSecretOf: 'Pertahankan {{field}}',
+      test: 'Uji koneksi',
+      testOk: 'Koneksi berfungsi.',
+      testFailed: 'Uji koneksi gagal.',
+      close: 'Tutup',
+      cancel: 'Batal',
+      add: 'Tambah',
+      save: 'Simpan',
+      discardTitle: 'Buang perubahan yang belum disimpan?',
+      discardDescription: 'Perubahan Anda belum disimpan dan akan hilang.',
+      discard: 'Buang perubahan',
+      keepEditing: 'Lanjutkan mengedit',
+      errors: {
+        required: 'Masukkan nilai.',
+        name: 'Awali dengan huruf dan gunakan hanya huruf, angka, tanda hubung, dan garis bawah, maksimal 100 karakter.',
+        nameTaken: 'Disk dengan nama ini sudah ada.',
+        number: 'Masukkan angka.',
+        min: 'Masukkan {{min}} atau lebih.',
+        max: 'Masukkan {{max}} atau kurang.',
+      },
+    },
+    confirm: {
+      visibility: {
+        public: {
+          title: 'Ubah visibilitas menjadi publik?',
+          description:
+            'Mengubah visibilitas tidak otomatis memperbarui izin file yang sudah ada di penyimpanan ini. Setelah menjadi publik, file privat lama akan terekspos, dan file yang baru diunggah juga akan bersifat publik.',
+          confirm: 'Jadikan publik',
+        },
+        private: {
+          title: 'Ubah visibilitas menjadi privat?',
+          description:
+            'Mengubah visibilitas tidak otomatis memperbarui izin file yang sudah ada di penyimpanan ini. Setelah menjadi privat, tautan langsung publik yang lama tidak akan berfungsi lagi.',
+          confirm: 'Jadikan privat',
+        },
+      },
+      default: {
+        title: 'Jadikan {{disk}} default?',
+        description:
+          'Unggahan baru yang mengikuti default akan disimpan di {{disk}}, bukan di {{current}}. File yang sudah ada tidak dipindahkan. Disk diperiksa terlebih dahulu.',
+      },
+      restore: {
+        title: 'Pulihkan pengaturan deployment untuk {{disk}}?',
+        description:
+          'Perubahan yang disimpan di halaman ini dibuang, dan pengaturan deployment berlaku kembali. Disk diperiksa terlebih dahulu.',
+      },
+      delete: {
+        title: 'Hapus {{disk}}?',
+        description:
+          'Hanya pengaturan yang dihapus. Isi penyimpanan itu sendiri tetap ada.',
+      },
+    },
+    saved: {
+      added: 'Penyimpanan {{disk}} ditambahkan',
+      updated: 'Penyimpanan {{disk}} diperbarui',
+      default: '{{disk}} sekarang menjadi disk default',
+      restore: 'Pengaturan deployment untuk {{disk}} dipulihkan',
+      delete: 'Penyimpanan {{disk}} dihapus',
+      later: 'Berlaku setelah aplikasi dimulai ulang.',
+      shadowed: 'Deployment mengatur nilai lain, yang tetap berlaku.',
     },
   },
   'files.ooxmlLoadFailed': 'Tidak dapat merender file Office Open XML ini.',
@@ -267,123 +413,6 @@ const idID: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Mengunggah',
   'files.status.pending': 'Tertunda',
   'files.status.error': 'Gagal',
-  configForms: {
-    section: {
-      title: 'Penyimpanan file',
-      description:
-        'Disk tempat file disimpan, dan disk default untuk unggahan baru',
-      disks: 'Disk penyimpanan',
-    },
-    setDefault: 'Jadikan default',
-    check: {
-      run: 'Uji koneksi',
-      pending:
-        'Disk ini belum berjalan. Uji setelah restart yang menerapkannya.',
-      pendingNote:
-        'Disk yang menunggu restart dapat diuji setelah restart menerapkannya.',
-    },
-    variants: {
-      fs: {
-        title: 'Disk lokal',
-        description: 'Sebuah direktori di server aplikasi',
-        hint: 'Disk yang ditambahkan di sini menyimpan file di bawah storage/uploads/: isi lokasinya dengan jalur relatif seperti storage/uploads/archive. Direktori lain hanya bisa diatur di config.yml.',
-      },
-      s3: {
-        title: 'Amazon S3 atau kompatibel',
-        description:
-          'Amazon S3, MinIO, Cloudflare R2, dan layanan lain yang kompatibel dengan S3',
-        hint: 'Kosongkan kunci akses untuk memakai rantai kredensial default AWS SDK, seperti peran IAM server. Isi endpoint hanya untuk layanan yang kompatibel dengan S3.',
-      },
-      oss: {
-        title: 'Alibaba Cloud OSS',
-        description: 'Layanan penyimpanan objek Alibaba Cloud',
-        hint: 'Gunakan pasangan AccessKey, atau atur penyedia kredensial ke aliyun-ecs-ram-role untuk memakai peran RAM instans ECS, jangan keduanya. Region selalu berbentuk oss-<region>, seperti oss-cn-hangzhou.',
-      },
-    },
-    fields: {
-      default: {
-        title: 'Disk default',
-        description:
-          'Tempat unggahan baru disimpan; file yang ada tidak dipindahkan.',
-      },
-      visibility: {
-        title: 'Visibilitas',
-        description:
-          'private: unduhan perlu masuk dan izin. public: file mendapat tautan publik.',
-      },
-      maxFileSizeMb: {
-        title: 'Ukuran file maksimum (MB)',
-        description: 'File terbesar yang diterima disk ini.',
-      },
-      location: {
-        title: 'Lokasi',
-        description:
-          'Jalur relatif di bawah storage/uploads/, seperti storage/uploads/archive.',
-      },
-      url: {
-        title: 'URL publik',
-        description:
-          'Asal file publik dilayani, bila server web melayani direktori ini.',
-      },
-      bucket: {
-        title: 'Bucket',
-      },
-      region: {
-        title: 'Region',
-        description: 'Misalnya us-east-1.',
-      },
-      ossRegion: {
-        title: 'Region',
-        description: 'Selalu oss-<region>, seperti oss-cn-hangzhou.',
-      },
-      accessKeyId: {
-        title: 'ID kunci akses',
-      },
-      secretAccessKey: {
-        title: 'Kunci akses rahasia',
-        description:
-          'Disimpan terenkripsi. Kosongkan kedua kunci untuk memakai peran IAM.',
-      },
-      accessKeySecret: {
-        title: 'Rahasia AccessKey',
-        description:
-          'Disimpan terenkripsi. Kosongkan kedua kunci saat memakai peran RAM ECS.',
-      },
-      endpoint: {
-        title: 'Endpoint',
-        description:
-          'Hanya untuk layanan yang kompatibel dengan S3, seperti https://minio.example.com.',
-      },
-      cdnUrl: {
-        title: 'URL CDN',
-        description: 'CDN di depan bucket, dipakai untuk tautan publik.',
-      },
-      forcePathStyle: {
-        title: 'URL gaya jalur',
-        description:
-          'Diperlukan beberapa layanan kompatibel S3, seperti MinIO.',
-      },
-      domain: {
-        title: 'Domain kustom',
-        description: 'Domain HTTPS kustom opsional yang terikat ke bucket.',
-      },
-      internal: {
-        title: 'Jaringan internal',
-        description:
-          'Mengakses OSS lewat jaringan internal Alibaba Cloud dari ECS di region yang sama.',
-      },
-      credentialsProvider: {
-        title: 'Penyedia kredensial',
-        description:
-          'aliyun-ecs-ram-role memakai peran RAM instans ECS sebagai ganti AccessKey.',
-      },
-      roleName: {
-        title: 'Nama peran RAM',
-        description:
-          'Peran RAM ECS yang dipakai; kosong memakai peran yang terpasang di instans.',
-      },
-    },
-  },
 };
 
 export default idID;

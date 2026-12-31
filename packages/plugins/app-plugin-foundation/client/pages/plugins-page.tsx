@@ -1,8 +1,13 @@
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { PendingButton } from '#components/pending-button';
-import { resolveListState } from '@nocobase/app-client';
+import { RefreshButton } from '#components/refresh-button';
+import {
+  ListEmpty,
+  ListNoResults,
+  resolveListState,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   usePluginCatalog,
@@ -11,9 +16,9 @@ import {
   Notice,
   CommandDialog,
 } from '@nocobase/app-plugin-foundation/client/page-kit';
-import { RefreshCw } from 'lucide-react';
 
-import type { ReactElement } from 'react';
+import { Puzzle } from 'lucide-react';
+import { useRef, type ReactElement } from 'react';
 
 export default function PluginsPage(): ReactElement {
   const { t, i18n } = useTranslation('@nocobase/app-plugin-foundation');
@@ -22,6 +27,11 @@ export default function PluginsPage(): ReactElement {
     filter,
     filters,
     counts,
+    attentionCount,
+    source,
+    sources,
+    sourceCounts,
+    setSource,
     search,
     setSearch,
     setFilter,
@@ -33,78 +43,114 @@ export default function PluginsPage(): ReactElement {
     open,
   } = usePluginCatalog(i18n.language);
   // A failed refresh keeps the list it had; 401 and 403 get their own message instead of a generic failure.
-  const state = resolveListState(query, rows.length);
-  const refreshing = query.isFetching && !query.isPending;
+  // A retry of a failed first load clears the query's error while it runs; keep showing the failure until it settles.
+  const failure = useFirstLoadFailure(query);
+  const reload = () => void query.refetch();
+  const state = resolveListState(
+    {
+      data: query.data,
+      error: failure?.error ?? query.error,
+      isPending: query.isPending,
+    },
+    groups.length,
+    filtered,
+  );
+  const listed =
+    state === 'ready' ||
+    state === 'refresh-failed' ||
+    state === 'no-results' ||
+    state === 'empty';
+  const searchRef = useRef<HTMLInputElement>(null);
+  const empty = {
+    icon: <Puzzle />,
+    title: t('page.noPlugins'),
+    description: t('page.noPluginsHint'),
+  };
+  const noResults = { title: t('page.empty') };
+  const clearAll = () => {
+    clearFilters();
+    // The button that cleared the filters leaves with them.
+    requestAnimationFrame(() => searchRef.current?.focus());
+  };
   return (
     <PageContainer>
       <PageHeader
         title={t('page.title')}
         description={t('page.description')}
         actions={
-          <PendingButton
-            variant='outline'
-            busy={refreshing}
-            pendingLabel={t('page.refreshing')}
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden='true' data-icon='inline-start' />
-            {t('page.refresh')}
-          </PendingButton>
+          <RefreshButton
+            label={t('page.refresh')}
+            refreshing={query.isFetching}
+            onRefresh={reload}
+          />
         }
       />
 
       {query.data?.meta.deployed ? (
         <Notice tone='info'>{t('page.deployed')}</Notice>
       ) : null}
-      {counts.attention > 0 ? (
+      {attentionCount > 0 ? (
         <Notice tone='warning'>
-          {t('page.attention', { count: counts.attention })}
+          {t('page.attention', { count: attentionCount })}
         </Notice>
       ) : null}
 
-      {state === 'ready' || state === 'refresh-failed' || state === 'empty' ? (
-        <ListFeedback state={state === 'empty' ? 'ready' : state}>
-          <PluginFilters
-            t={t}
-            {...{ filter, filters, counts, search, setFilter, setSearch }}
-          />
-          <PluginList
-            t={t}
-            {...{ groups, rows, setOpen }}
-            empty={
-              filtered ? (
-                <div className='flex flex-wrap items-center gap-3 px-4 py-6'>
-                  <span className='text-muted-foreground'>
-                    {t('page.empty')}
-                  </span>
-                  <ListFeedbackActions
-                    state='no-results'
-                    filtered
-                    onClear={clearFilters}
-                  />
-                </div>
-              ) : undefined
-            }
-          />
-        </ListFeedback>
-      ) : (
-        <div className='overflow-hidden rounded-xl border bg-card'>
-          <ListFeedback state={state} identity='foundation/plugins' />
-          <div className='flex justify-center px-4 pb-4 empty:hidden'>
-            <ListFeedbackActions
-              state={state}
-              onRetry={() => void query.refetch()}
-              busy={query.isFetching}
-            />
-          </div>
+      {listed && (rows.length > 0 || filtered) ? (
+        <PluginFilters
+          t={t}
+          {...{
+            filter,
+            filters,
+            counts,
+            source,
+            sources,
+            sourceCounts,
+            setSource,
+            search,
+            setFilter,
+            setSearch,
+            // Without a match the message below the filters clears them.
+            filtered: filtered && groups.length > 0,
+            clearFilters,
+            searchRef,
+          }}
+        />
+      ) : null}
+      <ListFeedback
+        state={state}
+        identity='foundation/plugins'
+        placeholder={{
+          empty,
+          noResults,
+          error: { title: t('page.loadFailed') },
+        }}
+        onClear={clearAll}
+        onRetry={reload}
+        busy={query.isFetching}
+      >
+        <PluginList
+          t={t}
+          {...{ groups, rows, setOpen }}
+          empty={
+            filtered ? (
+              <ListNoResults {...noResults} onClear={clearAll} />
+            ) : (
+              <ListEmpty {...empty} />
+            )
+          }
+        />
+      </ListFeedback>
+      {state === 'unauthenticated' ? (
+        <div className='flex justify-center px-4 pb-4'>
+          <ListFeedbackActions state={state} />
         </div>
-      )}
+      ) : null}
 
       <CommandDialog
         open={open}
         rows={rows}
         packageManager={query.data?.meta.packageManager}
+        deployed={query.data?.meta.deployed}
         onClose={() => setOpen(undefined)}
       />
     </PageContainer>

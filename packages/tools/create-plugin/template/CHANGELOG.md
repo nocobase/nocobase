@@ -1,6 +1,6 @@
 # __NOCOBASE_PACKAGE_NAME__
 
-## 0.0.1
+## __NOCOBASE_VERSION__
 
 ### Patch Changes
 

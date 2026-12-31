@@ -12,6 +12,7 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
 } from '@nocobase/app-server/config';
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
@@ -218,6 +219,59 @@ describe('runConfigCheck', () => {
     );
   });
 
+  it('suggests registering a plugin again when that adds the missing section', async () => {
+    const { rootDir, runtime } = await createRuntime({ file: SECRETS });
+    const plugins = ['@nocobase/app-plugin-mail', '@acme/app-plugin-reader'];
+    const definitions = await Promise.all(
+      plugins.map(async (packageName) => {
+        const directory = path.join(rootDir, 'node_modules', packageName);
+        await mkdir(directory, { recursive: true });
+        await writeFile(
+          path.join(directory, 'package.json'),
+          JSON.stringify({
+            nocobase: {
+              appConfig: {
+                namespace: 'mail',
+                configFile: 'server/config/mail.ts',
+              },
+            },
+          }),
+        );
+        return defineServerPlugin({
+          baseDir: rootDir,
+          packageName,
+          requiredConfigSections: ['mail'],
+        });
+      }),
+    );
+    const result = await runConfigCheck({
+      rootDir,
+      loadRuntime: async () => ({
+        ...runtime,
+        plugins: {
+          appPackageName: 'fixture',
+          plugins: definitions.map((definition) => ({
+            definition,
+            metadata: {
+              packageName: definition.packageName,
+              rootDir,
+              baseDir: rootDir,
+              version: '1.0.0',
+              jobLocations: [],
+            },
+          })),
+        },
+      }),
+      connect: 'never',
+    });
+    expect(result.findings).toEqual([
+      expect.objectContaining({ fix: 'pnpm nocobase plugin register mail' }),
+      expect.objectContaining({
+        fix: 'pnpm nocobase plugin register @acme/app-plugin-reader',
+      }),
+    ]);
+  });
+
   it('reports what the sections declare and what the browser receives', async () => {
     const { result } = await check({
       file: `${SECRETS}billing:\n  trialDays: -1\n`,
@@ -282,6 +336,28 @@ describe('runConfigCheck', () => {
       }),
     ]);
   });
+
+  it.each(['kingbase', 'dameng', 'oceanbase'])(
+    'identifies the Pro registry for a missing %s dependency',
+    async (dialect) => {
+      const { result } = await check({
+        file:
+          SECRETS +
+          `database:\n  connections:\n    reports:\n      dialect: ${dialect}\n`,
+      });
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({
+          code: 'driver-dependency',
+          dialect,
+          state: 'missing',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: expect.stringContaining(
+            `pnpm add --save-prod @nocobase/db-${dialect}`,
+          ),
+        }),
+      );
+    },
+  );
 
   it('distinguishes indirect, missing and uninstalled drivers and points a deployment to its sources', async () => {
     const { rootDir, runtime } = await createRuntime({
@@ -470,6 +546,11 @@ describe('runConfigCheck', () => {
             dialect: 'mysql',
             packageName: '@nocobase/db-mysql',
           },
+          {
+            connection: 'reports',
+            dialect: 'kingbase',
+            packageName: '@nocobase/db-kingbase',
+          },
         ]),
       );
 
@@ -478,12 +559,19 @@ describe('runConfigCheck', () => {
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.main',
+          message: expect.not.stringContaining('https://pkg-v3.nocobase.com/'),
           fix: 'pnpm add @nocobase/db-postgres',
         }),
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.analytics',
           fix: 'pnpm add @nocobase/db-mysql',
+        }),
+        expect.objectContaining({
+          code: 'driver-missing',
+          key: 'database.connections.reports',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: 'pnpm add @nocobase/db-kingbase',
         }),
       ]);
     });
@@ -862,6 +950,46 @@ describe('config check --json', () => {
     });
     expect(output.json().result).not.toHaveProperty('ok');
     expect(destroyed()).toBe(true);
+  });
+
+  it('reports entries of a group the section does not declare as CONFIG_INVALID', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS,
+      sections: {
+        delivery: defineAppConfig({
+          defaults: { providers: { main: { provider: 'custom' } } },
+        }),
+      },
+    });
+    runtime.config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant: 'custom',
+        fields: {},
+      }),
+    ]);
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigCheck, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--no-connect'],
+      rootDir,
+    );
+    expect(output.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          findings: expect.arrayContaining([
+            expect.objectContaining({
+              level: 'error',
+              key: 'delivery.providers',
+            }),
+          ]),
+        },
+      },
+    });
   });
 
   it('fails with CONFIG_INVALID and keeps every finding in details', async () => {

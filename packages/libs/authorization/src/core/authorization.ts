@@ -39,7 +39,11 @@ import {
   type AuthorizationPluginApis,
 } from './plugin.js';
 import { RecordAccessRegistry } from './record-access.js';
-import { ResourceTypeRegistry, resourceTypeHandler } from './resource-types.js';
+import {
+  ResourceTypeRegistry,
+  resourceTypeHandler,
+  type ResourceActionRisk,
+} from './resource-types.js';
 import { AuthorizationRouteRegistry } from './routes.js';
 import { parseRecordSelection, type RecordSelection } from './selection.js';
 import { AuthorizationSubjectRegistry } from './subjects.js';
@@ -255,6 +259,15 @@ export class Authorization {
     return (
       this.resourceTypes.action(canonical.resource, canonical.action)
         ?.humanOnly ?? this.resourceTypes.action(resource, action)?.humanOnly
+    );
+  }
+
+  /** How much harm `action` on `resource` can do, as it is declared; undefined for an ordinary action. */
+  risk(resource: ResourceRef, action: string): ResourceActionRisk | undefined {
+    const canonical = this.resources.normalize({ resource, action });
+    return (
+      this.resourceTypes.action(canonical.resource, canonical.action)?.risk ??
+      this.resourceTypes.action(resource, action)?.risk
     );
   }
 

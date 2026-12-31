@@ -55,7 +55,7 @@ Both `useAppLocale()` and `useSyncServerLocale()` must run inside `AppClientRoot
 | `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server |
 | `switching` | True while any control of the application is switching, for disabling every control   |
 
-A label reads as short as stays unambiguous — "中文" rather than "中文（中国）" — and keeps the region only when two enabled languages share a language and the region is what tells them apart.
+The twelve languages NocoBase ships have fixed labels, whichever of them an application offers: English, 简体中文, 繁體中文, 日本語, 한국어, Deutsch, Français, Español, Português, Русский, Bahasa Indonesia and Tiếng Việt. Any other language is named by `Intl.DisplayNames`, and keeps its region only when two enabled languages share a language and the region is what tells them apart. To name a language in the interface language instead, such as "Simplified Chinese" on an English page, use `getLocaleDisplayName(locale, displayLocale)` from `@nocobase/i18n`.
 
 `app-template-default` builds its picker in `client/layouts/components/language-switcher.tsx`; copy it as a starting point.
 

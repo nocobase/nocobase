@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 const createOperationKey = () => `${Date.now()}.${randomUUID()}`;
 // @vitest-environment node
-import { expect } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
   signIn,
@@ -51,6 +51,10 @@ test('saved roles control direct API access while account basics remain usable',
       ],
     },
   ];
+  const original = (await sets.get('member'))!;
+  onTestFinished(async () => {
+    await sets.update('member', original);
+  });
   await sets.update('member', { key: 'member', grants });
   await sets.create({ key: 'reader', grants });
   const create = async (
@@ -359,6 +363,7 @@ test('invitations preserve explicit empty roles and existing account decisions',
 test('limits directory queries and account changes to the records of each action', async ({
   testApp,
   app,
+  connection,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const password = 'Directory-test-123!';
@@ -398,7 +403,8 @@ test('limits directory queries and account changes to the records of each action
       },
     ],
   });
-  await create('directoryoperator', [role]);
+  // The operator can delegate Member only while holding it themselves.
+  await create('directoryoperator', [role, 'member']);
   const operator = await signIn(testApp, {
     username: 'directoryoperator',
     password,
@@ -450,6 +456,11 @@ test('limits directory queries and account changes to the records of each action
       })
     ).status,
   ).toBe(403);
+  await sets.create({ key: 'outside-directory', grants: [] });
+  expect(
+    (await patch(visible, { roleScopes: { app: ['outside-directory'] } }))
+      .status,
+  ).toBe(403);
   expect(
     (await patch(visible, { roleScopes: { app: ['member'] } })).status,
   ).toBe(200);
@@ -465,7 +476,16 @@ test('limits directory queries and account changes to the records of each action
     roleScopes: { app: ['member'] },
   };
   // The new account is outside Assign roles. Even the account insert must roll back.
-  expect((await operator.fetch('/users', json(account))).status).toBe(404);
+  const deniedCreate = await operator.fetch('/users', json(account));
+  expect(deniedCreate.status).toBe(403);
+  expect((await deniedCreate.json()).error.reason).toBe('AUTHORIZATION_DENIED');
+  expect(
+    await connection.query
+      .selectFrom('user')
+      .select('id')
+      .where('email', '=', account.email)
+      .execute(),
+  ).toEqual([]);
   const createRequest = json(account);
   const all = { type: 'composite', scopes: { user: 'allRecords' } };
   const changeView = (view: unknown) =>

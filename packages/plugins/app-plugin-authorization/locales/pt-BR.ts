@@ -14,24 +14,22 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
   },
   sections: {
-    pages: 'Permissões de página',
+    pages: 'Acesso às páginas',
     page: 'Páginas',
-    business: 'Permissões comerciais',
-    administration: 'Administração',
+    business: 'Operações de negócio',
+    administration: 'Sistema e ferramentas',
     other: 'Outros',
   },
   options: {
     roles: {
-      title: 'Funções e permissões',
+      title: 'Papéis e permissões',
       view: 'Ver',
       create: 'Criar',
       edit: 'Editar',
       delete: 'Excluir',
       assign: 'Atribuir membros',
-      humanOnly:
-        'Alterar uma função muda o que seus membros podem fazer; somente uma pessoa conectada pode fazer isso.',
     },
-    defaultAndSharing: 'Usar escopo de dados padrão',
+    defaultAndSharing: 'Usar o escopo de dados padrão',
     actions: {
       assign: 'Gerenciar atribuições',
       configure: 'Configurar',
@@ -39,7 +37,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       create: 'Criar',
       update: 'Atualizar',
       delete: 'Excluir',
-      access: 'Acesso',
+      access: 'Acessar',
     },
     settingsModules: {
       authorization: 'Autorização',
@@ -47,21 +45,21 @@ const ptBR: LocaleResource<typeof enUS> = {
     pages: {
       all: 'Todas as páginas',
       allDescription:
-        'Permitir acesso a todas as páginas, incluindo páginas adicionadas posteriormente.',
+        'Permite acessar todas as páginas, inclusive as que forem adicionadas depois.',
     },
     settings: {
       'permission-sets': 'Conjuntos de permissões',
-      'authentication-settings': 'Login e autenticação',
+      'authentication-settings': 'Autenticação',
     },
     subjectTypes: {
-      authenticated: 'Todos os usuários conectados',
+      authenticated: 'Todos os usuários com sessão iniciada',
       authenticatedDescription:
-        'Aplica-se a todos os usuários com uma sessão de login válida.',
+        'Aplica-se a todos os usuários com uma sessão válida.',
       user: 'Usuários',
     },
     recordAccessPolicies: {
       allRecords: 'Todos os registros',
-      recordsIOwn: 'Registros que possuo',
+      recordsIOwn: 'Registros sob minha responsabilidade',
       recordsICreated: 'Registros que criei',
       customFilter: 'Filtro personalizado',
       customFilterHint:

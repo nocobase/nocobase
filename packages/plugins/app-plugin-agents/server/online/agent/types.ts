@@ -6,7 +6,10 @@ import type { ServiceResolver } from '@nocobase/service-provider';
 import type { ZodObject } from 'zod';
 import type { ModelRef, ReasoningLevel } from '../../../shared/models.js';
 import type { ModelFailureDetails } from '../../../shared/model-failure.js';
-import type { ResolvedPageContext } from '../../../shared/conversations.js';
+import type {
+  PageContextRef,
+  ResolvedPageContext,
+} from '../../../shared/conversations.js';
 import type {
   AppUIMessage,
   AppUIToolApprovalInput,
@@ -38,6 +41,12 @@ export type OnlineAgentToolContext = OnlineAgentContext & {
   readonly webSearchBudget?: WebSearchBudget;
   readonly execution: OnlineAgentToolExecution;
 };
+/**
+ * A preset for new conversations: the prompt, tools, model and variables a conversation starts with. The result is
+ * saved with the conversation, so later changes to the Scope or to permissions leave existing conversations as they are.
+ *
+ * It is not a permission scope and never protects a tool: every tool checks permission in its own `execute`.
+ */
 export type OnlineAgentScope = {
   agentId?: string;
   systemPromptTemplate?:
@@ -55,8 +64,16 @@ export type OnlineAgentScope = {
   /** The thinking level: a code scope's is the Agent's default, and what the conversation chooses comes after it. */
   thinking?: ReasoningLevel;
   webSearch?: boolean;
+  /** Not supported: a Scope carries no permissions. Check permission in each tool's `execute`. */
   permissions?: never;
 };
+/**
+ * A Scope computed for the current user, for a configuration that reads settings, depends on the user or limits who may
+ * select it. Check permission first and throw to refuse creating a conversation with the Scope or switching to it.
+ *
+ * It does not run when a message is sent, so it cannot replace the permission check in each tool's `execute`. It may
+ * run again without `context.business`, and more than once for one conversation: keep it free of side effects.
+ */
 export type OnlineAgentScopeProvider = (
   context: OnlineAgentContext,
 ) => OnlineAgentScope | Promise<OnlineAgentScope>;
@@ -86,12 +103,17 @@ export type OnlineAgentConfig = {
   thinking?: ReasoningLevel;
   webSearch?: boolean;
 };
+/**
+ * A tool the model can call: a business API endpoint exposed to the model. `execute` must check the current user's
+ * permission with `context.authorization` on every call, because the framework checks none before running it.
+ */
 export type OnlineAgentToolDefinition<
   I,
   O extends OnlineAgentJson,
   C = OnlineAgentToolContext,
 > = Tool<I, O, C> & {
   execute: NonNullable<Tool<I, O, C>['execute']>;
+  /** Not supported: the framework enforces no declared permissions. Check permission inside `execute`. */
   permissions?: never;
   /** Explicit public projections; omitted tools remain private model evidence. */
   public?: {
@@ -137,6 +159,8 @@ export type OnlineAgentSendOptions = {
   attachmentIds?: string[][];
   clientId?: string;
   messageId?: string;
+  /** Unresolved references only for link visibility checks. Never part of model or stored message context. */
+  linkItems?: readonly PageContextRef[];
   workContext?: ResolvedPageContext;
   overrides?: OnlineAgentOptions;
   selectedModel?: ModelRef;

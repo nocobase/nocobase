@@ -1,26 +1,18 @@
-import { copyText, useToaster } from '@nocobase/app-client';
+import { ListEmpty, ListNoResults, useToaster } from '@nocobase/app-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { CopyIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { SendIcon, TriangleAlertIcon } from 'lucide-react';
 import {
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 
 import { DataTable } from '../components/data-table/index.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
-import { Input } from '../components/ui/input.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select.js';
 import {
   Sheet,
   SheetContent,
@@ -36,47 +28,50 @@ import {
   formatTime,
   requestFailure,
   useNotificationText,
+  type Translate,
 } from '../text.js';
 import {
-  DELIVERY_OUTCOMES,
   type NotificationChannelView,
-  type NotificationDeliveryFilter,
   type NotificationDeliveryLogDetails,
   type NotificationDeliveryLogEntry,
-  type NotificationDeliveryOutcome,
-  type NotificationDeliveryPage,
   type NotificationKindListItem,
   type NotificationSettingsApi,
 } from './api.js';
+import {
+  DEFAULT_DELIVERY_PAGE_SIZE,
+  DELIVERY_PAGE_SIZES,
+  deliveriesView,
+  dispatchSelection,
+  selectedDispatch,
+  useDeliveriesPage,
+  type DeliveriesFilter,
+  type DeliveriesView,
+} from './deliveries-query.js';
+import { DeliveriesToolbar } from './deliveries-toolbar.js';
+import {
+  CloseDrawer,
+  CopyValue,
+  DetailRow,
+  SourceLabel,
+  SourceRow,
+} from './delivery-details.js';
+import { DeliveryErrorAlert } from './delivery-error-alert.js';
+import { deliveryErrorText } from './delivery-error.js';
 import {
   useCanManageNotifications,
   useLoaded,
   useSettingsApi,
 } from './hooks.js';
 import { useChannelTypeDisplay } from './channel-display.js';
-import { EmptyState, LoadState, StatusBadge } from './shared.js';
+import { LoadState, RefreshFailure, StatusBadge } from './shared.js';
+import { SkippedDetail, SkippedTable } from './skipped-dispatches.js';
 
-const RANGES = ['24h', '7d', '30d', 'all'] as const;
-type Range = (typeof RANGES)[number];
-const RANGE_MS: Readonly<Record<Range, number | null>> = {
-  '24h': 24 * 60 * 60 * 1000,
-  '7d': 7 * 24 * 60 * 60 * 1000,
-  '30d': 30 * 24 * 60 * 60 * 1000,
-  all: null,
-};
-const PAGE_SIZES = [10, 20, 50, 100] as const;
-const DEFAULT_PAGE_SIZE = 20;
 const REASON_LENGTH = 500;
 
 export interface DeliveriesTabProps {
-  /** The log's filters and page, as the host keeps them in its URL. */
-  readonly filter: NotificationDeliveryFilter & {
-    readonly range?: string;
-    /** 1-based. */
-    readonly page?: string;
-    readonly pageSize?: string;
-  };
-  readonly onFilterChange: (filter: DeliveriesTabProps['filter']) => void;
+  readonly filter: DeliveriesFilter;
+  readonly onFilterChange: (filter: DeliveriesFilter) => void;
+  /** The delivery open in the drawer, or `dispatch:<id>` for the recipients a send left out. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
   /** When the host last refreshed the page, as a timestamp; a change loads the current page again. */
@@ -87,126 +82,27 @@ export interface DeliveriesTabProps {
   readonly channels?: readonly NotificationChannelView[];
   /** The kinds the host already loaded, for their names; loaded here when absent. */
   readonly kinds?: readonly NotificationKindListItem[];
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }
 
-/** The outcome groups in the order the log offers them: the ones that need someone first. */
-const OUTCOMES: readonly NotificationDeliveryOutcome[] = DELIVERY_OUTCOMES;
+interface DeliveryTableMeta {
+  readonly t: Translate;
+  readonly language: string;
+  readonly kindName: (id: string | undefined) => string | undefined;
+  readonly channelTypeName: (entry: NotificationDeliveryLogEntry) => string;
+  readonly onSelect: (id: string | null) => void;
+}
 
-/**
- * The delivery log: one row per channel delivery, filtered by outcome, channel, kind, time and an exact search, paged
- * by number. Every page, filter change and retry loads the page from the server again.
- */
-export function DeliveriesTab({
-  filter,
-  onFilterChange,
-  selectedId,
-  onSelect,
-  revision = 0,
-  onChanged,
-  channels: givenChannels,
-  kinds: givenKinds,
-}: DeliveriesTabProps): ReactElement {
-  const api = useSettingsApi();
-  const { t, text, language } = useNotificationText();
-  const display = useChannelTypeDisplay();
-  const range: Range = RANGES.includes(filter.range as Range)
-    ? (filter.range as Range)
-    : '7d';
-  const pageSize = PAGE_SIZES.includes(
-    Number(filter.pageSize) as (typeof PAGE_SIZES)[number],
-  )
-    ? Number(filter.pageSize)
-    : DEFAULT_PAGE_SIZE;
-  const page = Math.max(1, Math.floor(Number(filter.page)) || 1);
-  // The time window is measured from when the log opened or the page was refreshed last.
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [opened] = useState(() => Date.now());
-  const now = Math.max(opened, revision);
-  const span = RANGE_MS[range];
-  const query: NotificationDeliveryFilter = {
-    ...(filter.status ? { status: filter.status } : {}),
-    ...(filter.channel ? { channel: filter.channel } : {}),
-    ...(filter.kind ? { kind: filter.kind } : {}),
-    ...(filter.q ? { q: filter.q } : {}),
-    ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
-  };
-  const key = JSON.stringify([query, page, pageSize]);
-  const [loaded, reload] = useLoaded(
-    () => api.deliveries(query, { page, pageSize }),
-    key,
-  );
-  // The last page shown stays, dimmed, while the next one loads, so the table does not jump.
-  const [kept, setKept] = useState<NotificationDeliveryPage>();
-  if (loaded.state === 'ready' && kept !== loaded.data) setKept(loaded.data);
-  const shown = loaded.state === 'ready' ? loaded.data : kept;
-  const [ownChannels] = useLoaded<
-    Awaited<ReturnType<NotificationSettingsApi['channels']>> | undefined
-  >(
-    () => (givenChannels ? Promise.resolve(undefined) : api.channels()),
-    givenChannels ? 'channels:given' : `channels:${language}`,
-  );
-  const [ownKinds] = useLoaded<readonly NotificationKindListItem[] | undefined>(
-    () => (givenKinds ? Promise.resolve(undefined) : api.kinds()),
-    givenKinds ? 'kinds:given' : 'kinds',
-  );
-  const channels =
-    givenChannels ??
-    (ownChannels.state === 'ready' ? ownChannels.data?.data : undefined) ??
-    [];
-  const kinds =
-    givenKinds ??
-    (ownKinds.state === 'ready' ? ownKinds.data : undefined) ??
-    [];
-  const [search, setSearch] = useState(filter.q ?? '');
-  // Follow a search the URL changes (back, a link) without an effect.
-  const [searched, setSearched] = useState(filter.q);
-  if (searched !== filter.q) {
-    setSearched(filter.q);
-    setSearch(filter.q ?? '');
-  }
-  /** A filter change starts again at the first page. */
-  const set = (change: Partial<DeliveriesTabProps['filter']>) =>
-    onFilterChange({ ...filter, ...change, page: undefined });
-  const kindName = (id: string | undefined) => {
-    if (!id) return undefined;
-    const found = kinds.find((kind) => kind.id === id);
-    return found ? text(found.name) : id;
-  };
-  const channelOf = (entry: NotificationDeliveryLogEntry) =>
-    channels.find((channel) => channel.name === entry.delivery.channelName);
-  const channelTypeName = (entry: NotificationDeliveryLogEntry) => {
-    const channel = channelOf(entry);
-    return display.typeName(
-      channel ?? {
-        type: entry.delivery.providerType,
-        channelType: entry.delivery.channelType,
-      },
-    );
-  };
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    set({ q: search.trim() || undefined });
-  };
-  const counts = shown?.meta.statusCounts ?? {};
-  const allCount = OUTCOMES.reduce(
-    (total, outcome) => total + (counts[outcome] ?? 0),
-    0,
-  );
-  const total = shown?.meta.total ?? shown?.data.length ?? 0;
-  const filtered = Boolean(
-    filter.status ||
-    filter.channel ||
-    filter.kind ||
-    filter.q ||
-    (filter.range && filter.range !== '7d'),
-  );
-  const channelValue = filter.channel ?? 'all';
-  const kindValue = filter.kind ?? 'all';
-  const columns: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
-    {
-      id: 'time',
-      header: t('deliveries.columns.time'),
-      cell: ({ row }) => (
+// Kept at module scope so `flexRender` preserves cell component identity across re-renders instead of unmounting cells.
+const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
+  {
+    id: 'time',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.time'),
+    cell: ({ row, table }) => {
+      const { language, onSelect } = table.options.meta as DeliveryTableMeta;
+      return (
         <div className='min-w-24'>
           <Button
             variant='link'
@@ -226,302 +122,243 @@ export function DeliveriesTab({
             {row.original.delivery.notificationId}
           </p>
         </div>
+      );
+    },
+  },
+  {
+    id: 'notification',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.notification',
       ),
-    },
-    {
-      id: 'notification',
-      header: t('deliveries.columns.notification'),
-      cell: ({ row }) => {
-        const name = kindName(row.original.kind);
-        return (
-          <div className='min-w-28'>
-            <p className={cn(!name && 'text-muted-foreground')}>
-              {name ?? t('deliveries.directSend')}
+    cell: ({ row, table }) => {
+      const { t, kindName } = table.options.meta as DeliveryTableMeta;
+      const name = kindName(row.original.kind);
+      return (
+        <div className='min-w-28'>
+          <p className={cn(!name && 'text-muted-foreground')}>
+            {name ?? t('deliveries.directSend')}
+          </p>
+          {row.original.sourceLabel || row.original.sourcePath ? (
+            <SourceLabel entry={row.original} className='block text-xs' />
+          ) : !name ? (
+            <p className='text-xs break-all text-muted-foreground'>
+              {row.original.sourceType}
             </p>
-            {!name ? (
-              <p className='text-xs break-all text-muted-foreground'>
-                {row.original.sourceType}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
+          ) : null}
+        </div>
+      );
     },
-    {
-      id: 'channel',
-      header: t('deliveries.columns.channel'),
-      cell: ({ row }) => (
+  },
+  {
+    id: 'channel',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.channel'),
+    cell: ({ row, table }) => {
+      const { channelTypeName } = table.options.meta as DeliveryTableMeta;
+      return (
         <div className='min-w-28'>
           <p>{channelTypeName(row.original)}</p>
           <code className='text-xs break-all text-muted-foreground'>
             {row.original.delivery.channelName}
           </code>
         </div>
+      );
+    },
+  },
+  {
+    id: 'recipient',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.recipient',
       ),
-    },
-    {
-      id: 'recipient',
-      header: t('deliveries.columns.recipient'),
-      cell: ({ row }) => {
-        const { recipientName } = row.original;
-        const key = row.original.delivery.recipientKey;
-        return recipientName ? (
-          <span className='break-all' title={key}>
-            {recipientName}
-          </span>
-        ) : key ? (
-          <span className='font-mono text-xs break-all'>{key}</span>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        );
-      },
-    },
-    {
-      id: 'result',
-      header: t('deliveries.columns.result'),
-      cell: ({ row }) => {
-        const { status, lastError } = row.original.delivery;
-        return (
-          <div className='min-w-28 space-y-1'>
-            <StatusBadge status={status} />
-            {lastError && status !== 'accepted' ? (
-              <p
-                className={cn(
-                  'line-clamp-2 max-w-xs text-xs break-words',
-                  status === 'failed'
-                    ? 'text-destructive'
-                    : 'text-(--status-warning)',
-                )}
-                title={lastError.message}
-              >
-                {lastError.message}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      id: 'attempts',
-      header: t('deliveries.columns.attempts'),
-      cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {row.original.delivery.attemptCount}
+    cell: ({ row }) => {
+      const { recipientName } = row.original;
+      const key = row.original.delivery.recipientKey;
+      return recipientName ? (
+        <span className='break-all' title={key}>
+          {recipientName}
         </span>
-      ),
+      ) : key ? (
+        <span className='font-mono text-xs break-all'>{key}</span>
+      ) : (
+        <span className='text-muted-foreground'>—</span>
+      );
     },
-  ];
-  return (
-    <div className='min-w-0 space-y-4'>
-      <div
-        role='toolbar'
-        aria-label={t('deliveries.filters')}
-        className='space-y-3'
-      >
-        <div
-          role='group'
-          aria-label={t('deliveries.outcome')}
-          className='flex flex-wrap gap-1.5'
-        >
-          <OutcomeButton
-            pressed={!filter.status}
-            count={allCount}
-            onClick={() => set({ status: undefined })}
-          >
-            {t('deliveries.all')}
-          </OutcomeButton>
-          {OUTCOMES.map((outcome) => (
-            <OutcomeButton
-              key={outcome}
-              pressed={filter.status === outcome}
-              count={counts[outcome] ?? 0}
-              danger={outcome === 'failed'}
-              onClick={() =>
-                set({ status: filter.status === outcome ? undefined : outcome })
-              }
+  },
+  {
+    id: 'result',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t('deliveries.columns.result'),
+    cell: ({ row, table }) => {
+      const { t } = table.options.meta as DeliveryTableMeta;
+      const { status, lastError } = row.original.delivery;
+      return (
+        <div className='flex min-w-28 flex-col items-start gap-1'>
+          <StatusBadge status={status} />
+          {lastError && status !== 'accepted' ? (
+            <p
+              className={cn(
+                'line-clamp-2 max-w-xs text-xs break-words',
+                status === 'failed'
+                  ? 'text-destructive'
+                  : 'text-(--status-warning)',
+              )}
+              title={deliveryErrorText(t, lastError)}
             >
-              {t(`deliveries.outcomes.${outcome}`)}
-            </OutcomeButton>
-          ))}
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Select
-            value={channelValue}
-            onValueChange={(value) =>
-              set({ channel: !value || value === 'all' ? undefined : value })
-            }
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.channel')}
-              className='w-full sm:w-auto sm:min-w-44'
-            >
-              <SelectValue>
-                {channelValue === 'all'
-                  ? t('deliveries.allChannels')
-                  : channelValue}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>{t('deliveries.allChannels')}</SelectItem>
-              {channels.map((channel) => (
-                <SelectItem key={channel.name} value={channel.name}>
-                  {display.typeName(channel)} · {channel.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={kindValue}
-            onValueChange={(value) =>
-              set({ kind: !value || value === 'all' ? undefined : value })
-            }
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.kind')}
-              className='w-full sm:w-auto sm:min-w-40'
-            >
-              <SelectValue>
-                {kindValue === 'all'
-                  ? t('deliveries.allKinds')
-                  : kindName(kindValue)}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>{t('deliveries.allKinds')}</SelectItem>
-              {kinds.map((kind) => (
-                <SelectItem key={kind.id} value={kind.id}>
-                  {text(kind.name)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={range}
-            onValueChange={(value) => set({ range: value ?? undefined })}
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.time')}
-              className='w-full sm:w-auto'
-            >
-              <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {RANGES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`deliveries.ranges.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <form
-            role='search'
-            onSubmit={submitSearch}
-            className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-sm'
-          >
-            <SearchIcon
-              aria-hidden
-              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              className='pr-8 pl-8'
-              aria-label={t('deliveries.search')}
-              placeholder={t('deliveries.search')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onBlur={() => {
-                if ((filter.q ?? '') !== search.trim())
-                  set({ q: search.trim() || undefined });
-              }}
-            />
-            {search ? (
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                className='absolute top-1/2 right-1.5 -translate-y-1/2'
-                aria-label={t('deliveries.clearSearch')}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  setSearch('');
-                  set({ q: undefined });
-                }}
-              >
-                <XIcon />
-              </Button>
-            ) : null}
-          </form>
-          {filtered ? (
-            <Button
-              variant='ghost'
-              onClick={() => {
-                setSearch('');
-                onFilterChange({});
-              }}
-            >
-              {t('deliveries.clearFilters')}
-            </Button>
+              {deliveryErrorText(t, lastError)}
+            </p>
           ) : null}
         </div>
-      </div>
+      );
+    },
+  },
+  {
+    id: 'attempts',
+    header: ({ table }) =>
+      (table.options.meta as DeliveryTableMeta).t(
+        'deliveries.columns.attempts',
+      ),
+    cell: ({ row }) => (
+      <span className='tabular-nums'>{row.original.delivery.attemptCount}</span>
+    ),
+  },
+];
+
+/**
+ * The delivery log: one row per channel delivery, or per send that left somebody out, filtered by outcome, channel, kind, time and an exact search, paged
+ * by number. Every page, filter change and retry loads the page from the server again.
+ */
+export function DeliveriesTab({
+  filter,
+  onFilterChange,
+  selectedId,
+  onSelect,
+  revision = 0,
+  onChanged,
+  channels: givenChannels,
+  kinds: givenKinds,
+  onLoadingChange,
+}: DeliveriesTabProps): ReactElement {
+  const { t, text, language } = useNotificationText();
+  const display = useChannelTypeDisplay();
+  const view = deliveriesView(filter);
+  const { loaded, reload, shown } = useDeliveriesPage({
+    filter,
+    view,
+    language,
+    revision,
+    onLoadingChange,
+  });
+  const channels = useOwnChannels(givenChannels, language);
+  const kinds = useOwnKinds(givenKinds);
+  const [search, setSearch] = useState(filter.q ?? '');
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Follow a search the URL changes (back, a link) without an effect.
+  const [searched, setSearched] = useState(filter.q);
+  if (searched !== filter.q) {
+    setSearched(filter.q);
+    setSearch(filter.q ?? '');
+  }
+  const clear = () => {
+    setSearch('');
+    onFilterChange({});
+  };
+  const kindName = (id: string | undefined) => {
+    if (!id) return undefined;
+    const found = kinds.find((kind) => kind.id === id);
+    return found ? text(found.name) : id;
+  };
+  const channelTypeName = (entry: NotificationDeliveryLogEntry) =>
+    display.typeName(
+      channels.find(({ name }) => name === entry.delivery.channelName) ?? {
+        type: entry.delivery.providerType,
+        channelType: entry.delivery.channelType,
+      },
+    );
+  const dispatchId = selectedDispatch(selectedId);
+  // The delivery whose drawer led to the recipients its send left out, to go back to.
+  const [origin, setOrigin] = useState<{
+    readonly delivery: string;
+    readonly dispatch: string;
+  }>();
+  const total = shown?.meta.total ?? shown?.data.length ?? 0;
+  const paging = {
+    rowCount: total,
+    pagination: { pageIndex: view.page - 1, pageSize: view.pageSize },
+    onPaginationChange: (next: {
+      readonly pageIndex: number;
+      readonly pageSize: number;
+    }) => onFilterChange({ ...filter, ...pageFilter(next, view) }),
+    pageSizeOptions: DELIVERY_PAGE_SIZES,
+    summary: t('deliveries.total', { count: total }),
+    loading: loaded.state === 'loading',
+    selectedRowId: selectedId,
+  };
+  const unmatched = view.conditioned && shown !== undefined && total === 0;
+  return (
+    <div className='min-w-0 space-y-4'>
+      <DeliveriesToolbar
+        filter={filter}
+        view={view}
+        channels={channels}
+        kinds={kinds}
+        search={search}
+        searchRef={searchRef}
+        onSearchChange={setSearch}
+        onChange={(change) =>
+          onFilterChange({ ...filter, ...change, page: undefined })
+        }
+        onClear={clear}
+        clearable={view.filtered && !unmatched}
+      />
       {!shown ? (
-        loaded.state === 'error' ? (
-          <LoadState loaded={loaded} onRetry={reload} />
-        ) : (
-          <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
-        )
+        <LoadState
+          loaded={loaded.state === 'error' ? loaded : { state: 'loading' }}
+          onRetry={reload}
+        />
+      ) : total === 0 ? (
+        <NoDeliveries
+          skipped={filter.status === 'skipped'}
+          view={view}
+          onClear={() => {
+            clear();
+            // The button that cleared the filters leaves with them.
+            requestAnimationFrame(() => searchRef.current?.focus());
+          }}
+        />
       ) : (
         <>
           {loaded.state === 'error' ? (
-            <LoadState loaded={loaded} onRetry={reload} />
+            <RefreshFailure loaded={loaded} onRetry={reload} />
           ) : null}
-          <DataTable
-            columns={columns}
-            data={shown.data}
-            rowCount={total}
-            pagination={{ pageIndex: page - 1, pageSize }}
-            onPaginationChange={(next) =>
-              onFilterChange({
-                ...filter,
-                page:
-                  next.pageIndex > 0 ? String(next.pageIndex + 1) : undefined,
-                pageSize:
-                  next.pageSize === DEFAULT_PAGE_SIZE
-                    ? undefined
-                    : String(next.pageSize),
-                ...(next.pageSize === pageSize ? {} : { page: undefined }),
-              })
-            }
-            pageSizeOptions={PAGE_SIZES}
-            columnClassName={{ attempts: 'text-right' }}
-            summary={t('deliveries.total', { count: total })}
-            loading={loaded.state === 'loading'}
-            getRowId={(row) => row.delivery.id}
-            selectedRowId={selectedId}
-            onRowClick={(row) => onSelect(row.original.delivery.id)}
-            empty={
-              <EmptyState
-                title={t(
-                  filtered ? 'deliveries.noResults' : 'deliveries.emptyTitle',
-                )}
-                action={
-                  filtered ? (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => {
-                        setSearch('');
-                        onFilterChange({});
-                      }}
-                    >
-                      {t('deliveries.clearFilters')}
-                    </Button>
-                  ) : undefined
-                }
-              >
-                {filtered ? undefined : t('deliveries.emptyHint')}
-              </EmptyState>
-            }
-          />
+          {shown.view === 'skipped' ? (
+            <SkippedTable
+              data={shown.data}
+              kindName={kindName}
+              onSelect={(id) => onSelect(dispatchSelection(id))}
+              {...paging}
+              selectedRowId={dispatchId}
+            />
+          ) : (
+            <DataTable
+              columns={DELIVERY_COLUMNS}
+              meta={
+                {
+                  t,
+                  language,
+                  kindName,
+                  channelTypeName,
+                  onSelect,
+                } satisfies DeliveryTableMeta
+              }
+              data={shown.data}
+              {...paging}
+              columnClassName={{ attempts: 'text-right' }}
+              getRowId={(row) => row.delivery.id}
+              onRowClick={(row) => onSelect(row.original.delivery.id)}
+            />
+          )}
         </>
       )}
       <Sheet
@@ -534,12 +371,28 @@ export function DeliveriesTab({
           showCloseButton={false}
           className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
         >
-          {selectedId ? (
+          {dispatchId ? (
+            <SkippedDetail
+              key={dispatchId}
+              id={dispatchId}
+              kindName={kindName}
+              onBack={
+                origin?.dispatch === dispatchId
+                  ? () => onSelect(origin.delivery)
+                  : undefined
+              }
+              onClose={() => onSelect(null)}
+            />
+          ) : selectedId ? (
             <DeliveryDetail
               key={selectedId}
               id={selectedId}
               kindName={kindName}
               channelTypeName={channelTypeName}
+              onShowSkipped={(dispatch) => {
+                setOrigin({ delivery: selectedId, dispatch });
+                onSelect(dispatchSelection(dispatch));
+              }}
               onClose={() => onSelect(null)}
               onRetried={() => {
                 reload();
@@ -553,67 +406,83 @@ export function DeliveriesTab({
   );
 }
 
-function OutcomeButton({
-  pressed,
-  count,
-  danger = false,
-  onClick,
-  children,
-}: {
-  readonly pressed: boolean;
-  readonly count: number;
-  readonly danger?: boolean;
-  readonly onClick: () => void;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <Button
-      size='sm'
-      variant={pressed ? 'default' : 'outline'}
-      aria-pressed={pressed}
-      className='rounded-full'
-      onClick={onClick}
-    >
-      {children}
-      <span
-        className={cn(
-          'rounded-full px-1.5 text-xs tabular-nums',
-          pressed
-            ? 'bg-primary-foreground/20'
-            : danger && count > 0
-              ? 'bg-destructive/10 text-destructive'
-              : 'bg-muted text-muted-foreground',
-        )}
-      >
-        {count}
-      </span>
-    </Button>
+/** The channels the host gave, or this tab's own read of them; none until it arrives. */
+function useOwnChannels(
+  given: readonly NotificationChannelView[] | undefined,
+  language: string,
+): readonly NotificationChannelView[] {
+  const api = useSettingsApi();
+  const [own] = useLoaded<
+    Awaited<ReturnType<NotificationSettingsApi['channels']>> | undefined
+  >(
+    () => (given ? Promise.resolve(undefined) : api.channels()),
+    given ? 'channels:given' : `channels:${language}`,
   );
+  return given ?? (own.state === 'ready' ? own.data?.data : undefined) ?? [];
 }
 
-function CopyValue({ value }: { readonly value: string }): ReactElement {
+/** The kinds the host gave, or this tab's own read of them; none until it arrives. */
+function useOwnKinds(
+  given: readonly NotificationKindListItem[] | undefined,
+): readonly NotificationKindListItem[] {
+  const api = useSettingsApi();
+  const [own] = useLoaded<readonly NotificationKindListItem[] | undefined>(
+    () => (given ? Promise.resolve(undefined) : api.kinds()),
+    given ? 'kinds:given' : 'kinds',
+  );
+  return given ?? (own.state === 'ready' ? own.data : undefined) ?? [];
+}
+
+/** The page the table moved to, leaving out defaults; another page size starts again at the first page. */
+function pageFilter(
+  next: { readonly pageIndex: number; readonly pageSize: number },
+  view: DeliveriesView,
+): Pick<DeliveriesFilter, 'page' | 'pageSize'> {
+  const moved = next.pageIndex > 0 && next.pageSize === view.pageSize;
+  return {
+    page: moved ? String(next.pageIndex + 1) : undefined,
+    pageSize:
+      next.pageSize === DEFAULT_DELIVERY_PAGE_SIZE
+        ? undefined
+        : String(next.pageSize),
+  };
+}
+
+/** Why the log is empty: filters without a match, a time range without deliveries, or no delivery at all. */
+function NoDeliveries({
+  skipped,
+  view,
+  onClear,
+}: {
+  readonly skipped: boolean;
+  readonly view: DeliveriesView;
+  readonly onClear: () => void;
+}): ReactElement {
   const { t } = useNotificationText();
-  const toaster = useToaster();
+  if (view.conditioned)
+    return (
+      <ListNoResults
+        title={t(
+          skipped ? 'deliveries.skipped.noResults' : 'deliveries.noResults',
+        )}
+        onClear={onClear}
+      />
+    );
+  if (view.range === 'all')
+    return (
+      <ListEmpty
+        icon={<SendIcon />}
+        title={t('deliveries.emptyTitle')}
+        description={t('deliveries.emptyHint')}
+      />
+    );
+  // The time range still applies, so earlier deliveries may exist.
   return (
-    <span className='flex min-w-0 items-center gap-1'>
-      <code className='min-w-0 text-xs break-all'>{value}</code>
-      <Button
-        variant='ghost'
-        size='icon-xs'
-        aria-label={t('deliveries.copy', { value })}
-        onClick={() => {
-          void copyText(value).then((copied) =>
-            toaster.show(
-              copied
-                ? { type: 'success', title: t('deliveries.copied') }
-                : { type: 'error', title: t('channels.manualCopy') },
-            ),
-          );
-        }}
-      >
-        <CopyIcon />
-      </Button>
-    </span>
+    <ListNoResults
+      icon={<SendIcon />}
+      title={t('deliveries.emptyInRange')}
+      description={t('deliveries.emptyInRangeHint')}
+    />
   );
 }
 
@@ -621,21 +490,35 @@ function DeliveryDetail({
   id,
   kindName,
   channelTypeName,
+  onShowSkipped,
   onClose,
   onRetried,
 }: {
   readonly id: string;
   readonly kindName: (id: string | undefined) => string | undefined;
   readonly channelTypeName: (entry: NotificationDeliveryLogEntry) => string;
+  /** Shows the recipients the send of this delivery left out. */
+  readonly onShowSkipped: (dispatchId: string) => void;
   readonly onClose: () => void;
   readonly onRetried: () => void;
 }): ReactElement {
   const api = useSettingsApi();
   const { t, language } = useNotificationText();
   const canManage = useCanManageNotifications();
-  const [loaded, reload] = useLoaded(() => api.delivery(id), `delivery:${id}`);
+  const [loaded, reload] = useLoaded(
+    () => api.delivery(id),
+    `delivery:${id}:${language}`,
+  );
   const detail: NotificationDeliveryLogDetails | undefined =
     loaded.state === 'ready' ? loaded.data : undefined;
+  const dispatchId = detail?.delivery.notificationId;
+  // Nothing to ask for until the delivery, and so its send, is known.
+  const [dispatch] = useLoaded(
+    () =>
+      dispatchId ? api.dispatch(dispatchId) : new Promise<never>(() => {}),
+    `dispatch:${dispatchId ?? ''}`,
+  );
+  const skipped = dispatch.state === 'ready' ? dispatch.data.skipped.length : 0;
   const status = detail?.delivery.status;
   const error = detail?.delivery.lastError;
   const recipient =
@@ -643,9 +526,9 @@ function DeliveryDetail({
   return (
     <>
       <SheetHeader className='border-b pr-12'>
-        <SheetTitle className='text-lg'>
+        <SheetTitle>
           {detail
-            ? `${kindName(detail.kind) ?? t('deliveries.directSend')} · ${channelTypeName(detail)}`
+            ? (kindName(detail.kind) ?? t('deliveries.directSend'))
             : t('deliveries.details')}
         </SheetTitle>
         <SheetDescription
@@ -660,51 +543,21 @@ function DeliveryDetail({
               </span>
               {recipient ? (
                 <span className='break-all'>
-                  · {t('deliveries.recipientLabel')} {recipient}
+                  {t('deliveries.recipientLabel')} {recipient}
                 </span>
               ) : null}
             </>
           ) : null}
         </SheetDescription>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          className='absolute top-3 right-3'
-          aria-label={t('common.close')}
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
+        <CloseDrawer onClose={onClose} />
       </SheetHeader>
       <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
         {loaded.state !== 'ready' ? (
-          <LoadState loaded={loaded} onRetry={reload} />
+          <LoadState density='inline' loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
             {error && status !== 'accepted' ? (
-              <Alert
-                variant={status === 'failed' ? 'destructive' : 'default'}
-                className={cn(
-                  status === 'failed'
-                    ? 'border-destructive/30 bg-destructive/5'
-                    : 'border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)',
-                )}
-              >
-                <TriangleAlertIcon />
-                <AlertDescription
-                  className={cn(
-                    'break-words',
-                    status === 'failed'
-                      ? 'text-destructive'
-                      : 'text-(--status-warning)',
-                  )}
-                >
-                  {error.code ? (
-                    <code className='mr-1.5 text-xs'>{error.code}</code>
-                  ) : null}
-                  {error.message}
-                </AlertDescription>
-              </Alert>
+              <DeliveryErrorAlert error={error} failed={status === 'failed'} />
             ) : null}
             {status === 'unknown' ? (
               <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>
@@ -715,15 +568,10 @@ function DeliveryDetail({
               </Alert>
             ) : null}
             <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
-              <DetailRow label={t('deliveries.source')}>
-                <code className='text-xs break-all'>
-                  {[detail.sourceType, detail.sourceReferenceId]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </code>
-              </DetailRow>
+              <SourceRow entry={detail} />
               <DetailRow label={t('deliveries.columns.channel')}>
-                <code className='text-xs break-all'>
+                {channelTypeName(detail)}{' '}
+                <code className='text-xs break-all text-muted-foreground'>
                   {detail.delivery.channelName}
                 </code>
               </DetailRow>
@@ -748,6 +596,18 @@ function DeliveryDetail({
                   <code className='text-xs break-all'>
                     {detail.idempotencyKey}
                   </code>
+                </DetailRow>
+              ) : null}
+              {skipped && dispatchId ? (
+                <DetailRow label={t('deliveries.skipped.title')}>
+                  <span className='tabular-nums'>{skipped}</span>{' '}
+                  <Button
+                    variant='link'
+                    className='h-auto p-0'
+                    onClick={() => onShowSkipped(dispatchId)}
+                  >
+                    {t('deliveries.skipped.view')}
+                  </Button>
                 </DetailRow>
               ) : null}
               {detail.delivery.nextRunAt ? (
@@ -792,7 +652,7 @@ function DeliveryDetail({
                       {attempt.error ? (
                         <p className='mt-1 text-xs break-words text-muted-foreground'>
                           {attempt.error.code ? `${attempt.error.code}: ` : ''}
-                          {attempt.error.message}
+                          {deliveryErrorText(t, attempt.error)}
                         </p>
                       ) : null}
                     </li>
@@ -838,21 +698,6 @@ function DeliveryDetail({
         ) : null}
       </div>
     </>
-  );
-}
-
-function DetailRow({
-  label,
-  children,
-}: {
-  readonly label: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <div className='contents'>
-      <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0'>{children}</dd>
-    </div>
   );
 }
 

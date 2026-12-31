@@ -1,28 +1,41 @@
+import { ListError, type ListPlaceholderDensity } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { TriangleAlertIcon } from 'lucide-react';
+import { TriangleAlertIcon, XIcon } from 'lucide-react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
+import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
-import { useNotificationText } from '../text.js';
+import { isNotificationTarget } from '@nocobase/notification/shared';
+import { useNotificationText, type RequestFailure } from '../text.js';
 import {
   familyIcon,
   useChannelTypeDisplay,
   type ChannelTypeLike,
 } from './channel-display.js';
+import type { NotificationChannelIssue } from './api.js';
 import type { Loaded } from './hooks.js';
+
+/** Whether trying the failed request again can help; a denied or missing one stays so. */
+function retryable(failure: RequestFailure): boolean {
+  return failure === 'failed' || failure === 'network';
+}
 
 /** A load in progress or failed, with a retry where trying again can help. */
 export function LoadState({
   loaded,
   onRetry,
   scope = 'settings',
+  density,
 }: {
   readonly loaded: Exclude<Loaded<unknown>, { state: 'ready' }>;
   readonly onRetry: () => void;
   /** Whose messages explain a failure: System settings' (the default) or the person's own notification settings. */
   readonly scope?: 'settings' | 'preferences';
+  /** `page` (the default) in place of a page's or tab's content, `inline` inside a drawer or card. */
+  readonly density?: ListPlaceholderDensity;
 }): ReactElement {
   const { t } = useNotificationText();
   if (loaded.state === 'loading')
@@ -36,45 +49,41 @@ export function LoadState({
       </div>
     );
   return (
-    <div
-      role='alert'
-      className='flex flex-col items-center gap-3 rounded-lg border px-6 py-10 text-center text-sm'
-    >
-      <TriangleAlertIcon aria-hidden className='size-5 text-destructive' />
-      <p>{t(`${scope}.errors.${loaded.error}`)}</p>
-      {loaded.error === 'failed' || loaded.error === 'network' ? (
-        <Button variant='outline' size='sm' onClick={onRetry}>
-          {t('settings.retryLoad')}
-        </Button>
-      ) : null}
-    </div>
+    <ListError
+      density={density}
+      description={t(`${scope}.errors.${loaded.error}`)}
+      onRetry={retryable(loaded.error) ? onRetry : undefined}
+      retrying={loaded.retrying}
+    />
   );
 }
 
-/** A muted note when there is nothing to list, with an optional action. */
-export function EmptyState({
-  title,
-  children,
-  action,
-  className,
+/** Above rows that stay after loading them again failed. */
+export function RefreshFailure({
+  loaded,
+  onRetry,
 }: {
-  readonly title?: ReactNode;
-  readonly children?: ReactNode;
-  readonly action?: ReactNode;
-  readonly className?: string;
+  readonly loaded: Extract<Loaded<unknown>, { state: 'error' }>;
+  readonly onRetry: () => void;
 }): ReactElement {
+  const { t } = useNotificationText();
   return (
-    <div
-      role='status'
-      className={cn(
-        'flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center text-sm text-muted-foreground',
-        className,
-      )}
-    >
-      {title ? <p className='font-medium text-foreground'>{title}</p> : null}
-      {children ? <p className='max-w-xl'>{children}</p> : null}
-      {action ? <div className='mt-2'>{action}</div> : null}
-    </div>
+    <Alert variant='destructive'>
+      <TriangleAlertIcon />
+      <AlertDescription className='flex flex-wrap items-center gap-2'>
+        <span>{t(`settings.errors.${loaded.error}`)}</span>
+        {retryable(loaded.error) ? (
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={loaded.retrying}
+            onClick={onRetry}
+          >
+            {t('settings.retryLoad')}
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -133,9 +142,12 @@ export function StatusBadge({
 export function FailureBanner({
   count,
   onShow,
+  onDismiss,
 }: {
   readonly count: number;
   readonly onShow: () => void;
+  /** Hides the banner until something fails again; without it the banner has no close button. */
+  readonly onDismiss?: () => void;
 }): ReactElement | null {
   const { t } = useNotificationText();
   if (count <= 0) return null;
@@ -148,14 +160,27 @@ export function FailureBanner({
         <TriangleAlertIcon aria-hidden className='size-4 shrink-0' />
         {t('channels.failureSummary', { count })}
       </span>
-      <Button
-        variant='outline'
-        size='sm'
-        className='border-destructive/30 text-destructive hover:text-destructive'
-        onClick={onShow}
-      >
-        {t('channels.showFailures')}
-      </Button>
+      <span className='flex items-center gap-1'>
+        <Button
+          variant='outline'
+          size='sm'
+          className='border-destructive/30 text-destructive hover:text-destructive'
+          onClick={onShow}
+        >
+          {t('channels.showFailures')}
+        </Button>
+        {onDismiss ? (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='text-destructive hover:text-destructive'
+            aria-label={t('common.close')}
+            onClick={onDismiss}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        ) : null}
+      </span>
     </div>
   );
 }
@@ -184,4 +209,48 @@ export function FamilyIcon({
   readonly className?: string;
 }): ReactElement {
   return createElement(familyIcon(family), { className, 'aria-hidden': true });
+}
+
+/** A place on the settings page an issue links to. */
+export type SettingsLinkTarget = Extract<
+  NotificationChannelIssue['link'],
+  { readonly tab: string }
+>;
+
+/** An issue's message, with its link where `{{link}}` stands; without a link handler the link text reads plainly. */
+export function IssueMessage({
+  issue,
+  onLink,
+}: {
+  readonly issue: NotificationChannelIssue;
+  readonly onLink?: (link: SettingsLinkTarget) => void;
+}): ReactElement {
+  const { link } = issue;
+  if (!link) return <span>{issue.message}</span>;
+  const [before, ...rest] = issue.message.split('{{link}}');
+  return (
+    <span>
+      {before}
+      {'path' in link ? (
+        isNotificationTarget({ type: 'route', path: link.path }) ? (
+          <Link className='underline underline-offset-4' to={link.path}>
+            {link.text}
+          </Link>
+        ) : (
+          link.text
+        )
+      ) : onLink ? (
+        <Button
+          variant='link'
+          className='h-auto p-0 align-baseline text-[length:inherit] whitespace-normal text-current underline'
+          onClick={() => onLink(link)}
+        >
+          {link.text}
+        </Button>
+      ) : (
+        link.text
+      )}
+      {rest.join(link.text)}
+    </span>
+  );
 }

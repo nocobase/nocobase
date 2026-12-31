@@ -8,7 +8,11 @@ import {
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { type MailConfig } from '../config.js';
+import {
+  activeMailPush,
+  gmailPushTokenExpectation,
+  type MailConfig,
+} from '../config.js';
 import {
   mailProviderRegistryToken,
   mailRuntimeToken,
@@ -17,30 +21,56 @@ import {
 import type { MailAccount, MailProviderIdentity } from '../../shared/mail.js';
 import type { MailProviderPushNotification } from '../contracts/provider.js';
 import type { MailStore } from '../contracts/persistence.js';
+import {
+  createGooglePushTokenVerifier,
+  type GooglePushTokenExpectation,
+  type GooglePushTokenVerifier,
+} from '../adapters/gmail/push-auth.js';
 
 const MAX_WEBHOOK_BYTES = 1_000_000;
 const MAX_NOTIFICATIONS_PER_WEBHOOK = 100;
 
-/** Public Provider callback protected by an unguessable URL secret and Provider client state. */
-export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplication> =
-  defineRootRoutes(({ container, config }) => {
+/**
+ * Public Provider callback protected by an unguessable URL secret and Provider client state. Gmail push requests are
+ * verified by the OIDC token of their Pub/Sub subscription instead once both `mail.gmailPushAudience` and
+ * `mail.gmailPushServiceAccount` are configured, and may then call the address without the secret.
+ */
+export function createMailPushWebhookRoutes({
+  verifyGooglePushToken = createGooglePushTokenVerifier(),
+}: {
+  readonly verifyGooglePushToken?: GooglePushTokenVerifier;
+} = {}): AppRootRouteContribution<AppPluginApplication> {
+  return defineRootRoutes(({ container, config }) => {
     const router = new Hono();
     const registry = container.resolve(mailProviderRegistryToken);
     const store = container.resolve(mailStoreToken);
     const runtime = container.resolve(mailRuntimeToken);
 
     router.post(
-      '/mail/webhooks/:providerType/:providerName/:secret',
+      '/mail/webhooks/:providerType/:providerName/:secret?',
       bodyLimit({
         maxSize: MAX_WEBHOOK_BYTES,
         onError: (context) => context.json({ accepted: false }, 413),
       }),
       async (context) => {
-        const configured = config.get<MailConfig>('mail')!;
+        const configured = config.get<MailConfig>('mail');
+        // Subscriptions made while push was on keep calling until they expire.
+        const push = configured ? activeMailPush(configured) : undefined;
+        if (!configured || !push) {
+          return context.json({ accepted: false }, 401);
+        }
         const secret = context.req.param('secret');
+        const oidc = gmailPushToken(
+          context.req.param('providerType'),
+          configured,
+        );
         if (
-          !configured.pushWebhookSecret ||
-          !secretsEqual(secret, configured.pushWebhookSecret)
+          (secret === undefined ? !oidc : !secretsEqual(secret, push.secret)) ||
+          (oidc &&
+            !(await verifyGooglePushToken(
+              context.req.header('authorization'),
+              oidc,
+            )))
         ) {
           return context.json({ accepted: false }, 401);
         }
@@ -94,7 +124,7 @@ export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplicatio
           store,
           provider,
           parsed.value.notifications,
-          configured.pushWebhookSecret,
+          push.secret,
         );
         if (!accounts) return context.json({ accepted: false }, 401);
         await runtime.schedulePushSyncBatch(accounts);
@@ -104,6 +134,20 @@ export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplicatio
 
     return router;
   });
+}
+
+export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplication> =
+  createMailPushWebhookRoutes();
+
+/** What a Gmail push token must carry, while the deployment verifies them: both its audience and its signer. */
+function gmailPushToken(
+  providerType: string,
+  config: MailConfig,
+): GooglePushTokenExpectation | undefined {
+  return providerType === 'gmail'
+    ? gmailPushTokenExpectation(config)
+    : undefined;
+}
 
 async function resolveAccounts(
   store: MailStore,

@@ -3,6 +3,7 @@ import type {
   CollectionEntry,
   DatabaseExplorerClient,
 } from '@nocobase/app-plugin-database-explorer/client';
+import { ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeft,
@@ -30,7 +31,7 @@ import {
 } from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { Recovery, StatusLine } from './feedback.js';
+import { EmptyNotice, FailureNotice } from './feedback.js';
 import {
   constraintRows,
   fieldMatches,
@@ -46,7 +47,14 @@ import {
 } from './model.js';
 import { Name } from './name.js';
 import { PhysicalView } from './physical.js';
-import { describeFailure, useElementWidth, useRead } from './read.js';
+import {
+  describeFailure,
+  isReading,
+  useElementWidth,
+  useRead,
+  useReportReading,
+  type ReportReading,
+} from './read.js';
 import {
   Item,
   ItemList,
@@ -81,6 +89,8 @@ export interface FieldsPanelProps {
   readonly onView: (view: StructureView) => void;
   /** Changes when the page's Refresh button is pressed. */
   readonly refreshCount: number;
+  /** Told whether this table's definition or physical structure is being read. */
+  readonly onReadingChange: ReportReading;
   readonly backLink: string;
   readonly tableLink: (name: string) => string;
 }
@@ -97,6 +107,7 @@ export function FieldsPanel({
   view,
   onView,
   refreshCount,
+  onReadingChange,
   backLink,
   tableLink,
 }: FieldsPanelProps): ReactElement {
@@ -110,6 +121,7 @@ export function FieldsPanel({
       client.collection(connection, table, { signal, refresh }),
   );
   const { reload } = detail;
+  useReportReading(onReadingChange, 'fields', isReading(detail));
   const seenRefresh = useRef(refreshCount);
   useEffect(() => {
     if (seenRefresh.current === refreshCount) return;
@@ -228,15 +240,17 @@ export function FieldsPanel({
             connection={connection}
             table={table}
             refreshCount={refreshCount}
+            onReadingChange={onReadingChange}
           />
         </div>
       ) : detail.status === 'loading' ? (
         <FieldsPlaceholder />
       ) : detail.status === 'error' || !definition ? (
-        <div className='flex flex-col items-center gap-2 pb-4'>
-          <StatusLine notice={failure ?? 'failed'} />
-          <Recovery failure={failure ?? 'failed'} onRetry={reload} />
-        </div>
+        <FailureNotice
+          failure={failure ?? 'failed'}
+          retrying={isReading(detail)}
+          onRetry={reload}
+        />
       ) : (
         <LogicalView
           t={t}
@@ -282,87 +296,98 @@ function LogicalView({
   tableLink: (name: string) => string;
 }): ReactElement {
   const searchRef = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    onQuery('');
+    searchRef.current?.focus();
+  };
+  // Without any field there is nothing to search or count.
+  const bare = !rows.length && !query.trim();
   const indexes = indexRows(definition);
   const constraints = constraintRows(definition);
   const sql = viewSql(definition);
   const cell = { t, knownTables, tableLink };
   return (
     <>
-      <Collapsible className='shrink-0 border-b'>
-        <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
-          <InputGroup className='w-full sm:max-w-sm'>
-            <InputGroupAddon>
-              <Search aria-hidden='true' />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              type='search'
-              aria-label={t('databaseExplorer.searchFields')}
-              placeholder={t('databaseExplorer.searchFields')}
-              value={query}
-              onChange={(event) => onQuery(event.target.value)}
-            />
-            {query ? (
-              <InputGroupAddon align='inline-end'>
-                <InputGroupButton
-                  // A larger target on touch screens, where the small one is hard to hit.
-                  size='icon-xs'
-                  className='max-sm:size-8'
-                  aria-label={t('databaseExplorer.clearSearch')}
-                  title={t('databaseExplorer.clearSearch')}
-                  onClick={() => {
-                    onQuery('');
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
+      {bare && !notes.length ? null : (
+        <Collapsible className='shrink-0 border-b'>
+          <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
+            {bare ? null : (
+              <InputGroup className='w-full sm:max-w-sm'>
+                <InputGroupAddon>
+                  <Search aria-hidden='true' />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchRef}
+                  type='search'
+                  aria-label={t('databaseExplorer.searchFields')}
+                  placeholder={t('databaseExplorer.searchFields')}
+                  value={query}
+                  onChange={(event) => onQuery(event.target.value)}
+                />
+                {query ? (
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupButton
+                      // A larger target on touch screens, where the small one is hard to hit.
+                      size='icon-xs'
+                      className='max-sm:size-8'
+                      aria-label={t('databaseExplorer.clearSearch')}
+                      title={t('databaseExplorer.clearSearch')}
+                      onClick={clearSearch}
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                ) : null}
+              </InputGroup>
+            )}
+            {matched.length ? (
+              <p
+                role='status'
+                aria-live='polite'
+                className='text-xs text-muted-foreground sm:ml-auto'
+              >
+                {query.trim()
+                  ? t('databaseExplorer.fieldsMatched', {
+                      count: matched.length,
+                      total: rows.length,
+                    })
+                  : t('databaseExplorer.fieldCount', { count: rows.length })}
+              </p>
             ) : null}
-          </InputGroup>
-          <p
-            role='status'
-            aria-live='polite'
-            className='text-xs text-muted-foreground sm:ml-auto'
-          >
-            {query.trim()
-              ? t('databaseExplorer.fieldsMatched', {
-                  count: matched.length,
-                  total: rows.length,
-                })
-              : t('databaseExplorer.fieldCount', { count: rows.length })}
-          </p>
+            {notes.length ? (
+              <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
+                <ChevronRight
+                  aria-hidden='true'
+                  className='size-3.5 shrink-0 transition-transform'
+                />
+                {t('databaseExplorer.warnings', { count: notes.length })}
+              </CollapsibleTrigger>
+            ) : null}
+          </div>
           {notes.length ? (
-            <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
-              <ChevronRight
-                aria-hidden='true'
-                className='size-3.5 shrink-0 transition-transform'
-              />
-              {t('databaseExplorer.warnings', { count: notes.length })}
-            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
+                <p className='mb-2'>
+                  {t('databaseExplorer.warningDescription')}
+                </p>
+                <ul className='list-disc pl-4 wrap-anywhere'>
+                  {withKeys(
+                    notes.map((note) => noteText(t, note)),
+                    (text) => text,
+                  ).map(({ key, item }) => (
+                    <li key={key}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </CollapsibleContent>
           ) : null}
-        </div>
-        {notes.length ? (
-          <CollapsibleContent>
-            <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
-              <p className='mb-2'>{t('databaseExplorer.warningDescription')}</p>
-              <ul className='list-disc pl-4 wrap-anywhere'>
-                {withKeys(
-                  notes.map((note) => noteText(t, note)),
-                  (text) => text,
-                ).map(({ key, item }) => (
-                  <li key={key}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </CollapsibleContent>
-        ) : null}
-      </Collapsible>
+        </Collapsible>
+      )}
       <div className='lg:min-h-0 lg:flex-1 lg:overflow-y-auto'>
-        {!rows.length ? (
-          <StatusLine notice='noFields' />
+        {bare ? (
+          <EmptyNotice notice='noFields' />
         ) : !matched.length ? (
-          <StatusLine notice='noResults' />
+          <ListNoResults density='inline' onClear={clearSearch} />
         ) : wide ? (
           <FieldTable table={table} rows={matched} {...cell} />
         ) : (
@@ -665,8 +690,7 @@ function FieldsPlaceholder(): ReactElement {
   );
 }
 
-const HEAD =
-  'h-10 px-3 text-left align-middle text-xs font-semibold text-foreground/80';
+const HEAD = 'h-12 px-3 text-left align-middle font-semibold text-foreground';
 const CELL = 'px-3 py-2.5 align-top';
 
 function FieldTable({
@@ -680,7 +704,8 @@ function FieldTable({
   const { t } = cell;
   // A plain table rather than the Table primitive, whose own horizontal scroll
   // container would keep the column headings from sticking to the scrolling
-  // panel, and whose shared cell padding would not line up with the panel's.
+  // panel. Its headings carry the primitive's slot, so they take the shared
+  // table heading style.
   return (
     <table
       aria-label={t('databaseExplorer.fieldsOf', { table })}
@@ -688,18 +713,29 @@ function FieldTable({
     >
       {/* On a narrow page the headings stick below the back bar (h-11); in the panel, to its top. */}
       {/* ui-component-exception: the sticky header draws its bottom border as an inset shadow in the border token, since a sticky row loses its border */}
-      <thead className='sticky top-11 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)] lg:top-0'>
+      <thead
+        data-slot='table-header'
+        className='sticky top-11 z-10 bg-hover shadow-[inset_0_-1px_0_var(--border)] lg:top-0'
+      >
         <tr>
-          <th scope='col' className={cn(HEAD, 'w-[34%] pl-4')}>
+          <th
+            data-slot='table-head'
+            scope='col'
+            className={cn(HEAD, 'w-[34%]')}
+          >
             {t('databaseExplorer.column.field')}
           </th>
-          <th scope='col' className={cn(HEAD, 'w-[31%]')}>
+          <th
+            data-slot='table-head'
+            scope='col'
+            className={cn(HEAD, 'w-[31%]')}
+          >
             {t('databaseExplorer.column.type')}
           </th>
-          <th scope='col' className={cn(HEAD, 'w-28')}>
+          <th data-slot='table-head' scope='col' className={cn(HEAD, 'w-28')}>
             {t('databaseExplorer.column.nullable')}
           </th>
-          <th scope='col' className={cn(HEAD, 'pr-4')}>
+          <th data-slot='table-head' scope='col' className={HEAD}>
             {t('databaseExplorer.column.references')}
           </th>
         </tr>
@@ -708,9 +744,9 @@ function FieldTable({
         {rows.map((row) => (
           <tr
             key={row.name}
-            className='border-b last:border-b-0 hover:bg-muted/40'
+            className='border-b last:border-b-0 hover:bg-hover'
           >
-            <td className={cn(CELL, 'pl-4')}>
+            <td className={CELL}>
               <FieldName row={row} {...cell} />
             </td>
             <td className={CELL}>
@@ -719,7 +755,7 @@ function FieldTable({
             <td className={CELL}>
               <FieldNullable row={row} {...cell} />
             </td>
-            <td className={cn(CELL, 'pr-4')}>
+            <td className={CELL}>
               <FieldReferences row={row} {...cell} />
             </td>
           </tr>

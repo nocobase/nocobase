@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   systemKeyNotFound,
   tags,
   readAccess,
@@ -38,10 +39,15 @@ const apiKeysListSystemKeyEvents: AppApiRouteContribution<AppPluginApplication> 
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/systemApiKeys/:identityId/events',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('read'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system events',
+          action: 'apiKeys/read',
+          args: ['identityId'],
+        }),
         tags,
         summary: "List a system key's activity",
         operationId: 'apiKeysListSystemKeyEvents',

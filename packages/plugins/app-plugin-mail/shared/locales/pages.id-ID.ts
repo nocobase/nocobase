@@ -2,37 +2,48 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesIdID: MailPagesResource = {
   navigation: {
-    mail: 'Surat',
-    mailTeam: 'Surat tim',
-    mailAccounts: 'Akun surat',
+    mail: 'Kotak surat',
+    mailTeam: 'Kotak surat tim',
+    mailAccounts: 'Pengaturan email',
     mailAccountsDescription:
       'Hubungkan kotak surat Anda dan kelola tanda tangan, templat, dan label.',
-    mailSettings: 'Koneksi kotak surat',
+    mailSettings: 'Kotak surat',
+    mailAdministration: 'Administrasi email',
     mailSettingsDescription:
       'Penyedia surat, status setiap akun, log sinkronisasi dan log pengiriman.',
   },
   access: {
     denied: 'Anda tidak memiliki izin untuk melihat data email ini.',
     workspace: {
-      title: 'Ruang kerja email',
+      title: 'Kotak surat',
       actions: { use: 'Gunakan kotak surat', send: 'Kirim email' },
     },
-    section: 'Surat',
+    section: 'Kotak surat',
     team: {
-      title: 'Surat tim',
-      description: 'Surat anggota yang telah disinkronkan, hanya baca.',
+      title: 'Kotak surat tim',
+      description:
+        'Surat anggota yang telah disinkronkan, kecuali draf yang belum dikirim.',
       actions: {
         view: 'Lihat',
-        process: 'Proses (tandai telah dibaca, beri bintang, arsipkan)',
+        process: 'Proses',
+        processDescription:
+          'Tandai telah atau belum dibaca, beri bintang, arsipkan; pindahkan atau hapus melalui API',
       },
     },
     settings: {
-      sessionRequired: 'Pengelolaan tugas email memerlukan sesi masuk.',
-      title: 'Koneksi kotak surat',
+      title: 'Kotak surat',
       actions: {
         read: 'Lihat',
-        manage:
-          'Kelola (coba lagi dan batalkan sinkronisasi serta pengiriman anggota)',
+        manage: 'Kelola',
+        manageDescription:
+          'Coba lagi dan batalkan sinkronisasi serta pengiriman anggota',
+      },
+    },
+    configuration: {
+      title: 'Konfigurasi kotak surat',
+      actions: {
+        manage: 'Ubah pengaturan',
+        manageDescription: 'Ubah penyedia dan pengaturan runtime',
       },
     },
   },
@@ -44,13 +55,13 @@ const pagesIdID: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} harus dihubungkan kembali: sampai saat itu, tidak ada sinkronisasi atau pengiriman.',
-      reauthorize: 'Hubungkan kembali di Akun surat',
-      needsReauthorization: 'perlu otorisasi ulang',
+      reauthorize: 'Hubungkan kembali di Pengaturan email',
+      needsReauthorization: 'Perlu otorisasi ulang',
     },
     accounts: {
-      title: 'Akun surat',
+      title: 'Pengaturan email',
       description:
-        'Hubungkan kotak surat Anda untuk mengirim dan menerima di Surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Surat tim dapat membacanya tanpa mengubahnya.',
+        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Anggota yang dapat melihat Kotak surat tim dapat membaca surat Anda yang telah disinkronkan, kecuali draf yang belum dikirim. Anggota yang dapat memprosesnya juga dapat mengubah status baca dan bintang, mengarsipkan surat, serta memindahkan atau menghapusnya melalui API.',
       reauthorizationNotice:
         'Otorisasi {{addresses}} tidak lagi diterima: tidak ada sinkronisasi atau pengiriman sampai Anda menghubungkannya kembali dengan penyedia yang sama.',
       reauthorize: 'Hubungkan kembali',
@@ -65,6 +76,12 @@ const pagesIdID: MailPagesResource = {
     activity: {
       sends: 'Pengiriman',
       syncs: 'Sinkronisasi',
+      emptySends: 'Belum ada pengiriman',
+      emptySendsHint:
+        'Pesan yang Anda kirim dari aplikasi ini muncul di sini beserta hasilnya.',
+      emptySyncs: 'Belum ada sinkronisasi',
+      emptySyncsHint:
+        'Setiap sinkronisasi akun Anda muncul di sini beserta hasilnya.',
     },
     logs: {
       started: 'Dimulai',
@@ -78,7 +95,8 @@ const pagesIdID: MailPagesResource = {
       allResults: 'Semua hasil',
       detail: 'Detail',
       reason: 'Alasan',
-      processed: '{{count}} pesan',
+      processed_one: '{{count}} pesan',
+      processed_other: '{{count}} pesan',
       subject: 'Subjek',
       recipients: 'Penerima',
       recipientCount: 'Penerima',
@@ -105,10 +123,12 @@ const pagesIdID: MailPagesResource = {
       cancel: 'Batal',
       cc: 'Cc',
       clearSelection: 'Hapus pilihan',
-      confirmArchive: 'Arsipkan {{count}} pesan?',
+      confirmArchive_one: 'Arsipkan {{count}} pesan?',
+      confirmArchive_other: 'Arsipkan {{count}} pesan?',
       confirmDescription:
-        'Ini mengubah kotak surat anggota, dan penyedia email mereka pada sinkronisasi berikutnya.',
-      confirmMarkRead: 'Tandai {{count}} pesan sebagai sudah dibaca?',
+        'Ini mengubah kotak surat anggota. Perubahan langsung dikirim ke penyedia email mereka.',
+      confirmMarkRead_one: 'Tandai {{count}} pesan sebagai sudah dibaca?',
+      confirmMarkRead_other: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       download: 'Unduh {{name}}',
       folder: 'Folder',
       from: 'Dari',
@@ -129,7 +149,7 @@ const pagesIdID: MailPagesResource = {
       starredOnly: 'Hanya berbintang',
       to: 'Kepada',
       unread: 'Belum dibaca',
-      title: 'Surat tim',
+      title: 'Kotak surat tim',
       description:
         'Baca surat yang telah disinkronkan anggota, untuk serah terima dan pemeriksaan kepatuhan. Membuka pesan tidak menandainya telah dibaca dan Anda tidak dapat membalas.',
       account: 'Akun',
@@ -139,7 +159,7 @@ const pagesIdID: MailPagesResource = {
       memberAccount: 'Anggota · akun',
       counterpart: 'Dengan',
       selectAll: 'Pilih semua di halaman ini',
-      empty: 'Tidak ada surat tersinkron yang cocok.',
+      empty: 'Tidak ada surat tersinkron yang cocok',
       readOnly: 'Hanya baca. Membukanya tidak menandainya telah dibaca.',
       applied: '{{succeeded}} diperbarui, {{failed}} gagal.',
       actions: {
@@ -151,7 +171,7 @@ const pagesIdID: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Koneksi kotak surat',
+      title: 'Kotak surat',
       description:
         'Penyedia surel yang dapat dihubungkan anggota, beserta status koneksi, sinkronisasi, dan pengiriman setiap akun. Isi pesan tidak ditampilkan di sini.',
       refresh: 'Muat ulang',
@@ -169,6 +189,8 @@ const pagesIdID: MailPagesResource = {
       off: 'Nonaktif',
       clearSearch: 'Hapus pencarian',
       clearFilters: 'Hapus filter',
+      locked:
+        'Ditetapkan oleh deployment, jadi hanya dapat diubah di konfigurasinya.',
       noMatches: 'Tidak ada yang cocok',
       tabs: {
         providers: 'Penyedia',
@@ -177,18 +199,23 @@ const pagesIdID: MailPagesResource = {
         submissions: 'Log pengiriman',
         runtime: 'Konfigurasi runtime',
       },
-      sources: {
-        environment: 'Variabel lingkungan',
-        config: 'config.yml',
-        default: 'Bawaan',
-        code: 'Kode',
-        unknown: 'Tidak diketahui',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com dan Hotmail tidak lagi menerima kata sandi melalui IMAP/SMTP. Untuk menghubungkannya, pilih tipe Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} akun perlu diotorisasi ulang dan tidak akan menyinkronkan atau mengirim sampai anggotanya menghubungkan ulang',
@@ -204,6 +231,7 @@ const pagesIdID: MailPagesResource = {
         showAccounts: 'Lihat akun',
         showSyncFailures: 'Lihat sinkronisasi gagal',
         showSendFailures: 'Lihat pengiriman gagal',
+        dismiss: 'Tutup pemberitahuan kegagalan',
       },
       notes: {
         certificateCheckOff:
@@ -222,38 +250,60 @@ const pagesIdID: MailPagesResource = {
           'Tanpa pushTopicName: surel baru diperiksa pada interval sinkronisasi.',
       },
       providers: {
-        attention: 'Perlu perhatian',
         disabled: 'Dinonaktifkan',
         accountCount_one: '{{count}} akun',
         accountCount_other: '{{count}} akun',
-        reauthorization: '{{count}} perlu otorisasi ulang',
-        allHealthy: 'Semua normal',
         view: 'Lihat',
-        viewNamed: 'Lihat {{name}}',
-        howTo: 'Cara menambah atau mengubah penyedia',
         howToAdd: 'Cara menambah penyedia',
         emptyTitle: 'Belum ada penyedia surel',
-        emptyDescription:
-          'Anggota memerlukan penyedia sebelum dapat menghubungkan kotak surat di Pengaturan pribadi › Akun surat. Tambahkan penyedia di mail.providers pada config.yml lalu mulai ulang aplikasi.',
+        add: 'Tambah penyedia',
+        search: 'Cari penyedia',
+        allTypes: 'Semua jenis',
+        allStatuses: 'Semua status',
+        actionsFor: 'Tindakan untuk {{name}}',
+        edit: 'Edit',
+        enable: 'Aktifkan',
+        disable: 'Nonaktifkan',
+        delete: 'Hapus',
+        saved: '{{name}} disimpan',
+        enabledDone: '{{name}} diaktifkan',
+        disabledDone: '{{name}} dinonaktifkan',
+        deleted: '{{name}} dihapus',
+        disableTitle: 'Nonaktifkan {{name}}?',
+        deleteTitle: 'Hapus {{name}}?',
+        deleteDescription:
+          'Anggota tidak dapat lagi menghubungkan kotak surat melaluinya.',
+        inUseTitle: '{{name}} sedang digunakan',
+        disableDescription_one:
+          '{{count}} akun terhubung berhenti menyinkronkan dan mengirim sampai Anda mengaktifkannya lagi.',
+        disableDescription_other:
+          '{{count}} akun terhubung berhenti menyinkronkan dan mengirim sampai Anda mengaktifkannya lagi.',
+        inUseDescription_one:
+          'Masih ada {{count}} akun terhubung. Anggota harus menghapusnya terlebih dahulu.',
+        inUseDescription_other:
+          'Masih ada {{count}} akun terhubung. Anggota harus menghapusnya terlebih dahulu.',
+        emptyHint:
+          'Anggota dapat menghubungkan kotak surat setelah penyedia ditambahkan.',
       },
       provider: {
         title: 'Konfigurasi penyedia',
-        description:
-          'Hanya baca. Untuk mengubahnya, edit config.yml lalu mulai ulang aplikasi.',
-        name: 'Nama instans',
+        name: 'Nama',
         type: 'Jenis',
         status: 'Status',
         enabled: 'Aktif',
-        source: 'Sumber',
         accounts: 'Akun terhubung',
         settings: 'Pengaturan',
         capabilities: 'Kemampuan',
+        key: 'Kunci konfigurasi',
+        copyKey: 'Salin kunci konfigurasi',
         sentCopyServer: 'Disimpan oleh server surel',
         sentCopyClient: 'Disimpan oleh aplikasi ke {{folder}}',
         noPushTopic:
           'Belum diatur; surel baru diperiksa pada interval sinkronisasi',
-        quotaPerUser: '{{count}} unit per pengguna per menit',
-        quotaPerProject: '{{count}} unit per proyek per menit',
+        quotaPerUser_one: '{{count}} unit per pengguna per menit',
+        quotaPerUser_other: '{{count}} unit per pengguna per menit',
+        quotaPerProject_one: '{{count}} unit per proyek per menit',
+        quotaPerProject_other: '{{count}} unit per proyek per menit',
         defaultQuota: 'Bawaan Gmail',
         noSettings: 'Penyedia ini tidak memiliki pengaturan untuk ditampilkan.',
         fields: {
@@ -272,9 +322,9 @@ const pagesIdID: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Cara menambah atau mengubah penyedia',
+        title: 'Konfigurasi di config.yml',
         description:
-          'Penyedia dan konfigurasi runtime hanya dikelola di config.yml dan berlaku setelah aplikasi dimulai ulang.',
+          'Pengaturan di config.yml berlaku setelah aplikasi dimulai ulang.',
         configYml: 'config.yml',
         environment: 'Variabel lingkungan',
         prompt: 'Prompt untuk agen pengembang',
@@ -284,7 +334,7 @@ const pagesIdID: MailPagesResource = {
           step2:
             'Tambahkan instans di mail.providers pada config.yml seperti contoh di bawah lalu mulai ulang aplikasi.',
           step3:
-            'Anggota terhubung dengan alamat dan kata sandi mereka sendiri di Pengaturan pribadi › Akun surat; tidak ada rahasia bersama yang disimpan di sini.',
+            'Anggota terhubung dengan alamat dan kata sandi mereka sendiri di Kotak surat › Pengaturan email; tidak ada rahasia bersama yang disimpan di sini.',
           prompt:
             'Tambahkan penyedia surel IMAP / SMTP ke aplikasi NocoBase 3 ini:\n- Tambahkan instans di mail.providers pada config.yml dengan type: imap-smtp\n- Isi host, port, dan secure untuk imap dan smtp sesuai layanan surel kami, dan biarkan verifikasi sertifikat aktif\n- Jika server SMTP tidak menyimpan surel terkirim, atur sentCopyMode: client dan sentFolder\nSetelah itu, pastikan konfigurasi lolos validasi saat mulai.',
         },
@@ -346,15 +396,16 @@ const pagesIdID: MailPagesResource = {
         status: 'Status',
         showRuns: 'Log sinkronisasi',
         showRunsOf: 'Log sinkronisasi {{address}}',
-        noMatches: 'Tidak ada akun yang cocok dengan filter ini.',
-        empty: 'Belum ada anggota yang menghubungkan akun.',
-        note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Pengaturan pribadi › Akun surat.',
+        empty: 'Belum ada anggota yang menghubungkan akun',
+        note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Kotak surat › Pengaturan email.',
+        emptyHint:
+          'Akun muncul di sini setelah anggota menghubungkan kotak suratnya.',
       },
       logs: {
         accountFilter: 'Akun: {{address}}',
         removeAccountFilter: 'Hapus filter akun',
         asOf: 'Per {{time}}; tidak berubah saat berpindah halaman',
-        empty: 'Tidak ada catatan pada periode ini.',
+        empty: 'Tidak ada catatan pada periode ini',
         keep: 'Kembali',
         retrySyncTitle: 'Coba lagi sinkronisasi ini?',
         retrySyncDescription:
@@ -377,49 +428,121 @@ const pagesIdID: MailPagesResource = {
           'Pesan tidak dikirim. Anggota tetap dapat melihatnya di riwayat pengiriman.',
         cancelSend: 'Batalkan pengiriman',
         cancelSendDone: 'Pengiriman dibatalkan.',
+        emptyHint:
+          'Pilih rentang waktu yang lebih panjang untuk melihat catatan sebelumnya.',
       },
       runtime: {
         groups: {
           sync: 'Sinkronisasi dan log',
-          oauth: 'OAuth dan pengalihan',
-          push: 'Push real-time dan antrean tugas',
+          oauth: 'Menghubungkan Gmail dan Microsoft 365',
+          push: 'Email baru seketika',
         },
         automaticSyncInterval: 'Interval sinkronisasi otomatis',
         automaticSyncIntervalEffect:
-          'Seberapa sering akun tanpa notifikasi push diperiksa untuk surel baru.',
+          'Seberapa sering setiap kotak surat diperiksa.',
         syncBatchSize: 'Pesan per batch sinkronisasi',
         syncBatchSizeEffect:
-          'Batch yang lebih besar menyelesaikan sinkronisasi pertama lebih cepat, tetapi lebih mudah mencapai batas laju penyedia.',
+          'Jumlah pesan yang diambil sekali jalan. Kurangi jika penyedia membatasi permintaan.',
         logRetention: 'Retensi log',
         logRetentionEffect:
-          'Sinkronisasi dan pengiriman yang selesai dan lebih lama dari ini dihapus otomatis.',
+          'Berapa lama log sinkronisasi dan pengiriman disimpan; 0 berarti selamanya. Email tidak pernah dihapus.',
         oauthCallbackUrl: 'URL pengalihan OAuth',
         oauthCallbackUrlEffect:
-          'Daftarkan di konsol pengembang Google atau Microsoft.',
-        oauthReturnUrl: 'Halaman setelah otorisasi',
+          'Masukkan di konsol Google atau Microsoft saat menambahkan penyedia Gmail atau Microsoft 365.',
+        oauthReturnUrl: 'Halaman setelah terhubung',
         oauthReturnUrlEffect:
-          'Tempat pengguna kembali setelah menghubungkan akun OAuth.',
-        pushWebhook: 'Webhook push',
-        pushWebhookEffect:
-          'Tanpanya, Gmail dan Microsoft 365 juga diperiksa pada interval sinkronisasi.',
-        pushSecret: 'Rahasia push',
-        pushSecretEffect:
-          'Rahasia bersama untuk memverifikasi permintaan push; nilainya tidak pernah ditampilkan.',
-        jobs: 'Tugas latar belakang',
-        jobsEffect:
-          'Deployment dengan beberapa instans memerlukan antrean bersama.',
-        credentialVault: 'Penyimpanan kredensial',
-        credentialVaultEffect:
-          'Tempat token OAuth dan kata sandi akun terhubung disimpan.',
-        minutes: '{{count}} menit',
-        days: '{{count}} hari',
+          'Halaman yang dilihat anggota setelah menghubungkan kotak surat.',
+        minutes_one: '{{count}} menit',
+        minutes_other: '{{count}} menit',
+        days_one: '{{count}} hari',
+        days_other: '{{count}} hari',
         keepForever: 'Disimpan selamanya',
-        notConfigured: 'Belum dikonfigurasi',
-        jobsDefault: 'Mengikuti jobs.default',
-        vaultBuiltin: 'Bawaan, di basis data aplikasi',
-        vaultApplication: 'Didaftarkan oleh aplikasi',
-        readOnly:
-          'Hanya baca: pengaturan ini berasal dari config.yml dan variabel lingkungan MAIL_* serta berlaku setelah dimulai ulang.',
+        minutesUnit: 'menit',
+        messagesUnit: 'pesan',
+        daysUnit: 'hari',
+        saved: 'Pengaturan disimpan',
+        push: 'Terima email baru seketika',
+        pushEffect:
+          'Gmail dan Microsoft 365 langsung memberi tahu email baru tanpa menunggu pemeriksaan berikutnya. Memerlukan alamat HTTPS publik.',
+        pushAddress: 'Alamat penerima pemberitahuan',
+        pushGmailAddress: 'Alamat untuk dimasukkan di Google Cloud',
+        pushGmailTokenHint:
+          'Gunakan sebagai endpoint langganan push Pub/Sub yang diautentikasi dan ditandatangani oleh akun layanan yang dikonfigurasi.',
+        pushGmailHint:
+          'Salin ke langganan push Pub/Sub sebelum menyimpan; alamat ini tidak ditampilkan lagi.',
+        pushGmailTopic:
+          '{{name}} juga memerlukan topik push, di bagian Lanjutan saat mengeditnya.',
+        pushRegenerate: 'Buat alamat baru',
+        pushGmailNeedsAddress:
+          'Masukkan alamat yang valid di atas untuk mendapatkan alamat Google Cloud.',
+        copyPushGmailAddress: 'Salin alamat untuk {{name}}',
+        copyPushAddress: 'Salin alamat yang menerima notifikasi',
+        setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
+      },
+      change: {
+        reverted:
+          'Kolom yang dikosongkan memakai nilai yang ditetapkan saat deployment.',
+        shadowed:
+          'Belum berlaku: variabel lingkungan {{name}} lebih diutamakan.',
+        overridden: 'Belum berlaku: konfigurasi deployment lebih diutamakan.',
+        restart: 'Berlaku setelah aplikasi dimulai ulang.',
+      },
+      form: {
+        addTitle: 'Tambah penyedia',
+        editTitle: 'Edit penyedia',
+        save: 'Simpan',
+        discard: 'Buang perubahan',
+        unsaved: 'Perubahan belum disimpan',
+        cancel: 'Batal',
+        keepSecret: 'Tidak berubah',
+        conflict:
+          'Orang lain mengubah konfigurasi lebih dulu. Konfigurasi sudah dimuat ulang; simpan sekali lagi untuk menerapkan perubahan Anda.',
+        preset: 'Templat',
+        presetCustom: 'Kustom',
+        presetHints: {
+          'gmail-imap':
+            'Anggota mengaktifkan Verifikasi 2 Langkah dan terhubung dengan sandi aplikasi. Untuk tim atau Google Workspace, sebaiknya pilih tipe Gmail (OAuth).',
+          'yahoo-mail':
+            'Anggota terhubung dengan sandi aplikasi yang dibuat di pengaturan keamanan akun Yahoo.',
+          'icloud-mail':
+            'SMTP hanya berfungsi di port 587 dengan STARTTLS, yang sudah diisi. Anggota terhubung dengan kata sandi khusus app dari Apple.',
+          'zoho-mail':
+            'Ini adalah server untuk akun AS (.com). Untuk akun di Uni Eropa, India, atau Tiongkok, ubah akhiran host menjadi .eu, .in, atau .com.cn.',
+          fastmail:
+            'Anggota terhubung dengan sandi aplikasi pihak ketiga yang dibuat di pengaturan Fastmail.',
+          'tencent-exmail':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          'aliyun-qiye':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          'qq-mail':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          custom:
+            'Masukkan alamat server, port, dan enkripsi dari layanan email Anda.',
+        },
+        typeFixed: 'Jenis tidak dapat diubah setelah ditambahkan.',
+        advanced: 'Lanjutan',
+        port: 'Port',
+        encryption: 'Enkripsi',
+        sentCopyServer: 'Disimpan oleh server email',
+        sentCopyClient: 'Disimpan oleh aplikasi',
+        sentFolder: 'Folder terkirim',
+        verifyCertificate: 'Verifikasi sertifikat server',
+        quotaProject: 'Proyek kuota',
+        quotaPerUser: 'Unit per pengguna per menit',
+        quotaPerProject: 'Unit per proyek per menit',
+        errors: {
+          required: 'Kolom ini wajib diisi.',
+          nameTaken: 'Nama ini sudah digunakan.',
+          port: 'Masukkan port dari 1 hingga 65535.',
+          positiveInteger: 'Masukkan bilangan bulat di atas 0.',
+          range: 'Masukkan bilangan bulat dari {{min}} hingga {{max}}.',
+          https: 'Masukkan alamat publik yang diawali https://.',
+          returnPage:
+            'Masukkan path seperti /main/mailboxes/accounts atau alamat lengkap.',
+          tooLong: 'Masukkan paling banyak {{max}} karakter.',
+          secretMissing:
+            'Belum ada Client Secret yang disimpan, sehingga anggota tidak dapat terhubung. Masukkan satu.',
+        },
       },
     },
   },

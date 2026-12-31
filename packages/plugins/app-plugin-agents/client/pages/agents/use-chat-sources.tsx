@@ -20,6 +20,7 @@ import type {
 import { agentsKeys } from '../../api/keys.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { ModelAnswerError } from '../../hooks/use-notify.js';
 import { hostOf, serviceStatus } from '../../online/model.js';
 import { EnableService, SaveKey, TestConnection } from './add-agent-chat.js';
 import {
@@ -112,7 +113,7 @@ export function useChatSources({
       queryKey: agentsKeys.providerModels(service.name),
       queryFn: async () => {
         const answer = await api.providerModels({ service: service.name });
-        if (!answer.ok) throw new Error(answer.message);
+        if (!answer.ok) throw new ModelAnswerError(answer);
         return answer.items;
       },
       enabled: active && canManage && usableOf(service),

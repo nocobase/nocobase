@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   runnerAdminRoutes,
   requireRunnerAdmin,
@@ -28,6 +29,7 @@ const agentsCreateRunnerRegistrationToken: AppApiRouteContribution<AppPluginAppl
       '/settings/agents/runners/registrationTokens',
       requireRunnerAdmin(container, 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Create a runner registration token',
         operationId: 'agentsCreateRunnerRegistrationToken',

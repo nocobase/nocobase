@@ -534,49 +534,71 @@ describe('deriveCliCommands', () => {
     });
   });
 
-  it('requires the primary action and one of the additional actions for a command', () => {
-    const document = {
-      openapi: '3.1.0',
-      info: { title: 'Records', version: '1' },
-      paths: {
-        '/records/copy': {
-          post: {
-            ...cliRoute({
-              command: 'records copy',
-              action: 'records/view',
-              requiresAny: ['records/design', 'records/configure'],
-              identities: ['person', 'run'],
-            }),
-            operationId: 'copyRecord',
-            tags: ['Records'],
-            summary: 'Copy a record',
-            responses: { '200': { description: 'Copied' } },
+  it.each([
+    { requiresAll: [] },
+    { requiresAll: ['records/create', 'records/edit'] },
+  ])(
+    'combines the primary action and alternatives with $requiresAll',
+    ({ requiresAll }) => {
+      const document = {
+        openapi: '3.1.0',
+        info: { title: 'Records', version: '1' },
+        paths: {
+          '/records/copy': {
+            post: {
+              ...cliRoute({
+                command: 'records copy',
+                action: 'records/view',
+                requiresAll,
+                requiresAny: ['records/design', 'records/configure'],
+                identities: ['person', 'run'],
+              }),
+              operationId: 'copyRecord',
+              tags: ['Records'],
+              summary: 'Copy a record',
+              responses: { '200': { description: 'Copied' } },
+            },
           },
         },
-      },
-    };
-    const manifest = (...actions: string[]) =>
-      deriveCliCommands(document, {
-        kind: 'run',
-        userId: 'one',
-        displayName: 'One',
-        actions: new Set(actions),
-      });
-    expect(manifest('records/view').commands).toEqual([]);
-    expect(manifest('records/view').withheld[0]?.action).toBe(
-      'records/design or records/configure',
-    );
-    expect(manifest('records/design').commands).toEqual([]);
-    expect(
-      renderCliReference(manifest('records/view', 'records/design')),
-    ).toContain(
-      'action `records/view` and one of `records/design`, `records/configure`',
-    );
-    for (const key of ['records/design', 'records/configure'])
-      expect(manifest('records/view', key).commands.map((c) => c.id)).toEqual([
-        'records:copy',
-      ]);
-  });
+      };
+      const manifest = (...actions: string[]) =>
+        deriveCliCommands(document, {
+          kind: 'run',
+          userId: 'one',
+          displayName: 'One',
+          actions: new Set(actions),
+        });
+      const required = ['records/view', ...requiresAll];
+      for (const missing of required) {
+        const result = manifest(
+          ...required.filter((key) => key !== missing),
+          'records/design',
+        );
+        expect(result.commands).toEqual([]);
+        expect(result.withheld[0]?.action).toBe(missing);
+      }
+      expect(manifest(...required).commands).toEqual([]);
+      expect(manifest(...required).withheld[0]?.action).toBe(
+        'records/design or records/configure',
+      );
+      for (const key of ['records/design', 'records/configure']) {
+        const result = manifest(...required, key);
+        expect(result.commands.map((c) => c.id)).toEqual(['records:copy']);
+        expect(result.commands[0]?.requiresAll).toEqual(
+          requiresAll.length ? requiresAll : undefined,
+        );
+        const reference = renderCliReference(result);
+        expect(reference).toContain('action `records/view`');
+        expect(reference).toContain(
+          'one of `records/design`, `records/configure`',
+        );
+        if (requiresAll.length)
+          expect(reference).toContain(
+            'all of `records/create`, `records/edit`',
+          );
+      }
+    },
+  );
 
   it("keeps a caller to its identity's commands and the actions it holds", async () => {
     const document = await trackerDocument();
@@ -776,7 +798,7 @@ describe('GET /api/cli/manifest', () => {
     );
   });
 
-  it('documents alternative actions and the supported identity schemes for the manifest', async () => {
+  it('documents action requirements and the supported identity schemes for the manifest', async () => {
     const app = createApp((cli) => {
       cli.addCaller(() => person);
       cli.addIdentityScheme('runToken', 'run');
@@ -796,11 +818,69 @@ describe('GET /api/cli/manifest', () => {
     await app.start();
     const document = await docs.getDocument();
     expect(document.components?.schemas?.CliCommand).toMatchObject({
-      properties: { requiresAny: { type: 'array', items: { type: 'string' } } },
+      properties: {
+        requiresAll: { type: 'array', items: { type: 'string' } },
+        requiresAny: { type: 'array', items: { type: 'string' } },
+      },
     });
     expect(document.paths?.['/api/cli/manifest']?.get?.security).toEqual([
       { apiKeyAuth: [] },
       { runToken: [] },
     ]);
+  });
+
+  it('applies HTTP manifest filters and dynamic describe providers without altering manifestFor()', async () => {
+    let bin = 'acme';
+    let title = 'Acme';
+    let readOnly = false;
+    const app = createApp((cli) => {
+      cli.addCaller(() => person);
+      cli.describe(() => ({ bin, title }));
+      cli.addManifestFilter((commands) =>
+        readOnly
+          ? commands.filter((command) => command.method === 'GET')
+          : commands,
+      );
+    });
+    await app.start();
+
+    const fullResponse = await app.fetch(
+      new Request('http://localhost/api/cli/manifest'),
+    );
+    const fullBody = (await fullResponse.json()) as {
+      data: { etag: string; commands: CliCommand[] };
+    };
+    expect(fullBody.data.commands.some((c) => c.method === 'POST')).toBe(true);
+
+    readOnly = true;
+    bin = 'crm';
+    title = 'CRM Studio';
+
+    const filteredResponse = await app.fetch(
+      new Request('http://localhost/api/cli/manifest', {
+        headers: { 'if-none-match': `"${fullBody.data.etag}"` },
+      }),
+    );
+    expect(filteredResponse.status).toBe(200);
+    const filteredBody = (await filteredResponse.json()) as {
+      data: { etag: string; commands: CliCommand[] };
+    };
+    expect(filteredBody.data.etag).not.toBe(fullBody.data.etag);
+    expect(filteredBody.data.commands.every((c) => c.method === 'GET')).toBe(
+      true,
+    );
+
+    const llms = await (
+      await app.fetch(new Request('http://localhost/api/cli/llms.txt'))
+    ).text();
+    expect(llms).toContain('# CRM Studio command line');
+    expect(llms).toContain('`crm ');
+
+    // Direct manifestFor() stays unfiltered for internal consumers such as MCP and sandboxes.
+    const docs = app.container.resolve(apiDocsToken);
+    const direct = app.container
+      .resolve(cliToken)
+      .manifestFor(await docs.getDocument(), person);
+    expect(direct.commands.some((c) => c.method === 'POST')).toBe(true);
   });
 });

@@ -10,29 +10,24 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Reintentar',
     retrying: 'Reintentando…',
     signIn: 'Iniciar sesión',
-    empty: 'Aún no hay datos',
-    noResults: 'Sin resultados',
     forbidden: 'Acceso denegado',
     unauthenticated: 'La sesión ha caducado',
-    failed: 'No se pudo cargar la lista',
   },
   pendingFeedback: {
     longWait: 'Está tardando más de lo habitual. Puedes seguir esperando.',
     working: 'Procesando…',
   },
-  status: {
-    loading: 'Cargando',
-    refreshing: 'Actualizando',
-  },
+  status: { loading: 'Cargando', refreshing: 'Actualizando' },
   storage: {
     title: 'Almacenamiento de archivos',
     navDescription:
       'Dónde se guardan los archivos subidos y qué funciones los guardan',
     description:
-      'Consulta la configuración del almacenamiento y las funciones que usan cada disco.',
+      'Gestiona dónde se guardan los archivos y consulta las funciones que usan cada disco.',
     checkAction: 'Comprobar almacenamiento',
+    configureAction: 'Configurar almacenamiento',
+    separator: ', ',
     refresh: 'Actualizar',
-    refreshing: 'Actualizando…',
     refreshErrors: {
       failed: 'No se pudo actualizar. Se muestran los últimos datos cargados.',
       forbidden:
@@ -42,8 +37,6 @@ const esES: LocaleResource<typeof enUS> = {
     },
     justNow: 'hace un momento',
     back: 'Volver al almacenamiento de archivos',
-    emptyDisks:
-      'No hay ningún disco configurado. Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
     tabs: { disks: 'Almacenamiento', usages: 'Funciones' },
     hints: {
       title_one: '{{count}} aviso',
@@ -54,7 +47,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     columns: {
       name: 'Nombre',
-      type: 'Tipo · ubicación',
+      type: 'Tipo y ubicación',
       visibility: 'Visibilidad',
       maxFileSize: 'Tamaño máximo de archivo',
       usages: 'Funciones',
@@ -64,21 +57,16 @@ const esES: LocaleResource<typeof enUS> = {
       disk: 'Guardado en',
       download: 'Descarga',
       files: 'Archivos',
-      setting: 'Ajuste',
-      value: 'Valor actual',
-      source: 'Origen',
       actions: 'Acciones',
     },
     default: 'Predeterminado',
+    builtin: 'Integrado',
+    builtinHelp:
+      'Almacenamiento integrado del sistema. Está protegido y no se puede eliminar.',
     usageCount_one: '{{count}} función',
     usageCount_many: '{{count}} funciones',
     usageCount_other: '{{count}} funciones',
-    drivers: {
-      fs: 'Disco local',
-      s3: 'Almacenamiento compatible con S3',
-      oss: 'Alibaba Cloud OSS',
-      custom: 'Controlador personalizado',
-    },
+    drivers: { custom: 'Controlador personalizado' },
     location: {
       inApp: '{{path}} (en el directorio de la aplicación)',
       outsideApp: 'Fuera del directorio de la aplicación',
@@ -86,6 +74,7 @@ const esES: LocaleResource<typeof enUS> = {
       endpoint: 'endpoint {{host}}',
       domain: 'dominio {{host}}',
       unknown: 'Definido en el código',
+      notDescribed: 'Sin descripción de su plugin',
     },
     visibility: {
       private: 'Privado',
@@ -116,11 +105,14 @@ const esES: LocaleResource<typeof enUS> = {
         'las credenciales mezclan dos orígenes o no son válidas',
       SETTINGS_INVALID: 'timeout o domain no es válido',
       NOT_LOADED: 'la aplicación no lo ha cargado',
+      DRIVER_NOT_REGISTERED:
+        'el plugin que ofrece este tipo de almacenamiento no está instalado o activado',
     },
     sources: {
       code: 'Código',
       config: 'Configuración',
       default: 'Valor predeterminado',
+      store: 'Página de ajustes',
     },
     settings: {
       driver: 'Tipo',
@@ -134,9 +126,15 @@ const esES: LocaleResource<typeof enUS> = {
       'Las nuevas subidas se guardan aquí de forma predeterminada.',
     notDefaultSubtitle: 'Solo lo usan las funciones que lo indican.',
     notFound: 'El disco {{disk}} no está configurado.',
+    configuration: 'Configuración básica',
+    rowActions: 'Acciones de {{disk}}',
+    viewDetails: 'Ver configuración y diagnóstico',
+    unavailableActions: 'Acciones no disponibles',
     howToChange: 'Cómo cambiarlo',
+    howToChangeIntro:
+      'Define `drive.disks.{{disk}}` en `config.yml` y vuelve a desplegar la aplicación.',
     howToChangeNote:
-      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelva a desplegar tras el cambio y aumente el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
+      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelve a desplegar tras el cambio y aumenta el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
     snippet: {
       copy: 'Copiar',
       copied: 'Copiado',
@@ -155,22 +153,15 @@ const esES: LocaleResource<typeof enUS> = {
         'o provider: aliyun-ecs-ram-role en lugar de las claves, nunca ambos',
     },
     check: {
-      title: 'Comprobación',
-      run: 'Comprobar',
-      rerun: 'Comprobar de nuevo',
+      title: 'Comprobación de lectura y escritura',
+      run: 'Comprobar disco',
       all: 'Comprobar todos los discos',
-      allRunning: 'Comprobando discos…',
-      runDisk: 'Comprobar {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Se han comprobado todos los discos. Correctos: {{ok}}. Con fallos o sin ejecutar: {{failed}}.',
       leftBehind:
         'El archivo temporal {{key}} sigue en el disco. Elimínalo manualmente.',
-      stepStatus: {
-        passed: 'Correcto',
-        failed: 'Fallido',
-        skipped: 'Omitido',
-      },
+      stepStatus: { passed: 'Correcto', failed: 'Fallido', skipped: 'Omitido' },
       running: 'Comprobando…',
       failed: 'No se pudo ejecutar la comprobación.',
       never:
@@ -182,6 +173,7 @@ const esES: LocaleResource<typeof enUS> = {
         read: 'Leerlo y comparar',
         url: 'Crear un enlace de descarga',
         delete: 'Eliminar el archivo temporal',
+        existing: 'Leer un archivo existente',
       },
       details: {
         bytes: '{{bytes}} bytes coinciden',
@@ -190,6 +182,7 @@ const esES: LocaleResource<typeof enUS> = {
         SIGNED: 'URL firmada creada',
         deleted: 'Eliminado',
         skipped: 'Omitido',
+        existing: 'Los archivos existentes se pueden leer',
       },
       reasons: {
         CONFIG_INCOMPLETE: 'Configuración incompleta: {{detail}}',
@@ -200,6 +193,10 @@ const esES: LocaleResource<typeof enUS> = {
         URL_FAILED: 'No se pudo crear ningún enlace',
         DELETE_FAILED: 'Falló la eliminación',
         unknown: 'Fallido',
+        EXISTING_FILE_UNREADABLE:
+          'No se pudo leer un archivo existente con estos ajustes',
+        EXISTING_FILES_UNKNOWN:
+          'No se pudieron enumerar los archivos que ya hay en este disco',
       },
     },
     usedBy: 'Funciones que usan este disco',
@@ -213,14 +210,12 @@ const esES: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Predeterminado ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplicación',
-    filesValue_one: '{{files}} archivo · {{size}}',
-    filesValue_many: '{{files}} archivos · {{size}}',
-    filesValue_other: '{{files}} archivos · {{size}}',
+    filesValue_one: '{{files}} archivo ({{size}})',
+    filesValue_many: '{{files}} archivos ({{size}})',
+    filesValue_other: '{{files}} archivos ({{size}})',
     filesUnavailable: 'No se pudo contar',
     empty: {
       title: 'Ninguna función guarda archivos todavía',
-      description:
-        'Las tablas de archivos las crean los plugins o el código de la aplicación. Cuando se instala un plugin con adjuntos (como proyectos, bases de conocimiento o agentes), aparece aquí sin más configuración.',
       defaultDisk:
         'La configuración de almacenamiento sigue aplicándose: las tablas de archivos que se añadan después guardarán los archivos en {{disk}} de forma predeterminada.',
     },
@@ -234,6 +229,156 @@ const esES: LocaleResource<typeof enUS> = {
         'No hay un explorador de archivos global: los archivos pertenecen a sus funciones y se consultan según los permisos de cada función.',
       readOnly:
         'Las funciones las declara el código del plugin o de la aplicación (tabla de archivos, disco, método de descarga). Esta lista es de solo lectura; aquí no se pueden crear tablas de archivos.',
+    },
+    loadFailed: 'No se pudo cargar el almacenamiento de archivos',
+    noDisks: {
+      title: 'No hay ningún disco configurado',
+      description:
+        'Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
+    },
+    filesOnDisk: 'En {{disk}}: {{files}}',
+    actions: {
+      add: 'Añadir almacenamiento',
+      edit: 'Editar',
+      default: 'Establecer como predeterminado',
+      restore: 'Restaurar los ajustes del despliegue',
+      delete: 'Eliminar',
+    },
+    readonly: {
+      storeDisabled:
+        'El almacenamiento no se puede cambiar aquí porque esta aplicación tiene desactivado el guardado de ajustes durante la ejecución. Cambia `config.yml` y vuelve a desplegarla.',
+      locked:
+        'El almacenamiento no se puede cambiar aquí porque el despliegue bloquea estos ajustes.',
+      notWritable:
+        'El almacenamiento no se puede cambiar aquí porque el despliegue no permite guardar estos ajustes.',
+    },
+    reasons: {
+      builtin: 'Este disco está integrado en la aplicación.',
+      code: 'Este disco está definido en el código de la aplicación.',
+      incomplete: 'Completa primero sus ajustes en el despliegue.',
+      driver:
+        'El plugin que ofrece este tipo de almacenamiento no está instalado o activado.',
+      locked: 'El despliegue bloquea estos ajustes.',
+      storeDisabled:
+        'El guardado de ajustes durante la ejecución está desactivado.',
+      notWritable: 'Estos ajustes no se pueden guardar aquí.',
+      deployment: 'Este disco está definido en el despliegue. Quítalo allí.',
+      readonly: 'Este disco no se puede cambiar aquí.',
+      default: 'Es el disco predeterminado. Elige otro primero.',
+      referenced: 'Lo usan los ajustes {{settings}}. Cámbialos primero.',
+      written: 'Una función guarda sus archivos nuevos en este disco.',
+      hasFiles: 'Todavía hay archivos guardados en este disco.',
+      unknown: 'No se pudieron contar los archivos de este disco.',
+      notPrivate: 'Solo un disco privado puede ser el predeterminado.',
+      notConfigured: 'Completa primero sus ajustes.',
+      checkFailed:
+        'La última comprobación falló. Vuelve a comprobar el disco primero.',
+      restorePublic:
+        'Es el disco predeterminado y, al restaurarlo, pasaría a ser público. Elige otro primero.',
+    },
+    failures: {
+      network:
+        'No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.',
+      conflict:
+        'Otra persona ha cambiado los ajustes. Se han cargado los más recientes: revísalos e inténtalo de nuevo.',
+      check: 'No se ha guardado: el almacenamiento no superó la comprobación.',
+      overlap:
+        'Este directorio se solapa con el del disco {{disk}}. Elige otro nombre.',
+      notDeletable: 'El disco no se ha eliminado. {{reason}}',
+      notFound: 'Este disco ya no existe.',
+      notPrivate: 'Solo un disco privado puede ser el predeterminado.',
+      readonly: 'Este disco no se puede cambiar aquí.',
+      busy: 'Se está guardando otro cambio. Inténtalo de nuevo en un momento.',
+      unsealed:
+        'No se pueden guardar las credenciales porque esta aplicación no tiene una clave para cifrarlas. Pide al administrador del servidor que configure una.',
+      forbidden:
+        'No tienes permiso para cambiar el almacenamiento de archivos.',
+      unauthenticated: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+      failed: 'Algo ha salido mal. No se ha guardado nada.',
+    },
+    form: {
+      addTitle: 'Añadir almacenamiento',
+      editTitle: 'Editar almacenamiento',
+      addDescription:
+        'Los ajustes se comprueban en el almacenamiento antes de guardarse.',
+      type: 'Tipo de almacenamiento',
+      name: 'Nombre',
+      namePlaceholder: 'nombre',
+      nameHelp:
+        'Letras, números, guiones y guiones bajos, empezando por una letra. No se puede cambiar después.',
+      advanced: 'Ajustes avanzados',
+      choose: 'Elegir',
+      fixed: 'No se puede cambiar una vez creado el disco.',
+      setByDeployment: 'El despliegue define este valor.',
+      builtin:
+        'Este almacenamiento está integrado, así que solo se puede cambiar el tamaño máximo de archivo.',
+      defaultPrivate:
+        'El almacenamiento predeterminado debe ser privado. Para hacer público este, establece primero otro como predeterminado.',
+      secretSet: 'Definido. Déjalo vacío para conservarlo.',
+      secretRemoved: 'Se quitará al guardar',
+      removeSecret: 'Quitar',
+      removeSecretOf: 'Quitar {{field}}',
+      keepSecret: 'Conservar',
+      keepSecretOf: 'Conservar {{field}}',
+      test: 'Probar conexión',
+      testOk: 'La conexión funciona.',
+      testFailed: 'La prueba de conexión ha fallado.',
+      close: 'Cerrar',
+      cancel: 'Cancelar',
+      add: 'Añadir',
+      save: 'Guardar',
+      discardTitle: '¿Descartar los cambios sin guardar?',
+      discardDescription: 'Tus cambios no se han guardado y se perderán.',
+      discard: 'Descartar cambios',
+      keepEditing: 'Seguir editando',
+      errors: {
+        required: 'Introduce un valor.',
+        name: 'Empieza por una letra y usa solo letras, números, guiones y guiones bajos, hasta 100 caracteres.',
+        nameTaken: 'Ya existe un disco con este nombre.',
+        number: 'Introduce un número.',
+        min: 'Introduce {{min}} o más.',
+        max: 'Introduce {{max}} o menos.',
+      },
+    },
+    confirm: {
+      visibility: {
+        public: {
+          title: '¿Cambiar la visibilidad a pública?',
+          description:
+            'Cambiar la visibilidad no actualiza automáticamente los permisos de los archivos que ya están en este almacenamiento. Al hacerlo público, los archivos privados antiguos quedarán expuestos y los que se suban a partir de entonces también serán públicos.',
+          confirm: 'Hacer público',
+        },
+        private: {
+          title: '¿Cambiar la visibilidad a privada?',
+          description:
+            'Cambiar la visibilidad no actualiza automáticamente los permisos de los archivos que ya están en este almacenamiento. Al hacerlo privado, los enlaces directos públicos antiguos dejarán de funcionar.',
+          confirm: 'Hacer privado',
+        },
+      },
+      default: {
+        title: '¿Establecer {{disk}} como predeterminado?',
+        description:
+          'Las nuevas subidas que usan el disco predeterminado irán a {{disk}} en lugar de a {{current}}. Los archivos existentes no se mueven. Antes se comprueba el disco.',
+      },
+      restore: {
+        title: '¿Restaurar los ajustes del despliegue de {{disk}}?',
+        description:
+          'Se descartan los cambios guardados en esta página y se vuelven a aplicar los ajustes del despliegue. Antes se comprueba el disco.',
+      },
+      delete: {
+        title: '¿Eliminar {{disk}}?',
+        description:
+          'Solo se eliminan los ajustes. El contenido del propio almacenamiento se conserva.',
+      },
+    },
+    saved: {
+      added: 'Almacenamiento {{disk}} añadido',
+      updated: 'Almacenamiento {{disk}} actualizado',
+      default: '{{disk}} es ahora el disco predeterminado',
+      restore: 'Ajustes del despliegue de {{disk}} restaurados',
+      delete: 'Almacenamiento {{disk}} eliminado',
+      later: 'Surte efecto cuando se reinicie la aplicación.',
+      shadowed: 'El despliegue define otro valor, que se sigue aplicando.',
     },
   },
   'files.ooxmlLoadFailed': 'No se puede procesar este archivo Office Open XML.',
@@ -279,123 +424,6 @@ const esES: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Subiendo',
   'files.status.pending': 'Pendiente',
   'files.status.error': 'Falló',
-  configForms: {
-    section: {
-      title: 'Almacenamiento de archivos',
-      description:
-        'Discos donde se guardan los archivos y disco predeterminado para las nuevas subidas',
-      disks: 'Discos de almacenamiento',
-    },
-    setDefault: 'Hacer predeterminado',
-    check: {
-      run: 'Probar conexión',
-      pending:
-        'Este disco aún no está en marcha. Pruébalo tras el reinicio que lo aplique.',
-      pendingNote:
-        'Los discos pendientes de reinicio se pueden probar cuando el reinicio los aplique.',
-    },
-    variants: {
-      fs: {
-        title: 'Disco local',
-        description: 'Un directorio del servidor de la aplicación',
-        hint: 'Un disco añadido aquí guarda los archivos en storage/uploads/: indica su ubicación con una ruta relativa como storage/uploads/archive. Otros directorios solo se definen en config.yml.',
-      },
-      s3: {
-        title: 'Amazon S3 o compatible',
-        description:
-          'Amazon S3, MinIO, Cloudflare R2 y otros servicios compatibles con S3',
-        hint: 'Deja vacías las claves de acceso para usar la cadena de credenciales predeterminada del SDK de AWS, como el rol IAM del servidor. Indica el endpoint solo para un servicio compatible con S3.',
-      },
-      oss: {
-        title: 'Alibaba Cloud OSS',
-        description: 'Servicio de almacenamiento de objetos de Alibaba Cloud',
-        hint: 'Usa un par AccessKey o define el proveedor de credenciales como aliyun-ecs-ram-role para usar el rol RAM de la instancia ECS, nunca ambos. La región siempre tiene la forma oss-<region>, como oss-cn-hangzhou.',
-      },
-    },
-    fields: {
-      default: {
-        title: 'Disco predeterminado',
-        description:
-          'Dónde se guardan las nuevas subidas; los archivos existentes no se mueven.',
-      },
-      visibility: {
-        title: 'Visibilidad',
-        description:
-          'private: descargar requiere sesión y permiso. public: los archivos tienen enlaces públicos.',
-      },
-      maxFileSizeMb: {
-        title: 'Tamaño máximo de archivo (MB)',
-        description: 'El archivo más grande que acepta este disco.',
-      },
-      location: {
-        title: 'Ubicación',
-        description:
-          'Una ruta relativa dentro de storage/uploads/, como storage/uploads/archive.',
-      },
-      url: {
-        title: 'URL pública',
-        description:
-          'Desde dónde se sirven los archivos públicos, si un servidor web sirve este directorio.',
-      },
-      bucket: {
-        title: 'Bucket',
-      },
-      region: {
-        title: 'Región',
-        description: 'Por ejemplo, us-east-1.',
-      },
-      ossRegion: {
-        title: 'Región',
-        description: 'Siempre oss-<region>, como oss-cn-hangzhou.',
-      },
-      accessKeyId: {
-        title: 'ID de clave de acceso',
-      },
-      secretAccessKey: {
-        title: 'Clave de acceso secreta',
-        description:
-          'Se guarda cifrada. Deja ambas claves vacías para usar un rol IAM.',
-      },
-      accessKeySecret: {
-        title: 'Secreto de AccessKey',
-        description:
-          'Se guarda cifrado. Deja ambas claves vacías al usar un rol RAM de ECS.',
-      },
-      endpoint: {
-        title: 'Endpoint',
-        description:
-          'Solo para un servicio compatible con S3, como https://minio.example.com.',
-      },
-      cdnUrl: {
-        title: 'URL de CDN',
-        description: 'Una CDN delante del bucket, para los enlaces públicos.',
-      },
-      forcePathStyle: {
-        title: 'URL de estilo ruta',
-        description:
-          'La necesitan algunos servicios compatibles con S3, como MinIO.',
-      },
-      domain: {
-        title: 'Dominio propio',
-        description: 'Un dominio HTTPS propio opcional vinculado al bucket.',
-      },
-      internal: {
-        title: 'Red interna',
-        description:
-          'Accede a OSS por la red interna de Alibaba Cloud desde ECS de la misma región.',
-      },
-      credentialsProvider: {
-        title: 'Proveedor de credenciales',
-        description:
-          'aliyun-ecs-ram-role usa el rol RAM de la instancia ECS en lugar de un AccessKey.',
-      },
-      roleName: {
-        title: 'Nombre del rol RAM',
-        description:
-          'El rol RAM de ECS que se usa; vacío usa el rol asociado a la instancia.',
-      },
-    },
-  },
 };
 
 export default esES;

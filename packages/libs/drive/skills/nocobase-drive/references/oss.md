@@ -35,7 +35,9 @@ credentials:
 
 Exactly one credentials source is required. Mixing keys with a provider, unknown providers, empty keys or an empty explicit role name fails when the disk is created. There is no fallback. The secret field for OSS is `accessKeySecret`; S3 retains `secretAccessKey`.
 
-For a standalone Host, put the same disk object (the contents of `oss` above) under `host.artifact`; for the releases plugin, put the complete object directly under `releases.artifact`. The named-reference form `releases.artifact: { disk: 'oss' }` currently uses `parseDriveDiskConfig()`, which accepts only `fs` and `s3` objects. Keep artifact storage private. No OSS-specific environment variable mappings are provided by the default Drive configuration.
+An administrator can also add an OSS disk on the file storage settings page, without a restart. The page asks whether to use access keys or the ECS RAM role and tries the disk before saving it. `bucket` and `region` cannot change after the disk is added: add another disk for another bucket.
+
+For a standalone Host, put the same disk object (the contents of `oss` above) under `host.artifact`. Keep artifact storage private. No OSS-specific environment variable mappings are provided by the default Drive configuration.
 
 | Field              | Meaning                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------ |

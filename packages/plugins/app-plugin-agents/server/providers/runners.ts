@@ -113,25 +113,21 @@ export class RunnersProvider extends ServiceProvider<AppPluginApplication> {
       this.app.config.get<AgentsConfig>('agents')?.runners?.sweepIntervalMs,
     );
     const sweep = this.guarded(() => services.sweeper.sweep());
-    const collect = this.guarded(
-      () => services.skills.collectGarbage(SKILL_BLOBS_COLLECT_MS),
-      'Skill contents collection',
-    );
+    const collect = async () => {
+      await services.skills.collectGarbage(SKILL_BLOBS_COLLECT_MS);
+    };
     const wake = () => services.signal.notify();
-    const purge = this.guarded(
-      () => services.purgeRunData(),
-      'Run process data cleanup',
-    );
-    const purgeArchived = this.guarded(
-      () =>
-        services.conversations.purgeArchived(
-          archivedRetentionDays(
-            this.app.config.get<AgentsConfig>('agents')?.conversations
-              ?.archivedRetentionDays,
-          ),
+    const purge = async () => {
+      await services.purgeRunData();
+    };
+    const purgeArchived = async () => {
+      await services.conversations.purgeArchived(
+        archivedRetentionDays(
+          this.app.config.get<AgentsConfig>('agents')?.conversations
+            ?.archivedRetentionDays,
         ),
-      'Archived conversations cleanup',
-    );
+      );
+    };
     if (container.has(jobExecutorServiceToken)) {
       const executor = container
         .resolve(jobExecutorServiceToken)
@@ -144,18 +140,45 @@ export class RunnersProvider extends ServiceProvider<AppPluginApplication> {
       });
       await executor.addJob({
         name: COLLECT_SCHEDULE,
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.skills.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.skills.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: SKILL_BLOBS_COLLECT_MS },
         payload: {},
         execute: collect,
       });
       await executor.addJob({
         name: 'RunDataPurge',
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.runs.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.runs.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: RUN_DATA_PURGE_INTERVAL_MS },
         payload: {},
         execute: purge,
       });
       await executor.addJob({
         name: 'ArchivedConversationPurge',
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.archived.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.archived.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: ARCHIVED_CONVERSATION_PURGE_INTERVAL_MS },
         payload: {},
         execute: purgeArchived,
@@ -163,29 +186,26 @@ export class RunnersProvider extends ServiceProvider<AppPluginApplication> {
       await executor.setup();
       this.executor = executor;
     } else {
+      const repeat = (
+        fn: () => Promise<void>,
+        interval: number,
+        label: string,
+      ) => {
+        const run = this.guarded(fn, label);
+        const timer = setInterval(() => void run(), interval);
+        timer.unref();
+        this.releases.push(() => clearInterval(timer));
+      };
       const timer = setInterval(() => void sweep(), sweepEvery);
       timer.unref();
-      const collector = setInterval(
-        () => void collect(),
-        SKILL_BLOBS_COLLECT_MS,
-      );
-      collector.unref();
-      const purger = setInterval(
-        () => void purge(),
-        RUN_DATA_PURGE_INTERVAL_MS,
-      );
-      purger.unref();
-      const archivedPurger = setInterval(
-        () => void purgeArchived(),
+      this.releases.push(() => clearInterval(timer));
+      repeat(collect, SKILL_BLOBS_COLLECT_MS, 'Skill contents collection');
+      repeat(purge, RUN_DATA_PURGE_INTERVAL_MS, 'Run process data cleanup');
+      repeat(
+        purgeArchived,
         ARCHIVED_CONVERSATION_PURGE_INTERVAL_MS,
+        'Archived conversations cleanup',
       );
-      archivedPurger.unref();
-      this.releases.push(() => {
-        clearInterval(timer);
-        clearInterval(collector);
-        clearInterval(purger);
-        clearInterval(archivedPurger);
-      });
     }
 
     const timers = new Set<ReturnType<typeof setTimeout>>();

@@ -11,8 +11,7 @@ import {
   SETTINGS_PAGES,
   BUSINESS_ACTIONS,
   BUSINESS_KEYS,
-  HUMAN_ONLY_BUSINESSES,
-  HUMAN_ONLY_SETTINGS,
+  ACTION_RISKS,
   SETTINGS_ACTIONS,
   accessText,
   actionText,
@@ -20,6 +19,9 @@ import {
   levelActionsOf,
   type Business,
 } from '../../shared/access.js';
+
+const riskOf = (key: string) =>
+  ACTION_RISKS[key] ? { risk: ACTION_RISKS[key] } : {};
 
 export function registerSettings(authz: AppAuthorization): void {
   for (const [item, actions] of Object.entries(SETTINGS_ACTIONS)) {
@@ -34,8 +36,14 @@ export function registerSettings(authz: AppAuthorization): void {
         actions.map((name) => [
           name,
           {
-            title: accessText('actions.' + name),
-            humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
+            title: accessText(
+              id === 'agents.mcp'
+                ? 'mcpSettings.' + name
+                : id === 'agents.cliAccess'
+                  ? 'cliSettings.' + name
+                  : 'actions.' + name,
+            ),
+            ...riskOf(`${id}/${name}`),
           },
         ]),
       ),
@@ -53,6 +61,13 @@ export function registerBusinesses(authz: AppAuthorization): void {
             legacyAliases: [{ type: 'agents', id: 'agents.agents' }],
           }
         : {}),
+      ...(business === 'agents.mcpClient'
+        ? {
+            legacyAliases: [
+              { type: 'settings', id: 'agents.mcp', actions: { use: 'use' } },
+            ],
+          }
+        : {}),
       title: businessText(business, 'title'),
       description: businessText(business, 'description'),
       actions: Object.fromEntries(
@@ -62,10 +77,11 @@ export function registerBusinesses(authz: AppAuthorization): void {
               name,
               {
                 title: actionText(key, level),
-                description: actionText(key, 'description'),
-                ...(HUMAN_ONLY_BUSINESSES[business]?.[name]
-                  ? { humanOnly: HUMAN_ONLY_BUSINESSES[business][name] }
-                  : {}),
+                description: actionText(
+                  key,
+                  level === 'related' ? 'relatedDescription' : 'description',
+                ),
+                ...riskOf(`${business}/${name}`),
               },
             ]),
         ),

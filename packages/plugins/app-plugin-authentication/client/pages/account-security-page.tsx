@@ -8,9 +8,11 @@ import {
 
 import {
   useAccountSecurity,
+  ProfilePanel,
   PasswordPanel,
-  DevicesPanel,
   LinkedAccountsPanel,
+  AuthenticatorSecurityPanels,
+  DevicesPanel,
 } from '@nocobase/app-plugin-authentication/client/page-parts/account-security-page';
 
 export default function AccountSecurityPage(): ReactElement {
@@ -21,7 +23,9 @@ export default function AccountSecurityPage(): ReactElement {
     accounts,
     user,
     currentToken,
+    syncing,
     credential,
+    profileChanged,
     passwordChanged,
   } = useAccountSecurity();
   return (
@@ -29,6 +33,11 @@ export default function AccountSecurityPage(): ReactElement {
       <PageHeader
         title={t('account.title')}
         description={t('account.description')}
+      />
+      <ProfilePanel
+        client={client}
+        name={user?.name ?? ''}
+        onChanged={profileChanged}
       />
       <Panel title={t('account.signIn.title')}>
         <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>
@@ -60,12 +69,18 @@ export default function AccountSecurityPage(): ReactElement {
         }
         onChanged={passwordChanged}
       />
+      <LinkedAccountsPanel client={client} accounts={accounts} />
+      <AuthenticatorSecurityPanels
+        client={client}
+        user={user}
+        accounts={accounts}
+      />
       <DevicesPanel
         client={client}
         currentToken={currentToken}
+        syncing={syncing}
         sessions={sessions}
       />
-      <LinkedAccountsPanel client={client} accounts={accounts} />
     </PageContainer>
   );
 }

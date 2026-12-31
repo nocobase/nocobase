@@ -4,6 +4,10 @@
  * application names; this service only stores them and never interprets one. Who may read or write whose preferences
  * is the caller's decision: the HTTP API serves only the signed-in person's own.
  */
+import {
+  lockUserForAdministration,
+  UserAdministrationError,
+} from '@nocobase/app-plugin-authentication';
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
@@ -73,7 +77,7 @@ export interface UserPreferencesService {
   ): Promise<void>;
   remove(userId: string, key: string): Promise<void>;
   /** Every preference of `userId`, as when the account is deleted. */
-  removeAll(userId: string): Promise<void>;
+  removeAll(userId: string, connection?: DatabaseConnection): Promise<void>;
 }
 
 export interface UserPreferencesServiceOptions {
@@ -128,51 +132,86 @@ export function createUserPreferencesService(
 ): UserPreferencesService {
   const { database } = options;
 
-  async function write(
-    connection: DatabaseConnection,
-    userId: string,
-    key: string,
-    text: string,
-  ): Promise<void> {
-    const now = new Date();
-    const existing = await connection.query
-      .selectFrom(TABLE)
-      .select('id')
-      .where('userId', '=', userId)
-      .where('key', '=', key)
-      .executeTakeFirst();
-    if (existing) {
-      await connection.query
-        .updateTable(TABLE)
-        .set({ value: text, updatedAt: now })
-        .where('userId', '=', userId)
-        .where('key', '=', key)
-        .execute();
-      return;
-    }
-    // Bounded by the cap itself, so reading the keys is as cheap as counting them.
-    const held = await connection.query
-      .selectFrom(TABLE)
-      .select('id')
-      .where('userId', '=', userId)
-      .limit(MAX_USER_PREFERENCES)
-      .execute();
-    if (held.length >= MAX_USER_PREFERENCES)
+  function checkCount(count: number) {
+    if (count > MAX_USER_PREFERENCES)
       throw new UserPreferenceError(
         'TOO_MANY_PREFERENCES',
         `A person keeps at most ${MAX_USER_PREFERENCES} preferences.`,
       );
-    await connection.query
-      .insertInto(TABLE)
-      .values({
-        id: randomUUID(),
-        userId,
-        key,
-        value: text,
-        createdAt: now,
-        updatedAt: now,
-      })
+  }
+
+  async function write(
+    connection: DatabaseConnection,
+    userId: string,
+    entries: readonly (readonly [string, string])[],
+  ) {
+    if (!entries.length) return;
+    if (connection.dialect === 'sqlite') {
+      // Acquire SQLite's writer lock before reading the quota. An empty key
+      // cannot exist, and preference-only callers may not write the user table.
+      await connection.query
+        .updateTable(TABLE)
+        .set({ userId })
+        .where('userId', '=', userId)
+        .where('key', '=', '')
+        .execute();
+    } else {
+      // The owner row exists even before the first preference.
+      await lockUserForAdministration(connection, userId);
+    }
+    const owner = await connection.query
+      .selectFrom('user')
+      .select('id')
+      .where('id', '=', userId)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+    if (!owner)
+      throw new UserAdministrationError('USER_NOT_FOUND', 'User not found.');
+    const rows = await connection.query
+      .selectFrom(TABLE)
+      .select(['key', 'id', 'createdAt'])
+      .where('userId', '=', userId)
       .execute();
+    const held = new Map(rows.map((row) => [String(row.key), row]));
+    const replacing = entries
+      .filter(([key]) => held.has(key))
+      .map(([key]) => key);
+    checkCount(held.size + entries.length - replacing.length);
+    const now = new Date();
+    if (entries.length === 1 && replacing.length) {
+      await connection.query
+        .updateTable(TABLE)
+        .set({ value: entries[0][1], updatedAt: now })
+        .where('userId', '=', userId)
+        .where('key', '=', entries[0][0])
+        .execute();
+      return;
+    }
+    // Replace the submitted keys as a batch, preserving IDs and creation times.
+    if (replacing.length)
+      await connection.query
+        .deleteFrom(TABLE)
+        .where('userId', '=', userId)
+        .where('key', 'in', replacing)
+        .execute();
+    for (let i = 0; i < entries.length; i += 100) {
+      await connection.query
+        .insertInto(TABLE)
+        .values(
+          entries.slice(i, i + 100).map(([key, value]) => {
+            const existing = held.get(key);
+            return {
+              id: existing?.id ?? randomUUID(),
+              userId,
+              key,
+              value,
+              createdAt: existing?.createdAt ?? now,
+              updatedAt: now,
+            };
+          }),
+        )
+        .execute();
+    }
   }
 
   return {
@@ -228,21 +267,21 @@ export function createUserPreferencesService(
     async set(userId, key, value, connection) {
       const checked = checkPreferenceKey(key);
       const text = encodePreferenceValue(value);
-      if (connection) return write(connection, userId, checked, text);
+      if (connection) return write(connection, userId, [[checked, text]]);
       await database.transaction((transaction) =>
-        write(transaction, userId, checked, text),
+        write(transaction, userId, [[checked, text]]),
       );
     },
 
     async setMany(userId, values) {
+      checkCount(Object.keys(values).length);
       const entries = Object.entries(values).map(
         ([key, value]) =>
           [checkPreferenceKey(key), encodePreferenceValue(value)] as const,
       );
-      await database.transaction(async (connection) => {
-        for (const [key, text] of entries)
-          await write(connection, userId, key, text);
-      });
+      await database.transaction((connection) =>
+        write(connection, userId, entries),
+      );
     },
 
     async remove(userId, key) {
@@ -254,10 +293,9 @@ export function createUserPreferencesService(
         .execute();
     },
 
-    async removeAll(userId) {
-      await database
-        .connection()
-        .query.deleteFrom(TABLE)
+    async removeAll(userId, connection) {
+      await (connection ?? database.connection()).query
+        .deleteFrom(TABLE)
         .where('userId', '=', userId)
         .execute();
     },

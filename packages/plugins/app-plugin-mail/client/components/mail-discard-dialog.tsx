@@ -29,7 +29,7 @@ export function MailDiscardDialog({
       }}
       open={open}
     >
-      <AlertDialogContent size='sm'>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('personal.discardTitle', {

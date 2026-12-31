@@ -119,10 +119,32 @@ it('uses cached detection for successive tasks and releases the slot when sessio
     expect(calls('initialize')).toBe(3);
     expect(calls('session/new')).toBe(3);
     expect(calls('session/prompt')).toBe(2);
+    writeFileSync(variant, 'quota');
+    const quota = server.enqueue({ tool: run.payload.tool });
+    await waitFor(() => quota.status === 'failed', 10_000, 'ACP quota failure');
+    const report = {
+      windows: [
+        {
+          scope: 'tool',
+          target: '',
+          window: 'account',
+          resetsAt: null,
+          exhausted: true,
+        },
+      ],
+    };
+    expect(quota.fail).toMatchObject({ reason: 'toolQuota', quota: report });
+    expect([...quota.events.values()]).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        content: 'quota',
+        meta: { quota: report },
+      }),
+    );
     writeFileSync(variant, 'hangOpen');
     const hung = server.enqueue({ tool: run.payload.tool });
     await waitFor(
-      () => calls('session/new') === 4,
+      () => calls('session/new') === 5,
       10_000,
       'hung session opening',
     );
@@ -156,9 +178,9 @@ it('uses cached detection for successive tasks and releases the slot when sessio
     );
     expect(hung.cancelAck).toBeDefined();
     expect(daemon.output()).not.toContain('worker did not stop');
-    expect(calls('initialize')).toBe(5);
-    expect(calls('session/new')).toBe(5);
-    expect(calls('session/prompt')).toBe(3);
+    expect(calls('initialize')).toBe(6);
+    expect(calls('session/new')).toBe(6);
+    expect(calls('session/prompt')).toBe(4);
     writeFileSync(variant, 'hang');
     const interrupted = server.enqueue({ tool: run.payload.tool });
     await waitFor(

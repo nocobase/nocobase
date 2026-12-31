@@ -109,7 +109,7 @@ export function createWebSocketUpgradeRequest(
   req: IncomingMessage,
   options: CreateWebSocketUpgradeRequestOptions = {},
 ): Request {
-  return new Request(createRequestUrl(req), {
+  return new Request(createNodeRequestUrl(req), {
     method: req.method ?? 'GET',
     headers: createRequestHeaders(req),
     signal: options.signal,
@@ -178,7 +178,11 @@ class WsAppWebSocket implements AppWebSocket {
     this.url = new URL(request.url);
     this.socket.on('message', this.handleMessage);
     this.socket.once('close', this.handleClose);
-    this.socket.once('error', this.handleError);
+    this.socket.on('error', this.handleError);
+    if (this.signal?.aborted) {
+      this.handleAbort();
+      return;
+    }
     this.socket.on('pong', () => {
       this.alive = true;
     });
@@ -291,14 +295,30 @@ function createRequestHeaders(req: IncomingMessage): Headers {
   return headers;
 }
 
-function createRequestUrl(req: IncomingMessage): URL {
-  const host = firstHeaderValue(req.headers.host) ?? 'localhost';
-  const forwarded = firstHeaderValue(req.headers['x-forwarded-proto']);
-  const encrypted = (req.socket as typeof req.socket & { encrypted?: boolean })
-    .encrypted;
+/** Builds the HTTP or upgrade URL without letting the request target set its origin. */
+export function createNodeRequestUrl(req: IncomingMessage): URL {
+  const host = req.headers.host || 'localhost';
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const first = (
+    Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto
+  )
+    ?.split(',', 1)[0]
+    ?.trim()
+    .toLowerCase();
   const protocol =
-    forwarded?.split(',')[0]?.trim() || (encrypted ? 'https' : 'http');
-  return new URL(req.url ?? '/', `${protocol}://${host}`);
+    first === 'https' || first === 'http'
+      ? first
+      : 'encrypted' in req.socket && req.socket.encrypted
+        ? 'https'
+        : 'http';
+
+  // Keep even network-path references and backslashes inside the path.
+  const target = req.url ?? '/';
+  const url = new URL(`${protocol}://${host}`);
+  const query = target.indexOf('?');
+  url.pathname = query < 0 ? target : target.slice(0, query);
+  if (query >= 0) url.search = target.slice(query);
+  return url;
 }
 
 function firstHeaderValue(

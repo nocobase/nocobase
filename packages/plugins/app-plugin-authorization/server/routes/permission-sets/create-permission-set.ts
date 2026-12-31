@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -9,6 +10,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
+  checkDelegation,
   PERMISSION_SETS_SETTINGS,
   ROLE_ACTIONS,
   settingsRouteError,
@@ -23,6 +25,7 @@ import {
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -64,10 +67,12 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
       }),
       roleGuard('create'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/create' }),
         tags,
         summary: 'Create a Permission Set',
         operationId: 'authorizationCreatePermissionSet',
-        description: `A grant the registered resource types do not accept answers \`400\` with reason \`INVALID_AUTHORIZATION_INPUT\`, naming each offending field where it can. ${protectedDescription} Requires \`resource:authorization.roles\` \`create\` and a signed-in session; API keys are refused.`,
+        description: `A grant the registered resource types do not accept answers \`400\` with reason \`INVALID_AUTHORIZATION_INPUT\`, naming each offending field where it can. ${protectedDescription} Requires \`resource:authorization.roles\` \`create\`.`,
         responses: {
           201: dataResponse(PermissionSetSchema, 'The created Permission Set.'),
           ...apiErrorResponses,
@@ -98,6 +103,7 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
         validateGrants(host, input);
         await validateWriteGrants(host, input.grants);
         api.assertWritable(input.key, 'create');
+        await checkDelegation(host, context.var.authz, input.grants);
         const data = await submitSettingsMutation(
           input,
           async (transaction) => {

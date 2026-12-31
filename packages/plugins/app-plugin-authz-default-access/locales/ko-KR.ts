@@ -3,9 +3,9 @@ import type { AuditLocaleResource } from './en-US.js';
 const koKR: AuditLocaleResource = {
   audit: {
     operations: {
-      createRule: '기본 접근 규칙 만들기',
-      updateRule: '기본 접근 규칙 수정',
-      deleteRule: '기본 접근 규칙 삭제',
+      createRule: '기본 접근 범위 만들기',
+      updateRule: '기본 접근 범위 수정',
+      deleteRule: '기본 접근 범위 삭제',
     },
   },
 };

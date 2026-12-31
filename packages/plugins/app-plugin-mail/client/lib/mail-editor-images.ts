@@ -5,6 +5,7 @@ import type {
 } from '../mail-client.js';
 import { uploadedImageContentId } from '../../shared/inline-images.js';
 import { sanitizeMailHtml } from './mail-template.js';
+import { parseInertHtml } from './mail-html-safety.js';
 
 /** Preview URLs stay in the editor DOM; persisted HTML keeps portable CID references. */
 export function editorImageHtml(
@@ -75,7 +76,7 @@ export function removeEditorImage(
   contentId: string | undefined,
 ): string {
   if (!contentId) return html;
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   for (const image of document.querySelectorAll('img')) {
     if (image.getAttribute('src') === `cid:${contentId.replace(/^<|>$/gu, '')}`)
       image.remove();
@@ -85,7 +86,7 @@ export function removeEditorImage(
 
 /** Match actual body images, including quoted content, rather than text containing a CID. */
 export function referencedImageIds(html: string): ReadonlySet<string> {
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   return new Set(
     [...document.querySelectorAll('img[src]')].flatMap((image) => {
       const source = image.getAttribute('src') ?? '';
@@ -166,7 +167,7 @@ export async function inlineDataImages(
   upload: (file: File) => Promise<{ readonly cid?: string }>,
 ): Promise<{ readonly html: string; readonly failed: number }> {
   if (!hasDataImages(html)) return { html, failed: 0 };
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   const uploads = new Map<string, Promise<string | undefined>>();
   const images = [...document.querySelectorAll('img')].filter((image) =>
     /^\s*data:/iu.test(image.getAttribute('src') ?? ''),

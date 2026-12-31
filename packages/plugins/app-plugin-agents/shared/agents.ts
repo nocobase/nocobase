@@ -338,7 +338,7 @@ export function newChatAgent(
  * offering it (never an offline one, never another model's runner): `available` when at least one does; otherwise the
  * most actionable reason none does, read from their own reports (`ToolStatusReason`, bucketed: `notLoggedIn`,
  * `notConfigured` and the handshake-only `signInUnconfirmed` to `needsSetup`; `versionTooOld` unchanged; everything
- * else — `otherProgram`, `timeout`, `startFailed`, a legacy report with neither a reason nor a recognized status, or
+ * else — `rootUser`, `otherProgram`, `timeout`, `startFailed`, a legacy report with neither a reason nor a recognized status, or
  * no reason at all — to `failed`). A legacy runner's plain `status: 'needsLogin'`, reported before this field existed,
  * still buckets to `needsSetup`.
  */
@@ -532,6 +532,8 @@ export interface AgentActionOption {
   readonly grantable?: boolean;
   /** Why it can never be granted to an agent, for a `grantable: false` action. */
   readonly reason?: I18nText;
+  /** The ids of the pages its resource is used on (`usedOn`), so the editor lists it under the page that uses it. */
+  readonly pages?: readonly string[];
 }
 
 /**

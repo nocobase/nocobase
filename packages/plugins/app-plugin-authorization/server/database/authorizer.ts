@@ -81,6 +81,7 @@ export class DatabaseResourceAuthorizer {
       this.deny(
         'UNKNOWN_DATABASE_RESOURCE_OR_ACTION',
         `Unknown database resource or action: ${name}.${action}`,
+        { resource: { type: 'database.collection', id: name }, action },
       )
     );
   }
@@ -99,6 +100,7 @@ export class DatabaseResourceAuthorizer {
       return this.deny(
         'UNKNOWN_DATABASE_FIELD',
         `One or more requested fields are not registered for ${resourceId}`,
+        { resource: request.resource, action: request.action },
       );
     }
     const resolvedGrants = await grantsService.resolve({
@@ -119,6 +121,7 @@ export class DatabaseResourceAuthorizer {
       return this.deny(
         'NO_OBJECT_PERMISSION',
         `No database grant allows ${resourceId}.${request.action}`,
+        { resource: request.resource, action: request.action },
       );
     }
     const fields = resolveDatabaseFields(configs, request.action);
@@ -132,7 +135,11 @@ export class DatabaseResourceAuthorizer {
       code: 'GRANT_MATCHED',
       message: `${grant.source.plugin}:${grant.source.id} allows ${resourceId}.${request.action}`,
       plugin: 'database',
-      details: { source: grant.source },
+      details: {
+        source: grant.source,
+        resource: request.resource,
+        action: request.action,
+      },
     }));
     try {
       const constraints =
@@ -258,8 +265,11 @@ export class DatabaseResourceAuthorizer {
         fields: resolveActionFields(request.action, fields, resource),
         ...(params?.alignRead
           ? {
-              readFields:
-                configs[0].fields === '*' ? resource.fields : configs[0].fields,
+              readFields: resolveActionFields(
+                'read',
+                resolveDatabaseFields(configs, 'read'),
+                resource,
+              ),
             }
           : {}),
         relations,
@@ -313,6 +323,7 @@ export class DatabaseResourceAuthorizer {
       return this.deny(
         'UNKNOWN_DATABASE_FIELD',
         `One or more requested fields are not registered for ${resourceId}`,
+        { resource: request.resource, action: request.action },
       );
     }
     const conditions: DatabaseAuthorizationConditions = {
@@ -332,6 +343,7 @@ export class DatabaseResourceAuthorizer {
           code: UNRESTRICTED_ACCESS,
           message: `Unrestricted access allows ${resourceId}.${request.action}`,
           plugin: 'database',
+          details: { resource: request.resource, action: request.action },
         },
       ],
     };
@@ -506,10 +518,16 @@ export class DatabaseResourceAuthorizer {
     return resolved;
   }
 
-  private deny(code: string, message: string): AuthorizationDecision {
+  private deny(
+    code: string,
+    message: string,
+    details?: AuthorizationReason['details'],
+  ): AuthorizationDecision {
     return {
       effect: 'deny',
-      reasons: [{ code, message, plugin: 'database' }],
+      reasons: [
+        { code, message, plugin: 'database', ...(details ? { details } : {}) },
+      ],
     };
   }
 }

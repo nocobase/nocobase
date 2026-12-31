@@ -12,8 +12,12 @@ export interface AccessLocale {
         readonly runners: string;
         readonly skills: string;
         readonly prices: string;
+        readonly mcp: string;
+        readonly cliAccess: string;
       };
     };
+    readonly mcpSettings: { readonly read: string; readonly manage: string };
+    readonly cliSettings: { readonly read: string; readonly manage: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -25,12 +29,14 @@ export interface AccessLocale {
             readonly title: string;
             readonly description: string;
             readonly related: string;
+            readonly relatedDescription: string;
             readonly relatedLabel: string;
             readonly relatedHint: string;
             readonly all: string;
           };
         };
       };
+      readonly mcpClient: AccessLocale['access']['businesses']['cli'];
       readonly cli: {
         readonly title: string;
         readonly description: string;
@@ -44,10 +50,6 @@ export interface AccessLocale {
       };
     };
     /** Why an action is a person's only, as the permission editor shows it for an API key. */
-    readonly humanOnly: {
-      readonly servicesManage: string;
-      readonly cliUse: string;
-    };
     readonly keyScopes: {
       readonly [K in 'agents' | 'runners' | 'prices' | 'services']: {
         readonly title: string;
@@ -70,11 +72,12 @@ const accessEnUS: AccessLocale = {
             title: 'Manage agents and skills',
             description:
               "Change an agent's settings, skills and variables, archive, restore and delete it, and edit skills. An agent is given no capability beyond the editor's own",
-            related:
-              'Manage agents and skills (agents they own and skills they created)',
+            related: 'Manage (own)',
+            relatedDescription:
+              "Applies to agents they own and skills they created. Change an agent's settings, skills and variables, archive, restore and delete it, and edit skills. An agent is given no capability beyond the editor's own.",
             relatedLabel: 'Agents I own and skills I created',
             relatedHint: 'Agents I am the owner of, and skills I created',
-            all: 'Manage agents and skills (all)',
+            all: 'Manage (all)',
           },
         },
       },
@@ -87,7 +90,19 @@ const accessEnUS: AccessLocale = {
             title: 'Use in external agents',
             description:
               'Download the application CLI and sign in from external coding agents.',
-            all: 'Use application CLI',
+            all: 'Use in external agents',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP clients',
+        description: 'Connect external AI clients with an API key.',
+        actions: {
+          use: {
+            title: 'Use MCP',
+            description:
+              'Connect external AI clients to the application through MCP access, limited to what the caller may do.',
+            all: 'Use MCP',
           },
         },
       },
@@ -99,15 +114,13 @@ const accessEnUS: AccessLocale = {
         runners: 'Runtimes',
         skills: 'Skills',
         prices: 'Usage',
+        mcp: 'MCP access',
+        cliAccess: 'CLI access',
       },
     },
+    mcpSettings: { read: 'View settings', manage: 'Manage settings' },
+    cliSettings: { read: 'View settings', manage: 'Manage settings' },
     actions: { read: 'View', manage: 'Manage' },
-    humanOnly: {
-      servicesManage:
-        'Managing model services writes provider keys; only a person may do it.',
-      cliUse:
-        'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
-    },
     keyScopes: {
       agents: {
         title: 'Agents',

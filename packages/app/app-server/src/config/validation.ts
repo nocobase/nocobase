@@ -1,7 +1,16 @@
 import type { ConfigMap } from '@nocobase/config';
 
-import { overlapsSecret } from './config-rules.js';
-import { declarationIssues } from './declaration-issues.js';
+import { isDeepStrictEqual } from 'node:util';
+import type { ConfigVariantValidationContext } from './config-variants.js';
+import {
+  configValueAt,
+  dynamicEntryOf,
+  isConfigMapping,
+  isSecret,
+  overlapsSecret,
+  scopedVariantOf,
+} from './config-rules.js';
+import { configEntries, declarationIssues } from './declaration-issues.js';
 
 import type {
   AppConfigRules,
@@ -16,6 +25,22 @@ export interface ConfigIssue {
   readonly path: string;
   readonly message: string;
   readonly fix?: string;
+  /** The error concerns one entry its section runs without (`ConfigDynamicEntryRule.isolated`). */
+  readonly isolated?: true;
+}
+
+/** Whether an issue stops the application from starting or taking a configuration; see `ConfigIssue.isolated`. */
+export function isBlockingIssue(issue: ConfigIssue): boolean {
+  return issue.level === 'error' && !issue.isolated;
+}
+
+/** The issues with the errors an entry is left out for turned into warnings. */
+export function toleratedIssues(issues: readonly ConfigIssue[]): ConfigIssue[] {
+  return issues.map((issue) =>
+    issue.level === 'error' && issue.isolated
+      ? { ...issue, level: 'warning' }
+      : issue,
+  );
 }
 
 /**
@@ -72,6 +97,7 @@ export async function validateConfigSections(
   sections: ReadonlyMap<string, AppConfigRules>,
   explicitValues: ConfigMap = overrides,
   stored: ConfigMap = {},
+  deployed: ConfigMap = overrides,
 ): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
   for (const [section, rules] of sections) {
@@ -92,6 +118,7 @@ export async function validateConfigSections(
       issues,
       current,
       stored,
+      deployed,
     );
     for (const validator of rules.validators) {
       try {
@@ -104,8 +131,87 @@ export async function validateConfigSections(
         });
       }
     }
+    if (!rules.scopedVariants) continue;
+    for (const [entryPath, entry] of configEntries(value)) {
+      if (
+        !isConfigMapping(entry) ||
+        !(context.isStored?.(entryPath) || context.isUserProvided(entryPath))
+      )
+        continue;
+      const match = scopedVariantOf(rules, entryPath, value);
+      if (!match?.scoped || match.field) continue;
+      const { scoped } = match;
+      const full = section + '.' + entryPath;
+      const local: ConfigVariantValidationContext = {
+        ...createValidationContext(
+          full,
+          overrides,
+          issues,
+          current,
+          stored,
+          deployed,
+        ),
+        section,
+        entryPath,
+        name: entryPath.split('.').at(-1)!,
+        variant: scoped.variant,
+      };
+      for (const [path, field] of Object.entries(scoped.fields)) {
+        const alias = Object.entries(scoped.aliases ?? {}).find(
+          ([, target]) => target === path,
+        );
+        const currentValue = configValueAt(entry, path);
+        const raw =
+          currentValue === undefined && alias
+            ? configValueAt(entry, alias[0])
+            : currentValue;
+        const missing = raw === undefined || raw === null;
+        const type = Array.isArray(raw) ? 'array' : typeof raw;
+        const problem =
+          field.required &&
+          (missing ||
+            (isConfigMapping(raw) && !Object.keys(raw).length) ||
+            (typeof raw === 'string' && !raw.trim()) ||
+            (Array.isArray(raw) && !raw.length))
+            ? 'is required.'
+            : missing
+              ? undefined
+              : field.type && field.type !== type
+                ? 'must have type ' + field.type + '.'
+                : field.enum &&
+                    !field.enum.some((option) => isDeepStrictEqual(option, raw))
+                  ? 'must be an allowed value.'
+                  : undefined;
+        if (problem)
+          local.error(path, problem, {
+            fix:
+              'pnpm nocobase config set ' +
+              (isSecret(rules, entryPath + '.' + path, value)
+                ? '--from-env ' + full + '.' + path + '=ENV_NAME'
+                : full + '.' + path + '=<value>'),
+          });
+      }
+      for (const validator of scoped.validators) {
+        try {
+          await validator(entry, local);
+        } catch (error) {
+          local.error(
+            '',
+            'validation failed: ' +
+              (error instanceof Error ? error.message : String(error)),
+          );
+        }
+      }
+    }
   }
-  return issues;
+  return issues.map((issue) => {
+    if (issue.level !== 'error') return issue;
+    const [section, ...parts] = issue.path.split('.');
+    const rules = sections.get(section);
+    return rules && dynamicEntryOf(rules, parts.join('.'))?.isolated
+      ? { ...issue, isolated: true }
+      : issue;
+  });
 }
 
 /**
@@ -122,7 +228,7 @@ export function collectPublicConfig(
       if (
         !relative ||
         !isValidPublicPath(relative) ||
-        overlapsSecret(rules, relative)
+        overlapsSecret(rules, relative, readPath(current, [section]))
       )
         continue;
       const segments = [section, ...splitPath(relative)];
@@ -149,6 +255,7 @@ function createValidationContext(
   issues: ConfigIssue[],
   current: ConfigMap,
   stored: ConfigMap,
+  deployed: ConfigMap,
 ): ConfigValidationContext {
   const push = (
     level: ConfigIssue['level'],
@@ -169,9 +276,13 @@ function createValidationContext(
     warning: (path, message, options) =>
       push('warning', path, message, options),
     isStored: (path) =>
-      readPath(stored, [section, ...splitPath(path)]) !== undefined,
+      readPath(stored, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
     isUserProvided: (path) =>
-      readPath(overrides, [section, ...splitPath(path)]) !== undefined,
+      readPath(overrides, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
+    deployed: (path) =>
+      readPath(deployed, [...splitPath(section), ...splitPath(path)]),
   };
 }
 

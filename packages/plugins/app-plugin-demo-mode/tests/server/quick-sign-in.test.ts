@@ -17,6 +17,8 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DemoAccountSummary } from '../../shared/data.js';
+import { DEMO_VISITOR_SESSION } from '../../shared/accounts.js';
+import { demoSessionHooks } from '../../server/management.js';
 import listAccounts from '../../server/routes/accounts/list.js';
 import signInDefault from '../../server/routes/accounts/sign-in-default.js';
 import signInAccount from '../../server/routes/accounts/sign-in.js';
@@ -171,6 +173,7 @@ beforeAll(async () => {
     secret: 'development-secret-at-least-32-characters',
     emailAndPassword: { enabled: true },
     session: { storeSessionInDatabase: true },
+    databaseHooks: demoSessionHooks(undefined),
   });
   ordinaryAuth = auth;
   const users = createUserAdministrationService({
@@ -316,6 +319,31 @@ describe('demo quick sign-in', () => {
       ['eve', false],
       ['owner', false],
     ]);
+  });
+
+  it('marks quick sign-in sessions, but not password sign-ins, as a visitor’s', async () => {
+    const token = async (response: Response) => {
+      const read = await call('GET', '/auth/get-session', {
+        cookie: cookieOf(response),
+      });
+      return ((await read.json()) as { session: { token: string } }).session
+        .token;
+    };
+    for (const route of ['ann/signIn', 'signInDefault'])
+      expect(
+        await token(await call('POST', `/demoMode/accounts/${route}`)),
+      ).toMatch(new RegExp(`^${DEMO_VISITOR_SESSION}`, 'u'));
+    const password = await auth.handler(
+      new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'owner@example.com',
+          password: 'private-admin-password',
+        }),
+      }),
+    );
+    expect(await token(password)).toMatch(/^demo-password_/u);
   });
 
   it('ends the previous session when a visitor switches accounts', async () => {

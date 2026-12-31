@@ -26,6 +26,8 @@ const frFR: LocaleResource<typeof enUS> = {
     close: 'Fermer',
     cancel: 'Annuler',
     create: 'Créer',
+    createdWithoutNotification:
+      'Tâche créée, mais la notification n’a pas pu être envoyée.',
     created: 'Tâche créée "{{title}}"',
     status: {
       open: 'À faire',
@@ -36,6 +38,12 @@ const frFR: LocaleResource<typeof enUS> = {
       'in-progress': 'Démarrer',
       done: 'Terminé',
       open: 'Réouvrir',
+    },
+    discard: {
+      title: 'Abandonner les modifications ?',
+      description: 'Votre saisie n’a pas été enregistrée et sera perdue.',
+      keep: 'Continuer la modification',
+      confirm: 'Abandonner les modifications',
     },
     form: {
       help: "Décrivez le travail et choisissez qui doit s'en charger.",

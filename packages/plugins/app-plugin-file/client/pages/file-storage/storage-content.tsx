@@ -1,35 +1,38 @@
 import {
   copyText,
+  ListEmpty,
   resolveListState,
+  usePendingFeedback,
   type ListState,
 } from '@nocobase/app-client';
 import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  ChevronDown,
   CircleAlert,
+  CodeXml,
   Copy,
   FolderOpen,
-  Minus,
-  RefreshCw,
-  X,
+  HardDrive,
+  Info,
+  Pencil,
+  Plus,
+  ShieldCheck,
 } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Link, useNavigate } from 'react-router';
 
+import { BrandLoadingMark } from '../../components/brand-loading-mark.js';
+import { CodeText } from '../../components/code-text.js';
 import {
   ListFeedback,
   ListFeedbackActions,
 } from '../../components/list-feedback.js';
 import { PageHeader } from '../../components/page-header.js';
-import { PendingButton } from '../../components/pending-button.js';
+import { RecordLink } from '../../components/record-link.js';
+import { RefreshButton } from '../../components/refresh-button.js';
+import { RowActions } from '../../components/row-actions.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import {
   Alert,
@@ -38,16 +41,43 @@ import {
 } from '../../components/ui/alert.js';
 import { Button, buttonVariants } from '../../components/ui/button.js';
 import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card.js';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../../components/ui/collapsible.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table.js';
+import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from '../../components/ui/tabs.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
 import { FILE_NAMESPACE } from '../../namespace.js';
+import { useFileStorageChecks } from './use-file-storage-checks.js';
 import {
   formatAgo,
   formatBytes,
   formatCount,
+  formatDuration,
   formatList,
   formatMegabytes,
   configSnippet,
@@ -57,11 +87,23 @@ import {
   type StorageDisk,
   type StorageUsage,
 } from './data.js';
-
+import { CheckSteps } from './check-steps.js';
+import {
+  useDiskActions,
+  type DiskAction,
+  type FileStorageDiskActions,
+} from './use-disk-actions.js';
+import { DriverIcon } from './driver-icon.js';
+import {
+  diskProblems,
+  driverLabel,
+  isBuiltin,
+  type Translate,
+} from './disk-text.js';
+import type { FileStorageChecks, RunCheck } from './use-file-storage-checks.js';
 import type { FileStorageTab } from './use-file-storage-navigation.js';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
-type RunCheck = (disk: string) => Promise<CheckResult>;
+type SettingSource = StorageDisk['sources']['driver'];
 
 /** Optional page-level refresh: the page reloads the inventory and passes the answer of the latest read. */
 export interface FileStorageReloadProps {
@@ -85,25 +127,20 @@ export function FileStorageStatus({
     { data: storage.data, error: storage.error, isPending: storage.loading },
     storage.data?.disks.length ?? 0,
   );
-  const actions = (
-    <ListFeedbackActions
-      state={state}
-      onRetry={storage.reload}
-      busy={storage.loading}
-    />
-  );
   return (
-    <div
-      className='rounded-xl border bg-card text-card-foreground'
-      aria-label={t('storage.title')}
-      role='region'
-    >
-      <ListFeedback state={state} identity='file-storage' />
-      {state === 'loading' ? null : (
-        <div className='flex justify-center gap-2 px-4 pb-4 empty:hidden'>
-          {actions}
+    <div aria-label={t('storage.title')} role='region'>
+      <ListFeedback
+        state={state}
+        identity='file-storage'
+        placeholder={{ error: { title: t('storage.loadFailed') } }}
+        onRetry={storage.reload}
+        busy={storage.loading}
+      />
+      {state === 'unauthenticated' ? (
+        <div className='flex justify-center px-4 pb-4'>
+          <ListFeedbackActions state={state} />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -119,15 +156,67 @@ export function FileStorageRefreshButton({
   readonly t: Translate;
 }): ReactElement {
   return (
-    <PendingButton
+    <RefreshButton
+      label={t('storage.refresh')}
+      refreshing={reloading}
+      onRefresh={onReload}
+    />
+  );
+}
+
+/**
+ * A page header's check action, left of Refresh. Its label never changes, so the header keeps its width while a check
+ * runs; on a phone only the icon shows.
+ */
+function CheckButton({
+  label,
+  busy,
+  onCheck,
+}: {
+  readonly label: string;
+  readonly busy: boolean;
+  readonly onCheck: () => void;
+}): ReactElement {
+  const pending = usePendingFeedback(busy);
+  return (
+    <Button
+      type='button'
       variant='outline'
-      busy={reloading}
-      pendingLabel={t('storage.refreshing')}
-      onClick={onReload}
+      className='max-sm:size-8 max-sm:px-0'
+      aria-busy={busy}
+      disabled={busy}
+      focusableWhenDisabled
+      onClick={() => {
+        if (!busy) onCheck();
+      }}
     >
-      <RefreshCw aria-hidden='true' />
-      {t('storage.refresh')}
-    </PendingButton>
+      {pending.visible ? (
+        <BrandLoadingMark className='size-4 text-current' />
+      ) : (
+        <ShieldCheck aria-hidden='true' />
+      )}
+      <span className='max-sm:sr-only'>{label}</span>
+    </Button>
+  );
+}
+
+/** "Check all disks", for the page header beside Refresh; nothing when the reader may not check or no disk exists. */
+export function FileStorageCheckAllButton({
+  view,
+  checks,
+  t,
+}: {
+  readonly view: FileStorageView;
+  readonly checks: FileStorageChecks;
+  readonly t: Translate;
+}): ReactElement | null {
+  if (!view.canCheck || view.disks.length === 0) return null;
+  return (
+    <CheckButton
+      label={t('storage.check.all')}
+      busy={checks.running.size > 0}
+      onCheck={() => void checks.runAll(view.disks.map((disk) => disk.name))}
+    />
   );
 }
 
@@ -163,6 +252,8 @@ export function FileStorageOverview({
   t,
   locale,
   check,
+  checks: pageChecks,
+  diskActions,
   reloadError,
 }: {
   readonly view: FileStorageView;
@@ -170,51 +261,79 @@ export function FileStorageOverview({
   readonly selectTab: (tab: FileStorageTab) => void;
   readonly t: Translate;
   readonly locale: string;
-  /** Runs a disk's check; enables the row and "Check all disks" actions when the reader may check. */
+  /** Runs a disk's check; enables the check actions when the reader may check. */
   readonly check?: RunCheck;
+  /**
+   * The page's own `useFileStorageChecks`, when its header shows `FileStorageCheckAllButton`. Without it, a page that
+   * passes only `check` keeps "Check all disks" above the list.
+   */
+  readonly checks?: FileStorageChecks;
+  /** The page's own `useDiskActions`; adds what can be changed to each disk's menu. */
+  readonly diskActions?: FileStorageDiskActions;
 } & Pick<FileStorageReloadProps, 'reloadError'>): ReactElement {
+  const ownChecks = useFileStorageChecks(check, t);
+  const checks = pageChecks ?? ownChecks;
+  const canCheck =
+    view.canCheck && (pageChecks !== undefined || check !== undefined);
   return (
     <div className='space-y-4'>
       <RefreshError error={reloadError} t={t} />
       <Tabs
+        className='gap-6'
         value={tab}
         onValueChange={(value) => selectTab(value as FileStorageTab)}
       >
-        <TabsList
-          variant='line'
-          activateOnFocus
-          aria-label={t('storage.title')}
-          className='w-full justify-start gap-4 border-b'
-        >
-          {(['disks', 'usages'] as const).map((name) => (
-            <TabsTrigger key={name} value={name} className='flex-none px-0'>
-              {t(`storage.tabs.${name}`)}
-              <span className='text-xs font-normal text-muted-foreground'>
-                {name === 'usages' ? view.usages.length : view.disks.length}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value='disks' className='space-y-4 pt-2'>
+        <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+          <TabsList
+            variant='line'
+            activateOnFocus
+            aria-label={t('storage.title')}
+          >
+            {(['disks', 'usages'] as const).map((name) => (
+              <TabsTrigger key={name} value={name}>
+                {t(`storage.tabs.${name}`)}
+                <span className='text-xs font-normal text-muted-foreground'>
+                  {name === 'usages' ? view.usages.length : view.disks.length}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value='disks' className='space-y-4'>
+          {canCheck && !pageChecks && view.disks.length > 0 && (
+            <div className='flex justify-end'>
+              <FileStorageCheckAllButton view={view} checks={checks} t={t} />
+            </div>
+          )}
+          {diskActions && <ReadonlyNotice view={view} t={t} />}
           <Hints view={view} t={t} locale={locale} />
           <DiskList
             view={view}
             t={t}
             locale={locale}
-            check={view.canCheck ? check : undefined}
+            checks={checks}
+            canCheck={canCheck}
+            diskActions={diskActions}
           />
-          {view.disks.length > 0 && (
+          {view.disks.length > 1 && (
             <p className='text-sm text-muted-foreground'>
               {t('storage.notes.changeDefault')}
             </p>
           )}
         </TabsContent>
-        <TabsContent value='usages' className='space-y-4 pt-2'>
+        <TabsContent value='usages' className='space-y-4'>
           {view.usages.length === 0 ? (
-            <EmptyUsages view={view} t={t} />
+            <ListEmpty
+              icon={<FolderOpen />}
+              title={t('storage.empty.title')}
+              description={t('storage.empty.defaultDisk', {
+                disk: view.defaultDisk,
+              })}
+            />
           ) : (
             <>
               <UsageList
+                label={t('storage.tabs.usages')}
                 usages={view.usages}
                 view={view}
                 t={t}
@@ -233,8 +352,118 @@ export function FileStorageOverview({
           )}
         </TabsContent>
       </Tabs>
+      <p role='status' className='sr-only'>
+        {checks.announcement}
+      </p>
     </div>
   );
+}
+
+/** The notice saying why nothing can be changed; a disabled button points at it. */
+const READONLY_NOTICE_ID = 'file-storage-readonly';
+
+/** "Add storage", for the page header; nothing for someone who may not configure disks. */
+export function FileStorageAddDiskButton({
+  view,
+  actions,
+  t,
+}: {
+  readonly view: FileStorageView;
+  readonly actions: FileStorageDiskActions;
+  readonly t: Translate;
+}): ReactElement | null {
+  const { canConfigure, writable } = view.configuration;
+  if (!canConfigure) return null;
+  return (
+    <Button
+      type='button'
+      disabled={!writable}
+      focusableWhenDisabled
+      aria-describedby={writable ? undefined : READONLY_NOTICE_ID}
+      onClick={() => {
+        if (writable) actions.add();
+      }}
+    >
+      <Plus aria-hidden='true' />
+      {t('storage.actions.add')}
+    </Button>
+  );
+}
+
+/** Why nothing can be changed here, for someone who otherwise could. */
+function ReadonlyNotice({
+  view,
+  t,
+}: {
+  readonly view: FileStorageView;
+  readonly t: Translate;
+}): ReactElement | null {
+  const { canConfigure, readonlyReason } = view.configuration;
+  if (!canConfigure || !readonlyReason) return null;
+  return (
+    <Alert role='note' id={READONLY_NOTICE_ID}>
+      <Info aria-hidden='true' className='text-muted-foreground' />
+      <AlertDescription>
+        <CodeText text={t(`storage.readonly.${readonlyReason}`)} />
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Every file on a disk, whichever feature it belongs to and wherever that feature stores new files now. */
+function StoredFiles({
+  disk,
+  view,
+  t,
+  locale,
+}: {
+  readonly disk: StorageDisk;
+  readonly view: FileStorageView;
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement {
+  if (view.usages.some((usage) => usage.stats === null))
+    return (
+      <span className='text-muted-foreground'>
+        {t('storage.filesUnavailable')}
+      </span>
+    );
+  const held = view.usages.map((usage) => statsOn(usage, disk.name));
+  return (
+    <>
+      {filesText(
+        {
+          files: held.reduce((sum, item) => sum + item.files, 0),
+          bytes: held.reduce((sum, item) => sum + item.bytes, 0),
+        },
+        t,
+        locale,
+      )}
+    </>
+  );
+}
+
+interface FileCount {
+  readonly files: number;
+  readonly bytes: number;
+}
+
+/** What a feature holds on one disk. */
+function statsOn(usage: StorageUsage, disk: string): FileCount {
+  return (
+    usage.stats?.disks.find((item) => item.disk === disk) ?? {
+      files: 0,
+      bytes: 0,
+    }
+  );
+}
+
+function filesText(stats: FileCount, t: Translate, locale: string): string {
+  return t('storage.filesValue', {
+    count: stats.files,
+    files: formatCount(stats.files, locale),
+    size: formatBytes(stats.bytes, locale),
+  });
 }
 
 function Hints({
@@ -260,7 +489,7 @@ function Hints({
             <li key={disk.name} className='wrap-anywhere'>
               {t('storage.hints.incomplete', {
                 disk: disk.name,
-                problems: problemsText(disk, t, locale),
+                problems: diskProblems(disk, t, locale),
               })}
             </li>
           ))}
@@ -270,435 +499,332 @@ function Hints({
   );
 }
 
-type CheckOutcome = 'ok' | 'failed' | 'error';
-
-/**
- * The state of the checks started from the list, by disk name, so one disk's answer never shows on another. A check
- * that fails to run marks only its own disk; an answer arriving after the list left the page is dropped. Each answer
- * is announced in a status region: a single check by its disk and result, a batch by a summary once every disk answered.
- */
-function useDiskChecks(
-  check: RunCheck | undefined,
-  t: Translate,
-): {
-  readonly running: ReadonlySet<string>;
-  readonly failed: ReadonlySet<string>;
-  readonly announcement: string;
-  readonly run: (disk: string) => Promise<void>;
-  readonly runAll: (disks: readonly string[]) => Promise<void>;
-} {
-  const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const [announcement, setAnnouncement] = useState('');
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const runOne = useCallback(
-    async (disk: string): Promise<CheckOutcome | undefined> => {
-      if (!check) return undefined;
-      setRunning((set) => withItem(set, disk, true));
-      setFailed((set) => withItem(set, disk, false));
-      let outcome: CheckOutcome;
-      try {
-        outcome = (await check(disk)).ok ? 'ok' : 'failed';
-      } catch {
-        outcome = 'error';
-      }
-      if (!mounted.current) return undefined;
-      setRunning((set) => withItem(set, disk, false));
-      if (outcome === 'error') setFailed((set) => withItem(set, disk, true));
-      return outcome;
-    },
-    [check],
-  );
-  const run = useCallback(
-    async (disk: string) => {
-      if (!check) return;
-      // Clear the last message first, so the same result announced again is still a change a screen reader reads.
-      setAnnouncement('');
-      const outcome = await runOne(disk);
-      if (!outcome) return;
-      setAnnouncement(
-        t('storage.check.announce', {
-          disk,
-          result: t(
-            outcome === 'ok'
-              ? 'storage.status.ok'
-              : outcome === 'failed'
-                ? 'storage.status.failed'
-                : 'storage.check.failed',
-          ),
-        }),
-      );
-    },
-    [check, runOne, t],
-  );
-  const runAll = useCallback(
-    async (disks: readonly string[]) => {
-      if (!check || disks.length === 0) return;
-      setAnnouncement('');
-      // Every disk is checked on its own: one failing does not stop the others.
-      const outcomes = await Promise.all(disks.map((disk) => runOne(disk)));
-      if (!mounted.current) return;
-      const ok = outcomes.filter((outcome) => outcome === 'ok').length;
-      setAnnouncement(
-        t('storage.check.announceAll', { ok, failed: disks.length - ok }),
-      );
-    },
-    [check, runOne, t],
-  );
-  return { running, failed, announcement, run, runAll };
-}
-
-function withItem(
-  set: ReadonlySet<string>,
-  item: string,
-  present: boolean,
-): ReadonlySet<string> {
-  if (set.has(item) === present) return set;
-  const next = new Set(set);
-  if (present) next.add(item);
-  else next.delete(item);
-  return next;
-}
-
-// Columns use fractions of the card's own width, so the table never outgrows it; below that width the rows stack.
-// The table, its header and its rows share one set of columns (subgrid), so the action column is as wide as the widest
-// button in any language and every row lines up.
-const gridDisks =
-  '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.3fr)_auto] @4xl:gap-x-3';
-const gridDiskRow =
-  '@4xl:col-span-full @4xl:grid @4xl:grid-cols-subgrid @4xl:items-center';
+/** The frame of a table, which scrolls sideways inside it on a narrow screen. */
+const tableFrame = 'overflow-hidden rounded-lg border';
 
 function DiskList({
   view,
   t,
   locale,
-  check,
+  checks,
+  canCheck,
+  diskActions,
 }: {
   readonly view: FileStorageView;
   readonly t: Translate;
   readonly locale: string;
-  readonly check: RunCheck | undefined;
+  readonly checks: FileStorageChecks;
+  readonly canCheck: boolean;
+  readonly diskActions?: FileStorageDiskActions;
 }): ReactElement {
-  const checks = useDiskChecks(check, t);
-  const state = resolveListState({ data: view }, view.disks.length);
-  const checkingAll = view.disks.some((disk) => checks.running.has(disk.name));
+  if (view.disks.length === 0)
+    return (
+      <ListEmpty
+        icon={<HardDrive />}
+        title={t('storage.noDisks.title')}
+        description={<CodeText text={t('storage.noDisks.description')} />}
+      />
+    );
   return (
-    <div className='space-y-3'>
-      {check && view.disks.length > 0 && (
-        <div className='flex justify-end'>
-          <PendingButton
-            variant='outline'
-            busy={checkingAll}
-            pendingLabel={t('storage.check.allRunning')}
-            onClick={() =>
-              void checks.runAll(view.disks.map((disk) => disk.name))
-            }
-          >
-            {t('storage.check.all')}
-          </PendingButton>
-        </div>
-      )}
-      <div className='@container rounded-xl border bg-card text-card-foreground'>
-        {state === 'empty' ? (
-          <ListFeedback
-            state={state}
-            empty={<CodeText text={t('storage.emptyDisks')} />}
-          />
-        ) : (
-          <div className={gridDisks}>
-            <div
-              className={`hidden rounded-t-xl border-b bg-muted/50 px-4 py-2 text-xs font-semibold text-muted-foreground ${gridDiskRow}`}
-            >
-              <div>{t('storage.columns.name')}</div>
-              <div>{t('storage.columns.type')}</div>
-              <div>{t('storage.columns.visibility')}</div>
-              <div>{t('storage.columns.maxFileSize')}</div>
-              <div>{t('storage.columns.usages')}</div>
-              <div>{t('storage.columns.status')}</div>
-              <div>
-                <span className='sr-only'>{t('storage.columns.actions')}</span>
-              </div>
-            </div>
-            <ul className={`divide-y ${gridDiskRow}`}>
-              {view.disks.map((disk) => {
-                const count = view.usages.filter(
-                  (usage) => usage.disk === disk.name,
-                ).length;
-                const running = checks.running.has(disk.name);
-                return (
-                  <li
-                    key={disk.name}
-                    data-disk={disk.name}
-                    className={`grid gap-1.5 px-4 py-3 text-sm last:rounded-b-xl hover:bg-muted/50 ${gridDiskRow}`}
+    <div className={tableFrame}>
+      <Table aria-label={t('storage.tabs.disks')}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('storage.columns.name')}</TableHead>
+            <TableHead>{t('storage.columns.type')}</TableHead>
+            <TableHead>{t('storage.columns.visibility')}</TableHead>
+            <TableHead>{t('storage.columns.maxFileSize')}</TableHead>
+            <TableHead>{t('storage.columns.usages')}</TableHead>
+            <TableHead>{t('storage.columns.files')}</TableHead>
+            <TableHead>{t('storage.columns.status')}</TableHead>
+            <TableHead>
+              <span className='sr-only'>{t('storage.columns.actions')}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {view.disks.map((disk) => {
+            const search = `?disk=${encodeURIComponent(disk.name)}`;
+            const running = checks.running.has(disk.name);
+            const location = locationText(disk, t);
+            return (
+              <TableRow key={disk.name} data-disk={disk.name}>
+                <TableCell>
+                  <div className='flex items-center gap-2'>
+                    <RecordLink
+                      to={{ search }}
+                      title={disk.name}
+                      className='max-w-64 truncate'
+                    >
+                      {disk.name}
+                    </RecordLink>
+                    {disk.isDefault && <DefaultBadge t={t} />}
+                    {isBuiltin(disk) && <BuiltinBadge t={t} />}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className='flex items-center gap-1.5'>
+                    <DriverIcon
+                      driver={disk.driver}
+                      className='size-4 shrink-0 text-muted-foreground'
+                    />
+                    {driverLabel(disk.driver, view, t)}
+                  </div>
+                  <div
+                    className='max-w-80 truncate text-xs text-muted-foreground'
+                    title={location}
                   >
-                    <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                      <Link
-                        to={{
-                          search: `?disk=${encodeURIComponent(disk.name)}`,
-                        }}
-                        className='min-w-0 rounded-sm font-semibold wrap-anywhere text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-                      >
-                        {disk.name}
-                      </Link>
-                      {disk.isDefault && <DefaultBadge t={t} />}
-                    </div>
-                    <div className='min-w-0'>
-                      <div>{t(`storage.drivers.${disk.driver}`)}</div>
-                      <div className='text-xs wrap-anywhere text-muted-foreground'>
-                        <code className={codeClass}>{disk.driver}</code> ·{' '}
-                        {locationText(disk, t)}
-                      </div>
-                    </div>
-                    <Cell label={t('storage.columns.visibility')}>
-                      {disk.visibility
-                        ? t(`storage.visibility.${disk.visibility}`)
-                        : t('storage.visibility.unknown')}
-                    </Cell>
-                    <Cell label={t('storage.columns.maxFileSize')}>
-                      {formatMegabytes(disk.maxFileSizeMb, locale)}
-                    </Cell>
-                    <Cell label={t('storage.columns.usages')}>
-                      {t('storage.usageCount', { count })}
-                    </Cell>
-                    <div className='min-w-0'>
-                      <DiskStatus disk={disk} t={t} locale={locale} />
-                      {checks.failed.has(disk.name) && (
-                        <p role='alert' className='text-xs text-destructive'>
-                          {t('storage.check.failed')}
-                        </p>
-                      )}
-                    </div>
-                    <div className='@4xl:justify-self-end'>
-                      {check && (
-                        <PendingButton
-                          variant='outline'
-                          size='sm'
-                          busy={running}
-                          pendingLabel={t('storage.check.running')}
-                          aria-label={t('storage.check.runDisk', {
-                            disk: disk.name,
-                          })}
-                          onClick={() => void checks.run(disk.name)}
-                        >
-                          {t('storage.check.run')}
-                        </PendingButton>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </div>
-      <p role='status' className='sr-only'>
-        {checks.announcement}
-      </p>
+                    <span className='font-mono'>{disk.driver}</span>
+                    {t('storage.separator')}
+                    {location}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {disk.visibility
+                    ? t(`storage.visibility.${disk.visibility}`)
+                    : t('storage.visibility.unknown')}
+                </TableCell>
+                <TableCell>
+                  {formatMegabytes(disk.maxFileSizeMb, locale)}
+                </TableCell>
+                <TableCell>
+                  {t('storage.usageCount', {
+                    count: view.usages.filter(
+                      (usage) => usage.disk === disk.name,
+                    ).length,
+                  })}
+                </TableCell>
+                <TableCell>
+                  <StoredFiles disk={disk} view={view} t={t} locale={locale} />
+                </TableCell>
+                <TableCell>
+                  <DiskStatus
+                    disk={disk}
+                    running={running}
+                    t={t}
+                    locale={locale}
+                  />
+                  {checks.failed.has(disk.name) && (
+                    <p
+                      role='alert'
+                      className='max-w-64 text-xs whitespace-normal text-destructive'
+                    >
+                      {t('storage.check.failed')}
+                    </p>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <RowActions
+                    label={t('storage.rowActions', { disk: disk.name })}
+                    actions={[
+                      canCheck && {
+                        key: 'check',
+                        label: (
+                          <>
+                            <ShieldCheck aria-hidden='true' />
+                            {t('storage.checkAction')}
+                          </>
+                        ),
+                        disabled: running,
+                        onClick: () => void checks.run(disk.name),
+                      },
+                      {
+                        key: 'view',
+                        label: (
+                          <>
+                            <Info aria-hidden='true' />
+                            {t('storage.viewDetails')}
+                          </>
+                        ),
+                        render: <Link to={{ search }} />,
+                      },
+                      ...(diskActions?.menu(disk) ?? []),
+                    ]}
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }
 
-/** A value with its column name shown in front of it while the rows are stacked and the header row is hidden. */
-function Cell({
-  label,
-  children,
+/** A disk's health in one badge: being checked, not fully configured, not checked, or its latest check's result. */
+function DiskStatusBadge({
+  disk,
+  running,
+  t,
 }: {
-  readonly label: string;
-  readonly children: ReactNode;
+  readonly disk: StorageDisk;
+  readonly running: boolean;
+  readonly t: Translate;
 }): ReactElement {
-  return (
-    <div className='min-w-0 wrap-anywhere'>
-      <span className='mr-1 text-xs text-muted-foreground @4xl:hidden'>
-        {label}:
-      </span>
-      {children}
-    </div>
+  const dot = (
+    <span aria-hidden='true' className='size-1.5 rounded-full bg-current' />
   );
+  if (running)
+    return (
+      <StatusBadge tone='info'>
+        {dot}
+        {t('storage.check.running')}
+      </StatusBadge>
+    );
+  if (!disk.complete)
+    return (
+      <StatusBadge tone='warning'>
+        {dot}
+        {t('storage.status.incomplete')}
+      </StatusBadge>
+    );
+  if (!disk.lastCheck)
+    return (
+      <StatusBadge>
+        {dot}
+        {t('storage.status.unchecked')}
+      </StatusBadge>
+    );
+  if (disk.lastCheck.ok)
+    return (
+      <StatusBadge tone='success'>
+        {dot}
+        {t('storage.status.ok')}
+      </StatusBadge>
+    );
+  return (
+    <StatusBadge className='bg-destructive/10 text-destructive dark:bg-destructive/20'>
+      {dot}
+      {t('storage.status.failed')}
+    </StatusBadge>
+  );
+}
+
+/** When a disk was last checked, in the reader's words. */
+function checkedAgo(result: CheckResult, t: Translate, locale: string): string {
+  return t('storage.status.checkedAgo', {
+    time: formatAgo(result.checkedAt, locale, undefined, t('storage.justNow')),
+  });
 }
 
 function DiskStatus({
   disk,
+  running,
   t,
   locale,
 }: {
   readonly disk: StorageDisk;
+  readonly running: boolean;
   readonly t: Translate;
   readonly locale: string;
 }): ReactElement {
-  if (!disk.complete)
-    return (
-      <div className='space-y-0.5'>
-        <StatusBadge tone='warning' className={cellBadge}>
-          <X aria-hidden='true' />
-          {t('storage.status.incomplete')}
-        </StatusBadge>
-        <div className='text-xs wrap-anywhere text-muted-foreground'>
-          {problemsText(disk, t, locale)}
-        </div>
-      </div>
-    );
-  if (!disk.lastCheck)
-    return (
-      <StatusBadge tone='neutral' className={cellBadge}>
-        {t('storage.status.unchecked')}
-      </StatusBadge>
-    );
+  const note = running
+    ? null
+    : !disk.complete
+      ? diskProblems(disk, t, locale)
+      : disk.lastCheck && checkedAgo(disk.lastCheck, t, locale);
   return (
     <div className='space-y-0.5'>
-      {disk.lastCheck.ok ? (
-        <StatusBadge tone='success' className={cellBadge}>
-          <Check aria-hidden='true' />
-          {t('storage.status.ok')}
-        </StatusBadge>
-      ) : (
-        <StatusBadge tone='warning' className={cellBadge}>
-          <X aria-hidden='true' />
-          {t('storage.status.failed')}
-        </StatusBadge>
+      <DiskStatusBadge disk={disk} running={running} t={t} />
+      {note && (
+        <div className='max-w-64 text-xs whitespace-normal text-muted-foreground'>
+          {note}
+        </div>
       )}
-      <div className='text-xs text-muted-foreground'>
-        {t('storage.status.checkedAgo', {
-          time: formatAgo(
-            disk.lastCheck.checkedAt,
-            locale,
-            undefined,
-            t('storage.justNow'),
-          ),
-        })}
-      </div>
     </div>
   );
 }
-
-const gridUsages =
-  '@3xl:grid @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1fr)] @3xl:items-center @3xl:gap-3';
 
 function UsageList({
   usages,
   view,
   t,
   locale,
-  bare,
+  label,
+  disk,
 }: {
   readonly usages: readonly StorageUsage[];
   readonly view: FileStorageView;
   readonly t: Translate;
   readonly locale: string;
-  readonly bare?: boolean;
-}): ReactElement {
-  return (
-    <div
-      className={`@container ${bare ? 'border-t' : 'rounded-xl border bg-card text-card-foreground'}`}
-    >
-      <div
-        className={`hidden border-b bg-muted/50 px-4 py-2 text-xs font-semibold text-muted-foreground ${bare ? '' : 'rounded-t-xl'} ${gridUsages}`}
-      >
-        <div>{t('storage.columns.feature')}</div>
-        <div>{t('storage.columns.collection')}</div>
-        <div>{t('storage.columns.disk')}</div>
-        <div>{t('storage.columns.download')}</div>
-        <div>{t('storage.columns.files')}</div>
-      </div>
-      <ul className='divide-y'>
-        {usages.map((usage) => (
-          <li
-            key={usage.id}
-            data-usage={usage.id}
-            className={`grid gap-1.5 px-4 py-3 text-sm ${gridUsages}`}
-          >
-            <div className='min-w-0 wrap-anywhere'>
-              <div className='font-semibold'>{usageTitle(usage, t)}</div>
-              <div className='text-xs text-muted-foreground'>
-                {usage.plugin
-                  ? t('storage.plugin', { plugin: pluginName(usage.plugin) })
-                  : t('storage.application')}
-              </div>
-            </div>
-            <div className='min-w-0 wrap-anywhere'>
-              <code className={codeClass}>{usage.collection}</code>
-            </div>
-            <UsageCell label={t('storage.columns.disk')}>
-              {usageDiskText(usage, view, t)}
-            </UsageCell>
-            <div>
-              {usage.download === 'public' ? (
-                <StatusBadge tone='warning' className={cellBadge}>
-                  {t('storage.download.public')}
-                </StatusBadge>
-              ) : (
-                <StatusBadge tone='success' className={cellBadge}>
-                  {t('storage.download.authenticated')}
-                </StatusBadge>
-              )}
-            </div>
-            <UsageCell label={t('storage.columns.files')}>
-              <span className='text-muted-foreground'>
-                {usage.stats
-                  ? t('storage.filesValue', {
-                      count: usage.stats.files,
-                      files: formatCount(usage.stats.files, locale),
-                      size: formatBytes(usage.stats.bytes, locale),
-                    })
-                  : t('storage.filesUnavailable')}
-              </span>
-            </UsageCell>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function UsageCell({
-  label,
-  children,
-}: {
   readonly label: string;
-  readonly children: ReactNode;
+  /** Counts the files on this disk only, on the disk's own page. */
+  readonly disk?: string;
 }): ReactElement {
   return (
-    <div className='min-w-0 wrap-anywhere'>
-      <span className='mr-1 text-xs text-muted-foreground @3xl:hidden'>
-        {label}:
-      </span>
-      {children}
+    <div className={tableFrame}>
+      <Table aria-label={label}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('storage.columns.feature')}</TableHead>
+            <TableHead>{t('storage.columns.collection')}</TableHead>
+            <TableHead>{t('storage.columns.disk')}</TableHead>
+            <TableHead>{t('storage.columns.download')}</TableHead>
+            <TableHead className='text-right'>
+              {t('storage.columns.files')}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {usages.map((usage) => (
+            <TableRow key={usage.id} data-usage={usage.id}>
+              <TableCell>
+                <div className='max-w-72 truncate' title={usageTitle(usage, t)}>
+                  {usageTitle(usage, t)}
+                </div>
+                <div className='text-xs text-muted-foreground'>
+                  {usage.plugin
+                    ? t('storage.plugin', { plugin: pluginName(usage.plugin) })
+                    : t('storage.application')}
+                </div>
+              </TableCell>
+              <TableCell className='font-mono text-xs'>
+                {usage.collection}
+              </TableCell>
+              <TableCell>{usageDiskText(usage, view, t)}</TableCell>
+              <TableCell>
+                <StatusBadge
+                  tone={usage.download === 'public' ? 'warning' : 'success'}
+                >
+                  {t(`storage.download.${usage.download}`)}
+                </StatusBadge>
+              </TableCell>
+              <TableCell className='text-right tabular-nums'>
+                {usage.stats ? (
+                  <>
+                    {filesText(statsOn(usage, disk ?? usage.disk), t, locale)}
+                    {disk === undefined &&
+                      usage.stats.disks
+                        .filter(
+                          (item) => item.disk !== usage.disk && item.files,
+                        )
+                        .map((item) => (
+                          <div
+                            key={item.disk}
+                            className='text-xs text-muted-foreground'
+                          >
+                            {t('storage.filesOnDisk', {
+                              disk: item.disk,
+                              files: filesText(item, t, locale),
+                            })}
+                          </div>
+                        ))}
+                  </>
+                ) : (
+                  <span className='text-muted-foreground'>
+                    {t('storage.filesUnavailable')}
+                  </span>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
 
-function EmptyUsages({
-  view,
-  t,
-}: {
-  readonly view: FileStorageView;
-  readonly t: Translate;
-}): ReactElement {
-  return (
-    <div className='space-y-3'>
-      <div
-        role='status'
-        className='flex flex-col items-center gap-2 rounded-xl border bg-card px-5 py-10 text-center text-card-foreground'
-      >
-        <FolderOpen className='size-8 text-muted-foreground' aria-hidden />
-        <p className='font-semibold'>{t('storage.empty.title')}</p>
-        <p className='max-w-xl text-sm text-muted-foreground'>
-          {t('storage.empty.description')}
-        </p>
-      </div>
-      <p className='text-sm text-muted-foreground'>
-        {t('storage.empty.defaultDisk', { disk: view.defaultDisk })}
-      </p>
-    </div>
-  );
-}
-
-/** A way back from a disk's details to the list of disks: a link, drawn as a quiet button. */
+/** The way back to the list from a disk that is not configured; a disk's details leave it to the header's breadcrumb. */
 function BackToList({ t }: { readonly t: Translate }): ReactElement {
   return (
     <Link
@@ -718,22 +844,18 @@ function BackToList({ t }: { readonly t: Translate }): ReactElement {
 /** Details and the disk check for one configured disk. */
 export function FileStorageDiskDetail({
   name,
-  view,
-  check,
-  t,
-  locale,
-  onReload,
-  reloading,
-  reloadError,
+  ...props
 }: {
   readonly name: string;
   readonly view: FileStorageView;
   readonly check: RunCheck;
+  /** The page's own `useFileStorageChecks`; shows a check it runs on this disk. */
+  readonly checks?: FileStorageChecks;
   readonly t: Translate;
   readonly locale: string;
 } & FileStorageReloadProps): ReactElement {
-  const disk = view.disks.find((item) => item.name === name);
-  const usages = view.usages.filter((usage) => usage.disk === name);
+  const { t } = props;
+  const disk = props.view.disks.find((item) => item.name === name);
   if (!disk)
     return (
       <div className='space-y-4'>
@@ -746,117 +868,278 @@ export function FileStorageDiskDetail({
         </Alert>
       </div>
     );
-  const rows: [string, ReactNode, 'code' | 'config' | 'default'][] = [
-    [
-      t('storage.settings.driver'),
-      `${t(`storage.drivers.${disk.driver}`)} (${disk.driver})`,
-      disk.sources.driver,
-    ],
-    [
-      t('storage.settings.location'),
-      locationText(disk, t),
-      disk.sources.location,
-    ],
-    [
-      t('storage.settings.visibility'),
-      disk.visibility
-        ? t(`storage.visibility.${disk.visibility}Long`)
-        : t('storage.visibility.unknown'),
-      disk.sources.visibility,
-    ],
-    [
-      t('storage.settings.maxFileSize'),
-      formatMegabytes(disk.maxFileSizeMb, locale),
-      disk.sources.maxFileSizeMb,
-    ],
-    [
-      t('storage.settings.urls'),
-      t(`storage.urls.${disk.urls}`),
-      disk.sources.urls,
-    ],
-  ];
+  // Keyed by the disk's name, so switching disks starts over: no check, message or opened section carries over.
+  return <DiskDetail key={disk.name} disk={disk} {...props} />;
+}
+
+function DiskDetail({
+  disk,
+  view,
+  check,
+  checks,
+  t,
+  locale,
+  onReload,
+  reloading,
+  reloadError,
+}: {
+  readonly disk: StorageDisk;
+  readonly view: FileStorageView;
+  readonly check: RunCheck;
+  readonly checks?: FileStorageChecks;
+  readonly t: Translate;
+  readonly locale: string;
+} & FileStorageReloadProps): ReactElement {
+  // A feature that stores new files elsewhere may have left some here, which still need this disk.
+  const usages = view.usages.filter(
+    (usage) => usage.disk === disk.name || statsOn(usage, disk.name).files > 0,
+  );
+  const navigate = useNavigate();
+  const diskActions = useDiskActions({
+    view,
+    reload: onReload,
+    onDeleted: () => void navigate({ search: '' }, { replace: true }),
+    t,
+    locale,
+  });
+  // The same entries as in the list, except that an available Edit is the button beside the menu.
+  const menu = onReload
+    ? diskActions
+        .menu(disk)
+        .filter((action) => action.key !== 'edit' || action.disabled)
+    : [];
+  const diskCheck = useDiskCheck(disk, check, t, checks);
   return (
-    <div className='space-y-4'>
-      <BackToList t={t} />
+    <div className='space-y-6'>
       <PageHeader
         title={
           <span className='flex flex-wrap items-center gap-2 wrap-anywhere'>
             {disk.name}
-            {disk.isDefault && <DefaultBadge t={t} />}
+            <span className='flex flex-wrap items-center gap-2 tracking-normal'>
+              {disk.isDefault && <DefaultBadge t={t} />}
+              {isBuiltin(disk) && <BuiltinBadge t={t} />}
+              <DiskStatusBadge disk={disk} running={diskCheck.running} t={t} />
+            </span>
           </span>
         }
-        description={`${t(`storage.drivers.${disk.driver}`)} · ${
-          disk.isDefault
-            ? t('storage.defaultSubtitle')
-            : t('storage.notDefaultSubtitle')
-        }`}
+        description={
+          <>
+            <span className='block'>{driverLabel(disk.driver, view, t)}</span>
+            <span className='block'>
+              {disk.isDefault
+                ? t('storage.defaultSubtitle')
+                : t('storage.notDefaultSubtitle')}
+            </span>
+          </>
+        }
         actions={
-          onReload ? (
-            <FileStorageRefreshButton
-              onReload={onReload}
-              reloading={reloading}
-              t={t}
-            />
+          view.canCheck || onReload ? (
+            <>
+              {view.canCheck && (
+                <CheckButton
+                  label={t('storage.check.run')}
+                  busy={diskCheck.running}
+                  onCheck={diskCheck.run}
+                />
+              )}
+              {onReload &&
+                view.configuration.canConfigure &&
+                disk.management.editable && (
+                  <Button onClick={() => diskActions.edit(disk)}>
+                    <Pencil aria-hidden='true' />
+                    {t('storage.actions.edit')}
+                  </Button>
+                )}
+              <RowActions
+                label={t('storage.rowActions', { disk: disk.name })}
+                actions={menu}
+              />
+              {onReload && (
+                <FileStorageRefreshButton
+                  onReload={onReload}
+                  reloading={reloading}
+                  t={t}
+                />
+              )}
+            </>
           ) : undefined
         }
       />
       <RefreshError error={reloadError} t={t} />
-      <div className='@container rounded-xl border bg-card text-card-foreground'>
-        <div className='hidden rounded-t-xl border-b bg-muted/50 px-4 py-2 text-xs font-semibold text-muted-foreground @xl:grid @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,0.7fr)] @xl:gap-3'>
-          <div>{t('storage.columns.setting')}</div>
-          <div>{t('storage.columns.value')}</div>
-          <div>{t('storage.columns.source')}</div>
-        </div>
-        <dl className='divide-y'>
-          {rows.map(([label, value, source]) => (
-            <div
-              key={label}
-              className='grid gap-1 px-4 py-3 text-sm @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,0.7fr)] @xl:items-center @xl:gap-3'
-            >
-              <dt className='font-semibold'>{label}</dt>
-              <dd className='min-w-0 wrap-anywhere'>{value}</dd>
-              <dd>
-                <span className='rounded border px-1.5 text-xs text-muted-foreground'>
-                  {t(`storage.sources.${source}`)}
-                </span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <details className='border-t px-4 py-3 text-sm'>
-          <summary className='cursor-pointer rounded-sm text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'>
-            {t('storage.howToChange')}
-          </summary>
-          <ConfigSnippet text={configSnippet(disk, t)} t={t} />
-          <p className='mt-2 text-xs text-muted-foreground'>
-            <CodeText text={t('storage.howToChangeNote')} />
-          </p>
-        </details>
-      </div>
-      <CheckPanel
-        key={disk.name}
+      <DiskConfiguration
         disk={disk}
-        canCheck={view.canCheck}
-        check={check}
+        view={view}
+        unavailable={menu.filter((action) => action.disabledReason)}
         t={t}
         locale={locale}
       />
-      <div className='rounded-xl border bg-card text-card-foreground'>
-        <div className='flex items-center gap-2 px-4 py-3 text-sm'>
-          <span className='font-semibold'>{t('storage.usedBy')}</span>
-          <span className='text-xs text-muted-foreground'>
+      <CheckPanel disk={disk} state={diskCheck} t={t} locale={locale} />
+      <section className='space-y-3' aria-label={t('storage.usedBy')}>
+        <div className='flex flex-wrap items-baseline gap-x-2'>
+          <h2 className='font-heading text-base font-medium'>
+            {t('storage.usedBy')}
+          </h2>
+          <span className='text-sm text-muted-foreground'>
             {t('storage.usageCount', { count: usages.length })}
           </span>
         </div>
         {usages.length === 0 ? (
-          <p className='border-t px-4 py-3 text-sm text-muted-foreground'>
-            {t('storage.noUsagesOnDisk')}
-          </p>
+          <ListEmpty
+            density='inline'
+            icon={<FolderOpen />}
+            title={t('storage.noUsagesOnDisk')}
+          />
         ) : (
-          <UsageList usages={usages} view={view} t={t} locale={locale} bare />
+          <UsageList
+            label={t('storage.usedBy')}
+            disk={disk.name}
+            usages={usages}
+            view={view}
+            t={t}
+            locale={locale}
+          />
         )}
-      </div>
+      </section>
+      {diskActions.dialogs}
     </div>
+  );
+}
+
+/** The disk's settings, each with where its value comes from, and how to change them when it is not done here. */
+function DiskConfiguration({
+  disk,
+  view,
+  unavailable,
+  t,
+  locale,
+}: {
+  readonly disk: StorageDisk;
+  readonly view: FileStorageView;
+  readonly unavailable: readonly DiskAction[];
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement {
+  const { sources } = disk;
+  const items: [label: string, value: string, source: SettingSource][] = [
+    [
+      'driver',
+      `${driverLabel(disk.driver, view, t)} (\`${disk.driver}\`)`,
+      sources.driver,
+    ],
+    ['location', locationText(disk, t, asCode), sources.location],
+    [
+      'visibility',
+      disk.visibility
+        ? t(`storage.visibility.${disk.visibility}Long`)
+        : t('storage.visibility.unknown'),
+      sources.visibility,
+    ],
+    [
+      'maxFileSize',
+      formatMegabytes(disk.maxFileSizeMb, locale),
+      sources.maxFileSizeMb,
+    ],
+    ['urls', t(`storage.urls.${disk.urls}`), sources.urls],
+  ];
+  return (
+    <Collapsible render={<Card />}>
+      <CardHeader className='items-center border-b'>
+        <CardTitle>
+          <h2>{t('storage.configuration')}</h2>
+        </CardTitle>
+        {!disk.management.editable && (
+          <CardAction className='row-span-1 self-center'>
+            <CollapsibleTrigger
+              render={
+                <Button variant='ghost' size='sm' className='group/how-to' />
+              }
+            >
+              <CodeXml aria-hidden='true' />
+              {t('storage.howToChange')}
+              <ChevronDown
+                aria-hidden='true'
+                className='transition-transform group-aria-expanded/how-to:rotate-180 motion-reduce:transition-none'
+              />
+            </CollapsibleTrigger>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className='@container'>
+        <dl className='grid gap-x-6 gap-y-4 @xl:grid-cols-2 @4xl:grid-cols-3'>
+          {items.map(([key, value, source]) => (
+            <div key={key} className='min-w-0 space-y-1'>
+              <dt className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
+                {t(`storage.settings.${key}`)}
+                <StatusBadge>{t(`storage.sources.${source}`)}</StatusBadge>
+              </dt>
+              <dd className='wrap-anywhere'>
+                <CodeText text={value} plain />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+      <UnavailableActions actions={unavailable} t={t} locale={locale} />
+      <CollapsibleContent>
+        <CardContent className='space-y-3 border-t pt-(--card-spacing)'>
+          <p className='text-muted-foreground'>
+            <CodeText
+              text={t('storage.howToChangeIntro', { disk: disk.name })}
+            />
+          </p>
+          <ConfigSnippet
+            text={configSnippet(
+              disk,
+              t,
+              view.configuration.drivers.find(
+                (item) => item.driver === disk.driver,
+              )?.fields,
+            )}
+            t={t}
+          />
+          <p className='text-xs text-muted-foreground'>
+            <CodeText text={t('storage.howToChangeNote')} />
+          </p>
+        </CardContent>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** Why entries of the menu are disabled, readable where nothing can hover over them, such as on a phone. */
+function UnavailableActions({
+  actions,
+  t,
+  locale,
+}: {
+  readonly actions: readonly DiskAction[];
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement | null {
+  if (actions.length === 0) return null;
+  // A read-only configuration disables several actions for one reason, which is said once.
+  const names = new Map<string, string[]>();
+  for (const { name, disabledReason = '' } of actions)
+    names.set(disabledReason, [...(names.get(disabledReason) ?? []), name]);
+  return (
+    <CardContent className='border-t pt-(--card-spacing)'>
+      <section
+        className='space-y-2'
+        aria-label={t('storage.unavailableActions')}
+      >
+        <h3 className='text-xs text-muted-foreground'>
+          {t('storage.unavailableActions')}
+        </h3>
+        <dl className='space-y-2'>
+          {[...names].map(([reason, labels]) => (
+            <div key={reason}>
+              <dt className='font-medium'>{formatList(labels, locale)}</dt>
+              <dd className='wrap-anywhere text-muted-foreground'>{reason}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </CardContent>
   );
 }
 
@@ -878,7 +1161,7 @@ function ConfigSnippet({
     void copyText(text).then((ok) => setCopied(ok ? 'copied' : 'failed'));
   };
   return (
-    <div className='relative mt-2'>
+    <div className='relative'>
       <pre className='overflow-x-auto rounded-lg bg-muted p-3 pr-24 text-xs'>
         {text}
       </pre>
@@ -903,24 +1186,27 @@ function ConfigSnippet({
   );
 }
 
-function CheckPanel({
-  disk,
-  canCheck,
-  check,
-  t,
-  locale,
-}: {
-  readonly disk: StorageDisk;
-  readonly canCheck: boolean;
-  readonly check: RunCheck;
-  readonly t: Translate;
-  readonly locale: string;
-}): ReactElement {
-  // Keyed by the disk's name where it renders, so switching disks starts over; an answer arriving after this panel
-  // left the page is dropped instead of showing on the next disk.
+interface DiskCheck {
+  readonly running: boolean;
+  /** The latest check could not be run at all. */
+  readonly failed: boolean;
+  readonly announcement: string;
+  /** The answer of the latest check run here and how long it took, from the request to its answer. */
+  readonly timed: { readonly checkedAt: string; readonly ms: number } | null;
+  readonly run: () => void;
+}
+
+/** One disk's check, started from its details. An answer arriving after they left the page is dropped. */
+function useDiskCheck(
+  disk: StorageDisk,
+  check: RunCheck,
+  t: Translate,
+  pageChecks?: FileStorageChecks,
+): DiskCheck {
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [timed, setTimed] = useState<DiskCheck['timed']>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -928,16 +1214,20 @@ function CheckPanel({
       mounted.current = false;
     };
   }, []);
-  // The page's data holds the latest check: a check's answer replaces it there.
-  const result = disk.lastCheck ?? undefined;
   const run = () => {
+    pageChecks?.forget(disk.name);
     setRunning(true);
     setFailed(false);
     setAnnouncement('');
+    const started = performance.now();
     check(disk.name).then(
       (answer) => {
         if (!mounted.current) return;
         setRunning(false);
+        setTimed({
+          checkedAt: answer.checkedAt,
+          ms: performance.now() - started,
+        });
         setAnnouncement(
           t('storage.check.announce', {
             disk: disk.name,
@@ -954,151 +1244,79 @@ function CheckPanel({
       },
     );
   };
+  return {
+    running: running || (pageChecks?.running.has(disk.name) ?? false),
+    failed: failed || (pageChecks?.failed.has(disk.name) ?? false),
+    announcement,
+    timed,
+    run,
+  };
+}
+
+/** What the latest check found, step by step; a short notice while the disk has not been checked. */
+function CheckPanel({
+  disk,
+  state,
+  t,
+  locale,
+}: {
+  readonly disk: StorageDisk;
+  readonly state: DiskCheck;
+  readonly t: Translate;
+  readonly locale: string;
+}): ReactElement {
+  // The page's data holds the latest check: a check's answer replaces it there.
+  const result = disk.lastCheck;
+  const { timed } = state;
   return (
-    <section
-      aria-label={t('storage.check.title')}
-      className='space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground'
-    >
-      <div className='flex flex-wrap items-center gap-2'>
-        <span className='font-semibold'>{t('storage.check.title')}</span>
-        {result && (
-          <span className='text-xs text-muted-foreground'>
-            {formatAgo(
-              result.checkedAt,
-              locale,
-              undefined,
-              t('storage.justNow'),
-            )}
-          </span>
-        )}
-        <span className='flex-1' />
-        {canCheck && (
-          <PendingButton
-            variant='outline'
-            busy={running}
-            pendingLabel={t('storage.check.running')}
-            onClick={run}
-          >
-            {result ? t('storage.check.rerun') : t('storage.check.run')}
-          </PendingButton>
-        )}
-      </div>
-      {failed && (
-        <p role='alert' className='text-destructive'>
-          {t('storage.check.failed')}
-        </p>
+    <section aria-label={t('storage.check.title')} className='space-y-3'>
+      {state.failed && (
+        <Alert variant='destructive'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>{t('storage.check.failed')}</AlertDescription>
+        </Alert>
       )}
       <p role='status' className='sr-only'>
-        {announcement}
+        {state.announcement}
       </p>
       {result ? (
-        <ol className='space-y-2' aria-live='polite'>
-          {result.steps.map((step) => (
-            <li key={step.step} className='flex items-start gap-2.5'>
-              <StepIcon status={step.status} t={t} />
-              <div className='min-w-0'>
-                <div className='font-semibold'>
-                  {t(`storage.check.steps.${step.step}`)}
-                </div>
-                <div className='text-xs wrap-anywhere text-muted-foreground'>
-                  {stepDetail(step, disk, t, locale)}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Card>
+          <CardHeader className='items-center'>
+            <CardTitle>
+              <h2>{t('storage.check.title')}</h2>
+            </CardTitle>
+            <CardAction className='row-span-1 self-center text-xs text-muted-foreground'>
+              {checkedAgo(result, t, locale)}
+              {timed?.checkedAt === result.checkedAt &&
+                `${t('storage.separator')}${formatDuration(timed.ms, locale)}`}
+            </CardAction>
+          </CardHeader>
+          <CardContent className='@container space-y-4'>
+            <CheckSteps
+              result={result}
+              messages={disk.problemMessages}
+              className='@xl:grid-cols-2 @4xl:grid-cols-4'
+              t={t}
+              locale={locale}
+            />
+            <p className='text-xs text-muted-foreground'>
+              <CodeText text={t('storage.check.scope')} />
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <p className='text-muted-foreground'>{t('storage.check.never')}</p>
+        <Alert role='note'>
+          <ShieldCheck aria-hidden='true' className='text-muted-foreground' />
+          <AlertTitle>
+            {t(state.running ? 'storage.check.running' : 'storage.check.never')}
+          </AlertTitle>
+          <AlertDescription className='text-xs'>
+            <CodeText text={t('storage.check.scope')} />
+          </AlertDescription>
+        </Alert>
       )}
-      <p className='text-xs text-muted-foreground'>
-        <CodeText text={t('storage.check.scope')} />
-      </p>
     </section>
   );
-}
-
-function StepIcon({
-  status,
-  t,
-}: {
-  readonly status: CheckResult['steps'][number]['status'];
-  readonly t: Translate;
-}): ReactElement {
-  const base =
-    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-xs';
-  const label = t(`storage.check.stepStatus.${status}`);
-  if (status === 'passed')
-    return (
-      <span
-        role='img'
-        aria-label={label}
-        className={`${base} bg-(--status-success-background) text-(--status-success)`}
-      >
-        <Check className='size-3' aria-hidden='true' />
-      </span>
-    );
-  if (status === 'failed')
-    return (
-      <span
-        role='img'
-        aria-label={label}
-        className={`${base} bg-destructive/10 text-destructive`}
-      >
-        <X className='size-3' aria-hidden='true' />
-      </span>
-    );
-  return (
-    <span
-      role='img'
-      aria-label={label}
-      className={`${base} bg-muted text-muted-foreground`}
-    >
-      <Minus className='size-3' aria-hidden='true' />
-    </span>
-  );
-}
-
-function stepDetail(
-  step: CheckResult['steps'][number],
-  disk: StorageDisk,
-  t: Translate,
-  locale: string,
-): ReactNode {
-  if (step.status === 'failed') {
-    const reason = step.reason ?? 'unknown';
-    const detail =
-      reason === 'CONFIG_INCOMPLETE'
-        ? problemsText(disk, t, locale)
-        : undefined;
-    const text = t(`storage.check.reasons.${reason}`, {
-      detail,
-      defaultValue: t('storage.check.reasons.unknown'),
-    });
-    const summary = step.errorName ? `${text} (${step.errorName})` : text;
-    // A failed delete leaves the temporary file behind; its key lets the operator remove it by hand.
-    if (reason === 'DELETE_FAILED' && step.detail)
-      return (
-        <>
-          {summary}
-          <br />
-          <CodeText
-            text={t('storage.check.leftBehind', { key: `\`${step.detail}\`` })}
-          />
-        </>
-      );
-    return summary;
-  }
-  if (step.status === 'skipped') return t('storage.check.details.skipped');
-  switch (step.step) {
-    case 'write':
-      return step.detail ?? '';
-    case 'read':
-      return t('storage.check.details.bytes', { bytes: step.detail });
-    case 'url':
-      return t(`storage.check.details.${step.detail ?? 'APPLICATION'}`);
-    default:
-      return t('storage.check.details.deleted');
-  }
 }
 
 function Notes({
@@ -1125,68 +1343,65 @@ function DefaultBadge({ t }: { readonly t: Translate }): ReactElement {
   return <StatusBadge tone='info'>{t('storage.default')}</StatusBadge>;
 }
 
-/** Renders `code` spans written in backticks inside a translated sentence. */
-function CodeText({ text }: { readonly text: string }): ReactElement {
-  // Keyed by where each part starts in the sentence, which stays the same while the sentence does.
-  const parts = text
-    .split('`')
-    .reduce<{ part: string; code: boolean; start: number }[]>(
-      (list, part, position) => {
-        const previous = list.at(-1);
-        const start = previous ? previous.start + previous.part.length + 1 : 0;
-        return [...list, { part, code: position % 2 === 1, start }];
-      },
-      [],
-    );
+/** Marks one of the application's own disks, and says on hover and on focus what that means. */
+function BuiltinBadge({ t }: { readonly t: Translate }): ReactElement {
+  const help = t('storage.builtinHelp');
   return (
-    <>
-      {parts.map(({ part, code, start }) =>
-        code ? (
-          <code key={start} className={`${codeClass} wrap-anywhere`}>
-            {part}
-          </code>
-        ) : (
-          <span key={start}>{part}</span>
-        ),
-      )}
-    </>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <StatusBadge
+            tabIndex={0}
+            role='note'
+            aria-label={`${t('storage.builtin')}${t('storage.separator')}${help}`}
+          />
+        }
+      >
+        {t('storage.builtin')}
+      </TooltipTrigger>
+      <TooltipContent>{help}</TooltipContent>
+    </Tooltip>
   );
 }
 
-const codeClass = 'rounded bg-muted px-1 py-px font-mono text-xs';
-// A status inside a table cell wraps within its column instead of running into the next one.
-const cellBadge =
-  'h-auto min-h-5 max-w-full justify-start text-left whitespace-normal';
+/** Marks an identifier for `CodeText`. */
+function asCode(text: string): string {
+  return `\`${text}\``;
+}
 
-function locationText(disk: StorageDisk, t: Translate): string {
+function locationText(
+  disk: StorageDisk,
+  t: Translate,
+  mark: (identifier: string) => string = (identifier) => identifier,
+): string {
   const { location } = disk;
   if (disk.driver === 'fs') {
     if (location.outsideApp) return t('storage.location.outsideApp');
     return location.path
-      ? t('storage.location.inApp', { path: location.path })
+      ? t('storage.location.inApp', { path: mark(location.path) })
       : t('storage.problems.LOCATION_MISSING');
   }
   if (disk.driver === 'custom') return t('storage.location.unknown');
-  return [
-    location.bucket ?? t('storage.location.bucketMissing'),
-    location.region,
+  const cloud = disk.driver === 's3' || disk.driver === 'oss';
+  const parts = [
+    location.summary && mark(location.summary),
+    location.outsideApp && t('storage.location.outsideApp'),
+    location.path && mark(location.path),
+    location.bucket
+      ? mark(location.bucket)
+      : cloud && t('storage.location.bucketMissing'),
+    location.region && mark(location.region),
     location.endpointHost &&
       t(
         disk.driver === 'oss'
           ? 'storage.location.domain'
           : 'storage.location.endpoint',
-        { host: location.endpointHost },
+        { host: mark(location.endpointHost) },
       ),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-function problemsText(disk: StorageDisk, t: Translate, locale: string): string {
-  return formatList(
-    disk.problems.map((problem) => t(`storage.problems.${problem}`)),
-    locale,
-  );
+  ].filter(Boolean);
+  return parts.length
+    ? parts.join(t('storage.separator'))
+    : t('storage.location.notDescribed');
 }
 
 function usageTitle(usage: StorageUsage, t: Translate): string {

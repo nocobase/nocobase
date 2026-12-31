@@ -5,6 +5,7 @@ import type { QuotaLocation } from './quota.js';
 
 import {
   AGENT_TOOLS,
+  antigravityQuotaTarget,
   NATIVE_AGENT_TOOLS,
   isNativeTool,
   policyAllowsAgent,
@@ -170,6 +171,26 @@ export interface RunnerQuotaUsage {
   readonly exhausted?: boolean;
 }
 
+// The report writer and admission checks must agree about the extent of a lease.
+export function matchesQuotaTarget(
+  tool: AgentTool,
+  model: string,
+  scope: 'provider' | 'model' | 'tool',
+  target: string,
+): boolean {
+  if (tool === 'antigravity') {
+    const group = antigravityQuotaTarget(model);
+    return group.scope === scope && group.target === target;
+  }
+  return (
+    scope === 'tool' ||
+    (model !== '' &&
+      (scope === 'provider'
+        ? model.split('/')[0] === target
+        : model === target))
+  );
+}
+
 /** Active quota blocks for a candidate; default models still obey tool blocks. */
 export function quotaBlocks(
   runner: Pick<Runner, 'unavailableModels' | 'quotaLimits' | 'quotaUsage'>,
@@ -204,11 +225,7 @@ export function quotaBlocks(
       mark.reason === 'toolQuota' &&
       mark.tool === entry.tool &&
       (!mark.resetsAt || Date.parse(mark.resetsAt) > now) &&
-      (mark.scope === 'tool' ||
-        (model !== '' &&
-          (mark.scope === 'provider'
-            ? model.split('/')[0] === mark.model
-            : model === mark.model))),
+      matchesQuotaTarget(entry.tool, model, mark.scope ?? 'model', mark.model),
   );
 }
 

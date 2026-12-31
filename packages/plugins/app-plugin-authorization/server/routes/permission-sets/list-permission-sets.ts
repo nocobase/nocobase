@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -13,6 +14,7 @@ import {
   summarize,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
+  cliRoute,
   ApiError,
   apiErrorResponses,
   apiValidator,
@@ -34,11 +36,13 @@ const authorizationListPermissionSets: AppApiRouteContribution<AppPluginApplicat
 
       roleGuard('view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/view' }),
         tags,
         summary: 'List Permission Sets',
         operationId: 'authorizationListPermissionSets',
         description:
-          'Every Permission Set, or with `subjectType` and `subjectId` (given together) only the sets that subject holds, including the default sets every subject holds. A bounded configuration list: it is not paged. Requires `resource:authorization.roles` `view` and a signed-in session; API keys are refused.',
+          'Every Permission Set, or with `subjectType` and `subjectId` (given together) only the sets that subject holds, including the default sets every subject holds. A bounded configuration list: it is not paged. Requires `resource:authorization.roles` `view`.',
         responses: {
           200: listResponse(PermissionSetSchema, TotalMetaSchema),
           ...apiErrorResponses,

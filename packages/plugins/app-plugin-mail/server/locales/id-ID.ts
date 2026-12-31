@@ -24,6 +24,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Negosiasi TLS {{protocol}} gagal. Periksa SSL/STARTTLS dan port.',
     connectionConnectionFailed:
       'Koneksi {{protocol}} gagal. Periksa server dan jaringan.',
+    connectionHostNotAllowed:
+      'Alamat server {{protocol}} tidak diizinkan. Gunakan alamat server publik penyedia email.',
     connectionConnectionLost: 'Koneksi {{protocol}} terputus. Coba lagi.',
 
     imapMoveLocationChanged:
@@ -54,8 +56,24 @@ const idID: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Akun email ini harus dihubungkan kembali sebelum dapat digunakan.',
     syncRunNotFound: 'Sinkronisasi email yang dijalankan tidak ditemukan.',
+    forwardAttachmentUnavailable:
+      'Lampiran asli tidak dapat diunduh. Periksa email asli dan coba lagi.',
+    attachmentsTooLarge: 'Ukuran total lampiran tidak boleh melebihi 25 MB.',
     messageNotFound: 'Pesan email tidak ditemukan.',
     authorizationStateRequired: 'Status otorisasi surat diperlukan.',
+    settingsChanged:
+      'Konfigurasi baru saja diubah oleh orang lain. Muat ulang lalu coba lagi.',
+    settingsStoreDisabled:
+      'Aplikasi ini tidak memiliki penyimpanan konfigurasi, sehingga pengaturannya hanya dapat diubah di config.yml.',
+    settingsSecretKeys:
+      'Atur secrets.keys di config.yml sebelum menyimpan rahasia di sini.',
+    settingsRejected:
+      'Konfigurasi tidak menerima pengaturan ini. Periksa nilainya lalu coba lagi.',
+    providerNameTaken: 'Nama ini sudah digunakan.',
+    providerInUse: 'Masih ada akun yang terhubung melalui penyedia ini.',
+    providerNotDeletable:
+      'Penyedia ini bagian dari konfigurasi deployment dan hanya dapat dinonaktifkan.',
+    providerNotFound: 'Penyedia ini sudah tidak ada.',
   },
 };
 

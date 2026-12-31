@@ -2,38 +2,49 @@ import type { MailPagesResource } from './pages.en-US.js';
 
 const pagesFrFR: MailPagesResource = {
   navigation: {
-    mail: 'Courrier',
-    mailTeam: "Courrier de l'équipe",
-    mailAccounts: 'Comptes de messagerie',
+    mail: 'Boîtes mail',
+    mailTeam: "Boîtes mail de l'équipe",
+    mailAccounts: 'Paramètres de messagerie',
     mailAccountsDescription:
       'Connectez vos boîtes aux lettres et gérez signatures, modèles et étiquettes.',
-    mailSettings: 'Connexions aux boîtes mail',
+    mailSettings: 'Boîtes mail',
+    mailAdministration: 'Administration de la messagerie',
     mailSettingsDescription:
       "Fournisseurs de messagerie, état de chaque compte, journaux de synchronisation et d'envoi.",
   },
   access: {
     denied: 'Vous ne pouvez pas consulter ces données de messagerie.',
     workspace: {
-      title: 'Espace de messagerie',
+      title: 'Boîtes mail',
       actions: { use: 'Utiliser la boîte mail', send: 'Envoyer des messages' },
     },
-    section: 'Courrier',
+    section: 'Boîtes mail',
     team: {
-      title: "Courrier de l'équipe",
-      description: 'Courrier synchronisé des membres, en lecture seule.',
+      title: "Boîtes mail de l'équipe",
+      description:
+        'Messages synchronisés des membres, hors brouillons non envoyés.',
       actions: {
         view: 'Afficher',
-        process: 'Traiter (marquer comme lu, suivre, archiver)',
+        process: 'Traiter',
+        processDescription:
+          'Marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API',
       },
     },
     settings: {
-      sessionRequired:
-        'La gestion des tâches de messagerie nécessite une session ouverte.',
-      title: 'Connexions aux boîtes mail',
+      title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
-        manage:
-          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+        manage: 'Gérer',
+        manageDescription:
+          'Relancer et annuler les synchronisations et envois des membres',
+      },
+    },
+    configuration: {
+      title: 'Configuration des boîtes mail',
+      actions: {
+        manage: 'Modifier les paramètres',
+        manageDescription:
+          "Modifier les fournisseurs et les paramètres d'exécution",
       },
     },
   },
@@ -45,13 +56,13 @@ const pagesFrFR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
-      reauthorize: 'Reconnecter dans Comptes de messagerie',
-      needsReauthorization: 'réautorisation requise',
+      reauthorize: 'Reconnecter dans Paramètres de messagerie',
+      needsReauthorization: 'Réautorisation requise',
     },
     accounts: {
-      title: 'Comptes de messagerie',
+      title: 'Paramètres de messagerie',
       description:
-        "Connectez vos boîtes aux lettres pour envoyer et recevoir dans Courrier. Vous seul voyez votre courrier ; les personnes ayant accès au Courrier de l'équipe peuvent le lire sans le modifier.",
+        'Connectez vos boîtes mail pour envoyer et recevoir des messages. Les membres autorisés à afficher les Boîtes mail de l’équipe peuvent lire vos messages synchronisés, hors brouillons non envoyés. Ceux qui peuvent les traiter peuvent aussi modifier leur statut de lecture et leur suivi, les archiver et, via l’API, les déplacer ou les supprimer.',
       reauthorizationNotice:
         "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
       reauthorize: 'Reconnecter',
@@ -66,6 +77,12 @@ const pagesFrFR: MailPagesResource = {
     activity: {
       sends: 'Envois',
       syncs: 'Synchronisations',
+      emptySends: 'Aucun envoi pour le moment',
+      emptySendsHint:
+        'Les messages envoyés depuis cette application apparaissent ici avec leur résultat.',
+      emptySyncs: 'Aucune synchronisation pour le moment',
+      emptySyncsHint:
+        'Chaque synchronisation de vos comptes apparaît ici avec son résultat.',
     },
     logs: {
       started: 'Début',
@@ -79,7 +96,9 @@ const pagesFrFR: MailPagesResource = {
       allResults: 'Tous les résultats',
       detail: 'Détail',
       reason: 'Raison',
-      processed: '{{count}} messages',
+      processed_one: '{{count}} message',
+      processed_other: '{{count}} messages',
+      processed_many: '{{count}} messages',
       subject: 'Objet',
       recipients: 'Destinataires',
       recipientCount: 'Destinataires',
@@ -106,10 +125,14 @@ const pagesFrFR: MailPagesResource = {
       cancel: 'Annuler',
       cc: 'Cc',
       clearSelection: 'Effacer la sélection',
-      confirmArchive: 'Archiver {{count}} messages ?',
+      confirmArchive_one: 'Archiver {{count}} message ?',
+      confirmArchive_other: 'Archiver {{count}} messages ?',
+      confirmArchive_many: 'Archiver {{count}} messages ?',
       confirmDescription:
-        'Cela modifie les boîtes des membres et, à la prochaine synchronisation, leurs fournisseurs de messagerie.',
-      confirmMarkRead: 'Marquer {{count}} messages comme lus ?',
+        'Cela modifie les boîtes mail des membres. Les changements sont envoyés immédiatement à leurs fournisseurs de messagerie.',
+      confirmMarkRead_one: 'Marquer {{count}} message comme lu ?',
+      confirmMarkRead_other: 'Marquer {{count}} messages comme lus ?',
+      confirmMarkRead_many: 'Marquer {{count}} messages comme lus ?',
       download: 'Télécharger {{name}}',
       folder: 'Dossier',
       from: 'De',
@@ -130,7 +153,7 @@ const pagesFrFR: MailPagesResource = {
       starredOnly: 'Suivis uniquement',
       to: 'À',
       unread: 'Non lus',
-      title: "Courrier de l'équipe",
+      title: "Boîtes mail de l'équipe",
       description:
         'Lisez le courrier synchronisé par les membres, pour les passations et les contrôles de conformité. Ouvrir un message ne le marque pas comme lu et vous ne pouvez pas répondre.',
       account: 'Compte',
@@ -140,7 +163,7 @@ const pagesFrFR: MailPagesResource = {
       memberAccount: 'Membre · compte',
       counterpart: 'Avec',
       selectAll: 'Tout sélectionner sur cette page',
-      empty: 'Aucun courrier synchronisé ne correspond.',
+      empty: 'Aucun courrier synchronisé ne correspond',
       readOnly: "Lecture seule. L'ouvrir ne le marque pas comme lu.",
       applied: '{{succeeded}} mis à jour, {{failed}} en échec.',
       actions: {
@@ -152,7 +175,7 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     settings: {
-      title: 'Connexions aux boîtes mail',
+      title: 'Boîtes mail',
       description:
         "Les fournisseurs de messagerie que les membres peuvent connecter, et l'état de connexion, de synchronisation et d'envoi de chaque compte. Aucun contenu de message n'est affiché ici.",
       refresh: 'Actualiser',
@@ -170,6 +193,8 @@ const pagesFrFR: MailPagesResource = {
       off: 'Désactivée',
       clearSearch: 'Effacer la recherche',
       clearFilters: 'Effacer les filtres',
+      locked:
+        'Défini par le déploiement : modifiable uniquement dans sa configuration.',
       noMatches: 'Aucun résultat',
       tabs: {
         providers: 'Fournisseurs',
@@ -178,18 +203,23 @@ const pagesFrFR: MailPagesResource = {
         submissions: "Journaux d'envoi",
         runtime: "Configuration d'exécution",
       },
-      sources: {
-        environment: "Variable d'environnement",
-        config: 'config.yml',
-        default: 'Par défaut',
-        code: 'Code',
-        unknown: 'Inconnue',
-      },
       providerTypes: {
         'imap-smtp': 'IMAP / SMTP',
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com et Hotmail n’acceptent plus les mots de passe via IMAP/SMTP. Pour les connecter, choisissez le type Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           "{{count}} compte doit être réautorisé et ne se synchronisera ni n'enverra tant que son membre ne l'aura pas reconnecté",
@@ -214,6 +244,7 @@ const pagesFrFR: MailPagesResource = {
         showAccounts: 'Voir les comptes',
         showSyncFailures: 'Voir les synchronisations échouées',
         showSendFailures: 'Voir les envois échoués',
+        dismiss: 'Masquer les échecs',
       },
       notes: {
         certificateCheckOff:
@@ -236,39 +267,67 @@ const pagesFrFR: MailPagesResource = {
           'Pas de pushTopicName : les nouveaux messages sont vérifiés à l’intervalle de synchronisation.',
       },
       providers: {
-        attention: 'À vérifier',
         disabled: 'Désactivé',
         accountCount_one: '{{count}} compte',
         accountCount_other: '{{count}} comptes',
         accountCount_many: '{{count}} comptes',
-        reauthorization: '{{count}} à réautoriser',
-        allHealthy: 'Tout est en ordre',
         view: 'Voir',
-        viewNamed: 'Voir {{name}}',
-        howTo: 'Ajouter ou modifier des fournisseurs',
         howToAdd: 'Ajouter un fournisseur',
         emptyTitle: 'Aucun fournisseur de messagerie',
-        emptyDescription:
-          "Les membres ont besoin d'un fournisseur pour connecter une boîte dans Paramètres personnels › Comptes de messagerie. Ajoutez des fournisseurs sous mail.providers dans config.yml, puis redémarrez l'application.",
+        add: 'Ajouter un fournisseur',
+        search: 'Rechercher un fournisseur',
+        allTypes: 'Tous les types',
+        allStatuses: 'Tous les états',
+        actionsFor: 'Actions pour {{name}}',
+        edit: 'Modifier',
+        enable: 'Activer',
+        disable: 'Désactiver',
+        delete: 'Supprimer',
+        saved: '{{name}} enregistré',
+        enabledDone: '{{name}} activé',
+        disabledDone: '{{name}} désactivé',
+        deleted: '{{name}} supprimé',
+        disableTitle: 'Désactiver {{name}} ?',
+        deleteTitle: 'Supprimer {{name}} ?',
+        deleteDescription:
+          'Les membres ne pourront plus connecter de boîtes mail avec ce fournisseur.',
+        inUseTitle: '{{name}} est utilisé',
+        disableDescription_one:
+          "{{count}} compte connecté cesse de synchroniser et d'envoyer jusqu'à la réactivation.",
+        disableDescription_many:
+          "{{count}} comptes connectés cessent de synchroniser et d'envoyer jusqu'à la réactivation.",
+        disableDescription_other:
+          "{{count}} comptes connectés cessent de synchroniser et d'envoyer jusqu'à la réactivation.",
+        inUseDescription_one:
+          "{{count}} compte est encore connecté. Son membre doit d'abord le supprimer.",
+        inUseDescription_many:
+          "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
+        inUseDescription_other:
+          "{{count}} comptes sont encore connectés. Leurs membres doivent d'abord les supprimer.",
+        emptyHint:
+          'Les membres pourront connecter leur boîte mail dès qu’un fournisseur sera ajouté.',
       },
       provider: {
         title: 'Configuration du fournisseur',
-        description:
-          "Lecture seule. Pour la modifier, éditez config.yml et redémarrez l'application.",
-        name: "Nom de l'instance",
+        name: 'Nom',
         type: 'Type',
         status: 'État',
         enabled: 'Activé',
-        source: 'Source',
         accounts: 'Comptes connectés',
         settings: 'Paramètres',
         capabilities: 'Fonctionnalités',
+        key: 'Clé de configuration',
+        copyKey: 'Copier la clé de configuration',
         sentCopyServer: 'Enregistrées par le serveur de messagerie',
         sentCopyClient: "Enregistrées par l'application dans {{folder}}",
         noPushTopic:
           'Non défini ; les nouveaux messages sont vérifiés à l’intervalle de synchronisation',
-        quotaPerUser: '{{count}} unités par utilisateur et par minute',
-        quotaPerProject: '{{count}} unités par projet et par minute',
+        quotaPerUser_one: '{{count}} unité par utilisateur et par minute',
+        quotaPerUser_other: '{{count}} unités par utilisateur et par minute',
+        quotaPerUser_many: '{{count}} unités par utilisateur et par minute',
+        quotaPerProject_one: '{{count}} unité par projet et par minute',
+        quotaPerProject_other: '{{count}} unités par projet et par minute',
+        quotaPerProject_many: '{{count}} unités par projet et par minute',
         defaultQuota: 'Valeurs par défaut de Gmail',
         noSettings: "Ce fournisseur n'a aucun paramètre à afficher.",
         fields: {
@@ -287,9 +346,9 @@ const pagesFrFR: MailPagesResource = {
         },
       },
       guide: {
-        title: 'Ajouter ou modifier des fournisseurs',
+        title: 'Configurer dans config.yml',
         description:
-          "Les fournisseurs et la configuration d'exécution ne sont gérés que dans config.yml et s'appliquent après le redémarrage de l'application.",
+          "Les paramètres écrits dans config.yml s'appliquent après le redémarrage de l'application.",
         configYml: 'config.yml',
         environment: "Variables d'environnement",
         prompt: 'Consigne pour un agent de développement',
@@ -299,7 +358,7 @@ const pagesFrFR: MailPagesResource = {
           step2:
             "Ajoutez une instance sous mail.providers dans config.yml comme ci-dessous, puis redémarrez l'application.",
           step3:
-            "Les membres se connectent avec leur propre adresse et mot de passe dans Paramètres personnels › Comptes de messagerie ; aucun secret partagé n'est stocké ici.",
+            "Les membres se connectent avec leur propre adresse et mot de passe dans Boîtes mail › Paramètres de messagerie ; aucun secret partagé n'est stocké ici.",
           prompt:
             'Ajoute un fournisseur de messagerie IMAP / SMTP à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: imap-smtp\n- Renseigne host, port et secure pour imap et smtp selon notre service de messagerie, et laisse la vérification des certificats activée\n- Si le serveur SMTP ne conserve pas les messages envoyés, définis sentCopyMode: client et sentFolder\nVérifie ensuite que la configuration passe la validation au démarrage.',
         },
@@ -362,15 +421,16 @@ const pagesFrFR: MailPagesResource = {
         status: 'État',
         showRuns: 'Journaux de synchronisation',
         showRunsOf: 'Journaux de synchronisation de {{address}}',
-        noMatches: 'Aucun compte ne correspond à ces filtres.',
-        empty: "Aucun membre n'a encore connecté de compte.",
-        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Paramètres personnels › Comptes de messagerie.',
+        empty: "Aucun membre n'a encore connecté de compte",
+        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Boîtes mail › Paramètres de messagerie.',
+        emptyHint:
+          'Les comptes apparaissent ici dès que les membres connectent leur boîte mail.',
       },
       logs: {
         accountFilter: 'Compte : {{address}}',
         removeAccountFilter: 'Retirer le filtre de compte',
         asOf: 'Au {{time}} ; inchangé en changeant de page',
-        empty: 'Aucun enregistrement sur cette période.',
+        empty: 'Aucun enregistrement sur cette période',
         keep: 'Retour',
         retrySyncTitle: 'Relancer cette synchronisation ?',
         retrySyncDescription:
@@ -393,49 +453,124 @@ const pagesFrFR: MailPagesResource = {
           "Le message n'est pas envoyé. Le membre le retrouve toujours dans son historique d'envoi.",
         cancelSend: "Annuler l'envoi",
         cancelSendDone: 'Envoi annulé.',
+        emptyHint:
+          'Choisissez une période plus longue pour voir les enregistrements antérieurs.',
       },
       runtime: {
         groups: {
           sync: 'Synchronisation et journaux',
-          oauth: 'OAuth et redirections',
-          push: 'Push en temps réel et file de tâches',
+          oauth: 'Connexion de Gmail et Microsoft 365',
+          push: 'Réception instantanée',
         },
         automaticSyncInterval: 'Intervalle de synchronisation automatique',
         automaticSyncIntervalEffect:
-          'Fréquence de vérification des nouveaux messages pour les comptes sans notification push.',
+          'À quelle fréquence chaque boîte est vérifiée.',
         syncBatchSize: 'Messages par lot de synchronisation',
         syncBatchSizeEffect:
-          'Des lots plus grands terminent plus vite la première synchronisation, mais atteignent plus facilement les limites du fournisseur.',
+          'Nombre de messages récupérés à la fois. Réduisez-le si un fournisseur limite vos requêtes.',
         logRetention: 'Conservation des journaux',
         logRetentionEffect:
-          'Les synchronisations et envois terminés plus anciens sont supprimés automatiquement.',
+          'Durée de conservation des journaux ; 0 les conserve indéfiniment. Les e-mails ne sont jamais supprimés.',
         oauthCallbackUrl: 'URL de redirection OAuth',
         oauthCallbackUrlEffect:
-          'À enregistrer dans la console développeur de Google ou de Microsoft.',
-        oauthReturnUrl: "Page après l'autorisation",
+          "À saisir dans la console Google ou Microsoft lors de l'ajout d'un fournisseur Gmail ou Microsoft 365.",
+        oauthReturnUrl: 'Page après la connexion',
         oauthReturnUrlEffect:
-          "Où l'on revient après avoir connecté un compte OAuth.",
-        pushWebhook: 'Webhook push',
-        pushWebhookEffect:
-          "Sans lui, Gmail et Microsoft 365 sont aussi vérifiés à l'intervalle de synchronisation.",
-        pushSecret: 'Secret push',
-        pushSecretEffect:
-          "Le secret partagé qui vérifie les requêtes push ; sa valeur n'est jamais affichée.",
-        jobs: 'Tâches en arrière-plan',
-        jobsEffect:
-          "Les déploiements à plusieurs instances ont besoin d'une file partagée.",
-        credentialVault: 'Stockage des identifiants',
-        credentialVaultEffect:
-          'Où sont conservés les jetons OAuth et les mots de passe des comptes connectés.',
-        minutes: '{{count}} minutes',
-        days: '{{count}} jours',
+          'Page affichée aux membres une fois leur boîte connectée.',
+        minutes_one: '{{count}} minute',
+        minutes_other: '{{count}} minutes',
+        minutes_many: '{{count}} minutes',
+        days_one: '{{count}} jour',
+        days_other: '{{count}} jours',
+        days_many: '{{count}} jours',
         keepForever: 'Conservés indéfiniment',
-        notConfigured: 'Non configuré',
-        jobsDefault: 'Suit jobs.default',
-        vaultBuiltin: "Intégré, dans la base de données de l'application",
-        vaultApplication: "Enregistré par l'application",
-        readOnly:
-          "Lecture seule : ces paramètres proviennent de config.yml et des variables d'environnement MAIL_* et s'appliquent après un redémarrage.",
+        minutesUnit: 'minutes',
+        messagesUnit: 'messages',
+        daysUnit: 'jours',
+        saved: 'Paramètres enregistrés',
+        push: 'Recevoir les nouveaux e-mails instantanément',
+        pushEffect:
+          'Gmail et Microsoft 365 signalent les nouveaux e-mails sans attendre la prochaine vérification. Nécessite une adresse HTTPS publique.',
+        pushAddress: 'Adresse qui reçoit les notifications',
+        pushGmailAddress: 'Adresse à saisir dans Google Cloud',
+        pushGmailTokenHint:
+          "Utilisez-la comme point de terminaison d'un abonnement push Pub/Sub authentifié qui signe avec le compte de service configuré.",
+        pushGmailHint:
+          "Copiez-la dans votre abonnement push Pub/Sub avant d'enregistrer ; elle ne sera plus affichée.",
+        pushGmailTopic:
+          '{{name}} nécessite aussi un sujet push, sous Avancé lors de sa modification.',
+        pushRegenerate: 'Générer une nouvelle adresse',
+        pushGmailNeedsAddress:
+          "Saisissez une adresse valide ci-dessus pour obtenir l'adresse à saisir dans Google Cloud.",
+        copyPushGmailAddress: "Copier l'adresse de {{name}}",
+        copyPushAddress: "Copier l'adresse qui reçoit les notifications",
+        setByEnvironment: "Défini par la variable d'environnement {{name}}",
+      },
+      change: {
+        reverted:
+          'Les champs vidés reprennent la valeur définie lors du déploiement.',
+        shadowed:
+          "Pas encore appliqué : la variable d'environnement {{name}} est prioritaire.",
+        overridden:
+          'Pas encore appliqué : la configuration du déploiement est prioritaire.',
+        restart: "Prendra effet après le redémarrage de l'application.",
+      },
+      form: {
+        addTitle: 'Ajouter un fournisseur',
+        editTitle: 'Modifier le fournisseur',
+        save: 'Enregistrer',
+        discard: 'Abandonner les modifications',
+        unsaved: 'Modifications non enregistrées',
+        cancel: 'Annuler',
+        keepSecret: 'Inchangé',
+        conflict:
+          "Quelqu'un d'autre a modifié la configuration avant vous. Elle a été rechargée ; enregistrez de nouveau pour appliquer vos modifications.",
+        preset: 'Modèle',
+        presetCustom: 'Personnalisé',
+        presetHints: {
+          'gmail-imap':
+            'Les membres activent la validation en deux étapes et se connectent avec un mot de passe d’application. Pour une équipe ou Google Workspace, préférez le type Gmail (OAuth).',
+          'yahoo-mail':
+            'Les membres se connectent avec un mot de passe d’application généré dans les paramètres de sécurité de leur compte Yahoo.',
+          'icloud-mail':
+            'SMTP fonctionne uniquement sur le port 587 avec STARTTLS, déjà renseigné. Les membres se connectent avec un mot de passe pour application Apple.',
+          'zoho-mail':
+            'Ce sont les serveurs des comptes américains (.com). Pour les comptes de l’UE, d’Inde ou de Chine, remplacez le suffixe de l’hôte par .eu, .in ou .com.cn.',
+          fastmail:
+            'Les membres se connectent avec un mot de passe d’application créé pour les applications tierces dans les paramètres Fastmail.',
+          'tencent-exmail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'aliyun-qiye':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'qq-mail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          custom:
+            'Saisissez les adresses, les ports et le chiffrement indiqués par votre service de messagerie.',
+        },
+        typeFixed: "Le type ne peut plus être modifié après l'ajout.",
+        advanced: 'Avancé',
+        port: 'Port',
+        encryption: 'Chiffrement',
+        sentCopyServer: 'Enregistrées par le serveur',
+        sentCopyClient: "Enregistrées par l'application",
+        sentFolder: 'Dossier Envoyés',
+        verifyCertificate: 'Vérifier le certificat du serveur',
+        quotaProject: 'Projet de quota',
+        quotaPerUser: 'Unités par utilisateur et par minute',
+        quotaPerProject: 'Unités par projet et par minute',
+        errors: {
+          required: 'Ce champ est obligatoire.',
+          nameTaken: 'Ce nom est déjà utilisé.',
+          port: 'Saisissez un port de 1 à 65535.',
+          positiveInteger: 'Saisissez un nombre entier supérieur à 0.',
+          range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
+          https: 'Saisissez une adresse publique commençant par https://.',
+          returnPage:
+            'Saisissez un chemin tel que /main/mailboxes/accounts ou une adresse complète.',
+          tooLong: 'Saisissez au plus {{max}} caractères.',
+          secretMissing:
+            "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",
+        },
       },
     },
   },

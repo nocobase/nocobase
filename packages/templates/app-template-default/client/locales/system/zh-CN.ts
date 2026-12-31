@@ -22,15 +22,12 @@ const systemZhCN: SystemResource = {
   },
   listFeedback: {
     loading: '加载中',
-    empty: '暂无数据',
-    noResults: '无结果',
     forbidden: '无权访问',
     unauthenticated: '会话已过期',
-    failed: '列表加载失败',
     refreshFailed: '刷新失败，仍显示旧数据',
     retry: '重试',
     retrying: '正在重试…',
-    clear: '清空筛选',
+    clear: '清除筛选',
     signIn: '登录',
   },
   flowDiagram: {
@@ -108,6 +105,7 @@ const systemZhCN: SystemResource = {
   'auth.signingIn': '正在登录…',
   'auth.hidePassword': '隐藏密码',
   'auth.showPassword': '显示密码',
+  'auth.resendVerification': '重新发送验证邮件',
   'auth.forgotLink': '忘记密码？',
   'auth.noAccount': '还没有账户？',
   'auth.signUp': '注册',
@@ -132,42 +130,47 @@ const systemZhCN: SystemResource = {
   'auth.or': '或使用以下方式继续',
   'auth.continueWith': '使用 {provider} 继续',
   'auth.about': '关于此应用',
-  'auth.platform': 'AI 原生应用平台',
-  'auth.marketingTitleFirst': 'AI + NocoBase',
-  'auth.marketingTitleSecond': 'Build reliable business systems',
-  'auth.marketingDescription':
-    '让 AI 在灵活的前端框架上构建体验，由 NocoBase 保障底层数据、权限与治理',
-  'auth.frontend': 'AI 原生前端',
-  'auth.frontendDescription': '在灵活的框架上自由构建界面',
-  'auth.foundation': 'NocoBase 基础能力',
-  'auth.foundationDescription': '可靠的数据、访问控制与治理',
-  'auth.marketingFooter': '自由构建，可靠支撑',
+  'auth.platform': 'NocoBase 3',
+  'auth.marketingTitleFirst': '用 AI 开发业务系统',
+  'auth.marketingTitleSecond': '从 NocoBase 开始',
+  'auth.marketingDescription': '用 AI 开发业务系统的开源底座。',
+  'auth.frontend': '开箱即用',
+  'auth.frontendDescription':
+    '初始化即可使用完整的企业级模块与可视化管理界面。',
+  'auth.foundation': 'Agent 友好',
+  'auth.foundationDescription':
+    '统一的项目结构、接口契约、CLI 与开发技能，让 Coding Agent 准确调用底座能力。',
+  'auth.extensible': '可扩展性',
+  'auth.extensibleDescription':
+    '通过配置、扩展点、插件和局部接管源码按需定制。',
+  'auth.marketingFooter': 'AI 写代码很快，但可靠的业务系统不能每次从零写起。',
   'status.loading': '加载中',
   'status.refreshing': '正在刷新',
   'status.loadingPage': '正在加载页面',
   'status.denied': '无权访问',
   'status.pageFailed': '无法加载页面',
+  'navigation.contentFailed': '无法加载此导航。',
   'status.retry': '重试',
   'status.reloadPage': '重新加载页面',
   'status.retryFailedDescription':
     '仍然无法加载。可以重新加载整个页面，但本页未保存的修改可能丢失。',
   'navigation.brandHome': '{{title}} 首页',
-  'navigation.brandApps': 'NocoBase 应用',
   'routeOverlay.close': '关闭',
   'routeOverlay.discardTitle': '放弃修改？',
   'routeOverlay.discardDescription': '修改尚未保存，离开后将丢失。',
   'routeOverlay.keepEditing': '继续编辑',
   'routeOverlay.discard': '放弃',
   'status.deniedDescription': '你没有访问 {{label}} 的权限。',
+  'status.deniedPage': '你没有访问此页面的权限。',
   'status.routeFailedDescription':
     '无法加载 {{packageName}} 的路由 {{label}}。',
   shell: {
     basedOnTemplate: '基于 {{name}} 模板 v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Build reliable business systems',
+    buildReliableSystems: '用 AI 开发业务系统，从 NocoBase 开始。',
   },
   home: {
-    platform: 'AI + NocoBase 构建可靠的业务系统',
+    platform: '用 AI 开发业务系统，从 NocoBase 开始。',
     title: '说出需求，由 Agent 来构建',
     description:
       '这个应用通过和 Coding Agent 对话来开发。用平常的话说明业务需要什么，它会在这个项目里编写页面、数据模型、接口和业务流程。',
@@ -187,12 +190,16 @@ const systemZhCN: SystemResource = {
     },
     example: {
       title: '可以这样提需求',
-      text: '帮我做一个采购订单应用。\n\n订单包含编号、采购事项、申请人、金额和审批状态。申请人可以创建订单，只能查看自己的订单；审批人可以查看所有待审批订单，并通过或驳回。\n审批完成后，用站内信通知申请人，点击可以打开对应订单。',
+      text: '帮我做一个采购订单管理应用。\n\n需要管理供应商和采购订单。采购订单包含编号、供应商、采购日期、状态（草稿、已下单、已收货、已完成）和备注，每笔订单可以添加多条采购明细（商品名称、数量、单价，自动计算小计和订单总金额）。\n在订单页顶部展示订单总数、进行中订单数和采购总金额的统计概览卡片；支持按状态和供应商筛选订单，在详情页查看明细并更新订单状态。',
       hint: '粘贴到在这个项目中打开的 Claude Code、Codex、Cursor 或其他 Coding Agent 中即可。',
     },
     capabilitiesTitle: '内置能力',
     capabilitiesDescription:
       '这些功能已经可以直接使用，Agent 开发业务时也会复用它们。',
+    capabilitiesDescriptionWithNotEnabled:
+      '这些功能随应用一起提供，Agent 开发业务时也会复用它们。标为「未启用」的已经预装，点开查看启用方法。',
+    notEnabled: '未启用',
+    notEnabledLabel: '{{title}}，未启用，查看启用方法',
     prompt: {
       copy: '复制',
       copiedShort: '已复制',
@@ -200,43 +207,42 @@ const systemZhCN: SystemResource = {
       copyFailed: '无法复制，请选中文字后手动复制。',
     },
     capabilities: {
-      agents: {
-        title: 'AI Agent',
-        description: '应用内置的对话助手，可以挂载技能、切换模型并统计用量。',
-      },
-      knowledge: {
-        title: '知识库',
-        description:
-          '整理文档与团队规范，支持语义检索，可作为 AI Agent 的上下文。',
-      },
       users: {
         title: '用户',
         description: '邀请成员，管理账号和部门。',
       },
       authorization: {
-        title: '权限',
+        title: '角色与权限',
         description: '控制谁能进入哪些页面、执行哪些操作、查看哪些数据。',
       },
       auth: {
-        title: '认证',
+        title: '身份认证',
         description: '登录、注册、找回密码、两步验证和企业统一身份登录。',
       },
       apiKeys: {
         title: 'API 密钥',
         description: '为外部集成和脚本签发密钥，随时查看和吊销。',
       },
+      agents: {
+        title: 'AI',
+        description: '应用内置的业务 Agent，可以挂载技能、切换模型并统计用量。',
+      },
       notification: {
         title: '通知',
         description: '在业务事件发生时，通过站内信、邮件或群机器人发送消息。',
       },
       mail: {
-        title: '邮件',
+        title: '邮箱',
         description:
           '接入 Gmail、Microsoft 365 或 IMAP 邮箱，阅读、回复和发送业务邮件。',
       },
       workflow: {
         title: '工作流',
         description: '让业务单据按阶段推进，处理等待、超时和失败重试。',
+      },
+      approvals: {
+        title: '审批管理',
+        description: '发起和处理审批，查看审批单，并管理带版本的审批流程。',
       },
       scheduler: {
         title: '定时任务',
@@ -247,19 +253,25 @@ const systemZhCN: SystemResource = {
         description: '设置附件和上传文件保存在哪里。',
       },
       databaseExplorer: {
-        title: '数据库浏览器',
+        title: '数据库',
         description: '只读查看应用数据库里的数据表、字段、索引与约束。',
       },
       appearance: {
-        title: '外观与语言',
-        description: '切换主题、深浅色和界面语言。',
+        title: '外观',
+        description:
+          '设置应用名称、Logo 和默认外观，也可以切换自己的主题、深浅色和界面语言。',
+      },
+      knowledge: {
+        title: '知识库',
+        description:
+          '整理文档与团队规范，支持语义检索，可作为 AI Agent 的上下文。',
       },
     },
   },
 
   appearance: {
     title: '主题',
-    mode: '颜色模式',
+    mode: '色彩模式',
     preset: '主题',
     light: '浅色',
     dark: '深色',
@@ -272,6 +284,7 @@ const systemZhCN: SystemResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
     save: '保存',
     cancel: '取消',
     confirm: '确认',
@@ -311,7 +324,7 @@ const systemZhCN: SystemResource = {
     sort: '排序',
     sortBy: '排序方式',
     filters: '筛选',
-    filtersApplied: '筛选 · {{count}}',
+    filtersApplied: '筛选 ({{count}})',
     selectPage: '全选本页',
     hideColumn: '隐藏',
     view: '视图',

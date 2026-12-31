@@ -109,6 +109,7 @@ class SubscriptionQueue {
   public constructor(
     private readonly binding: SubscriptionBinding,
     private readonly deadLetters: DeadLetter[],
+    private readonly context: BrokerRuntimeContext,
   ) {}
 
   public push(message: EncodedMessage): void {
@@ -153,36 +154,63 @@ class SubscriptionQueue {
     const key = this.binding.ordered ? entry.message.key : undefined;
     if (key !== undefined) this.busyKeys.add(key);
     const task = (async () => {
-      const outcome = await deliver(copyMessage(entry.message), {
-        attempt: entry.attempt,
-      });
-      if (outcome.kind === 'retry') {
-        entry.attempt += 1;
-        // An ordered key stays busy while its message waits, so later messages with the key cannot overtake it.
-        const requeue = () => {
-          if (key !== undefined) this.busyKeys.delete(key);
-          this.pending.unshift(entry);
-          this.pump();
-        };
-        if (outcome.delay > 0) {
-          const timer = setTimeout(() => {
-            this.timers.delete(timer);
-            requeue();
-          }, outcome.delay);
-          this.timers.add(timer);
-        } else {
-          requeue();
+      let waitingForTimer = false;
+      try {
+        const outcome = await deliver(copyMessage(entry.message), {
+          attempt: entry.attempt,
+        });
+        if (outcome.kind === 'retry') {
+          entry.attempt += 1;
+          // An ordered key stays busy while its message waits, so later messages with the key cannot overtake it.
+          if (outcome.delay > 0) {
+            const timer = setTimeout(
+              () => {
+                this.timers.delete(timer);
+                if (key !== undefined) this.busyKeys.delete(key);
+                this.pending.unshift(entry);
+                this.pump();
+              },
+              Math.min(outcome.delay, 2147483647),
+            );
+            timer.unref();
+            waitingForTimer = true;
+            this.timers.add(timer);
+          } else {
+            // The completion handler pumps after finally releases this attempt's key.
+            this.pending.unshift(entry);
+          }
+          return;
         }
-        return;
-      }
-      if (outcome.kind === 'deadLetter') {
+        if (outcome.kind === 'deadLetter') {
+          this.deadLetters.push({
+            message: entry.message,
+            reason: outcome.reason,
+            attempts: entry.attempt,
+          });
+        }
+      } catch (error) {
         this.deadLetters.push({
           message: entry.message,
-          reason: outcome.reason,
+          reason: 'Message delivery failed.',
           attempts: entry.attempt,
         });
+        // Custom error names, messages and stacks can contain payloads or credentials.
+        const errorType =
+          [TypeError, RangeError, SyntaxError, ReferenceError, Error].find(
+            (type) => error instanceof type,
+          )?.name ?? 'unknown';
+        this.context.logger.error(
+          {
+            backend: this.context.config.name,
+            subscription: this.binding.name,
+            attempt: entry.attempt,
+            errorType,
+          },
+          'Message delivery failed and was moved to dead letters.',
+        );
+      } finally {
+        if (!waitingForTimer && key !== undefined) this.busyKeys.delete(key);
       }
-      if (key !== undefined) this.busyKeys.delete(key);
     })();
     this.running.add(task);
     void task.finally(() => {
@@ -275,6 +303,7 @@ class InMemoryRuntime implements BrokerRuntime {
       queue = new SubscriptionQueue(
         subscription,
         this.deadLetters(subscription.name),
+        this.context,
       );
       this.queues.set(subscription.name, queue);
       const topic = topicOf(subscription);

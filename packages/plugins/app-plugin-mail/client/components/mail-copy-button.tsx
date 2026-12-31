@@ -37,11 +37,7 @@ export function CopyButton({
       size='sm'
       variant='outline'
     >
-      {copied ? (
-        <Check aria-hidden='true' className='size-4' />
-      ) : (
-        <Copy aria-hidden='true' className='size-4' />
-      )}
+      {copied ? <Check aria-hidden='true' /> : <Copy aria-hidden='true' />}
       <span aria-live='polite'>
         {copied
           ? t('pages.settings.copied', { defaultValue: 'Copied' })

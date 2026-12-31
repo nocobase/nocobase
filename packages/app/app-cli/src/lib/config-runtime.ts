@@ -214,7 +214,7 @@ function storeDisabled(hints: ConfigStoreHints): CommandError {
  * Loads the application, attaches its configuration store and runs `fn`; the application is never started. An invalid
  * configuration still attaches, so a store write, `config store clear` or `config status` can repair it or report it;
  * a write is still refused when the configuration it leaves does not pass validation. Every path an error reports is
- * named by its public part, as the configuration API names it.
+ * named by its public part, as in `app.config.items()`.
  */
 export async function withConfigStore<T>(
   context: Context,
@@ -433,7 +433,7 @@ export interface ConfigStoreExport {
 
 /**
  * The part of a stored path that may be shown: the path up to the nearest secret parent, such as `auth.apiKeys` for
- * `auth.apiKeys.sk-…`, or the whole path when no parent is secret. The configuration API names paths the same way.
+ * `auth.apiKeys.sk-…`, or the whole path when no parent is secret. `app.config.items()` names paths the same way.
  */
 export function publicStorePath(app: Application, path: string): string {
   return configOf(app).publicPath(path);
@@ -463,7 +463,7 @@ export function exportConfigStore(app: Application): ConfigStoreExport {
   const entries: Record<string, unknown> = {};
   const concealed = new Map<string, Record<string, unknown>>();
   for (const [path, value] of storedEntries(app)) {
-    // The same judgment as the configuration API: sensitive paths, credentials in connection strings and copies of a
+    // Sensitive paths, credentials in connection strings and copies of a
     // secret never appear in plain text, and neither does a key below a sensitive name.
     const parent = publicStorePath(app, path);
     if (parent === path && !configOf(app).conceals(path, value)) {

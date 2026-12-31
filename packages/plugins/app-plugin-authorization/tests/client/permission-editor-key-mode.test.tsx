@@ -458,6 +458,572 @@ describe('the whole permissions of an API key', () => {
   });
 });
 
+describe('what a system key may be given', () => {
+  const catalog = {
+    sections: [
+      {
+        name: 'business',
+        title: 'Business',
+        subsections: [
+          {
+            name: 'general',
+            title: 'General',
+            resources: [
+              {
+                type: 'resource',
+                id: 'agents',
+                title: 'Agents',
+                actions: [
+                  { name: 'read.related', title: 'Read own agents' },
+                  { name: 'read.all', title: 'Read all agents' },
+                  { name: 'edit.related', title: 'Manage own agents' },
+                  { name: 'edit.all', title: 'Manage all agents' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'notes',
+                title: 'Notes',
+                actions: [
+                  { name: 'propose.related', title: 'Propose own notes' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'orders',
+                title: 'Orders',
+                actions: [
+                  { name: 'view', title: 'View orders' },
+                  { name: 'edit', title: 'Edit orders' },
+                ],
+                dataScopes: Object.fromEntries(
+                  ['view', 'edit'].map((action) => [
+                    action,
+                    [
+                      {
+                        key: 'orders',
+                        collection: 'orders',
+                        title: 'Orders',
+                        fields: [],
+                        recordAccess: ['allRecords', 'mine'],
+                        defaultValue: 'mine',
+                      },
+                    ],
+                  ]),
+                ),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    recordAccess: [
+      { key: 'allRecords', title: 'All records' },
+      { key: 'mine', title: 'My records' },
+    ],
+    subjectTypes: [],
+    collections: [],
+  };
+  const unrestricted: KeyPermissionCeiling = { unrestricted: true, grants: [] };
+  const holding = (
+    records: { readonly view: readonly string[]; readonly edit: string[] },
+    ...agents: readonly string[]
+  ): KeyPermissionCeiling => ({
+    unrestricted: false,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'agents' },
+        actions: agents.map((action) => ({ action, humanOnly: null })),
+      },
+      {
+        resource: { type: 'resource', id: 'orders' },
+        actions: (['view', 'edit'] as const).map((action) => ({
+          action,
+          humanOnly: null,
+          scopes: { orders: records[action] },
+        })),
+      },
+    ],
+  });
+  const all = { view: ['allRecords'], edit: ['allRecords'] };
+  const own = { view: ['mine'], edit: ['mine'] };
+  // Sees every order, edits only their own.
+  const mixed = { view: ['allRecords'], edit: ['mine'] };
+  async function mount(props: {
+    readonly systemKey: boolean;
+    readonly ceiling: KeyPermissionCeiling;
+    readonly initial?: readonly PermissionGrant[];
+    readonly readOnly?: boolean;
+    /** The records the host's picker chooses. */
+    readonly pick?: readonly string[];
+  }) {
+    const saved: (readonly PermissionGrant[])[] = [];
+    function Host() {
+      const [value, setValue] = useState(props.initial ?? []);
+      return (
+        <KeyPermissionEditor
+          value={value}
+          ceiling={props.ceiling}
+          systemKey={props.systemKey}
+          readOnly={props.readOnly}
+          quick={{ everything: true, readOnly: true }}
+          scopeRecords={({ action, onChange }) => (
+            <button
+              type='button'
+              onClick={() => onChange(props.pick ?? ['o1'])}
+            >
+              Pick for {action}
+            </button>
+          )}
+          onChange={(next) => {
+            saved.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    await renderSettingsClient(<Host />, {
+      fetch: answerApi(
+        vi.fn(({ path }: { path: string }) =>
+          path === 'authorization/permissionSets/grantableOptions'
+            ? { data: catalog }
+            : { data: { unrestricted: true, permissions: [] } },
+        ),
+      ),
+    });
+    await screen.findByText('Agents');
+    return saved;
+  }
+  const ids = (grants: readonly PermissionGrant[] | undefined) =>
+    (grants ?? []).flatMap((entry) =>
+      entry.actions.map((item) => `${entry.resource.id}/${item.action}`),
+    );
+  const orderScopes = (grants: readonly PermissionGrant[] | undefined) =>
+    Object.fromEntries(
+      (grants ?? [])
+        .filter((entry) => entry.resource.id === 'orders')
+        .flatMap((entry) =>
+          entry.actions.map((item) => [
+            item.action,
+            (item.policy?.scopes as Record<string, unknown> | undefined)
+              ?.orders,
+          ]),
+        ),
+    );
+
+  it.each([
+    ['the header', 'checkbox', 'All operations'],
+    ['a row', 'checkbox', 'All operations on Agents'],
+    ['a quick setting', 'button', 'Everything I can do'],
+  ])(
+    'offers no action counted from a person, and selects none with %s',
+    async (_name, role, name) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling: unrestricted });
+      expect(
+        screen.getByRole('checkbox', { name: 'Manage all agents' }),
+      ).toBeVisible();
+      expect(screen.queryByText('Manage own agents')).not.toBeInTheDocument();
+      // A module with nothing else to offer leaves no empty row.
+      expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+      await user.click(screen.getByRole(role, { name }));
+      expect(ids(saved.at(-1))).toEqual(
+        expect.arrayContaining(['agents/read.all', 'agents/edit.all']),
+      );
+      expect(ids(saved.at(-1)).join()).not.toContain('.related');
+    },
+  );
+
+  it('names only what the giver lacks and a system key could hold as missing', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: holding(all, 'read.related', 'read.all'),
+    });
+    expect(screen.getByText(/Manage all agents/)).toBeVisible();
+    expect(screen.queryByText(/own agents/)).not.toBeInTheDocument();
+  });
+
+  it('still offers a personal key the actions counted from its owner', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: false, ceiling: unrestricted });
+    expect(screen.getByText('Notes')).toBeVisible();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Agents' }),
+    );
+    expect(ids(saved.at(-1))).toContain('agents/edit.related');
+  });
+
+  it('shows a read-only key every action it holds', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      readOnly: true,
+      initial: [
+        {
+          resource: { type: 'resource', id: 'agents' },
+          actions: [{ action: 'edit.related' }],
+        },
+      ],
+    });
+    expect(screen.getByText('Manage own agents')).toBeVisible();
+  });
+
+  it.each([
+    ['every record', unrestricted, 'allRecords', 'allRecords'],
+    ['only records of their own', holding(own, 'read.all'), '', ''],
+    ['more to view than to edit', holding(mixed, 'read.all'), 'allRecords', ''],
+  ])(
+    'gives a newly selected action the scope shown when the giver holds %s',
+    async (_name, ceiling, view, edit) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling });
+      await user.click(
+        screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({ view, edit });
+      // Following View only while it is given the same scope.
+      expect(
+        screen.queryByRole('button', { name: /^Data scope of Edit orders/ })
+          ?.textContent,
+      ).toBe(ceiling === unrestricted ? 'Same as view' : 'Use default rules');
+    },
+  );
+
+  it('still needs the View of another object once an action has a scope of its own', () => {
+    const scope = (follows?: string) => ({
+      key: 'orders',
+      collection: 'orders',
+      fields: [],
+      visible: true,
+      defaultValue: 'allRecords',
+      follows,
+    });
+    const resource = (id: string) => ({ type: 'resource', id });
+    const options = [{ value: 'allRecords', label: 'All records' }];
+    const limited = keyWorkspace(
+      {
+        menus: [],
+        objects: [
+          {
+            id: 'orders',
+            label: 'Orders',
+            actions: [
+              {
+                id: 'orders/view',
+                label: 'View',
+                view: true,
+                scopes: [{ id: 'orders', options }],
+              },
+            ],
+          },
+          {
+            id: 'bills',
+            label: 'Bills',
+            actions: [
+              { id: 'bills/view', label: 'View', view: true },
+              {
+                id: 'bills/send',
+                label: 'Send',
+                scopes: [{ id: 'orders', options, followsView: 'orders/view' }],
+              },
+            ],
+          },
+        ],
+        settings: [],
+        bindings: new Map([
+          [
+            'orders/view',
+            {
+              resource: resource('orders'),
+              action: 'view',
+              view: true,
+              scopes: [scope()],
+            },
+          ],
+          [
+            'bills/view',
+            {
+              resource: resource('bills'),
+              action: 'view',
+              view: true,
+              scopes: [],
+            },
+          ],
+          [
+            'bills/send',
+            {
+              resource: resource('bills'),
+              action: 'send',
+              view: false,
+              scopes: [scope('orders/view')],
+            },
+          ],
+        ]),
+        menuPages: new Map(),
+        menuDefaults: {},
+      },
+      {
+        ceiling: {
+          unrestricted: true,
+          grants: [
+            {
+              resource: resource('bills'),
+              actions: [
+                {
+                  action: 'send',
+                  humanOnly: null,
+                  scopes: { orders: ['mine'] },
+                },
+              ],
+            },
+          ],
+        },
+        systemKey: true,
+        selectedLabel: 'Selected records',
+        shown: undefined,
+        lapsed: new Set(),
+        text: (value) => (typeof value === 'string' ? value : value.key),
+        missing: () => '',
+      },
+    );
+    expect(limited.objects[1]?.actions[1]?.requires).toEqual([
+      'bills/view',
+      'orders/view',
+    ]);
+    expect(limited.bindings.get('bills/send')?.scopes[0]).toMatchObject({
+      follows: undefined,
+      defaultValue: '__none__',
+    });
+  });
+
+  it('chooses records for an action the giver holds less of apart from View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: holding(mixed, 'read.all'),
+    });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    const choose = async (action: string, name: string) => {
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(`^Data scope of ${action} orders`),
+        }),
+      );
+      await user.click(await screen.findByRole('combobox'));
+      if (action === 'Edit')
+        expect(
+          await screen.findByRole('option', { name: 'All records' }),
+        ).toHaveAttribute('aria-disabled', 'true');
+      await user.click(await screen.findByRole('option', { name }));
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Pick for ${action.toLowerCase()}`,
+        }),
+      );
+      await user.keyboard('{Escape}');
+    };
+    const picked = { type: 'records', ids: ['o1'] };
+    await choose('View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: '' });
+    await choose('Edit', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+    // Holding the same records as View, it still shows a scope of its own.
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Selected records');
+  });
+
+  it('gives actions that follow View the records chosen for View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: true, ceiling: unrestricted });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(
+      await screen.findByRole('option', { name: 'Selected records' }),
+    );
+    const none = { type: 'records', ids: [] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: none, edit: none });
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    const picked = { type: 'records', ids: ['o1'] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+  });
+
+  const orders = (view: unknown, edit: unknown): PermissionGrant[] => [
+    {
+      resource: { type: 'resource', id: 'orders' },
+      actions: Object.entries({ view, edit }).map(([action, scope]) => ({
+        action,
+        policy: { type: 'composite', scopes: { orders: scope } },
+      })),
+    },
+  ];
+  const records = (...chosen: string[]) => ({ type: 'records', ids: chosen });
+  const pickOrders = async (
+    user: ReturnType<typeof userEvent.setup>,
+    action: string,
+    option: string,
+  ) => {
+    const tag = new RegExp(`^Data scope of ${action} orders`);
+    await user.click(screen.getByRole('button', { name: tag }));
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: option }));
+    await user.keyboard('{Escape}');
+  };
+
+  it('keeps the scope a saved key gives Edit when View narrows and widens, until it is set to Same as view', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: false,
+      ceiling: unrestricted,
+      initial: orders('allRecords', 'mine'),
+    });
+    await pickOrders(user, 'View', 'My records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: 'mine', edit: 'mine' });
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'mine',
+    });
+    await pickOrders(user, 'Edit', 'Same as view (All records)');
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Same as view');
+    await pickOrders(user, 'View', 'My records');
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'allRecords',
+    });
+  });
+
+  it.each([
+    ['drops only the record View lost', ['o1', 'o2'], ['o1']],
+    ['keeps none when View keeps none of its records', ['o2'], []],
+    ['keeps its records when View keeps them all', ['o3'], ['o3']],
+  ])(
+    'limits the records of Edit to those View keeps: %s',
+    async (_name, before, after) => {
+      const user = userEvent.setup();
+      const saved = await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: orders(records('o1', 'o2', 'o3'), records(...before)),
+        pick: ['o1', 'o3'],
+      });
+      await user.click(
+        await screen.findByRole('button', {
+          name: /^Data scope of View orders/,
+        }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Pick for view' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({
+        view: records('o1', 'o3'),
+        edit: records(...after),
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'names the records chosen for Edit once View is wider (read-only: %s)',
+    async (readOnly) => {
+      const user = userEvent.setup();
+      await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: [
+          {
+            resource: { type: 'resource', id: 'agents' },
+            actions: [{ action: 'read.all' }],
+          },
+          ...orders(
+            readOnly ? 'allRecords' : records('o1', 'o2'),
+            records('o1'),
+          ),
+        ],
+        readOnly,
+      });
+      if (!readOnly) await pickOrders(user, 'View', 'All records');
+      const tag = await screen.findByRole('button', {
+        name: /^Data scope of Edit orders/,
+      });
+      expect(tag).toHaveTextContent(/^Selected records$/);
+      expect(tag).toHaveAccessibleName(/Selected records/);
+      await user.click(tag);
+      const select = await screen.findByRole('combobox');
+      expect(select).toHaveTextContent(/^Selected records/);
+      if (readOnly) return;
+      await user.click(select);
+      expect(
+        (await screen.findAllByRole('option')).map((item) => item.textContent),
+      ).toEqual([
+        'Same as view (All records)',
+        'All records',
+        'My records',
+        'Use default rules',
+        'Selected records',
+      ]);
+    },
+  );
+
+  it('keeps the records a saved key chose for Edit apart from View’s, and never adds to them', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      initial: orders(records('o1', 'o2'), records('o1', 'o2')),
+    });
+    // The host's picker leaves View only o1: Edit is limited to it, and Undo brings both lists back.
+    await user.click(
+      await screen.findByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1'),
+      edit: records('o1'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1', 'o2'),
+      edit: records('o1', 'o2'),
+    });
+    // Every record holds the chosen ones: Edit keeps them.
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+    // A View without records leaves Edit none; Undo in the table restores the records Edit had.
+    await pickOrders(user, 'View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records(),
+      edit: records(),
+    });
+    await user.click(
+      within(await screen.findByRole('status')).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+  });
+});
+
 describe('the role permission editor', () => {
   const orders: PermissionObject = {
     id: 'resource:orders',
@@ -485,6 +1051,7 @@ describe('the role permission editor', () => {
     readonly menuDefaults?: Readonly<Record<string, readonly string[]>>;
     readonly tab?: 'menus' | 'objects' | 'settings';
     readonly objects?: readonly PermissionObject[];
+    readonly revealObjects?: { readonly ids: readonly string[] };
   }) {
     const [value, setValue] = useState(props.initial);
     return (
@@ -496,9 +1063,63 @@ describe('the role permission editor', () => {
         value={value}
         onChange={setValue}
         defaultTab={props.tab ?? (props.settings ? 'settings' : 'objects')}
+        revealObjects={props.revealObjects}
       />
     );
   }
+
+  it.each([false, true])(
+    'limits business selection to search results (grouped: %s)',
+    async (grouped) => {
+      const user = userEvent.setup();
+      const objects = grouped
+        ? [
+            { ...orders, group: 'Sales' },
+            { ...users, group: 'Sales' },
+            { ...releases, group: 'Tools' },
+          ]
+        : [orders, users];
+      render(<Editor initial={{ menus: [], grants: {} }} objects={objects} />);
+      const search = screen.getByPlaceholderText('Search this tab');
+      await user.type(search, 'Users');
+      const toggle = screen.getByRole('checkbox', {
+        name: grouped ? 'All operations in Sales' : 'All operations',
+      });
+      await user.click(toggle);
+      expect(toggle).toBeChecked();
+      await user.clear(search);
+      expect(
+        screen.getByRole('checkbox', { name: 'View users' }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole('checkbox', { name: 'Delete' }),
+      ).not.toBeChecked();
+    },
+  );
+
+  it('identifies each object in a high-risk credential batch', async () => {
+    const user = userEvent.setup();
+    render(
+      <PermissionEditor
+        menus={[]}
+        objects={[
+          orders,
+          {
+            ...users,
+            actions: [{ id: 'users/delete', label: 'Delete', risk: 'high' }],
+          },
+        ]}
+        credential
+        defaultTab='objects'
+        value={{ menus: [], grants: {} }}
+        onChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'All operations' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Orders: Delete');
+    expect(dialog).toHaveTextContent('Users: Delete');
+  });
 
   it('turns off what needs View at once, says so and offers Undo', async () => {
     const user = userEvent.setup();
@@ -562,7 +1183,9 @@ describe('the role permission editor', () => {
     );
     const keys = screen.getByRole('region', { name: 'API keys' });
     expect(within(keys).queryByRole('note')).not.toBeInTheDocument();
-    expect(within(keys).getByText('No page needed')).toBeVisible();
+    expect(
+      keys.querySelector('[data-slot=permission-settings-page-optional]'),
+    ).toBeNull();
     await user.click(
       within(logs).getByRole('button', { name: 'Open the page' }),
     );
@@ -639,6 +1262,89 @@ describe('the role permission editor', () => {
     );
     expect(within(region).queryByRole('note')).not.toBeInTheDocument();
   });
+  it('opens a page of several objects without adding one more View, and warns only while it shows none', async () => {
+    const user = userEvent.setup();
+    const approvals: PermissionSettingsPage = {
+      id: 'approvals',
+      label: 'Approvals',
+      objects: [
+        {
+          id: 'page:settings.approvals',
+          label: 'Approvals',
+          actions: [
+            { id: 'approvals/open', label: 'Allow access', view: true },
+          ],
+        },
+        {
+          id: 'resource:flows',
+          label: 'Flows',
+          actions: [
+            { id: 'flows/view', label: 'View flows', view: true },
+            { id: 'flows/manage', label: 'Manage flows', risk: 'high' },
+          ],
+        },
+        {
+          id: 'resource:documents',
+          label: 'Documents',
+          actions: [{ id: 'documents/view', label: 'View all', view: true }],
+        },
+        {
+          id: 'resource:policies',
+          label: 'Policies',
+          actions: [
+            { id: 'policies/view', label: 'View policies', view: true },
+          ],
+        },
+      ],
+      unlinked: ['resource:policies'],
+      defaults: ['flows/view'],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[approvals]} />,
+    );
+    const region = screen.getByRole('region', { name: 'Approvals' });
+    const box = (name: string) =>
+      within(region).getByRole('checkbox', { name });
+    const entry = within(region).getByRole('switch', { name: 'Enter page' });
+    const note = () => within(region).queryByRole('note');
+    const missing = 'The page opens, but this role cannot view what it lists';
+
+    // Documents alone fill the page: opening it leaves flows off.
+    await user.click(box('View all'));
+    await user.click(
+      within(region).getByRole('button', { name: 'Open the page' }),
+    );
+    expect(entry).toBeChecked();
+    expect(box('View flows')).not.toBeChecked();
+    expect(note()).not.toBeInTheDocument();
+
+    // With none left the page is empty, and either View fills it again; a reference-only object does not.
+    await user.click(box('View all'));
+    await user.click(box('View policies'));
+    expect(note()).toHaveTextContent(missing);
+    expect(
+      within(note()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Turn on “View flows”', 'Turn on “View all”']);
+    await user.click(
+      within(region).getByRole('button', { name: 'Turn on “View all”' }),
+    );
+    expect(note()).not.toBeInTheDocument();
+
+    // Turning on an action never opens the page by itself; from nothing, opening it turns on its default.
+    await user.click(box('View all'));
+    await user.click(entry);
+    expect(entry).not.toBeChecked();
+    await user.click(box('Manage flows'));
+    expect(box('View flows')).toBeChecked();
+    expect(entry).not.toBeChecked();
+    expect(note()).toHaveTextContent('this role cannot open the page');
+    await user.click(box('View flows'));
+    await user.click(entry);
+    expect(box('View flows')).toBeChecked();
+    expect(box('View all')).not.toBeChecked();
+  });
   it('lists settings actions in one grid by risk, behind a switch that opens the page, in groups that fold', async () => {
     const user = userEvent.setup();
     const keys: PermissionSettingsPage = {
@@ -695,8 +1401,8 @@ describe('the role permission editor', () => {
       ].map((label) => label.textContent),
     ).toEqual([
       // A name two objects share says whose it is.
-      'System keys · View',
-      'Personal keys · View',
+      'System keys: View',
+      'Personal keys: View',
       'Create',
       'Revoke',
       'Delete',
@@ -717,6 +1423,210 @@ describe('the role permission editor', () => {
     expect(screen.queryByRole('region', { name: 'Schedules' })).toBeNull();
     await user.click(fold);
     expect(screen.getByRole('region', { name: 'Schedules' })).toBeVisible();
+  });
+
+  it('selects all configurable actions in a group or table, including risky ones, and clears them on the second click', async () => {
+    const user = userEvent.setup();
+    const page = (id: string, label: string): PermissionObject => ({
+      id: `page:${id}`,
+      label,
+      actions: [{ id: `${id}/open`, label: 'Open page', view: true }],
+    });
+    const rules: PermissionSettingsPage = {
+      id: 'rules',
+      label: 'Restriction rules',
+      group: 'Accounts & permissions',
+      objects: [
+        page('rules', 'Restriction rules'),
+        {
+          id: 'resource:rules',
+          label: 'Restriction rules',
+          actions: [
+            { id: 'rules/view', label: 'View rules', risk: 'sensitive' },
+            { id: 'rules/edit', label: 'Edit rules', risk: 'high' },
+          ],
+        },
+      ],
+    };
+    const people: PermissionSettingsPage = {
+      id: 'people',
+      label: 'People',
+      group: 'Accounts & permissions',
+      objects: [page('people', 'People')],
+    };
+    const other: PermissionSettingsPage = {
+      id: 'other',
+      label: 'Other page',
+      group: 'Other',
+      objects: [page('other', 'Other page')],
+    };
+    render(
+      <Editor
+        initial={{ menus: [], grants: {} }}
+        settings={[rules, people, other]}
+      />,
+    );
+    const group = screen.getByRole('checkbox', {
+      name: 'All operations in Accounts & permissions',
+    });
+    await user.click(group);
+    // True select-all turns on every configurable action in the group, including sensitive and high-risk ones.
+    expect(group).toBeChecked();
+    expect(group).not.toHaveAttribute('aria-checked', 'mixed');
+    for (const name of ['View rules', 'Edit rules'])
+      expect(screen.getByRole('checkbox', { name })).toBeChecked();
+    // The compact toolbar summary pill reports opened pages and lists them in its tooltip.
+    const summary = document.querySelector<HTMLButtonElement>(
+      '[data-slot=permission-settings-summary]',
+    )!;
+    expect(summary).toHaveTextContent('2 / 3 pages open');
+    await user.click(summary);
+    await user.unhover(summary);
+    expect(
+      await screen.findByText(
+        'This role sees in System settings: Restriction rules and People.',
+        { selector: '[data-slot="tooltip-content"]' },
+      ),
+    ).toBeVisible();
+    await user.click(summary);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
+    // Second click clears the whole group, risky actions included.
+    await user.click(group);
+    expect(group).not.toBeChecked();
+    for (const name of ['View rules', 'Edit rules'])
+      expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'All operations on Restriction rules',
+      }),
+    ).not.toBeChecked();
+    // The table header select-all toggles every shown settings page at once.
+    const selectAll = screen.getByRole('checkbox', { name: 'All operations' });
+    await user.click(selectAll);
+    expect(selectAll).toBeChecked();
+    expect(summary).toHaveTextContent('3 / 3 pages open');
+    await user.click(selectAll);
+    expect(selectAll).not.toBeChecked();
+    expect(summary).toHaveTextContent('0 / 3 pages open');
+  });
+
+  it('shows high-risk warnings in a neutral tooltip in role mode and consolidates batch confirmation in credential mode', async () => {
+    const user = userEvent.setup();
+    const assignWarning = 'Assigning roles gives users everything.';
+    const deleteWarning = 'Deleting users cannot be undone.';
+    const usersPage: PermissionSettingsPage = {
+      id: 'users',
+      label: 'Users',
+      group: 'Accounts & permissions',
+      objects: [
+        {
+          id: 'page:users',
+          label: 'Users',
+          actions: [{ id: 'users/open', label: 'Open page', view: true }],
+        },
+        {
+          id: 'resource:users',
+          label: 'Users',
+          actions: [
+            {
+              id: 'users/view',
+              label: 'View users',
+              view: true,
+              risk: 'sensitive',
+            },
+            {
+              id: 'users/assign',
+              label: 'Assign roles',
+              risk: 'high',
+              warning: assignWarning,
+            },
+            {
+              id: 'users/delete',
+              label: 'Delete users',
+              risk: 'high',
+              warning: deleteWarning,
+            },
+          ],
+        },
+      ],
+    };
+    const roleView = render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[usersPage]} />,
+    );
+    // Role mode toggles high-risk directly with no interrupting dialog and no inline red warning wall.
+    const deleteBox = screen.getByRole('checkbox', { name: 'Delete users' });
+    await user.click(deleteBox);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(deleteBox).toBeChecked();
+    expect(deleteBox).not.toHaveClass('data-checked:bg-destructive');
+    expect(
+      screen.queryByText(deleteWarning, { selector: ':not(.sr-only)' }),
+    ).toBeNull();
+    // Clicking the neutral high-risk shield icon shows only that action's warning in a tooltip.
+    const deleteAction = deleteBox.closest('[data-slot=permission-action]')!;
+    const shield = within(deleteAction as HTMLElement).getByRole('button', {
+      name: 'High risk',
+    });
+    await user.click(shield);
+    await user.unhover(shield);
+    expect(
+      await screen.findByText(deleteWarning, {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(assignWarning, {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeNull();
+    await user.click(shield);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeNull(),
+    );
+    roleView.unmount();
+
+    // Credential mode keeps a single consolidated confirmation dialog when selecting all turns on several high-risk actions.
+    function CredentialEditor() {
+      const [value, setValue] = useState<PermissionValue>({
+        menus: [],
+        grants: {},
+      });
+      return (
+        <PermissionEditor
+          menus={[]}
+          objects={[]}
+          settings={[usersPage]}
+          value={value}
+          onChange={setValue}
+          credential
+          builtInTabs={['settings']}
+          defaultTab='settings'
+        />
+      );
+    }
+    render(<CredentialEditor />);
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Users' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(
+      'This turns on 2 high-risk operations: Assign roles and Delete users.',
+    );
+    expect(confirm).toHaveTextContent(assignWarning);
+    expect(confirm).toHaveTextContent(deleteWarning);
+    await user.click(within(confirm).getByRole('button', { name: 'Turn on' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'Assign roles' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Delete users' }),
+    ).toBeChecked();
   });
 
   it('groups business objects only when more than one group is named, with the rest under Other', () => {
@@ -853,22 +1763,50 @@ describe('the role permission editor', () => {
 
   it('says once what a whole module needs first, and turns it on in one click', async () => {
     const user = userEvent.setup();
-    render(<Editor objects={[users]} initial={{ menus: [], grants: {} }} />);
+    const adminRoles: PermissionObject = {
+      id: 'resource:roles',
+      label: 'Roles',
+      actions: [{ id: 'roles/manage', label: 'Manage roles', risk: 'high' }],
+    };
+    const invites: PermissionObject = {
+      id: 'resource:invites',
+      label: 'Invites',
+      actions: [
+        {
+          id: 'invites/send',
+          label: 'Send invites',
+          requires: ['roles/manage'],
+        },
+        {
+          id: 'invites/resend',
+          label: 'Resend invites',
+          requires: ['roles/manage'],
+        },
+      ],
+    };
+    render(
+      <Editor
+        objects={[adminRoles, invites]}
+        initial={{ menus: [], grants: {} }}
+      />,
+    );
     await user.click(
-      screen.getByRole('checkbox', { name: 'All operations on Users' }),
+      screen.getByRole('checkbox', { name: 'All operations on Invites' }),
     );
     const toast = screen.getByRole('status');
     expect(toast).toHaveTextContent(
-      'Create users and Edit users stay off. Turn on View users first: it is never turned on automatically.',
+      'Send invites and Resend invites stay off. Turn on Manage roles first: it is never turned on automatically.',
     );
     // Kept off reads as a warning, unlike what was turned on for you.
     expect(toast).toHaveAttribute('data-tone', 'warning');
     await user.click(
-      within(toast).getByRole('button', { name: 'Turn on “View users”' }),
+      within(toast).getByRole('button', { name: 'Turn on “Manage roles”' }),
     );
-    expect(screen.getByRole('checkbox', { name: 'View users' })).toBeChecked();
     expect(
-      screen.getByRole('checkbox', { name: 'Create users' }),
+      screen.getByRole('checkbox', { name: 'Manage roles' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Send invites' }),
     ).not.toBeChecked();
   });
 
@@ -900,6 +1838,115 @@ describe('the role permission editor', () => {
     expect(screen.getByRole('region', { name: 'Orders' })).toBeVisible();
   });
 
+  it('shows the first object a host asks for, in the order the table lists them, keeping what is set', async () => {
+    const user = userEvent.setup();
+    const initial = {
+      menus: [],
+      grants: { 'orders/view': {}, 'users/view': {} },
+    };
+    const objects = [
+      { ...orders, group: 'Sales' },
+      { ...users, group: 'Accounts' },
+    ];
+    const view = render(
+      <Editor tab='objects' objects={objects} initial={initial} />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Show or hide Sales' }),
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+      'zzz',
+    );
+    await user.click(screen.getByRole('tab', { name: 'Page access' }));
+    view.rerender(
+      <Editor
+        tab='objects'
+        objects={objects}
+        initial={initial}
+        revealObjects={{ ids: ['resource:users', 'resource:orders'] }}
+      />,
+    );
+    expect(
+      screen.getByRole('tab', { name: /Business operations/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+    ).toHaveValue('');
+    const shown = screen.getByRole('region', { name: 'Orders' });
+    expect(shown).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Users' })).toBeVisible();
+    expect(within(shown).getByRole('checkbox', { name: /View/ })).toBeChecked();
+  });
+
+  it.each([
+    {
+      hiddenBy: 'the search only',
+      search: 'zzz',
+      target: 'resource:orders',
+      keptSearch: '',
+      keptFilter: 'Enabled',
+    },
+    {
+      hiddenBy: 'the filter only',
+      search: 'Users',
+      target: 'resource:users',
+      keptSearch: 'Users',
+      keptFilter: 'All',
+    },
+    {
+      hiddenBy: 'both the search and the filter',
+      search: 'zzz',
+      target: 'resource:users',
+      keptSearch: '',
+      keptFilter: 'All',
+    },
+  ])(
+    'clears only what hides the object a host asks for, when hidden by $hiddenBy',
+    async ({ search, target, keptSearch, keptFilter }) => {
+      const user = userEvent.setup();
+      // Orders is enabled and passes Enabled; Users is not.
+      const initial = { menus: [], grants: { 'orders/view': {} } };
+      const objects = [orders, users];
+      const view = render(
+        <Editor tab='objects' objects={objects} initial={initial} />,
+      );
+      const filters = screen.getByRole('group', { name: 'All' });
+      await user.click(
+        within(filters).getByRole('button', { name: 'Enabled' }),
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: 'Search this tab' }),
+        search,
+      );
+      const label = target === 'resource:orders' ? 'Orders' : 'Users';
+      expect(screen.queryByRole('region', { name: label })).toBeNull();
+
+      view.rerender(
+        <Editor
+          tab='objects'
+          objects={objects}
+          initial={initial}
+          revealObjects={{ ids: [target] }}
+        />,
+      );
+      expect(screen.getByRole('region', { name: label })).toBeVisible();
+      expect(
+        screen.getByRole('textbox', { name: 'Search this tab' }),
+      ).toHaveValue(keptSearch);
+      expect(
+        within(filters).getByRole('button', { name: keptFilter }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      // What is set stays: Orders is still enabled wherever the kept search shows it.
+      const ordersRow = screen.queryByRole('region', { name: 'Orders' });
+      if (ordersRow)
+        expect(
+          within(ordersRow).getByRole('checkbox', { name: /View/ }),
+        ).toBeChecked();
+      else expect(keptSearch).toBe('Users');
+    },
+  );
+
   it('offers each View a page misses, naming its object', async () => {
     const user = userEvent.setup();
     render(
@@ -918,7 +1965,7 @@ describe('the role permission editor', () => {
     );
     expect(screen.getByText('Opens empty')).toBeVisible();
     await user.click(
-      screen.getByRole('button', { name: 'Turn on “Orders · View”' }),
+      screen.getByRole('button', { name: 'Turn on “Orders: View”' }),
     );
     expect(screen.getByText('Opens empty')).toBeVisible();
     await user.click(
@@ -1106,7 +2153,8 @@ describe('the role permission editor', () => {
     ).toBeVisible();
   });
 
-  it('aligns Business operations in the same four-column grid as System settings and spans wide labels across two columns', () => {
+  it('wraps operations by their own width and shows sensitive risk in a tooltip instead of a pill', async () => {
+    const user = userEvent.setup();
     const mail: PermissionObject = {
       id: 'mail',
       label: 'Team mail',
@@ -1115,6 +2163,8 @@ describe('the role permission editor', () => {
         {
           id: 'mail/process',
           label: 'Process (mark read, star, archive)',
+          risk: 'sensitive',
+          description: 'Changes shared mailbox state.',
         },
       ],
     };
@@ -1130,14 +2180,94 @@ describe('the role permission editor', () => {
       />,
     );
     const list = document.querySelector('[data-slot="permission-actions"]');
-    expect(list).toHaveClass(
-      'grid',
-      'grid-cols-2',
-      '@min-[30rem]/list:grid-cols-4',
+    expect(list).toHaveClass('flex', 'flex-wrap');
+    expect(list).not.toHaveClass('grid');
+    expect(list?.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(document.querySelector('[data-slot="permission-risk"]')).toBeNull();
+    const processLabel = screen.getByText('Process (mark read, star, archive)');
+    expect(processLabel).toHaveClass('decoration-dotted');
+    await user.hover(processLabel);
+    expect(
+      await screen.findByText('Sensitive', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Changes shared mailbox state.', {
+        selector: '[data-slot="tooltip-content"] *',
+      }),
+    ).toBeVisible();
+  });
+
+  it('lists settings pages flat when ungrouped, with table select-all, and finds them by parent path', async () => {
+    const user = userEvent.setup();
+    const page = (
+      id: string,
+      label: string,
+      parentPath?: readonly string[],
+    ): PermissionSettingsPage => ({
+      id,
+      label,
+      ...(parentPath ? { parentPath } : {}),
+      objects: [
+        {
+          id: `page:${id}`,
+          label,
+          actions: [{ id: `${id}/open`, label: 'Open page', view: true }],
+        },
+      ],
+    });
+    render(
+      <Editor
+        initial={{ menus: [], grants: {} }}
+        settings={[
+          page('users', 'Users'),
+          page('roles', 'Roles', ['Roles & permissions']),
+          page('providers', 'Providers', ['AI']),
+          page('mcp', 'MCP', ['AI']),
+        ]}
+      />,
     );
-    const items = list?.querySelectorAll(':scope > li');
-    expect(items).toHaveLength(2);
-    expect(items?.[0]).not.toHaveClass('@min-[30rem]/list:col-span-2');
-    expect(items?.[1]).toHaveClass('@min-[30rem]/list:col-span-2');
+    // No category bars: one table, its head filled with a select-all checkbox, in the order given.
+    expect(
+      screen.queryByRole('checkbox', { name: /^All operations in / }),
+    ).toBeNull();
+    const head = document.querySelector(
+      '[data-slot="permission-settings-head"]',
+    );
+    expect(head).not.toBeNull();
+    expect(head).not.toHaveClass('bg-transparent');
+    expect(
+      within(head as HTMLElement).getByRole('checkbox', {
+        name: 'All operations',
+      }),
+    ).toBeVisible();
+    const rows = [
+      ...document.querySelectorAll('[data-slot="permission-settings-page"]'),
+    ];
+    expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([
+      'Users',
+      'Roles',
+      'Providers',
+      'MCP',
+    ]);
+    const parents = (row: Element) =>
+      row.querySelector('[data-slot="permission-settings-parent"]')
+        ?.textContent;
+    expect(rows.map(parents)).toEqual([
+      undefined,
+      'Roles & permissions',
+      'AI',
+      'AI',
+    ]);
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+      'AI',
+    );
+    expect(
+      [
+        ...document.querySelectorAll('[data-slot="permission-settings-page"]'),
+      ].map((row) => row.querySelector('h3')?.textContent),
+    ).toEqual(['Providers', 'MCP']);
   });
 });

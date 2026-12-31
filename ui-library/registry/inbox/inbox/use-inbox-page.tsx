@@ -1,13 +1,20 @@
 // Generated from packages/plugins/app-plugin-notification-in-app/client/inbox-page/use-inbox-page.tsx: edit it there, then run `node scripts/sync-ui-library-inbox.mjs`.
 import { ApiClientError, useToaster } from '@nocobase/app-client';
 import {
+  inboxKeys,
   useInboxActions,
   useInboxItems,
   useInboxRefresh,
   useInboxUnreadCount,
+  type InboxItem,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+  type MutationFilters,
+} from '@tanstack/react-query';
 import {
   type ComponentProps,
   useEffect,
@@ -15,7 +22,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useInboxCategories } from './categories.js';
 import type { InboxAction } from './inbox-actions.js';
@@ -23,21 +30,26 @@ import { InboxRail } from './inbox-rail.js';
 import { InboxList, type InboxListCollection } from './inbox-list.js';
 import {
   activeCollection,
+  categoriesOf,
   collectionCategories,
   entriesOf,
+  entryCategories,
   entryLink,
   entryUrl,
   freshIds,
   groupEntries,
   inboxFilterParams,
+  isSettled,
   mergeWaiting,
   readInboxFilter,
   shownEntries,
   stepSelection,
   unreadByCategory,
   waitingByCategory,
+  withOpened,
   type InboxCollectionState,
   type InboxEntry,
+  type InboxOpened,
 } from './model.js';
 import { ContributorScope } from './registry-scope.js';
 import {
@@ -47,6 +59,7 @@ import {
 } from './registry.js';
 import {
   inboxSourceKeys,
+  useCompletePending,
   useInboxNotices,
   useInboxPending,
   useInboxWaiting,
@@ -60,12 +73,34 @@ import type {
   InboxWorkspaceHeaderProps,
 } from './inbox-page.js';
 
+/** Marks a detail opened over the list in the history, so the entry below it is that list. */
+const OPENED_FROM_LIST = { inboxOpenedFromList: true };
+
+/** Whether the list and the detail stand side by side (`lg`), so showing an item leaves no list behind. */
+function showsBothPanes(): boolean {
+  return window.matchMedia?.('(min-width: 1024px)').matches ?? true;
+}
+
+const NONE_OPENED: InboxOpened = new Map();
+
 function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
       ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
   );
+}
+
+/** Whether a mark of the item is on its way, from this page or the header's popover. */
+function readPending(id: string | null): MutationFilters {
+  return {
+    mutationKey: inboxKeys.mark,
+    predicate: ({ state }) => {
+      const variables = state.variables as
+        { readonly id?: string; readonly action?: InboxAction } | undefined;
+      return variables?.id === id && variables?.action === 'read';
+    },
+  };
 }
 
 function useDefaultNotify(): InboxNotify {
@@ -123,6 +158,7 @@ export function useInboxPage({
   const defaultNotify = useDefaultNotify();
   const notify = givenNotify ?? defaultNotify;
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const registry = useInboxRegistry();
   const categories = categoriesOfRegistry(registry);
@@ -141,6 +177,7 @@ export function useInboxPage({
   const feedSelection = shownFeed
     ? { feed: shownFeed.feed, id: params.get(shownFeed.feed.param) ?? '' }
     : null;
+  const showsDetail = Boolean(selectedParam || collectionId || feedSelection);
   const feedCount = feeds.reduce((sum, { items }) => sum + items.length, 0);
   useInboxRefresh(source.refreshTopics);
 
@@ -149,9 +186,17 @@ export function useInboxPage({
     unreadOnly: view === 'unread',
   });
   const inboxCategories = useInboxCategories();
+  // What was opened since Unread was last chosen or filtered stays listed there once read, where it was. Another view
+  // or filter starts a new round.
+  const roundKey = `${view}:${kind}:${filter.category ?? ''}`;
+  const [round, setRound] = useState({ key: roundKey, opened: NONE_OPENED });
+  if (round.key !== roundKey) setRound({ key: roundKey, opened: NONE_OPENED });
+  const opened =
+    view === 'unread' && round.key === roundKey ? round.opened : NONE_OPENED;
   const items = useMemo(
-    () => pages.data?.pages.flatMap((page) => page.data) ?? [],
-    [pages.data],
+    () =>
+      withOpened(pages.data?.pages.flatMap((page) => page.data) ?? [], opened),
+    [pages.data, opened],
   );
   const ids = useMemo(
     () => [...new Set(items.map((item) => item.notificationId))],
@@ -179,16 +224,55 @@ export function useInboxPage({
   const pendingTotal =
     Object.values(waitingCounts).reduce((sum, count) => sum + count, 0) +
     feedCount;
-  const visible = shownEntries(filter, groups, categories);
+  const visible = shownEntries(filter, groups, categories, opened);
+  // Pending needs no more pages once it lists as many items as wait, so an empty one does not read the whole inbox. That
+  // takes a complete count: while a source gives none, its items may still be on a later page.
+  const pendingCategories = entryCategories(categoriesOf('todo', categories));
+  const pendingCounts = useCompletePending(
+    source,
+    pendingCategories,
+    view === 'todo',
+  );
+  const pendingListed =
+    view === 'todo' &&
+    pendingCategories.every(
+      ({ id }, index) =>
+        (groups[id] ?? []).filter((entry) => !isSettled(entry)).length >=
+        (pendingCounts[index] ?? Infinity),
+    );
+
+  const openedFromList =
+    (location.state as Partial<typeof OPENED_FROM_LIST> | null)
+      ?.inboxOpenedFromList === true;
 
   function replaceParams(next: URLSearchParams): void {
     setParams(next, { replace: true });
   }
 
+  /**
+   * Shows an item, a feed's or a collection's record. On a narrow screen the detail takes the list's place, so it gets
+   * an entry of its own and Back returns to the list; another record chosen from there replaces it.
+   */
+  function showDetail(next: URLSearchParams): void {
+    if (showsDetail)
+      setParams(next, { replace: true, state: location.state as unknown });
+    else if (showsBothPanes()) replaceParams(next);
+    else setParams(next, { state: OPENED_FROM_LIST });
+  }
+
   function setParam(name: string, value: string | null): void {
     const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
+    if (value) {
+      next.set(name, value);
+      showDetail(next);
+      return;
+    }
+    if (showsDetail && openedFromList) {
+      // The list this detail opened over is the entry below: going back to it leaves no second one behind.
+      void navigate(-1);
+      return;
+    }
+    next.delete(name);
     replaceParams(next);
   }
 
@@ -211,7 +295,7 @@ export function useInboxPage({
       onSelect: (id) => {
         const next = withoutSelection();
         next.set(category.param, id);
-        replaceParams(next);
+        showDetail(next);
       },
       params,
       onParams: replaceParams,
@@ -233,15 +317,34 @@ export function useInboxPage({
     (ids.length === 0 || notices.data !== undefined || notices.isError) &&
     (kind !== 'all' ||
       Object.values(collectionStates).every((state) => state.loaded));
-  // The item shown stays shown once it leaves the list, such as when reading it in Unread.
+  // The item shown stays shown once it leaves the list, such as when its decision is made in Pending.
   const [kept, setKept] = useState<InboxEntry | null>(null);
   const selected =
     visible.find((entry) => entry.item.id === selectedParam) ??
     (selectedParam && kept?.item.id === selectedParam ? kept : null) ??
     visible[0] ??
     null;
-  if ((selected?.item.id ?? null) !== (kept?.item.id ?? null))
+  if (
+    (selected?.item.id ?? null) !== (kept?.item.id ?? null) ||
+    selected?.item.readAt !== kept?.item.readAt
+  )
     setKept(selected);
+
+  // An address may name an item Unread no longer lists, such as after reloading the detail of a read one. Showing the
+  // list instead leaves no other item, or an empty detail without a way back, in its place on a narrow screen.
+  const gone =
+    view === 'unread' &&
+    selectedParam !== null &&
+    selected?.item.id !== selectedParam &&
+    loaded &&
+    !pages.isFetching;
+  const leftRef = useRef<string | null>(null);
+  useEffect(() => {
+    // Once per history entry: going back takes effect later, and a second step would leave the inbox.
+    if (!gone || leftRef.current === location.key) return;
+    leftRef.current = location.key;
+    setParam('item', null);
+  });
 
   const onPendingChangeRef = useRef(onPendingChange);
   useEffect(() => {
@@ -263,31 +366,47 @@ export function useInboxPage({
     [entries, initialIds],
   );
 
+  // The items marked on this page or shown read by address: each once, so one marked unread while shown stays so.
+  const handledRef = useRef(new Set<string>());
   const waitingKey = inboxSourceKeys(source).waiting();
+  /** Keeps an item listed in this round of Unread as `item` reads, or no longer when null. */
+  function keepOpened(id: string, item: InboxItem | null): void {
+    if (view !== 'unread') return;
+    setRound((current) => {
+      if (current.key !== roundKey) return current;
+      const next = new Map(current.opened);
+      if (item) next.set(id, item);
+      else next.delete(id);
+      return { ...current, opened: next };
+    });
+  }
   function act(entry: InboxEntry, action: InboxAction): void {
+    const { id } = entry.item;
+    const readAt = action === 'read' ? new Date().toISOString() : undefined;
+    handledRef.current.add(id);
+    keepOpened(id, action === 'delete' ? null : { ...entry.item, readAt });
     // The plugin's hook updates the cached pages and count; what the source listed as waiting is updated here.
     queryClient.setQueryData<readonly InboxEntry[]>(waitingKey, (data) =>
       action === 'delete'
-        ? data?.filter((candidate) => candidate.item.id !== entry.item.id)
+        ? data?.filter((candidate) => candidate.item.id !== id)
         : data?.map((candidate) =>
-            candidate.item.id === entry.item.id
-              ? {
-                  ...candidate,
-                  item: {
-                    ...candidate.item,
-                    readAt:
-                      action === 'read' ? new Date().toISOString() : undefined,
-                  },
-                }
+            candidate.item.id === id
+              ? { ...candidate, item: { ...candidate.item, readAt } }
               : candidate,
           ),
     );
-    actions.mark(entry.item.id, action).then(
+    actions.mark(id, action).then(
       () => {
         if (action === 'delete')
           notify.success(t('inbox.deleted', { defaultValue: 'Deleted.' }));
       },
-      (error: unknown) => notify.error(error),
+      (error: unknown) => {
+        keepOpened(
+          id,
+          action === 'delete' ? (opened.get(id) ?? null) : entry.item,
+        );
+        notify.error(error);
+      },
     );
   }
   // "Mark all read" acts on what is shown: everything in All with every kind, otherwise the loaded unread items listed.
@@ -306,17 +425,42 @@ export function useInboxPage({
         targets.map((entry) => actions.mark(entry.item.id, 'read')),
       );
     },
+    // It empties Unread, the opened items included.
+    onMutate: () => {
+      setRound({ key: roundKey, opened: NONE_OPENED });
+      return round;
+    },
     onSuccess: () =>
       notify.success(
         t('inbox.allRead', { defaultValue: 'All marked as read.' }),
       ),
-    onError: (error) => notify.error(error),
+    onError: (error, _variables, before) => {
+      if (before) setRound(before);
+      notify.error(error);
+    },
+  });
+
+  // An item the address names (a click in the header's popover, a link in a notification) is read by being shown; the
+  // default selection is not.
+  const reading = useIsMutating(readPending(selectedParam)) > 0;
+  useEffect(() => {
+    const handled = handledRef.current;
+    if (!selectedParam) handled.clear();
+    if (!selected || selected.item.id !== selectedParam) return;
+    if (handled.has(selectedParam)) return;
+    // The popover's own mark may still be on its way, already shown as read but undone if it fails; `reading` runs this
+    // again once it settles.
+    if (reading || queryClient.isMutating(readPending(selectedParam)) > 0)
+      return;
+    if (selected.item.readAt) handled.add(selectedParam);
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- Being shown by address is what opens it.
+    else act(selected, 'read');
   });
 
   function select(entry: InboxEntry): void {
     const next = withoutSelection();
     next.set('item', entry.item.id);
-    replaceParams(next);
+    showDetail(next);
     if (!entry.item.readAt) act(entry, 'read');
   }
 
@@ -392,10 +536,8 @@ export function useInboxPage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const showsDetail = Boolean(selectedParam || collectionId || feedSelection);
-
   return {
-    showsDetail,
+    showsDetail: showsDetail && !gone,
     header: {
       title,
       description,
@@ -429,6 +571,7 @@ export function useInboxPage({
       waiting: waitingCounts,
       feedCount,
       groups,
+      opened,
       fresh,
       idPrefix,
       feeds: feeds.map(({ feed, items: feedItems }) =>
@@ -446,7 +589,7 @@ export function useInboxPage({
               onSelect={(id) => {
                 const next = withoutSelection();
                 next.set(feed.param, id);
-                replaceParams(next);
+                showDetail(next);
               }}
             />
           </ContributorScope>
@@ -456,10 +599,12 @@ export function useInboxPage({
       query: {
         isError: pages.isError,
         error: pages.error,
+        isFetching: pages.isFetching,
         isFetchingNextPage: pages.isFetchingNextPage,
         refetch: pages.refetch,
         fetchNextPage: pages.fetchNextPage,
-        hasNextPage: pages.hasNextPage,
+        hasNextPage: pages.hasNextPage && !pendingListed,
+        nextPageToken: pages.data?.pages.at(-1)?.nextPageToken,
       },
       selectedId:
         feedSelection || collectionId ? null : (selected?.item.id ?? null),

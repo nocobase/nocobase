@@ -240,7 +240,7 @@ it('reads every page of tables, searches the whole list and shows key and refere
     screen.getByRole('searchbox', { name: /Search by field/ }),
     'missing',
   );
-  expect(screen.getByText('No results')).toBeInTheDocument();
+  expect(screen.getByText('No matching results')).toBeInTheDocument();
   expect(search().get('fieldQ')).toBe('missing');
 });
 
@@ -424,13 +424,22 @@ it('explains connections, tables and searches that have nothing to show', async 
     screen.getByRole('searchbox', { name: /Search by table/ }),
     'zzz',
   );
-  expect(screen.getByText('No results')).toBeInTheDocument();
+  expect(screen.getByText('No matching results')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(
+    within(tableList()).getByRole('link', { name: 'orders' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('searchbox', { name: /Search by table/ }),
+  ).toHaveFocus();
 
   await user.click(screen.getByRole('combobox', { name: 'Connection' }));
   await user.click(await screen.findByRole('option', { name: /external/ }));
   expect(
     await screen.findByText('This connection has no tables'),
   ).toBeInTheDocument();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  expect(screen.queryByText('0 tables')).not.toBeInTheDocument();
 });
 
 it('reports a connection named in the URL that does not exist', async () => {
@@ -448,14 +457,25 @@ it('reports a connection named in the URL that does not exist', async () => {
 
 it('offers retry for a failed or unavailable read and handles an empty connection list', async () => {
   let attempts = 0;
+  let answer = (): void => undefined;
   const user = userEvent.setup();
   await mount(() =>
-    ++attempts === 1 ? apiError(503, 'CONNECTION_UNAVAILABLE') : { data: [] },
+    ++attempts === 1
+      ? apiError(503, 'CONNECTION_UNAVAILABLE')
+      : new Promise((resolve) => {
+          answer = () => resolve({ data: [] });
+        }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'The database is unavailable right now',
   );
   await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await vi.waitFor(() => expect(attempts).toBe(2));
+  // The failure stays in place until the retry is answered.
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'The database is unavailable right now',
+  );
+  answer();
   expect(
     await screen.findByText('No database connections are configured'),
   ).toBeInTheDocument();
@@ -1068,26 +1088,86 @@ it.each([
 it('rereads the list and the open table, bypassing the server’s cache, when Refresh is pressed', async () => {
   const user = userEvent.setup();
   const reads: string[] = [];
-  await mount(({ path, query }) => {
+  // Refreshed reads answer only when the test releases them, each with what it is given.
+  const held = new Map<string, (answer: unknown) => void>();
+  await mount(async ({ path, query }) => {
     if (path.endsWith('/connections')) return { data: [main] };
-    reads.push(
-      `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
-    );
+    const part = path.replace(/^.*\/collections/u, '');
+    reads.push(`${part}:${query?.refresh ?? ''}`);
+    if (query?.refresh)
+      return new Promise((answer) => held.set(part || 'list', answer));
     if (path.endsWith('/collections')) return { data: [table('orders')] };
     if (path.endsWith('/orders')) return detail('orders');
     throw new Error(`Unexpected request: ${path}`);
   }, '/settings/database-explorer?table=orders');
   await screen.findByRole('table', { name: 'Fields of orders' });
   expect(reads.toSorted()).toEqual(['/orders:', ':']);
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
 
   reads.length = 0;
-  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  await user.click(refresh);
   await vi.waitFor(() =>
     expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
   );
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  // The list answers first; the open table is still being read, so another press repeats nothing.
+  held.get('list')!({ data: [table('orders')] });
+  await screen.findByRole('link', { name: /orders/ });
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await user.click(refresh);
+  expect(reads.toSorted()).toEqual(['/orders:true', ':true']);
+  // The open table's reread fails: Refresh is usable again and its error stays where it was.
+  held.get('/orders')!(apiError(503, 'SERVICE_UNAVAILABLE'));
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+  reads.length = 0;
+  held.clear();
+  await user.click(refresh);
+  await vi.waitFor(() =>
+    expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
+  );
+  held.get('list')!({ data: [table('orders')] });
+  held.get('/orders')!(detail('orders'));
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
   expect(
     await screen.findByRole('table', { name: 'Fields of orders' }),
   ).toBeInTheDocument();
+});
+
+it('keeps Refresh busy until the open table’s physical structure is reread', async () => {
+  const user = userEvent.setup();
+  const reads: string[] = [];
+  let release: (() => void) | undefined;
+  await mount(async ({ path, query }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    reads.push(
+      `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
+    );
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/orders')) return detail('orders');
+    if (path.endsWith('/orders/physicalSchema')) {
+      if (query?.refresh) await new Promise<void>((done) => (release = done));
+      // Failing reads are enough here: what matters is when the read settles.
+      return apiError(503, 'SERVICE_UNAVAILABLE');
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=orders&view=physical');
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+
+  reads.length = 0;
+  await user.click(refresh);
+  await vi.waitFor(() =>
+    expect(reads).toContain('/orders/physicalSchema:true'),
+  );
+  await vi.waitFor(() => expect(reads).toHaveLength(3));
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await user.click(refresh);
+  expect(reads).toHaveLength(3);
+  release!();
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
 });
 
 it('names a table naming conflict that stops the whole list, without offering a retry', async () => {

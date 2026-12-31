@@ -25,7 +25,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeVerifyDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -37,6 +37,7 @@ export function knowledgeVerifyDocRoute(
       tags,
       summary: 'Mark a document verified',
       operationId: 'knowledgeVerifyDoc',
+      ...readSecurity,
       description:
         'Requires `edit`. Records that the current version was checked, and by whom. No new version.',
       responses: {
@@ -50,6 +51,7 @@ export function knowledgeVerifyDocRoute(
         409: apiErrorResponse(409, `${archived}.`),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc verify',
         flags: { docId: { name: 'doc' } },
       }),
@@ -64,7 +66,10 @@ export function knowledgeVerifyDocRoute(
 
 const knowledgeVerifyDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeVerifyDocRoute(context, authenticate);
   });
 

@@ -3,6 +3,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
+  fileUsage: 'Mail attachments',
   content: {
     memberSyncPending:
       'The body has not finished downloading. It can be read after the member’s next synchronization.',
@@ -19,13 +20,10 @@ const ownEnUS = {
   },
   pagination: {
     label: 'Pagination',
-    page: 'Page {{page}} · {{pageSize}} per page',
-    total: '{{count}} records',
+    total_one: '{{count}} record',
+    total_other: '{{count}} records',
     pageSize: 'Rows per page',
-    perPage: '{{count}} per page',
     selectPage: 'Page {{page}}',
-    jumpTo: 'Go to page',
-    go: 'Go',
     pageOf: 'Page {{page}} of {{pageCount}}',
     firstPage: 'First page',
     lastPage: 'Last page',
@@ -35,30 +33,32 @@ const ownEnUS = {
     page: 'Page {{page}} · {{pageSize}} per page',
   },
   nav: {
-    myAccounts: 'My mailboxes',
-    mail: 'Mail',
-    unread: '{{count}} unread messages',
+    myAccounts: 'Mail settings',
+    mail: 'Mailboxes',
+    unread_one: '{{count}} unread message',
+    unread_other: '{{count}} unread messages',
     syncLogs: 'Sync logs',
     sendLogs: 'Send logs',
-    devAccounts: 'Mail accounts',
-    devBulkSend: 'Bulk send',
+    devAccounts: 'Mail settings',
   },
   actions: {
     refresh: 'Refresh',
+    done: 'Done',
   },
   workspace: {
-    pagination: 'Message pages',
+    pagination: 'Conversation pages',
     pageNumber: 'Page {{page}}',
     pageRange: '{{start}}-{{end}} of {{total}}',
     noResults: '0 results',
     accountOfMessage: 'Account',
+    receivedInAccount: 'Received in',
+    sentFromAccount: 'Sent from',
+    toRecipients: 'To {{recipients}}',
+    noRecipients: 'No recipients',
     clearSearch: 'Clear search',
     filter: 'Filter',
     loadingConversation: 'Loading conversation…',
     noMatchingAccounts: 'No matching accounts',
-    participantHint: 'Shows mail this person sent or received.',
-    participantDomainHint:
-      'Enter a full address, or @domain for everyone at that domain.',
     removeParticipantFilter: 'Remove participant filter {{value}}',
     selectMessageHint:
       'Pick a conversation from the list, or use Filter to narrow it down.',
@@ -66,7 +66,8 @@ const ownEnUS = {
       actions: 'Actions for selected messages',
       addLabel: 'Add label',
       clear: 'Clear selection',
-      deleteConfirm: 'Delete {{count}} selected conversations?',
+      deleteConfirm_one: 'Delete {{count}} selected conversation?',
+      deleteConfirm_other: 'Delete {{count}} selected conversations?',
       deleteDescription:
         'Messages move to Trash; messages already in Trash are deleted permanently.',
       result: 'Succeeded: {{succeeded}}. Failed: {{failed}}.',
@@ -94,6 +95,9 @@ const ownEnUS = {
 
     deleteImage: 'Delete image',
     scheduledSaved: 'Scheduled. View or cancel it in Drafts.',
+    scheduledBatchCancelled: 'Pending sends cancelled for “{{subject}}”.',
+    scheduledAlreadyAccepted:
+      'Provider already accepted “{{subject}}” for some recipients. Pending sends cancelled.',
     scheduledCancelFailed:
       'Sending has started or the status has changed. Refresh to check the sending status.',
     scheduledPending: 'Scheduled',
@@ -104,6 +108,7 @@ const ownEnUS = {
       'Check delivery results and remove recipients already accepted before sending again.',
     deliveryReviewed: 'I checked delivery and corrected recipients',
     resizeImage: 'Resize image',
+    bodyUnavailable: 'The message body could not be displayed.',
     quotedContent: 'Quoted content',
     removeQuote: 'Remove quoted content',
     restoreQuote: 'Restore quoted content',
@@ -123,7 +128,6 @@ const ownEnUS = {
     keepEditing: 'Keep editing',
     closeDraftTitle: 'Close this message?',
     discardChanges: 'Discard unsaved changes',
-    dismiss: 'Dismiss',
     accepted: 'Message queued for delivery.',
     loadedCount: '{{count}} loaded',
     mailboxNavigation: 'Mailboxes and folders',
@@ -132,7 +136,7 @@ const ownEnUS = {
     retry: 'Try again',
     noAccountsTitle: 'Connect your first mailbox',
     connectAccount: 'Connect mail account',
-    title: 'Mail',
+    title: 'Mailboxes',
     allAccounts: 'All accounts',
     allMail: 'All mail',
     search: 'Search mail',
@@ -164,12 +168,15 @@ const ownEnUS = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connect a mail account from the Mail accounts page to view synchronized messages.',
+      'Connect a mailbox in Mail settings to view synchronized messages.',
     empty: 'No messages match this mailbox view.',
+    emptyFolder: 'No messages in this folder.',
     selectMessage: 'Select a message to read it.',
-    conversation: '{{count}} messages in this conversation',
+    conversation_one: '{{count}} message in this conversation',
+    conversation_other: '{{count}} messages in this conversation',
     subjectCount: '{{count}} messages in this conversation',
-    attachmentCount: '{{count}} attachments',
+    attachmentCount_one: '{{count}} attachment',
+    attachmentCount_other: '{{count}} attachments',
     unknownSender: 'Unknown sender',
     noSubject: '(no subject)',
     loadEarlier: 'Load earlier messages',
@@ -180,8 +187,8 @@ const ownEnUS = {
     archive: 'Archive',
     delete: 'Delete',
     permanentlyDelete: 'Permanently delete',
-    permanentlyDeleteConfirm:
-      'Permanently delete this message? This action cannot be undone.',
+    permanentlyDeleteConfirm: 'Permanently delete this message?',
+    permanentlyDeleteDescription: 'This action cannot be undone.',
     download: 'Download',
     downloadOriginal: 'Download original',
     downloadOriginalFailed: 'Unable to download the original message.',
@@ -246,7 +253,9 @@ const ownEnUS = {
       removeLink: 'Remove link',
       invalidAddress: 'Enter an address starting with https://.',
     },
-    scheduledAt: 'Send later (optional)',
+    scheduledAt: 'Send time',
+    scheduledTime: 'Time',
+    scheduledAtPast: 'Choose a send time in the future.',
     scheduleSendToggle: 'Schedule send',
     scheduledAtRequired: 'Choose a send time.',
     cancel: 'Cancel',
@@ -285,7 +294,11 @@ const ownEnUS = {
     notePlaceholder: 'Add a private note…',
     more: 'More actions',
     saveNote: 'Save note',
+    savingNote: 'Saving…',
+    noteSaved: 'Note saved',
     todo: 'To do',
+    hasAttachments: 'Has attachments',
+    hasNote: 'Has note',
     markTodo: 'Mark as to do',
     cancelTodo: 'Remove to-do mark',
     completeTodo: 'Mark as completed',
@@ -295,25 +308,22 @@ const ownEnUS = {
     template: 'Template',
     defaultSignature: 'Default signature',
     noSignature: 'No signature',
-    templateReplaceConfirm:
-      'This replaces the existing subject and message body. Continue?',
+    templateReplaceConfirm: 'Replace the existing subject and message body?',
   },
   templates: {
     list: 'Templates',
     loading: 'Loading templates…',
-    empty: 'No templates yet.',
+    empty: 'No templates yet',
     emptyHint: 'Create one to reuse it in the composer.',
-    formEyebrow: 'Template setup',
     new: 'New template',
     edit: 'Edit template',
     name: 'Template name',
+    useNow: 'Use now',
     delete: 'Delete template',
     deleteTitle: 'Delete template?',
     deleteDescription:
       'This permanently deletes the template. This action cannot be undone.',
     deleting: 'Deleting…',
-    close: 'Close',
-    deleteAction: 'Delete {{name}}',
     add: 'Add template',
     save: 'Save template',
     cancel: 'Cancel',
@@ -324,9 +334,8 @@ const ownEnUS = {
   labels: {
     list: 'Labels',
     loading: 'Loading labels…',
-    empty: 'No labels yet.',
+    empty: 'No labels yet',
     emptyHint: 'Create one to organize messages visually.',
-    formEyebrow: 'Label setup',
     new: 'New label',
     edit: 'Edit label',
     name: 'Label name',
@@ -343,11 +352,9 @@ const ownEnUS = {
     deleting: 'Deleting…',
     delete: 'Delete label',
     editAction: 'Edit {{name}}',
-    deleteAction: 'Delete {{name}}',
     deleteTitle: 'Delete label?',
     deleteDescription:
       'This deletes the label and removes it from all messages. The messages will not be deleted.',
-    close: 'Close',
     colors: {
       slate: 'Slate',
       red: 'Red',
@@ -378,12 +385,12 @@ const ownEnUS = {
       'Added to new messages written from this account. An account has one default signature.',
     imageTooLarge: 'Choose an image of 512 KB or less.',
     imageUnsupported: 'Choose a PNG, JPEG, GIF or WebP image.',
-    goToMail: 'Go to Mail',
-    goToMailSettings: 'Go to Mailbox connections',
+    goToMail: 'Go to Mailboxes',
+    goToMailSettings: 'Go to mailbox settings',
     goToAccounts: 'Go to Accounts',
     signaturesNeedAccount:
       'A signature belongs to a mail account. Connect an account first.',
-    moreActions: 'More actions',
+    actionsFor: 'Actions for {{name}}',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
   },
@@ -394,9 +401,6 @@ const ownEnUS = {
       'Account connected. Choose the folders to sync to start importing messages. Initial synchronization may take some time; view progress in Activity.',
     authorizationFailure: 'The mail account could not be connected. Try again.',
     initialSync: {
-      title: 'Initial sync date',
-      description:
-        'Choose the initial sync start date for new accounts. Each account’s saved date is shown in the account list.',
       receivedAfter: 'Import messages received after',
       pickDate: 'Pick a date',
     },
@@ -423,7 +427,9 @@ const ownEnUS = {
       sentHint:
         'Sent is not selected, so your own replies may be missing from conversations. Sending mail still works.',
       removeTitle: 'Delete local messages outside the scope?',
-      removeDescription:
+      removeDescription_one:
+        'This change deletes {{count}} local message and its local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
+      removeDescription_other:
         'This change deletes {{count}} local messages and their local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
       back: 'Back',
       confirm: 'Delete local messages and sync',
@@ -437,7 +443,7 @@ const ownEnUS = {
       pending: 'Choose folders to start syncing',
     },
     providers: {
-      title: 'Add mail account',
+      title: 'Connect a mailbox',
       description:
         'Choose an account type, then authorize it or enter its mailbox credentials. After connecting, choose the folders to sync; messages are imported from the initial sync date. Initial sync may take some time, depending on the number of messages and network conditions. Check progress in Activity.',
       accountType: 'Account type',
@@ -452,6 +458,13 @@ const ownEnUS = {
         'Ask an administrator to configure this mail provider first',
       emailAddress: 'Email address',
       username: 'Username (optional)',
+      passwordHints: {
+        appPassword: 'Enter an app password, not your account password.',
+        authorizationCode:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+        generic:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      },
       usernameDescription:
         'Usually your email address. Leave blank to use the email address you entered.',
       password: 'Password',
@@ -464,7 +477,7 @@ const ownEnUS = {
       deactivate: 'Deactivate',
       deactivateTitle: 'Deactivate mail account?',
       deactivateDescription:
-        'This account will stop synchronizing and sending mail and will be hidden from Mail. Synchronized mail will remain available in Team mail. You can activate the account again later.',
+        'This account will stop synchronizing and sending mail and will be hidden from Mailboxes. Synchronized mail will remain available in Team mailboxes. You can activate the account again later.',
       deactivateCancel: 'Cancel',
       deactivateConfirm: 'Deactivate account',
       deactivating: 'Deactivating…',
@@ -475,8 +488,6 @@ const ownEnUS = {
       removeTitle: 'Remove mail account?',
       removeDescription:
         'This will delete synchronized mail, folders, signatures, sync records, and authorization data stored in this app. It will not delete mail from your provider.',
-      removeLocalDataNotice:
-        'Only this application’s local account data will be removed.',
       removeCancel: 'Cancel',
       removeConfirm: 'Remove account',
     },
@@ -484,9 +495,8 @@ const ownEnUS = {
       title: 'Account signatures',
       list: 'Signatures',
       loading: 'Loading signatures…',
-      empty: 'No signatures yet.',
+      empty: 'No signatures yet',
       emptyHint: 'Create one for a connected mail account.',
-      formEyebrow: 'Signature setup',
       new: 'New signature',
       edit: 'Edit signature',
       cancel: 'Cancel',
@@ -506,10 +516,9 @@ const ownEnUS = {
       deleteDescription:
         'This permanently deletes the signature. This action cannot be undone.',
       deleting: 'Deleting…',
-      close: 'Close',
     },
     sendLogs: {
-      eyebrow: 'Mail',
+      eyebrow: 'Mailboxes',
       title: 'Send logs',
       description: 'Review recent mail delivery submissions and results.',
     },
@@ -521,21 +530,10 @@ const ownEnUS = {
         'Separate sending does not support Cc or Bcc. Clear them to send separately.',
       bulkHelp:
         'Send separately creates an independent message for each recipient (up to 100); duplicate addresses are removed.',
-
-      compose: 'Compose',
-      bulk: 'Bulk send',
-      bulkSubmitted: 'Batch submitted. View delivery progress in Mail logs.',
     },
-    eyebrow: 'Development tools',
-    title: 'Mail playground',
-    description:
-      'Exercise the send and synchronization APIs against a connected account. This route is excluded from production builds.',
-    accountsTitle: 'Mail accounts',
     accountsDescription:
       'Connect and manage your mail accounts and choose when to start synchronizing messages.',
     connectedAccountsTitle: 'Connected accounts',
-    connectedAccountsDescription:
-      'Manage mail accounts and their saved initial synchronization dates.',
     connectedAccountsEmptyDescription:
       'Select Connect account to connect your first mailbox.',
     associateAccount: 'Connect account',
@@ -550,97 +548,14 @@ const ownEnUS = {
     providerColumn: 'Provider',
     statusColumn: 'Status',
     initialSyncColumn: 'Initial sync start date',
-    actionsColumn: 'Actions',
     signatureManagement: 'Signatures',
     signatureManagementTitle: 'Signature management',
     signatureManagementDescription:
       'Manage signatures for each connected account.',
-    syncLogsCategory: 'Runtime history',
-    sendLogsCategory: 'Delivery history',
-    management: {
-      pageSize: 'Messages per page',
-      perPage: '{{count}} per page',
-
-      providerMessageId: 'Provider message ID',
-      loadMore: 'Load more messages',
-    },
     bulkSend: {
-      previousLogs: 'Previous page',
-      nextLogs: 'Next page',
-
-      category: 'Operations',
-      description:
-        'Create one independent submission for each recipient and review every result.',
-      title: 'Bulk send',
-      sender: 'From address',
-      noSenders: 'No sender addresses available',
-      recipients: 'Recipients',
-      clearRecipients: 'Clear',
-      recipientPlaceholder:
-        'One address per line, or separate with commas or semicolons',
-      duplicatesRemoved: 'duplicates removed',
-      removeRecipient: 'Remove recipient',
-      body: 'Message body',
-      bodyPlaceholder: 'Write a message for every recipient.',
-      review: 'Review recipients',
-      signatureSelected: 'Signature: {{name}}',
-      accountRequired: 'Select an account and a sender address.',
-      recipientRequired: 'Add at least one valid recipient.',
-      invalidRecipient: 'Remove or correct invalid recipient addresses first.',
       tooManyRecipients: 'Bulk sending supports at most 100 recipients.',
-      contentRequired: 'Add a subject and message body first.',
-      templateConfirm:
-        'This replaces the existing subject and message body. Continue?',
-      reviewTitle: 'Review bulk send',
-      attachments: 'Attachments',
-      sendNow: 'Send now',
-      back: 'Back to edit',
-      confirm: 'Confirm and send',
-      sending: 'Submitting…',
-      resultsTitle: 'Delivery results',
-      recipient: 'Recipient',
     },
-    sendPageTitle: 'Send mail',
-    sendCategory: 'Operations',
-    sendPageDescription:
-      'Exercise the mail sending API against a connected account and its primary address.',
     account: 'Account',
-    send: {
-      title: 'Send a message',
-      description:
-        'Each submission receives a fresh idempotency key and runs through the Mail send operation.',
-      to: 'To',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'From address',
-      noSenders: 'No sender addresses available',
-      subject: 'Subject',
-      subjectPlaceholder: 'NocoBase mail test',
-      body: 'Plain-text body',
-      bodyPlaceholder:
-        'This message was sent from the NocoBase Mail development page.',
-      sending: 'Submitting…',
-      submit: 'Submit message',
-      accepted: 'Submission',
-      templateConfirm:
-        'This replaces the existing subject and message body. Continue?',
-    },
-    sync: {
-      title: 'Synchronize mailbox',
-      description:
-        'Use bounded initial sync for a new account. Use incremental sync after a baseline cursor exists.',
-      mode: 'Mode',
-      initial: 'Initial',
-      incremental: 'Incremental',
-      receivedAfter: 'Import messages received after',
-      start: 'Start sync',
-      run: 'Sync run',
-    },
-    messages: {
-      title: 'Synchronized messages',
-      empty: 'No local messages are available. Run a synchronization first.',
-      noSubject: '(no subject)',
-      unknownSender: 'Unknown sender',
-    },
   },
   capabilities: {
     receive: 'Receive',
@@ -713,7 +628,7 @@ const ownEnUS = {
     authentication:
       'The mail account authorization is invalid or expired. Reconnect the account and try again.',
     configuration:
-      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the account settings.',
+      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the provider settings.',
     recipient:
       'The mail provider rejected one or more recipients. Check the addresses and recipient policy.',
     content:
@@ -728,127 +643,6 @@ const ownEnUS = {
       'The mail provider rejected the operation. Check the provider settings and the error code below.',
     unknown:
       'The mail operation failed for an unexpected reason. Share the error code below with the mail administrator.',
-  },
-  configForms: {
-    section: {
-      title: 'Mailboxes',
-      description:
-        'Mail Providers members connect their mailboxes through, and how mail is synchronized',
-      providers: 'Mail Providers',
-    },
-    callback: {
-      title: 'OAuth redirect URL',
-      description:
-        'Register this URL with Google Cloud Console or Microsoft Entra ID before you add a Gmail or Microsoft 365 Provider.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail or Google Workspace, through Google OAuth',
-        hint: 'Create an OAuth client of type Web application in Google Cloud Console and add the OAuth redirect URL shown above the Providers to its Authorized redirect URIs. Then copy its client ID and client secret here.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online, through Microsoft Entra ID',
-        hint: 'Register an application in Microsoft Entra ID, add the OAuth redirect URL shown above the Providers as a Web redirect URI, create a client secret, then copy the application (client) ID and the secret here.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Any mail service with IMAP and SMTP, such as a company mail server',
-        hint: 'Only the server addresses are stored here, so no secret is needed. Members enter their own address and password or app password when they connect a mailbox.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Enabled',
-        description: 'Members can connect new mailboxes through this Provider.',
-      },
-      clientId: {
-        title: 'Client ID',
-      },
-      clientSecret: {
-        title: 'Client secret',
-        description:
-          'Stored encrypted. When editing, leave it empty to keep the current secret.',
-      },
-      scopes: {
-        title: 'Scopes',
-        description: 'OAuth scopes to request instead of the defaults.',
-      },
-      pushTopicName: {
-        title: 'Pub/Sub topic',
-        description:
-          'The Google Cloud Pub/Sub topic for real-time sync, such as projects/<project>/topics/<topic>. Also set the push webhook URL.',
-      },
-      tenant: {
-        title: 'Tenant',
-        description: 'common, organizations, or your directory (tenant) ID.',
-      },
-      imapHost: {
-        title: 'IMAP host',
-      },
-      imapPort: {
-        title: 'IMAP port',
-      },
-      imapSecure: {
-        title: 'IMAP over TLS',
-        description: 'Connect with TLS from the start, usually on port 993.',
-      },
-      smtpHost: {
-        title: 'SMTP host',
-      },
-      smtpPort: {
-        title: 'SMTP port',
-      },
-      smtpSecure: {
-        title: 'SMTP over TLS',
-        description: 'Connect with TLS from the start, usually on port 465.',
-      },
-      sentCopyMode: {
-        title: 'Sent copy',
-        description:
-          'server: the mail server keeps sent mail. client: the application saves a copy to the Sent folder, for servers that do not.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Automatic sync interval (ms)',
-        description:
-          'How often connected mailboxes are synchronized; at least 60000.',
-      },
-      syncBatchSize: {
-        title: 'Messages per sync batch',
-        description: 'From 1 to 200.',
-      },
-      logRetentionDays: {
-        title: 'Log retention (days)',
-        description:
-          'How long finished sync runs and sends are kept; 0 keeps them forever.',
-      },
-      oauthCallbackUrl: {
-        title: 'OAuth redirect URL path',
-        description:
-          'Where Google and Microsoft return after authorization. Set it in config.yml or with MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Page after authorization',
-        description: 'Where members land after connecting a mailbox.',
-      },
-      pushWebhookUrl: {
-        title: 'Push webhook URL',
-        description:
-          'The public URL Gmail push notifications are delivered to.',
-      },
-      pushWebhookSecret: {
-        title: 'Push webhook secret',
-        description:
-          'Proves that push notifications come from your Pub/Sub subscription.',
-      },
-      jobs: {
-        title: 'Jobs configuration',
-        description:
-          'The jobs configuration synchronization and scheduled sends run on; empty follows jobs.default.',
-      },
-    },
   },
 };
 

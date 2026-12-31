@@ -402,13 +402,20 @@ interface NodeIncomingBindings {
   };
 }
 
-/** The remote address of the connection, as `@hono/node-server` exposes it, or `undefined` outside a Node server. */
+/**
+ * The remote address of the connection: the one an App host passed as `clientAddress` when it serves the App
+ * in-process, else the socket's as `@hono/node-server` exposes it, or `undefined` outside a Node server.
+ */
 export function getClientAddress(context: Context): string | undefined {
   const env = context.env as
-    | (NodeIncomingBindings & { readonly server?: NodeIncomingBindings })
+    | (NodeIncomingBindings & {
+        readonly server?: NodeIncomingBindings;
+        readonly clientAddress?: unknown;
+      })
     | undefined;
-  const address = (env?.incoming ?? env?.server?.incoming)?.socket
-    ?.remoteAddress;
+  const address =
+    env?.clientAddress ??
+    (env?.incoming ?? env?.server?.incoming)?.socket?.remoteAddress;
   return typeof address === 'string' && address ? address : undefined;
 }
 

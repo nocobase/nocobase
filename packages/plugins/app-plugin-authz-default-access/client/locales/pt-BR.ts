@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Escopo de dados padrão',
+  resourceTitle: 'Acesso padrão',
 };
 
 export default ptBR;

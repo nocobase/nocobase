@@ -20,6 +20,7 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
       navigation: {
         title: 'settings.permissionManagement',
         description: 'settings.permissionManagementDescription',
+        order: 200,
         // The shield with a person: the plain shield is the sidebar footer's brand mark.
         icon: ShieldUser,
       },

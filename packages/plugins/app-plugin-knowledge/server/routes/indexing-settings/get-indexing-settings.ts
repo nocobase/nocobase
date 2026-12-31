@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponses,
   dataResponse,
   describeRoute,
@@ -16,6 +17,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -37,6 +39,11 @@ export function knowledgeGetIndexingSettingsRoute(
       tags,
       summary: 'Read global Knowledge index settings',
       operationId: 'knowledgeGetIndexingSettings',
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing settings get',
+        action: 'kb.indexing/read',
+      }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: dataResponse(KnowledgeIndexingSettingsSchema),

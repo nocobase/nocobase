@@ -352,6 +352,12 @@ class ManifestServer {
       });
     });
     app.all('/api/*', async (c) => {
+      // Uploads, removals, reads before a decision and downloads too: the server limits what says it is the CLI.
+      if (c.req.header('x-nocobase-client') !== 'cli')
+        return c.json(
+          failure('UNTAGGED', 'INVALID_ARGUMENT', 400, 'No client tag.'),
+          400,
+        );
       const seen: Seen = {
         method: c.req.method,
         path: c.req.path,

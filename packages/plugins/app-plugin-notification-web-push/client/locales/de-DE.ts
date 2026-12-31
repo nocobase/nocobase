@@ -4,25 +4,25 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   'push.deviceCount': 'Registriert: {{total}} · Aktiviert: {{active}}',
-  'push.active': 'Enabled',
-  'push.paused': 'Paused',
-  'push.pause': 'Pause',
-  'push.resume': 'Resume',
-  'push.title': 'Push-Benachrichtigungen',
+  'push.active': 'Aktiv',
+  'push.paused': 'Pausiert',
+  'push.pause': 'Pausieren',
+  'push.resume': 'Fortsetzen',
+  'push.title': 'Geräte für Push-Benachrichtigungen',
   'push.name': 'Gerätename',
-  'push.empty': 'Keine abonnierten Geräte',
+  'push.empty': 'Keine registrierten Geräte',
   'push.unavailable':
-    'Push ist nicht konfiguriert. Bitten Sie einen Administrator, VAPID und den geheimen Schlüssel zu konfigurieren.',
+    'Push ist nicht eingerichtet. Bitten Sie die Administration, VAPID und den Schlüssel zum Verschlüsseln vertraulicher Werte einzurichten.',
   'push.current': 'Dieses Gerät',
   'push.more': 'Geräteaktionen',
   'push.remove': 'Entfernen',
   'push.removeTitle': 'Gerät „{{name}}“ entfernen?',
   'push.removeHint':
-    'Dieses Gerät empfängt keine Push-Benachrichtigungen mehr. Sie können sich von diesem Gerät aus erneut anmelden.',
+    'Dieses Gerät empfängt keine Push-Benachrichtigungen mehr. Sie können Push auf diesem Gerät wieder einschalten.',
   'push.cancel': 'Abbrechen',
   'push.saved': 'Geräteeinstellungen gespeichert',
   'push.saving': 'Geräteeinstellungen werden gespeichert',
-  'push.testSent': 'Der Push-Dienst hat die Testbenachrichtigung angenommen.',
+  'push.testSent': 'Der Push-Dienst hat die Testbenachrichtigung angenommen',
   'push.invalid':
     'Der Browser hat ungültige Abonnementdaten geliefert. Versuchen Sie es erneut.',
   'push.endpoint':
@@ -47,18 +47,18 @@ const deDE: LocaleResource<typeof enUS> = {
   'push.deviceLimit':
     'Sie haben die maximale Anzahl an Geräten erreicht. Entfernen Sie ein Gerät, das Sie nicht mehr verwenden, und versuchen Sie es erneut.',
   'push.failed':
-    'Push-Benachrichtigungen können nicht aktualisiert werden. Bitte versuchen Sie es erneut.',
+    'Push-Benachrichtigungen konnten nicht aktualisiert werden. Versuchen Sie es erneut.',
   'push.loadingFailed':
-    'Geräte können nicht geladen werden. Bitte versuchen Sie es erneut.',
+    'Geräte konnten nicht geladen werden. Versuchen Sie es erneut.',
   'push.retry': 'Erneut versuchen',
   'push.description':
-    'Schalten Sie Push auf jedem Gerät, das Benachrichtigungen erhalten soll, einzeln ein. Danach kommen Erinnerungen auch bei geschlossener App an.',
+    'Schalten Sie Push auf jedem Gerät, das Benachrichtigungen erhalten soll, einzeln ein. Danach kommen Benachrichtigungen auch bei geschlossener App an.',
   'push.subscribe': 'Push auf diesem Gerät einschalten',
   'push.test': 'Test senden',
   'push.emptyHint':
     'Schalten Sie dieses Gerät oben ein oder öffnen Sie diese Seite auf einem anderen Gerät.',
   'push.nameHint': 'Ohne Namen werden Browser und System als Name verwendet.',
-  'push.subscribed': 'Push ist auf diesem Gerät eingeschaltet.',
+  'push.subscribed': 'Push ist auf diesem Gerät eingeschaltet',
   'push.removed': 'Gerät entfernt',
   'push.subscribedAt': 'Abonniert am {{date}}',
   'push.emptyBlocked':
@@ -66,7 +66,7 @@ const deDE: LocaleResource<typeof enUS> = {
   'push.recheck': 'Erneut prüfen',
   'push.blocked.unconfigured.title': 'Push ist nicht eingerichtet',
   'push.blocked.unconfigured.hint':
-    'Bitten Sie einen Administrator, den Browser-Push-Kanal (VAPID und Schlüssel) in config.yml einzurichten.',
+    'Bitten Sie einen Administrator, den Browser-Push-Kanal (VAPID und den Schlüssel zum Verschlüsseln vertraulicher Werte) in config.yml einzurichten.',
   'push.blocked.unsupported.title':
     'Dieser Browser kann keine Push-Nachrichten empfangen',
   'push.blocked.unsupported.hint':
@@ -82,13 +82,14 @@ const deDE: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail':
     'Push wurde vom Administrator nicht eingerichtet',
   'push.status.denied': 'Dieser Browser blockiert Benachrichtigungen',
-  'push.status.unsupported': 'Dieser Browser kann kein Push',
-  'push.status.otherDevices': 'Andere Geräte erhalten sie weiterhin',
+  'push.status.unsupported': 'Dieser Browser unterstützt kein Push',
+  'push.status.otherDevices':
+    'Andere Geräte mit aktiviertem Push sind nicht betroffen',
   'push.status.active': 'Eingeschaltete Geräte: {{n}}',
   'push.status.none': 'Noch kein Gerät eingeschaltet',
   'push.status.thisDevice': 'Einschließlich dieses Geräts',
-  'push.status.notThisDevice': 'Auf diesem Gerät aus',
-  'push.status.notOnThisBrowser': 'In diesem Browser nicht',
+  'push.status.notThisDevice': 'Auf diesem Gerät ausgeschaltet',
+  'push.status.notOnThisBrowser': 'In diesem Browser nicht verfügbar',
   'channelType.title': 'Browser-Push',
   'channelType.testHint':
     'Sendet eine Testbenachrichtigung an die Browser, für die Sie Push aktiviert haben. Aktivieren Sie es zuerst unter Persönliche Einstellungen › Benachrichtigungen.',

@@ -44,6 +44,7 @@ async function setup(
   values: Record<string, Record<string, unknown>> = {},
   load?: () => Promise<Record<string, unknown>>,
   extra?: ReactNode,
+  settle = true,
 ) {
   const config = document.createElement('script');
   config.id = 'nocobase-runtime-config';
@@ -102,8 +103,9 @@ async function setup(
     </ClientApplicationContext.Provider>
   );
   const view = render(tree());
-  await screen.findByText('content');
-  if (!load) await waitFor(() => expect(preference?.ready).toBe(true));
+  if (settle) await screen.findByText('content');
+  if (settle && !load)
+    await waitFor(() => expect(preference?.ready).toBe(true));
   return { request, values, rerender: () => view.rerender(tree()) };
 }
 afterEach(async () => {
@@ -257,6 +259,53 @@ describe('user locale integration', () => {
       .map(([input]) => input)
       .filter((input) => input.path === 'i18n/locale');
     expect(notices.at(-1)?.json).toEqual({ locale: 'en-US' });
+  });
+  it('tells the server about a choice once', async () => {
+    const { request } = await setup({ ann: { 'i18n.locale': 'en-US' } });
+    request.mockClear();
+    await act(async () => {
+      await preference!.set('zh-CN');
+    });
+    await waitFor(() => expect(app.runtime.i18n.getLocale()).toBe('zh-CN'));
+    const notices = request.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.path === 'i18n/locale');
+    expect(notices.map((input) => input.json)).toEqual([{ locale: 'zh-CN' }]);
+  });
+  it('waits for a pending session on a cold start instead of switching to the default language', async () => {
+    localStorage.setItem(
+      'nocobase:user-preferences:/:ann',
+      JSON.stringify({ 'i18n.locale': 'zh-CN' }),
+    );
+    localStorage.setItem('nocobase.locale:/', 'zh-CN');
+    identity.user = null;
+    identity.pending = true;
+    const { request, rerender } = await setup(
+      { ann: { 'i18n.locale': 'zh-CN' } },
+      undefined,
+      undefined,
+      false,
+    );
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    // Nothing is decided while the session is still loading: the browser's language stays and nothing is reported.
+    expect(app.runtime.i18n.getLocale()).toBe('zh-CN');
+    expect(
+      request.mock.calls.some(([input]) => input.path === 'i18n/locale'),
+    ).toBe(false);
+    identity.user = 'ann';
+    identity.pending = false;
+    rerender();
+    await screen.findByText('content');
+    await waitFor(() => expect(preference?.ready).toBe(true));
+    expect(app.runtime.i18n.getLocale()).toBe('zh-CN');
+    const notices = request.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.path === 'i18n/locale');
+    expect(notices.map((input) => input.json)).not.toContainEqual({
+      locale: 'en-US',
+    });
   });
   it('follows a language the same person chose in another tab', async () => {
     await setup({ ann: { 'i18n.locale': 'en-US' } });

@@ -7,12 +7,12 @@ const idID: LocaleResource<typeof enUS> = {
     inApp: 'Dalam aplikasi',
   },
   providers: {
-    builtIn: 'Terpasang',
+    builtIn: 'Bawaan',
   },
   errors: {
-    authenticationRequired: 'Otentikasi diperlukan.',
-    invalidPageToken: 'pageToken bukan token yang dikembalikan daftar ini.',
-    notFound: 'Pesan pemberitahuan tidak ditemukan.',
+    authenticationRequired: 'Anda harus masuk.',
+    invalidPageToken: 'pageToken bukan token yang diberikan oleh daftar ini.',
+    notFound: 'Notifikasi tidak ditemukan.',
   },
 };
 

@@ -41,7 +41,6 @@ describe('config.example.yml', () => {
       config.get<Record<string, Record<string, unknown>>>('client');
     expect(client?.systemSettings).toEqual({ entry: 'sidebar' });
     expect(client?.layout).toEqual({
-      settingsMenuStyle: 'collapsible',
       sidebarVariant: 'sidebar',
     });
     expect(await read()).toContain('# sidebarFooter: default');
@@ -76,21 +75,18 @@ describe('config.example.yml', () => {
       const config = new AppConfig().loadFile(file);
       await config.loadAll();
       const audit = config.get('audit');
-      const error = (field: string, message: string) => {
-        throw new Error(`${field} ${message}`);
-      };
-      for (const validate of defineAuditConfig().rules.validators)
-        validate(audit, { error });
+      config.defineSections(new Map([['audit', defineAuditConfig().rules]]));
+      expect(await config.validate()).toEqual([]);
       expect(audit).toEqual({
         enabled: true,
         autoDetect: false,
+        retentionDays: 180,
         transports: {
           localFile: {
             driver: 'file',
             options: {
               path: 'logs/audit.jsonl',
               maxFileSizeMB: 50,
-              retentionDays: 180,
             },
           },
         },

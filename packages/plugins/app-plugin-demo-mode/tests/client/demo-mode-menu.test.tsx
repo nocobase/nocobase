@@ -64,6 +64,9 @@ it('shows the demo notice and checked account together in a standalone header me
     name: '演示模式 · 切换账户',
     expanded: false,
   });
+  // A phone reads the short text; the accessible name above stays the full one.
+  expect(within(trigger).getByText('演示')).toBeInTheDocument();
+  expect(within(trigger).getByText('演示模式')).toBeInTheDocument();
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   expect(screen.getAllByRole('button')).toHaveLength(3);
   fireEvent.click(trigger);

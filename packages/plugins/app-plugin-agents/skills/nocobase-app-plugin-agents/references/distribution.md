@@ -43,7 +43,7 @@ There are two ways to deliver the packages. When the runner and CLI follow the A
 
 ## Installing on a machine
 
-The install script (`GET /api/agents/dist/installScript`, no credential, it carries no secret) installs the App's CLI under `~/.local/share/<cli>` and links it into `~/.local/bin`:
+The install script (`GET /api/agents/dist/installScript`, no credential, it carries no secret) installs the App's CLI under `~/.local/share/<cli>` and links it into `~/.local/bin` (and writes a local `brand.json` carrying any runtime `agents.cli.bin` / `displayName` override so rebranding works without rebuilding the tarball). When `agents.cli.enabled` is `false` (the default), external CLI installs (without `--runner`) and `POST /api/agents/dist/downloadTokens` are refused, while `--runner` installation and hosted runner downloads continue unchanged:
 
 ```bash
 # The CLI alone, with a download token any signed-in person mints (one platform, three downloads within 30 minutes):
@@ -62,7 +62,7 @@ The script resolves with `accept=npm`. For an npm answer it checks Node.js 24 th
 ## Updates
 
 - The runner reports its product and version on every heartbeat; the answer names a newer `nocobase-runner` when the channel serves one for its platform (`upgrade`), or the npm version `agents.dist.npm` pins (`npmUpgrade`, to runners with the `npm` feature). An installed runner started by its service updates itself between runs; `nocobase-runner update` does it now (`--check` only checks, `--auto on|off` switches automatic updates). The Runtimes page marks such a runner "Upgradable".
-- The App's CLI, installed by the script, has `<cli> update`, and says on stderr when a newer version is served.
+- The App's CLI, installed by the script, has `<cli> update`, and says on stderr when a newer version is served. It also follows a command renamed in System settings, at the same version too: the new command is linked, the old one keeps working, and the sign-in stays. `--runner` installs the CLI under its packaged name, whatever the settings say.
 - Both ask with `accept=npm` and install an npm answer into `<prefix>/versions/<version>` the way the install script does, with the machine's npm; an installation moves between tarball and npm versions in either direction. The runner and `@nocobase/app-cli-client` depend on exactly the `@nocobase/agent-protocol` they were built with, so an exact npm version speaks one known protocol.
 - A run gets the App's CLI as `agents.cli.package` says: by default the tarball the App serves for the runner's platform (`{ kind: served }`), downloaded once per version. A runner without the `archives` feature, or a platform with no build, falls back to the CLI installed beside it (`preinstalled`). `{ kind: npm, package, version }` names an npm package instead.
 

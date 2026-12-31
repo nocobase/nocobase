@@ -1,4 +1,4 @@
-import { list } from 'tar';
+import { readArchiveFiles } from '@nocobase/tar';
 import type { ReleaseManifest } from './release.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -137,24 +137,17 @@ function remoteSuggestion(
 export async function inspectArchive(
   file: string,
 ): Promise<{ manifest: ReleaseManifest; bytes: number }> {
-  let text = '';
   let bytes = 0;
-  let manifests = 0;
-  await list({
+  const { files } = await readArchiveFiles(
     file,
-    onReadEntry(entry) {
+    (entry) => {
       bytes += entry.size;
-      if (entry.path.replace(/^\.\//u, '') === 'dist/package.json') {
-        manifests += 1;
-        if (entry.size > 1024 * 1024)
-          throw new Error('Archive manifest is too large');
-        entry.on('data', (chunk: Buffer) => {
-          text += chunk.toString();
-        });
-      }
+      return path.posix.normalize(entry.path) === 'dist/package.json';
     },
-  });
-  if (manifests !== 1)
+    { includeEntries: false, maxFiles: 1, maxEntryBytes: 1024 * 1024 },
+  );
+  const text = files.values().next().value?.toString('utf8');
+  if (text === undefined)
     throw new InstallerError(
       'ARCHIVE_INVALID',
       'Archive must contain exactly one dist/package.json.',
@@ -376,6 +369,16 @@ export async function runRemote(
       throw new Error(
         'Remote process exited nonzero despite a success envelope',
       );
+    const cleanup = async () => {
+      await run('ssh', [...ssh, host, `rm -rf -- ${quoteForShell(staging)}`], {
+        timeoutMs: 30_000,
+      }).catch(() =>
+        deps.reporter.warn(
+          `Could not remove remote staging directory ${staging}.`,
+        ),
+      );
+    };
+    if (envelope.ok === false) await cleanup();
     if (!envelope.ok)
       throw new InstallerError(
         envelope.error?.code ?? 'REMOTE_FAILED',
@@ -409,13 +412,7 @@ export async function runRemote(
           'Remote operation succeeded, but the public health URL is not reachable from this machine. Check routing, firewall and reverse proxy.',
         );
     }
-    await run('ssh', [...ssh, host, `rm -rf -- ${quoteForShell(staging)}`], {
-      timeoutMs: 30_000,
-    }).catch(() =>
-      deps.reporter.warn(
-        `Could not remove remote staging directory ${staging}.`,
-      ),
-    );
+    await cleanup();
     return {
       status: envelope.status ?? 'success',
       result: {

@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Phạm vi dữ liệu mặc định',
+  resourceTitle: 'Phạm vi truy cập mặc định',
 };
 
 export default viVN;

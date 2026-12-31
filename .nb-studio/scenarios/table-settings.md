@@ -17,9 +17,21 @@ function: Table settings
     "permission": false
   },
   {
+    "key": "table-settings.quick-changes",
+    "title": "A person changes several table settings in quick succession",
+    "expected": "After quickly changing the sort, the default filter and the row height one after another in the Table settings drawer and then reloading the page, the list opens with all three changes in effect together.",
+    "permission": false
+  },
+  {
+    "key": "table-settings.retry-save",
+    "title": "A person saves a table settings change again after it failed to save",
+    "expected": "An error message with Retry shows in the corner of the page; after Retry, a single \"Saved\" message takes its place and goes away by itself, and the change is still there after a reload.",
+    "permission": false
+  },
+  {
     "key": "table-settings.restore-defaults",
     "title": "A person restores a list's default arrangement",
-    "expected": "After Restore defaults, the list shows the everyone default, or the list's own columns when there is none, and the Table settings button no longer shows the dot for personal settings.",
+    "expected": "After Restore defaults, the list shows the everyone default, or the list's own columns when there is none, and the Table settings button no longer shows the dot for personal settings; it stays that way on the next visit, even when a change was still being saved at the time.",
     "permission": false
   },
   {
@@ -51,6 +63,23 @@ function: Table settings
     "title": "An application that has not turned table settings on works as before",
     "expected": "In a new or upgraded application, a list such as Users keeps its own search, Filters and Sort with no Table settings or Export button, and editing a role on Roles and permissions shows no Table settings object.",
     "permission": false
+  },
+  {
+    "key": "table-settings.switch-lists",
+    "title": "A person moves back and forth between lists",
+    "expected": "On the first visit to a list the Table settings button is visible but disabled until the list's settings are read, and nothing else in the toolbar moves; returning to a list shows the button ready at once.",
+    "permission": false
+  },
+  {
+    "key": "table-settings.return-while-saving",
+    "title": "A person returns to a list while their last change is still being saved",
+    "expected": "The list shows the change at once on returning, and still shows it after the save finishes, on the next visit and after a reload.",
+    "permission": false
+  },
+  {
+    "key": "table-settings.leave-resize",
+    "title": "A person leaves a list during a column resize",
+    "expected": "Returning to the list shows the last saved width even if the person released the pointer after leaving."
   }
 ]
 ```

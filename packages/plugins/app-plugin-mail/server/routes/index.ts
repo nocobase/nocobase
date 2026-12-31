@@ -32,6 +32,8 @@ import mailDeleteLabel from './labels/delete-label.js';
 import mailUploadAttachment from './attachments/upload-attachment.js';
 import mailDownloadAttachment from './attachments/download-attachment.js';
 import mailListMessages from './messages/list-messages.js';
+import mailListConversations from './messages/list-conversations.js';
+import mailCountMessages from './messages/count-messages.js';
 import mailCountUnreadMessages from './messages/count-unread-messages.js';
 import mailSendMessage from './messages/send-message.js';
 import mailSendBulkMessages from './messages/send-bulk-messages.js';
@@ -54,6 +56,10 @@ import mailListSubmissions from './submissions/list-submissions.js';
 import mailRetrySubmission from './submissions/retry-submission.js';
 import mailCancelSubmission from './submissions/cancel-submission.js';
 import mailGetSettingsOverview from './settings/get-settings-overview.js';
+import mailCreateSettingsProvider from './settings/create-settings-provider.js';
+import mailUpdateSettingsProvider from './settings/update-settings-provider.js';
+import mailDeleteSettingsProvider from './settings/delete-settings-provider.js';
+import mailUpdateRuntimeSettings from './settings/update-runtime-settings.js';
 import mailListAdminAccounts from './settings/list-admin-accounts.js';
 import mailListAdminSyncRuns from './settings/list-admin-sync-runs.js';
 import mailRetryAdminSyncRun from './settings/retry-admin-sync-run.js';
@@ -96,6 +102,8 @@ export const mailApiRoutes: readonly AppApiRouteContribution<AppPluginApplicatio
     mailUploadAttachment,
     mailDownloadAttachment,
     mailListMessages,
+    mailListConversations,
+    mailCountMessages,
     mailCountUnreadMessages,
     mailSendMessage,
     mailSendBulkMessages,
@@ -118,6 +126,10 @@ export const mailApiRoutes: readonly AppApiRouteContribution<AppPluginApplicatio
     mailRetrySubmission,
     mailCancelSubmission,
     mailGetSettingsOverview,
+    mailCreateSettingsProvider,
+    mailUpdateSettingsProvider,
+    mailDeleteSettingsProvider,
+    mailUpdateRuntimeSettings,
     mailListAdminAccounts,
     mailListAdminSyncRuns,
     mailRetryAdminSyncRun,

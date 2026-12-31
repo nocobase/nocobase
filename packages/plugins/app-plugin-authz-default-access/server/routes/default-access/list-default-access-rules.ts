@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -7,6 +8,7 @@ import {
   DEFAULT_ACCESS_SETTINGS,
 } from '@nocobase/app-plugin-authz-default-access/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -36,11 +38,13 @@ const authorizationListDefaultAccessRules: AppApiRouteContribution<AppPluginAppl
         '/authorization/defaultAccess',
         requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'view'),
         describeRoute({
+          security: credentialRouteSecurity,
+          ...cliRoute({ action: `${DEFAULT_ACCESS_SETTINGS}/view` }),
           tags,
           summary: 'List default-access rules',
           operationId: 'authorizationListDefaultAccessRules',
           description:
-            'Every default-access rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.defaultAccess` `view`.',
+            'Every default-access rule. A bounded configuration list: it is not paged. Requires `resource:authorization.defaultAccess` `view`.',
           responses: {
             200: listResponse(RuleSchema, TotalMetaSchema),
             ...apiErrorResponses,

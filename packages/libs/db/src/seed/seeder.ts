@@ -1,3 +1,4 @@
+import { readTaskHistoryIfPresent } from '../migration/internal/history.js';
 import {
   collectChecksumMismatches,
   describeChecksumMismatch,
@@ -5,7 +6,6 @@ import {
   writeTaskChecksums,
   type ChecksumMismatch,
 } from '../migration/checksum-history.js';
-import type { Knex } from 'knex';
 import { createMigrationConnection } from '../migration/internal/context.js';
 import { createSeedContext } from './internal/context.js';
 import {
@@ -86,18 +86,14 @@ class DefaultSeeder implements Seeder {
     return this.readHistoryIfPresent(createMigrationConnection(connection));
   }
 
-  /**
-   * The history as it stands, without creating its table: a database no
-   * seed has run on has none, and its history is empty. What reads history
-   * without changing anything — `history()` and a dry run — goes through here.
-   */
-  private async readHistoryIfPresent(
-    seedConnection: MigrationConnection,
+  private readHistoryIfPresent(
+    connection: MigrationConnection,
   ): Promise<SeedHistoryRecord[]> {
-    const tableName = this.options.tableName ?? DEFAULT_SEED_TABLE;
-    const knex = await seedConnection.client<Knex>();
-    if (!(await knex.schema.hasTable(tableName))) return [];
-    return readSeedHistory(seedConnection, tableName);
+    return readTaskHistoryIfPresent(
+      connection,
+      this.options.tableName ?? DEFAULT_SEED_TABLE,
+      readSeedHistory,
+    );
   }
 
   async lock(): Promise<TaskLockState | undefined> {

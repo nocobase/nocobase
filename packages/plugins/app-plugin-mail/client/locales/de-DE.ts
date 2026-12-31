@@ -6,6 +6,7 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
+  fileUsage: 'E-Mail-Anhänge',
   content: {
     memberSyncPending:
       'Der Inhalt ist noch nicht vollständig heruntergeladen. Er ist nach der nächsten Synchronisierung des Mitglieds lesbar.',
@@ -23,13 +24,10 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginierung',
-    page: 'Seite {{page}} · {{pageSize}} pro Seite',
-    total: '{{count}}-Datensätze',
+    total_one: '{{count}} Datensatz',
+    total_other: '{{count}} Datensätze',
     pageSize: 'Zeilen pro Seite',
-    perPage: '{{count}} pro Seite',
     selectPage: 'Seite {{page}}',
-    jumpTo: 'Gehe zur Seite',
-    go: 'Geh',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     firstPage: 'Erste Seite',
     lastPage: 'Letzte Seite',
@@ -39,31 +37,32 @@ const deDE: LocaleResource<typeof enUS> = {
     page: 'Seite {{page}} · {{pageSize}} pro Seite',
   },
   nav: {
-    myAccounts: 'Meine Postfächer',
-    mail: 'Post',
-    unread: '{{count}} ungelesene Nachrichten',
+    myAccounts: 'E-Mail-Einstellungen',
+    mail: 'Postfächer',
+    unread_one: '{{count}} ungelesene Nachricht',
+    unread_other: '{{count}} ungelesene Nachrichten',
     syncLogs: 'Protokolle synchronisieren',
     sendLogs: 'Protokolle senden',
-    devAccounts: 'E-Mail-Konten',
-    devBulkSend: 'Massenversand',
+    devAccounts: 'E-Mail-Einstellungen',
   },
   actions: {
     refresh: 'Aktualisieren',
+    done: 'Fertig',
   },
   workspace: {
-    pagination: 'Nachrichtenseiten',
+    pagination: 'Unterhaltungsseiten',
     pageNumber: 'Seite {{page}}',
     pageRange: '{{start}}-{{end}} von {{total}}',
     noResults: '0 Ergebnisse',
     accountOfMessage: 'Konto',
+    receivedInAccount: 'Empfangen in',
+    sentFromAccount: 'Gesendet von',
+    toRecipients: 'An {{recipients}}',
+    noRecipients: 'Keine Empfänger',
     clearSearch: 'Suche löschen',
     filter: 'Filter',
     loadingConversation: 'Unterhaltung wird geladen…',
     noMatchingAccounts: 'Keine passenden Konten',
-    participantHint:
-      'Zeigt E-Mails, die diese Person gesendet oder empfangen hat.',
-    participantDomainHint:
-      'Geben Sie eine vollständige Adresse ein oder @domain für alle Personen dieser Domain.',
     removeParticipantFilter: 'Teilnehmerfilter {{value}} entfernen',
     selectMessageHint:
       'Wählen Sie eine Unterhaltung aus der Liste oder grenzen Sie sie mit „Filter“ ein.',
@@ -71,7 +70,8 @@ const deDE: LocaleResource<typeof enUS> = {
       actions: 'Aktionen für ausgewählte Nachrichten',
       addLabel: 'Label hinzufügen',
       clear: 'Auswahl aufheben',
-      deleteConfirm: '{{count}} ausgewählte Unterhaltungen löschen?',
+      deleteConfirm_one: '{{count}} ausgewählte Unterhaltung löschen?',
+      deleteConfirm_other: '{{count}} ausgewählte Unterhaltungen löschen?',
       deleteDescription:
         'Nachrichten werden in den Papierkorb verschoben; Nachrichten im Papierkorb werden endgültig gelöscht.',
       result: 'Erfolgreich: {{succeeded}}. Fehlgeschlagen: {{failed}}.',
@@ -99,6 +99,10 @@ const deDE: LocaleResource<typeof enUS> = {
     sentContent: 'Nachrichteninhalt',
     deleteImage: 'Bild löschen',
     scheduledSaved: 'Geplant. Unter „Entwürfe“ anzeigen oder abbrechen.',
+    scheduledBatchCancelled:
+      'Ausstehender Versand von „{{subject}}“ abgebrochen.',
+    scheduledAlreadyAccepted:
+      'Der Anbieter hat „{{subject}}“ teilweise angenommen. Ausstehender Versand abgebrochen.',
     scheduledCancelFailed:
       'Der Versand hat begonnen oder der Status hat sich geändert. Aktualisieren Sie, um den Sendestatus zu überprüfen.',
     scheduledPending: 'Geplant',
@@ -110,6 +114,7 @@ const deDE: LocaleResource<typeof enUS> = {
     deliveryReviewed:
       'Ich habe die Lieferung überprüft und die Empfänger korrigiert',
     resizeImage: 'Bildgröße ändern',
+    bodyUnavailable: 'Der Nachrichtentext konnte nicht angezeigt werden.',
     quotedContent: 'Zitierter Inhalt',
     removeQuote: 'Zitierte Inhalte entfernen',
     restoreQuote: 'Zitierten Inhalt wiederherstellen',
@@ -129,7 +134,6 @@ const deDE: LocaleResource<typeof enUS> = {
     keepEditing: 'Bearbeiten Sie weiter',
     closeDraftTitle: 'Diese Nachricht schließen?',
     discardChanges: 'Nicht gespeicherte Änderungen verwerfen',
-    dismiss: 'Abweisen',
     accepted: 'Nachricht steht zur Zustellung in der Warteschlange.',
     loadedCount: '{{count}} geladen',
     mailboxNavigation: 'Postfächer und Ordner',
@@ -138,12 +142,12 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Versuchen Sie es erneut',
     noAccountsTitle: 'Verbinden Sie Ihr erstes Postfach',
     connectAccount: 'E-Mail-Konto verbinden',
-    title: 'Post',
+    title: 'Postfächer',
     allAccounts: 'Alle Konten',
     allMail: 'Alle Post',
     search: 'E-Mails durchsuchen',
     participant: 'Teilnehmer',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Absender, Empfänger oder @Domain',
     participantInvalid:
       'Geben Sie eine gültige vollständige E-Mail-Adresse oder @domain ein.',
     unreadOnly: 'Ungelesen',
@@ -171,12 +175,15 @@ const deDE: LocaleResource<typeof enUS> = {
       forums: 'Foren',
     },
     noAccounts:
-      'Verbinden Sie ein E-Mail-Konto über die Seite „E-Mail-Konten“, um synchronisierte Nachrichten anzuzeigen.',
+      'Verbinden Sie unter „E-Mail-Einstellungen“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
+    emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
-    conversation: '{{count}}-Nachrichten in dieser Konversation',
-    subjectCount: '{{count}}-Nachrichten in dieser Konversation',
-    attachmentCount: '{{count}} Anhänge',
+    conversation_one: '{{count}} Nachricht in dieser Unterhaltung',
+    conversation_other: '{{count}} Nachrichten in dieser Unterhaltung',
+    subjectCount: '{{count}} Nachrichten in dieser Konversation',
+    attachmentCount_one: '{{count}} Anhang',
+    attachmentCount_other: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
     noSubject: '(kein Thema)',
     loadEarlier: 'Frühere Nachrichten laden',
@@ -187,8 +194,9 @@ const deDE: LocaleResource<typeof enUS> = {
     archive: 'Archivieren',
     delete: 'Löschen',
     permanentlyDelete: 'Endgültig löschen',
-    permanentlyDeleteConfirm:
-      'Diese Nachricht dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+    permanentlyDeleteConfirm: 'Diese Nachricht dauerhaft löschen?',
+    permanentlyDeleteDescription:
+      'Diese Aktion kann nicht rückgängig gemacht werden.',
     download: 'Herunterladen',
     downloadOriginal: 'Original herunterladen',
     downloadOriginalFailed:
@@ -254,7 +262,9 @@ const deDE: LocaleResource<typeof enUS> = {
       removeLink: 'Link entfernen',
       invalidAddress: 'Geben Sie eine Adresse ein, die mit https:// beginnt.',
     },
-    scheduledAt: 'Später senden (optional)',
+    scheduledAt: 'Sendezeit',
+    scheduledTime: 'Uhrzeit',
+    scheduledAtPast: 'Wählen Sie eine Sendezeit in der Zukunft.',
     scheduleSendToggle: 'Senden planen',
     scheduledAtRequired: 'Wählen Sie eine Sendezeit.',
     cancel: 'Abbrechen',
@@ -294,7 +304,11 @@ const deDE: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Eine private Notiz hinzufügen…',
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
+    savingNote: 'Speichern…',
+    noteSaved: 'Notiz gespeichert',
     todo: 'Zu tun',
+    hasAttachments: 'Hat Anhänge',
+    hasNote: 'Hat eine Notiz',
     markTodo: 'Markieren Sie, was zu tun ist',
     cancelTodo: 'To-Do-Markierung entfernen',
     completeTodo: 'Als abgeschlossen markieren',
@@ -304,25 +318,22 @@ const deDE: LocaleResource<typeof enUS> = {
     template: 'Vorlage',
     defaultSignature: 'Standardsignatur',
     noSignature: 'Keine Unterschrift',
-    templateReplaceConfirm:
-      'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
+    templateReplaceConfirm: 'Vorhandenen Betreff und Nachrichtentext ersetzen?',
   },
   templates: {
     list: 'Vorlagen',
     loading: 'Vorlagen werden geladen…',
-    empty: 'Noch keine Vorlagen.',
+    empty: 'Noch keine Vorlagen',
     emptyHint: 'Erstellen Sie eine, um sie im Composer wiederzuverwenden.',
-    formEyebrow: 'Vorlageneinrichtung',
     new: 'Neue Vorlage',
     edit: 'Vorlage bearbeiten',
     name: 'Vorlagenname',
+    useNow: 'Jetzt verwenden',
     delete: 'Vorlage löschen',
     deleteTitle: 'Vorlage löschen?',
     deleteDescription:
       'Dadurch wird die Vorlage dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
     deleting: 'Löschen…',
-    close: 'Schließen',
-    deleteAction: '{{name}} löschen',
     add: 'Vorlage hinzufügen',
     save: 'Vorlage speichern',
     cancel: 'Abbrechen',
@@ -333,9 +344,8 @@ const deDE: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiketten',
     loading: 'Etiketten werden geladen…',
-    empty: 'Noch keine Etiketten.',
+    empty: 'Noch keine Etiketten',
     emptyHint: 'Erstellen Sie eines, um Nachrichten visuell zu organisieren.',
-    formEyebrow: 'Label-Setup',
     new: 'Neues Etikett',
     edit: 'Beschriftung bearbeiten',
     name: 'Labelname',
@@ -352,11 +362,9 @@ const deDE: LocaleResource<typeof enUS> = {
     deleting: 'Löschen…',
     delete: 'Label löschen',
     editAction: '{{name}} bearbeiten',
-    deleteAction: '{{name}} löschen',
     deleteTitle: 'Label löschen?',
     deleteDescription:
       'Dadurch wird das Label gelöscht und aus allen Nachrichten entfernt. Die Nachrichten werden nicht gelöscht.',
-    close: 'Schließen',
     colors: {
       slate: 'Schiefer',
       red: 'Rot',
@@ -387,12 +395,12 @@ const deDE: LocaleResource<typeof enUS> = {
       'Wird neuen Nachrichten aus diesem Konto hinzugefügt. Jedes Konto hat eine Standardsignatur.',
     imageTooLarge: 'Wählen Sie ein Bild mit höchstens 512 KB.',
     imageUnsupported: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
-    goToMail: 'Zu Mail',
-    goToMailSettings: 'Zu Postfachverbindungen',
+    goToMail: 'Zu Postfächer',
+    goToMailSettings: 'Zu den Postfacheinstellungen',
     goToAccounts: 'Zu Konten',
     signaturesNeedAccount:
       'Eine Signatur gehört zu einem Mailkonto. Verbinden Sie zuerst ein Konto.',
-    moreActions: 'Weitere Aktionen',
+    actionsFor: 'Aktionen für {{name}}',
     showPassword: 'Passwort anzeigen',
     hidePassword: 'Passwort verbergen',
   },
@@ -404,9 +412,6 @@ const deDE: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'Das E-Mail-Konto konnte nicht verbunden werden. Versuchen Sie es erneut.',
     initialSync: {
-      title: 'Erstes Synchronisierungsdatum',
-      description:
-        'Wählen Sie das anfängliche Startdatum der Synchronisierung für neue Konten. Das Speicherdatum jedes Kontos wird in der Kontoliste angezeigt.',
       receivedAfter: 'Nachher empfangene Nachrichten importieren',
       pickDate: 'Wählen Sie ein Datum',
     },
@@ -434,7 +439,9 @@ const deDE: LocaleResource<typeof enUS> = {
       sentHint:
         '„Gesendet“ ist nicht ausgewählt, daher fehlen Ihre eigenen Antworten möglicherweise in Unterhaltungen. Das Senden funktioniert weiterhin.',
       removeTitle: 'Lokale Nachrichten außerhalb des Umfangs löschen?',
-      removeDescription:
+      removeDescription_one:
+        'Diese Änderung löscht {{count}} lokale Nachricht und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
+      removeDescription_other:
         'Diese Änderung löscht {{count}} lokale Nachrichten und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
       back: 'Zurück',
       confirm: 'Lokale Nachrichten löschen und synchronisieren',
@@ -449,7 +456,7 @@ const deDE: LocaleResource<typeof enUS> = {
       pending: 'Ordner wählen, um die Synchronisierung zu starten',
     },
     providers: {
-      title: 'E-Mail-Konto hinzufügen',
+      title: 'Postfach verbinden',
       description:
         'Wählen Sie einen Kontotyp und autorisieren Sie ihn oder geben Sie die Zugangsdaten des Postfachs ein. Wählen Sie nach dem Verbinden die zu synchronisierenden Ordner; Nachrichten werden ab dem Startdatum der ersten Synchronisierung importiert. Die erste Synchronisierung kann je nach Nachrichtenanzahl und Netzwerk einige Zeit dauern. Den Fortschritt sehen Sie in den Synchronisierungsprotokollen.',
       accountType: 'E-Mail-Kontotyp',
@@ -464,6 +471,13 @@ const deDE: LocaleResource<typeof enUS> = {
         'Bitten Sie zunächst einen Administrator, diesen E-Mail-Anbieter zu konfigurieren',
       emailAddress: 'E-Mail-Adresse',
       username: 'Benutzername (optional)',
+      passwordHints: {
+        appPassword: 'Geben Sie ein App-Passwort ein, nicht Ihr Kontopasswort.',
+        authorizationCode:
+          'Geben Sie einen Autorisierungscode oder ein Client-Passwort ein, nicht Ihr Anmeldepasswort.',
+        generic:
+          'Wenn das Postfach die Bestätigung in zwei Schritten oder eine sichere Anmeldung nutzt, geben Sie ein App-Passwort oder einen Autorisierungscode ein.',
+      },
       usernameDescription:
         'Normalerweise Ihre E-Mail-Adresse. Lassen Sie das Feld leer, um die von Ihnen eingegebene E-Mail-Adresse zu verwenden.',
       password: 'Passwort',
@@ -472,11 +486,11 @@ const deDE: LocaleResource<typeof enUS> = {
     accounts: {
       emptyTitle: 'Keine Konten verbunden',
       sync: 'Synchron',
-      syncProgress: '{{messages}}-Nachrichten in {{pages}}-Batches',
+      syncProgress: 'Nachrichten: {{messages}} · Stapel: {{pages}}',
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:
-        'Dieses Konto stoppt die Synchronisierung und den E-Mail-Versand und wird im Mail-Center ausgeblendet. Synchronisierte E-Mails bleiben in der E-Mail-Verwaltung verfügbar. Sie können das Konto später wieder aktivieren.',
+        'Dieses Konto synchronisiert und sendet keine E-Mails mehr und wird unter „Postfächer“ ausgeblendet. Synchronisierte E-Mails bleiben unter „Team-Postfächer“ verfügbar. Sie können das Konto später wieder aktivieren.',
       deactivateCancel: 'Abbrechen',
       deactivateConfirm: 'Konto deaktivieren',
       deactivating: 'Deaktivieren…',
@@ -487,8 +501,6 @@ const deDE: LocaleResource<typeof enUS> = {
       removeTitle: 'E-Mail-Konto entfernen?',
       removeDescription:
         'Dadurch werden synchronisierte E-Mails, Ordner, Signaturen, Synchronisierungsdatensätze und Autorisierungsdaten gelöscht, die in dieser App gespeichert sind. Es werden keine E-Mails von Ihrem Provider gelöscht.',
-      removeLocalDataNotice:
-        'Nur die lokalen Kontodaten dieser Anwendung werden entfernt.',
       removeCancel: 'Abbrechen',
       removeConfirm: 'Konto entfernen',
     },
@@ -496,9 +508,8 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Kontounterschriften',
       list: 'Unterschriften',
       loading: 'Signaturen werden geladen…',
-      empty: 'Noch keine Unterschriften.',
+      empty: 'Noch keine Unterschriften',
       emptyHint: 'Erstellen Sie eines für ein verbundenes E-Mail-Konto.',
-      formEyebrow: 'Signatur-Setup',
       new: 'Neue Signatur',
       edit: 'Signatur bearbeiten',
       cancel: 'Abbrechen',
@@ -518,10 +529,9 @@ const deDE: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Dadurch wird die Signatur dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
       deleting: 'Löschen…',
-      close: 'Schließen',
     },
     sendLogs: {
-      eyebrow: 'Post',
+      eyebrow: 'Postfächer',
       title: 'Protokolle senden',
       description:
         'Überprüfen Sie aktuelle Einsendungen und Ergebnisse der E-Mail-Zustellung.',
@@ -534,21 +544,10 @@ const deDE: LocaleResource<typeof enUS> = {
         'Separates Senden unterstützt weder Cc noch Bcc. Löschen Sie sie, um sie separat zu senden.',
       bulkHelp:
         'Separat senden erstellt für jeden Empfänger (bis zu 100) eine unabhängige Nachricht; Doppelte Adressen werden entfernt.',
-      compose: 'Verfassen',
-      bulk: 'Massenversand',
-      bulkSubmitted:
-        'Charge übermittelt. Sehen Sie sich den Zustellungsfortschritt in den E-Mail-Protokollen an.',
     },
-    eyebrow: 'Entwicklungstools',
-    title: 'Postspielplatz',
-    description:
-      'Üben Sie die Sende- und Synchronisierungs-APIs für ein verbundenes Konto aus. Diese Route ist von Produktions-Builds ausgeschlossen.',
-    accountsTitle: 'E-Mail-Konten',
     accountsDescription:
       'Verbinden und verwalten Sie Ihre E-Mail-Konten und wählen Sie aus, wann mit der Synchronisierung von Nachrichten begonnen werden soll.',
     connectedAccountsTitle: 'Verbundene Konten',
-    connectedAccountsDescription:
-      'E-Mail-Konten und deren gespeicherte Erstsynchronisierungsdaten verwalten.',
     connectedAccountsEmptyDescription:
       'Wählen Sie „Konto verbinden“, um Ihr erstes Postfach zu verbinden.',
     associateAccount: 'Konto verbinden',
@@ -564,98 +563,14 @@ const deDE: LocaleResource<typeof enUS> = {
     providerColumn: 'Anbieter',
     statusColumn: 'Status',
     initialSyncColumn: 'Anfangsdatum der Synchronisierung',
-    actionsColumn: 'Aktionen',
     signatureManagement: 'Unterschriften',
     signatureManagementTitle: 'Signaturverwaltung',
     signatureManagementDescription:
       'Signaturen für jedes verbundene Konto verwalten.',
-    syncLogsCategory: 'Laufzeitverlauf',
-    sendLogsCategory: 'Lieferhistorie',
-    management: {
-      pageSize: 'Nachrichten pro Seite',
-      perPage: '{{count}} pro Seite',
-      providerMessageId: 'Nachrichten-ID des Anbieters',
-      loadMore: 'Weitere Nachrichten laden',
-    },
     bulkSend: {
-      previousLogs: 'Vorherige Seite',
-      nextLogs: 'Nächste Seite',
-      category: 'Operationen',
-      description:
-        'Erstellen Sie für jeden Empfänger eine unabhängige Einreichung und überprüfen Sie jedes Ergebnis.',
-      title: 'Massenversand',
-      sender: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      recipients: 'Empfänger',
-      clearRecipients: 'Leeren',
-      recipientPlaceholder:
-        'Eine Adresse pro Zeile oder durch Kommas oder Semikolons getrennt',
-      duplicatesRemoved: 'Duplikate entfernt',
-      removeRecipient: 'Empfänger entfernen',
-      body: 'Nachrichtentext',
-      bodyPlaceholder: 'Schreiben Sie für jeden Empfänger eine Nachricht.',
-      review: 'Bewertungsempfänger',
-      signatureSelected: 'Signatur: {{name}}',
-      accountRequired: 'Wählen Sie ein Konto und eine Absenderadresse.',
-      recipientRequired: 'Fügen Sie mindestens einen gültigen Empfänger hinzu.',
-      invalidRecipient:
-        'Entfernen oder korrigieren Sie zuerst ungültige Empfängeradressen.',
       tooManyRecipients: 'Der Massenversand unterstützt maximal 100 Empfänger.',
-      contentRequired:
-        'Fügen Sie zunächst einen Betreff und einen Nachrichtentext hinzu.',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-      reviewTitle: 'Massenversand prüfen',
-      attachments: 'Anhänge',
-      sendNow: 'Jetzt senden',
-      back: 'Zurück zur Bearbeitung',
-      confirm: 'Bestätigen und senden',
-      sending: 'Einreichen…',
-      resultsTitle: 'Lieferergebnisse',
-      recipient: 'Empfänger',
     },
-    sendPageTitle: 'E-Mail senden',
-    sendCategory: 'Operationen',
-    sendPageDescription:
-      'Führen Sie den E-Mail-Versand API gegen ein verbundenes Konto und dessen primäre Adresse aus.',
     account: 'Konto',
-    send: {
-      title: 'Senden Sie eine Nachricht',
-      description:
-        'Jede Übermittlung erhält einen neuen Idempotenzschlüssel und durchläuft den Mail-Sendevorgang.',
-      to: 'Zu',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      subject: 'Betreff',
-      subjectPlaceholder: 'NocoBase Mail-Test',
-      body: 'Nur-Text-Körper',
-      bodyPlaceholder:
-        'Diese Nachricht wurde von der NocoBase Mail-Entwicklungsseite gesendet.',
-      sending: 'Einreichen…',
-      submit: 'Nachricht senden',
-      accepted: 'Einreichung',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-    },
-    sync: {
-      title: 'Postfach synchronisieren',
-      description:
-        'Begrenzte Erstsynchronisierung für ein neues Konto verwenden. Verwenden Sie die inkrementelle Synchronisierung, nachdem ein Basiscursor vorhanden ist.',
-      mode: 'Modus',
-      initial: 'Initiale',
-      incremental: 'Inkrementell',
-      receivedAfter: 'Nachher empfangene Nachrichten importieren',
-      start: 'Synchronisierung starten',
-      run: 'Sync-Lauf',
-    },
-    messages: {
-      title: 'Synchronisierte Nachrichten',
-      empty:
-        'Es sind keine lokalen Nachrichten verfügbar. Führen Sie zunächst eine Synchronisierung durch.',
-      noSubject: '(kein Thema)',
-      unknownSender: 'Unbekannter Absender',
-    },
   },
   capabilities: {
     receive: 'Empfangen',
@@ -727,7 +642,7 @@ const deDE: LocaleResource<typeof enUS> = {
     authentication:
       'Die Autorisierung des E-Mail-Kontos ist ungültig oder abgelaufen. Verbinden Sie das Konto erneut und versuchen Sie es erneut.',
     configuration:
-      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Kontoeinstellungen zu überprüfen.',
+      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Anbietereinstellungen zu überprüfen.',
     recipient:
       'Der E-Mail-Anbieter hat einen oder mehrere Empfänger abgelehnt. Überprüfen Sie die Adressen und Empfängerrichtlinien.',
     content:
@@ -742,131 +657,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Der E-Mail-Anbieter hat den Vorgang abgelehnt. Überprüfen Sie die Anbietereinstellungen und den Fehlercode unten.',
     unknown:
       'Der E-Mail-Vorgang ist aus einem unerwarteten Grund fehlgeschlagen. Teilen Sie dem E-Mail-Administrator den folgenden Fehlercode mit.',
-  },
-  configForms: {
-    section: {
-      title: 'Postfächer',
-      description:
-        'Mail-Provider, über die Mitglieder ihre Postfächer verbinden, und wie Mails synchronisiert werden',
-      providers: 'Mail-Provider',
-    },
-    callback: {
-      title: 'OAuth-Weiterleitungs-URL',
-      description:
-        'Tragen Sie diese URL in der Google Cloud Console oder in Microsoft Entra ID ein, bevor Sie einen Gmail- oder Microsoft-365-Provider hinzufügen.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail oder Google Workspace über Google OAuth',
-        hint: 'Legen Sie in der Google Cloud Console einen OAuth-Client vom Typ Webanwendung an und tragen Sie die über den Providern angezeigte OAuth-Weiterleitungs-URL als autorisierten Weiterleitungs-URI ein. Kopieren Sie dann Client-ID und Clientschlüssel hierher.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online über Microsoft Entra ID',
-        hint: 'Registrieren Sie eine Anwendung in Microsoft Entra ID, tragen Sie die über den Providern angezeigte OAuth-Weiterleitungs-URL als Web-Umleitungs-URI ein, erstellen Sie einen geheimen Clientschlüssel und kopieren Sie Anwendungs-(Client-)ID und Schlüssel hierher.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Jeder Maildienst mit IMAP und SMTP, etwa ein Firmenmailserver',
-        hint: 'Hier stehen nur die Serveradressen, ein Geheimnis ist nicht nötig. Mitglieder geben beim Verbinden ihres Postfachs ihre Adresse und ihr Passwort oder App-Passwort ein.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Aktiviert',
-        description:
-          'Mitglieder können über diesen Provider neue Postfächer verbinden.',
-      },
-      clientId: {
-        title: 'Client-ID',
-      },
-      clientSecret: {
-        title: 'Geheimer Clientschlüssel',
-        description:
-          'Wird verschlüsselt gespeichert. Beim Bearbeiten leer lassen, um den aktuellen zu behalten.',
-      },
-      scopes: {
-        title: 'Bereiche',
-        description:
-          'OAuth-Bereiche, die statt der Standardbereiche angefordert werden.',
-      },
-      pushTopicName: {
-        title: 'Pub/Sub-Thema',
-        description:
-          'Das Google-Cloud-Pub/Sub-Thema für die Echtzeitsynchronisation, etwa projects/<project>/topics/<topic>. Legen Sie auch die Push-Webhook-URL fest.',
-      },
-      tenant: {
-        title: 'Mandant',
-        description:
-          'common, organizations oder die ID Ihres Verzeichnisses (Mandanten).',
-      },
-      imapHost: {
-        title: 'IMAP-Host',
-      },
-      imapPort: {
-        title: 'IMAP-Port',
-      },
-      imapSecure: {
-        title: 'IMAP über TLS',
-        description: 'Verbindet von Anfang an mit TLS, meist über Port 993.',
-      },
-      smtpHost: {
-        title: 'SMTP-Host',
-      },
-      smtpPort: {
-        title: 'SMTP-Port',
-      },
-      smtpSecure: {
-        title: 'SMTP über TLS',
-        description: 'Verbindet von Anfang an mit TLS, meist über Port 465.',
-      },
-      sentCopyMode: {
-        title: 'Kopie gesendeter Mails',
-        description:
-          'server: Der Mailserver speichert gesendete Mails. client: Die Anwendung legt eine Kopie im Ordner „Gesendet“ ab, für Server, die das nicht tun.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Intervall der automatischen Synchronisation (ms)',
-        description:
-          'Wie oft verbundene Postfächer synchronisiert werden; mindestens 60000.',
-      },
-      syncBatchSize: {
-        title: 'Nachrichten pro Synchronisationsstapel',
-        description: 'Von 1 bis 200.',
-      },
-      logRetentionDays: {
-        title: 'Aufbewahrung der Protokolle (Tage)',
-        description:
-          'Wie lange abgeschlossene Synchronisationen und Sendungen aufbewahrt werden; 0 bewahrt sie unbegrenzt auf.',
-      },
-      oauthCallbackUrl: {
-        title: 'OAuth-Weiterleitungspfad',
-        description:
-          'Wohin Google und Microsoft nach der Autorisierung zurückkehren. Festgelegt in config.yml oder über MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Seite nach der Autorisierung',
-        description:
-          'Wohin Mitglieder nach dem Verbinden eines Postfachs gelangen.',
-      },
-      pushWebhookUrl: {
-        title: 'Push-Webhook-URL',
-        description:
-          'Die öffentliche URL, an die Gmail Push-Benachrichtigungen sendet.',
-      },
-      pushWebhookSecret: {
-        title: 'Push-Webhook-Geheimnis',
-        description:
-          'Belegt, dass Push-Benachrichtigungen aus Ihrem Pub/Sub-Abonnement stammen.',
-      },
-      jobs: {
-        title: 'Jobs-Konfiguration',
-        description:
-          'Die Jobs-Konfiguration für Synchronisation und geplante Sendungen; leer folgt sie jobs.default.',
-      },
-    },
   },
 };
 

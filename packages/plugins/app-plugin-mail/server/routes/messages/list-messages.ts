@@ -16,6 +16,7 @@ import {
   MailMessageSummarySchema,
   describeMailRoute,
   requireMailAccess,
+  messageFilter,
   operationContext,
   cursorMeta,
   handleMailApiError,
@@ -40,7 +41,7 @@ const mailListMessages: AppApiRouteContribution<AppPluginApplication> =
         { '200': listResponse(MailMessageSummarySchema, MailCursorListMeta) },
         {
           description:
-            'Filters by account, folder (including the virtual folders), label, conversation, search text, participant, unread and starred. Paged by `pageToken`. Participant filtering does not trim full threads or their conversation counts.',
+            'Filters by account, folder (including the virtual folders), label, conversation, search text, participant, unread and starred. Paged by `pageToken`; `meta.total` comes with the first page only. Participant filtering does not trim full threads or their conversation counts.',
           errors: {
             400: '`pageToken` is not a token this list answered (`INVALID_MAIL_REQUEST`).',
           },
@@ -50,17 +51,11 @@ const mailListMessages: AppApiRouteContribution<AppPluginApplication> =
       async (context) => {
         const query = context.req.valid('query');
         const page = await mail.listMessages(operationContext(context), {
-          accountIds: query.accountId ? [query.accountId] : undefined,
-          folderIds: query.folderId ? [query.folderId] : undefined,
-          labelIds: query.labelId ? [query.labelId] : undefined,
-          conversationId: query.conversationId,
-          query: query.q,
-          participant: query.participant,
+          ...messageFilter(query),
           cursor: query.pageToken,
           limit: query.pageSize,
-          withTotal: true,
-          unread: query.unread,
-          starred: query.starred,
+          // Counting reads every matching message; a later page belongs to a list whose first page answered the total.
+          withTotal: query.pageToken === undefined,
         });
         return context.json({ data: page.items, meta: cursorMeta(page) });
       },

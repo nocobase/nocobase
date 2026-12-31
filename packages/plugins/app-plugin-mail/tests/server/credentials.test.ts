@@ -3,13 +3,30 @@ import {
   destroyMailTestDatabase,
 } from '../helpers/database.js';
 import { type DatabaseManager, type Row } from '@nocobase/db';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import { createSecretsService } from '@nocobase/app-server/secrets';
 
 import {
   createDatabaseMailCredentialVault,
+  createMailCredentialsSecretsStore,
   DatabaseMailCredentialVault,
+  MAIL_CREDENTIALS_UNENCRYPTED_WARNING,
 } from '../../server/credentials.js';
+import { hashMailOAuthBrowserBinding } from '../../server/oauth-browser-binding.js';
 import { createDatabaseMailStore } from '../../server/store.js';
+
+const v1 = { version: 1, key: '1'.repeat(64) };
+const v2 = { version: 2, key: '2'.repeat(64) };
 
 describe('Mail OAuth persistence', () => {
   let database: DatabaseManager;
@@ -23,6 +40,27 @@ describe('Mail OAuth persistence', () => {
     await destroyMailTestDatabase(database);
   });
 
+  it('persists a rotated token after the initiating caller disconnects', async () => {
+    const vault = createDatabaseMailCredentialVault(database);
+    const ref = await vault.put('old');
+    const controller = new AbortController();
+    const started = Promise.withResolvers<void>();
+    const rotated = Promise.withResolvers<string>();
+    const refresh = vi.fn(() => {
+      started.resolve();
+      return rotated.promise;
+    });
+    const fresh = (value: string) => value === 'new';
+    const first = vault.getOrRefresh(ref, fresh, refresh, controller.signal);
+    await started.promise;
+    const second = vault.getOrRefresh(ref, fresh, refresh);
+    controller.abort();
+    await expect(first).rejects.toThrow();
+    rotated.resolve('new');
+    expect(await second).toBe('new');
+    expect(await vault.get(ref)).toBe('new');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
   it('stores credentials as JSON and supports token rotation', async () => {
     const vault = createDatabaseMailCredentialVault(database);
     const reference = await vault.put({
@@ -188,7 +226,7 @@ describe('Mail OAuth persistence', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('consumes an OAuth state transaction exactly once', async () => {
+  it('consumes an OAuth state transaction exactly once, only from the browser and user that started it', async () => {
     const store = createDatabaseMailStore(database);
     const transaction = {
       stateHash: 'a'.repeat(64),
@@ -198,21 +236,51 @@ describe('Mail OAuth persistence', () => {
       verifierCredentialReference: 'mail-credential:verifier',
       scopes: ['gmail.modify'],
       initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+      browserBindingHash: hashMailOAuthBrowserBinding('browser-token'),
       expiresAt: '2099-01-01T00:00:00.000Z',
     } as const;
+    const legacy = {
+      ...transaction,
+      stateHash: 'b'.repeat(64),
+      browserBindingHash: undefined,
+    };
 
     await store.createAuthorizationTransaction(transaction);
+    await store.createAuthorizationTransaction(legacy);
 
+    // Another browser, an empty cookie or another signed-in user leaves the state usable.
+    for (const binding of [
+      { browserBinding: 'attacker-token' },
+      { browserBinding: '' },
+      { browserBinding: 'browser-token', sessionUserId: 'user-2' },
+    ])
+      await expect(
+        store.consumeAuthorizationTransaction(
+          transaction.stateHash,
+          '2026-09-04T00:00:00.000Z',
+          binding,
+        ),
+      ).resolves.toBeUndefined();
+    // A state stored before browser binding existed never completes.
+    await expect(
+      store.consumeAuthorizationTransaction(
+        legacy.stateHash,
+        '2026-09-04T00:00:00.000Z',
+        { browserBinding: 'browser-token' },
+      ),
+    ).resolves.toBeUndefined();
     await expect(
       store.consumeAuthorizationTransaction(
         transaction.stateHash,
         '2026-09-04T00:00:00.000Z',
+        { browserBinding: 'browser-token', sessionUserId: 'user-1' },
       ),
     ).resolves.toMatchObject(transaction);
     await expect(
       store.consumeAuthorizationTransaction(
         transaction.stateHash,
         '2026-09-04T00:00:01.000Z',
+        { browserBinding: 'browser-token' },
       ),
     ).resolves.toBeUndefined();
   });
@@ -275,5 +343,160 @@ describe('Mail OAuth persistence', () => {
         ['USER@EXAMPLE.COM'],
       ),
     ).resolves.toMatchObject([{ id: accountId }]);
+  });
+});
+
+describe('Mail credential encryption', () => {
+  let database: DatabaseManager;
+
+  // One migrated database for the file; every case starts from an empty credentials table.
+  beforeAll(async () => {
+    database = await createMailTestDatabase();
+  });
+
+  afterAll(async () => {
+    await destroyMailTestDatabase(database);
+  });
+
+  beforeEach(async () => {
+    await database
+      .query()
+      .deleteFrom<Row>('mailCredentials')
+      .allowAllRows()
+      .execute();
+  });
+
+  const storedValue = async (reference: string): Promise<string> =>
+    String(
+      (
+        await database
+          .query()
+          .selectFrom<Row>('mailCredentials')
+          .select('value')
+          .where('reference', '=', reference)
+          .executeTakeFirstOrThrow()
+      ).value,
+    );
+
+  it('keeps credentials sealed at rest through every write', async () => {
+    const secrets = createSecretsService({ keys: [v1] });
+    const warn = vi.fn();
+    const vault = createDatabaseMailCredentialVault(database, {
+      secrets,
+      warn,
+    });
+    const reference = await vault.put({
+      accessToken: 'access-secret',
+      refreshToken: 'refresh-secret',
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+    const sealed = await storedValue(reference);
+    expect(sealed).toMatch(/^nbs1\./u);
+    expect(sealed).not.toContain('access-secret');
+    expect(sealed).not.toContain('refresh-secret');
+    await expect(vault.get(reference)).resolves.toEqual({
+      accessToken: 'access-secret',
+      refreshToken: 'refresh-secret',
+    });
+
+    await vault.replace(reference, { accessToken: 'replaced-secret' });
+    expect(await storedValue(reference)).not.toContain('replaced-secret');
+    await vault.getOrRefresh(
+      reference,
+      (value: { accessToken: string }) => value.accessToken === 'fresh-secret',
+      async () => ({ accessToken: 'fresh-secret' }),
+    );
+    expect(await storedValue(reference)).not.toContain('fresh-secret');
+    await expect(vault.get(reference)).resolves.toEqual({
+      accessToken: 'fresh-secret',
+    });
+  });
+
+  it('refuses a sealed value moved to another credential', async () => {
+    const vault = createDatabaseMailCredentialVault(database, {
+      secrets: createSecretsService({ keys: [v1] }),
+    });
+    const victim = await vault.put({ accessToken: 'victim-secret' });
+    const other = await vault.put({ accessToken: 'other-secret' });
+    await database
+      .query()
+      .updateTable<Row>('mailCredentials')
+      .set({ value: await storedValue(victim) })
+      .where('reference', '=', other)
+      .execute();
+
+    await expect(vault.get(other)).rejects.toThrow();
+  });
+
+  it('reads plaintext credentials written without a key and seals them on the next write', async () => {
+    const warn = vi.fn();
+    const plain = createDatabaseMailCredentialVault(database, {
+      secrets: createSecretsService({ keys: [] }),
+      warn,
+    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      MAIL_CREDENTIALS_UNENCRYPTED_WARNING,
+    );
+    const reference = await plain.put(
+      { codeVerifier: 'legacy-verifier' },
+      { purpose: 'authorization', expiresAt: '2099-01-01T00:00:00.000Z' },
+    );
+    expect(JSON.parse(await storedValue(reference))).toEqual({
+      codeVerifier: 'legacy-verifier',
+    });
+
+    const vault = createDatabaseMailCredentialVault(database, {
+      secrets: createSecretsService({ keys: [v1] }),
+    });
+    await expect(vault.get(reference)).resolves.toEqual({
+      codeVerifier: 'legacy-verifier',
+    });
+    await vault.replace(reference, { codeVerifier: 'next-verifier' });
+    expect(await storedValue(reference)).not.toContain('next-verifier');
+    await expect(vault.get(reference)).resolves.toEqual({
+      codeVerifier: 'next-verifier',
+    });
+    // Sealed values stay unreadable once the key is gone.
+    await expect(plain.get(reference)).rejects.toThrow(
+      'Mail credential is encrypted, but no secrets key is configured.',
+    );
+  });
+
+  it('reseals plaintext and old-key credentials through the secrets store', async () => {
+    const legacy = await createDatabaseMailCredentialVault(database).put({
+      password: 'legacy-password',
+    });
+    const old = await createDatabaseMailCredentialVault(database, {
+      secrets: createSecretsService({ keys: [v1] }),
+    }).put({ password: 'old-password' }, { purpose: 'authorization' });
+    const secrets = createSecretsService({ keys: [v2, v1] });
+    const store = createMailCredentialsSecretsStore(() =>
+      database.connection(),
+    );
+    const context = { secrets, batchSize: 1, dryRun: false };
+
+    await expect(store.status(context)).resolves.toEqual({
+      total: 2,
+      byVersion: { legacy: 1, 1: 1 },
+      needsReseal: 2,
+      legacy: 1,
+    });
+    await expect(store.reseal(context)).resolves.toEqual({
+      resealed: 2,
+      failed: 0,
+    });
+    await expect(store.status(context)).resolves.toMatchObject({
+      byVersion: { 2: 2 },
+      needsReseal: 0,
+    });
+    expect(await storedValue(legacy)).not.toContain('legacy-password');
+    const vault = createDatabaseMailCredentialVault(database, {
+      secrets: createSecretsService({ keys: [v2] }),
+    });
+    await expect(vault.get(legacy)).resolves.toEqual({
+      password: 'legacy-password',
+    });
+    await expect(vault.get(old)).resolves.toEqual({ password: 'old-password' });
   });
 });

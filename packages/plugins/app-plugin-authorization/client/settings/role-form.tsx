@@ -183,6 +183,8 @@ function RoleEditor(): ReactElement {
         open={reloadConfirm}
         title={t('settings.discardTitle')}
         description={t('settings.discardHint')}
+        cancelLabel={t('settings.keepEditing')}
+        confirmLabel={t('settings.discardChanges')}
         busy={false}
         onCancel={() => setReloadConfirm(false)}
         onConfirm={reload}

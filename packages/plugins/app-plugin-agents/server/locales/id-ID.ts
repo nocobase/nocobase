@@ -3,9 +3,24 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Bersihkan berkas keterampilan',
+      description: 'Hapus berkas tanpa referensi setelah masa tenggang.',
+    },
+    runs: {
+      title: 'Bersihkan data eksekusi',
+      description:
+        'Hapus data proses kedaluwarsa dari eksekusi agen yang selesai.',
+    },
+    archived: {
+      title: 'Hapus percakapan yang diarsipkan',
+      description: 'Hapus percakapan yang diarsipkan setelah masa retensi.',
+    },
+  },
   access: {
-    section: 'Tim agen',
-    businessSection: 'Tim agen',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Agen dan keterampilan',
@@ -15,13 +30,14 @@ const idID: LocaleResource<typeof enUS> = {
             title: 'Ubah Agent dan keterampilan',
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
-            related:
-              'Agent perubahan dan keterampilan (Agent yang mereka miliki dan keterampilan yang mereka ciptakan)',
+            related: 'Kelola (milik sendiri)',
+            relatedDescription:
+              'Berlaku untuk agen yang dimiliki dan keterampilan yang dibuat sendiri. Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor.',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
               'Agen yang saya miliki, dan keterampilan yang saya ciptakan',
-            all: 'Agent perubahan dan keterampilan (semua)',
+            all: 'Kelola (semua)',
           },
         },
       },
@@ -38,39 +54,47 @@ const idID: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Klien MCP',
+        description: 'Hubungkan klien AI eksternal dengan kunci API.',
+        actions: {
+          use: {
+            title: 'Gunakan MCP',
+            description:
+              'Hubungkan klien AI eksternal ke aplikasi melalui akses MCP, terbatas pada izin pengguna tersebut.',
+            all: 'Gunakan MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
         agents: 'Agen',
         runners: 'Lingkungan runtime',
-        prices: 'Harga model',
+        prices: 'Penggunaan',
         services: 'Layanan model',
         skills: 'Keterampilan',
+        mcp: 'Akses MCP',
+        cliAccess: 'Akses CLI',
       },
     },
-    actions: {
-      read: 'Lihat',
-      manage: 'Kelola',
-    },
-    humanOnly: {
-      servicesManage:
-        'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
-      cliUse:
-        'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
-    },
+    mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
+    cliSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
+    actions: { read: 'Lihat', manage: 'Kelola' },
     keyScopes: {
       agents: {
         title: 'Agen',
         description:
-          'Lihat Agent, keterampilan, dan lari; ubah Agent dan keterampilan, batalkan dan coba lagi.',
+          'Lihat agen, skill, dan proses; ubah agen dan skill, batalkan dan jalankan ulang proses.',
       },
       runners: {
         title: 'Lingkungan runtime',
         description: 'Lihat runner dan token pendaftaran; mengelola runner.',
       },
       prices: {
-        title: 'Harga model',
-        description: 'Lihat model harga perkiraan biaya; ubah mereka.',
+        title: 'Penggunaan',
+        description:
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya, serta ubah harga tersebut.',
       },
       services: {
         title: 'Layanan model',

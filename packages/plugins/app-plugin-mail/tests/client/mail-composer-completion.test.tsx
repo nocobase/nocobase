@@ -12,7 +12,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailClient } from '../../client/mail-client.js';
+import type { MailClient, MailSignature } from '../../client/mail-client.js';
 import type {
   MailAccountView,
   MailAttachment,
@@ -30,8 +30,18 @@ import {
 } from '@nocobase/app-plugin-mail/client/components';
 import { MailWorkspaceComposer } from '../../client/components/mail-workspace-composer.js';
 import { MailComposer } from '../../client/components/mail-composer.js';
+import { readComposerRecovery } from '../../client/lib/mail-composer-state.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
-import { readPendingDeliveries } from '../../client/lib/mail-pending-delivery.js';
+import {
+  readPendingDeliveries,
+  withoutSubmittedDrafts,
+  writePendingDelivery,
+} from '../../client/lib/mail-pending-delivery.js';
+import {
+  defaultScheduleTime,
+  isPastDay,
+  isPastSchedule,
+} from '../../client/lib/mail-schedule.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
@@ -219,6 +229,180 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 }));
 
 describe('Mail composer completion through the actual hook', () => {
+  it('asks for a recipient only when sending and reports an address only when leaving its field', async () => {
+    const { result } = await mountComposer(
+      props({
+        request: { ...request(), value: { ...request().value, to: '' } },
+      }),
+    );
+    const type = (field: 'to' | 'cc' | 'bcc', value: string) =>
+      act(() =>
+        result.current.setComposer((current) => ({
+          ...current!,
+          [field]: value,
+        })),
+      );
+    const leave = (field: 'to' | 'cc' | 'bcc') =>
+      act(() => result.current.validateRecipient(field));
+
+    for (const field of ['to', 'cc', 'bcc'] as const) {
+      // Coming back to a field left empty, or left with a good address, starts it afresh.
+      for (const left of ['', 'someone@example.com']) {
+        type(field, left);
+        leave(field);
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+        type(field, 'a');
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+      }
+      type(field, 'not-an-address');
+      leave(field);
+      expect(result.current.recipientErrors[field]).toContain('not-an-address');
+      // A reported address stays reported until it is right, then the field starts afresh.
+      type(field, 'someone@');
+      expect(result.current.recipientErrors[field]).toContain('someone@');
+      type(field, 'someone@example.com');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      type(field, 'someone@example.com, a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      leave(field);
+      expect(result.current.recipientErrors[field]).toBeTruthy();
+      type(field, '');
+      leave(field);
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+    }
+
+    const input = document.body.appendChild(document.createElement('input'));
+    result.current.recipientToRef.current = input;
+    act(() => result.current.sendComposer());
+    expect(result.current.recipientErrors.to).toBe(
+      'Add at least one recipient.',
+    );
+    expect(input).toHaveFocus();
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+    // Leaving the field as the send left it keeps the answer; editing it takes the answer away.
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeTruthy();
+    for (const field of ['to', 'cc', 'bcc'] as const) {
+      type(field, 'a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+    }
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeTruthy();
+    type('to', '');
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeUndefined();
+    input.remove();
+  });
+
+  it.each([
+    ['no signature', undefined],
+    ['a default signature', '<p>Regards</p>'],
+    [
+      'a default signature with an image',
+      '<p>Regards</p><img src="data:image/png;base64,iVBORw0KGgo=">',
+    ],
+  ])(
+    'opens a blank message with %s as unchanged until the person edits it',
+    async (_name, html) => {
+      const image = deferred<MailOutboundAttachmentView>();
+      mail.uploadAttachment.mockReturnValue(image.promise);
+      mail.listSignatures.mockResolvedValue(
+        html
+          ? [
+              {
+                id: 'signature-1',
+                accountId: 'account-1',
+                name: 'Sales',
+                text: 'Regards',
+                html,
+                isDefault: true,
+              } as MailSignature,
+            ]
+          : [],
+      );
+      const changes: boolean[] = [];
+      const blank = props({
+        request: {
+          accountId: 'account-1',
+          value: EMPTY_MAIL_COMPOSER,
+          attachments: [],
+        },
+      });
+      const { result } = renderHook(
+        () => {
+          const composer = useMailComposer(blank);
+          changes.push(composer.composerHasUnsavedChanges);
+          return composer;
+        },
+        { wrapper: Wrapper },
+      );
+      await waitFor(() => expect(result.current.signaturesLoaded).toBe(true));
+      await waitFor(() => expect(result.current.identityId).not.toBe(''));
+      await act(async () => image.resolve({ ...upload, id: 'logo' }));
+      if (html)
+        await waitFor(() =>
+          expect(result.current.composer?.html).toContain('Regards'),
+        );
+      expect(result.current.composeAttachments).toHaveLength(
+        html?.includes('<img') ? 1 : 0,
+      );
+      // Not even for a moment while the sender, the signature and its image arrive.
+      expect(changes).not.toContain(true);
+
+      const subject = (value: string) =>
+        act(() =>
+          result.current.setComposer((current) => ({
+            ...current!,
+            subject: value,
+          })),
+        );
+      subject('Hello');
+      expect(result.current.composerHasUnsavedChanges).toBe(true);
+      subject('');
+      expect(result.current.composerHasUnsavedChanges).toBe(false);
+
+      // Closed as it opened, it leaves neither a draft nor an offer to restore it.
+      act(() => result.current.closeComposer());
+      await act(async () => {});
+      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(readComposerRecovery('account-1')).toBeUndefined();
+    },
+  );
+
+  it('counts what was typed before the default signature arrived as unsaved', async () => {
+    const signatures = deferred<readonly MailSignature[]>();
+    mail.listSignatures.mockReturnValue(signatures.promise);
+    const { result } = await mountComposer(
+      props({
+        request: {
+          accountId: 'account-1',
+          value: EMPTY_MAIL_COMPOSER,
+          attachments: [],
+        },
+      }),
+    );
+    act(() =>
+      result.current.setComposer((current) => ({
+        ...current!,
+        subject: 'Hello',
+      })),
+    );
+    await act(async () =>
+      signatures.resolve([
+        {
+          id: 'signature-1',
+          accountId: 'account-1',
+          name: 'Sales',
+          text: 'Regards',
+          html: '<p>Regards</p>',
+          isDefault: true,
+        } as MailSignature,
+      ]),
+    );
+    expect(result.current.composer?.html).toContain('Regards');
+    expect(result.current.composerHasUnsavedChanges).toBe(true);
+  });
+
   it('keeps drafts available without allowing delivery when send is withheld', async () => {
     permission.can = false;
     try {
@@ -257,6 +441,8 @@ describe('Mail composer completion through the actual hook', () => {
       subject: 'Plain',
       html: '<p>Plain body</p>',
     });
+    // The replaced template's image does not stay behind as an ordinary attachment.
+    expect(result.current.composeAttachments).toEqual([]);
   });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
@@ -510,6 +696,7 @@ describe('Mail composer completion through the actual hook', () => {
     });
     const view = await mountComposer(value);
     act(() => view.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledOnce());
     const wire = mail.sendMessage.mock.calls[0]![0];
     const originalWire = structuredClone(wire);
     expect(wire).toMatchObject({
@@ -586,7 +773,185 @@ describe('Mail composer completion through the actual hook', () => {
     expect(mail.sendMessage.mock.calls[0]![0].scheduledAt).toBe(scheduledAt);
   });
 
-  it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(
+  it('shows a saved send time in its fields and refuses to send at one that has passed', async () => {
+    const user = userEvent.setup();
+    const composerProps = props({
+      request: {
+        ...request(),
+        value: { ...request().value, scheduledAt: '2020-03-04T10:30' },
+      },
+    });
+    render(<MailComposer {...composerProps} />, { wrapper: Wrapper });
+    expect(screen.getByLabelText('Time')).toHaveValue('10:30');
+    expect(
+      screen.getByRole('button', { name: 'Send time March 4th, 2020' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    const send = screen.getByRole('button', { name: 'Schedule send' });
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('offers the next half hour with today as the send day, within the day', () => {
+    const day = (hour: number, minute: number): Date =>
+      new Date(2026, 4, 6, hour, minute);
+    expect(defaultScheduleTime(day(0, 0), day(14, 10))).toBe('14:30');
+    expect(defaultScheduleTime(day(0, 0), day(14, 30))).toBe('15:00');
+    expect(defaultScheduleTime(day(0, 0), day(23, 40))).toBe('23:59');
+    expect(defaultScheduleTime(new Date(2026, 4, 7), day(14, 10))).toBe(
+      '09:00',
+    );
+    // Once 23:59 has come, the day has no time left to offer.
+    expect(isPastDay(day(0, 0), day(23, 58))).toBe(false);
+    expect(isPastDay(day(0, 0), day(23, 59))).toBe(true);
+  });
+
+  it.each([
+    ['', false],
+    ['2099-01-01T09:00', false],
+    ['2020-01-01T09:00', true],
+    ['not a time', true],
+  ])('treats the send time %j as passed: %s', (value, passed) => {
+    expect(isPastSchedule(value)).toBe(passed);
+  });
+
+  it('keeps the composer open and editable when its send time cannot be read', async () => {
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    const view = await mountComposer(props({ onComplete }));
+    act(() =>
+      view.result.current.setComposer((current) =>
+        current ? { ...current, scheduledAt: 'not a time' } : current,
+      ),
+    );
+    act(() => view.result.current.sendComposer());
+    expect(view.result.current.error).toBe('Choose a send time in the future.');
+    expect(view.result.current.sending).toBe(false);
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('sends without the pending record a full browser storage refuses, after removing expired records', async () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    const write = (key: string, savedAt: number) =>
+      writePendingDelivery(
+        {
+          accountId: 'account-1',
+          mode: 'normal',
+          input: { ...request().value, idempotencyKey: key } as never,
+        },
+        savedAt,
+      );
+    write('old', Date.now() - week - 1);
+    write('recent', Date.now() - 1_000);
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Full', 'QuotaExceededError');
+      });
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    try {
+      const view = await mountComposer(props({ onComplete }));
+      act(() => view.result.current.sendComposer());
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(onComplete.mock.calls[0]![0]).toBe('accepted');
+    expect(mail.sendMessage).toHaveBeenCalledTimes(1);
+    expect(
+      readPendingDeliveries(['account-1']).map(
+        (item) => item.input.idempotencyKey,
+      ),
+    ).toEqual(['recent']);
+  });
+
+  it('shows a draft again once the record of its delivery has expired, without sending anything', () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    writePendingDelivery(
+      {
+        accountId: 'account-1',
+        mode: 'normal',
+        input: {
+          ...request().value,
+          idempotencyKey: 'expired',
+          draftMessageId: 'draft-1',
+        } as never,
+      },
+      Date.now() - week - 24 * 60 * 60 * 1_000,
+    );
+    const draft = {
+      id: 'draft-1',
+      accountId: 'account-1',
+      draft: true,
+      providerMessageId: 'provider-draft-1',
+    };
+    // Opening Drafts reads the records: the expired one neither hides the draft nor stays in storage.
+    expect(withoutSubmittedDrafts([draft])).toEqual([draft]);
+    expect(readPendingDeliveries(['account-1'])).toEqual([]);
+    expect(
+      Object.keys(window.localStorage).filter((key) =>
+        key.includes('pending-delivery'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not overwrite a refused draft when composing a different message', async () => {
+    mail.sendMessage.mockResolvedValueOnce({
+      ...submission('failed', 'failed'),
+      error: rejection,
+    });
+    const first = await mountComposer(props());
+    act(() => first.result.current.sendComposer());
+    await waitFor(() => expect(first.result.current.error).toBeTruthy());
+    act(() => first.result.current.closeComposer());
+    first.unmount();
+    const next = await mountComposer(props());
+    expect(next.result.current.recoveryOffer).toBeDefined();
+    act(() => next.result.current.discardRecovery());
+    act(() => next.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
+    expect(mail.saveDraft.mock.calls[1][0].draftKey).not.toBe(
+      mail.saveDraft.mock.calls[0][0].draftKey,
+    );
+  });
+
+  it('keeps rejected mail editable and resends the saved draft with a fresh key', async () => {
+    mail.sendMessage.mockResolvedValueOnce({
+      ...submission('failed', 'failed'),
+      error: {
+        ...rejection,
+        category: 'recipient',
+        recipients: { accepted: [], rejected: ['rejected@example.com'] },
+      },
+    });
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    const view = await mountComposer(props({ onComplete }));
+    act(() => view.result.current.sendComposer());
+    await waitFor(() =>
+      expect(view.result.current.error).toContain('rejected@example.com'),
+    );
+    expect(view.result.current.composer?.draftMessageId).toBe('saved-draft');
+    expect(onComplete).toHaveBeenCalledWith(
+      'failed',
+      ['rejected@example.com'],
+      expect.objectContaining({ category: 'recipient' }),
+      expect.objectContaining({ input: mail.sendMessage.mock.calls[0][0] }),
+    );
+    act(() => view.result.current.sendComposer());
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
+    expect(view.result.current.composer).toBeUndefined();
+    expect(mail.sendMessage.mock.calls[1][0].idempotencyKey).not.toBe(
+      mail.sendMessage.mock.calls[0][0].idempotencyKey,
+    );
+  });
+
+  it.each(['accepted', 'unknown', 'partial'] as const)(
     'preserves %s response records and the legacy outcome/error arguments',
     async (outcome) => {
       const response: MailSubmissionView = {
@@ -776,6 +1141,32 @@ describe('Mail composer completion through the actual hook', () => {
     expect(readPendingDeliveries(['account-1'])).toEqual([]);
   });
 
+  it('shows a save that finished during a refused send as saved', async () => {
+    const saving = deferred<MailMessage>();
+    mail.saveDraft.mockReturnValue(saving.promise);
+    const sending = deferred<MailSubmissionView>();
+    mail.sendMessage.mockReturnValue(sending.promise);
+    const view = await mountComposer(props());
+    act(() => view.result.current.saveComposer());
+    expect(view.result.current.draftSaveStatus).toBe('saving');
+    act(() => view.result.current.sendComposer());
+    await act(async () => saving.resolve(draft()));
+    await act(async () =>
+      sending.reject(
+        new ApiClientError('Request refused', {
+          status: 400,
+          reason: 'INVALID_INPUT',
+          domain: 'mail',
+          method: 'POST',
+          path: '/api/mail/send',
+        }),
+      ),
+    );
+    await waitFor(() => expect(view.result.current.sending).toBe(false));
+    expect(view.result.current.composer).toBeDefined();
+    expect(view.result.current.draftSaveStatus).toBe('saved');
+  });
+
   it('reports an explicit saved draft separately, without treating it as a submitted send', async () => {
     const onComplete = vi.fn<MailComposerProps['onComplete']>();
     const onClose = vi.fn();
@@ -843,6 +1234,7 @@ describe('Mail composer completion through the actual hook', () => {
     );
     act(() => firstView.result.current.sendComposer());
     act(() => secondView.result.current.sendComposer());
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     const firstWire = structuredClone(mail.sendMessage.mock.calls[0]![0]);
     const secondWire = structuredClone(mail.sendMessage.mock.calls[1]![0]);
     expect(firstWire.idempotencyKey).not.toBe(secondWire.idempotencyKey);
@@ -947,7 +1339,8 @@ describe('Mail composer completion through the actual hook', () => {
       );
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(mail.sendMessage).toHaveBeenCalledTimes(1);
-      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
+      expect(mail.saveDraft).toHaveBeenCalledBefore(mail.sendMessage);
       expect(view.result.current.sending).toBe(false);
       expect(view.result.current.composer).toBeUndefined();
       expect(readPendingDeliveries(['account-1'])).toEqual([]);
@@ -987,7 +1380,8 @@ describe('Mail composer completion through the actual hook', () => {
       );
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(mail.sendMessage).toHaveBeenCalledTimes(1);
-      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
+      expect(mail.saveDraft).toHaveBeenCalledBefore(mail.sendMessage);
       expect(view.result.current.composer).toBeUndefined();
       expect(view.result.current.sending).toBe(false);
     },
@@ -1021,7 +1415,7 @@ describe('Mail composer completion through the actual hook', () => {
       expect(mail.sendMessage).toHaveBeenCalledTimes(
         outcome === 'draft' ? 0 : 1,
       );
-      expect(mail.saveDraft).toHaveBeenCalledTimes(outcome === 'draft' ? 1 : 0);
+      expect(mail.saveDraft).toHaveBeenCalledOnce();
     },
   );
 
@@ -1187,6 +1581,7 @@ describe('workspace composer account and identity switching', () => {
     const send = screen.getByRole('button', { name: 'Send', exact: true });
     await waitFor(() => expect(send).toBeEnabled());
     fireEvent.click(send);
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(2));
     const firstWire = mail.sendMessage.mock.calls[0]![0];
     const secondWire = mail.sendMessage.mock.calls[1]![0];

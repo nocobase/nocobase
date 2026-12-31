@@ -22,8 +22,11 @@ const passwordLoginAction = vi.hoisted(() => ({
   error: undefined as { message: string } | undefined,
   isPending: false,
   submit: vi.fn(),
+  emailVerification: undefined as
+    { isSent: boolean; isPending: boolean; resend: () => void } | undefined,
 }));
 
+const passwordAvailable = vi.hoisted(() => ({ value: true }));
 const signUpAvailable = vi.hoisted(() => ({ value: true }));
 const resetCapability = vi.hoisted(() => ({
   data: { passwordResetAvailable: true } as
@@ -44,7 +47,25 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   usePasswordResetRequest: () => passwordResetRequest,
 }));
 
+const authenticators = vi.hoisted(() => ({
+  buttons: [] as {
+    id: string;
+    label: string;
+    text?: string;
+    onClick: () => void;
+  }[],
+  methods: [] as { id: string; label: string; content: string }[],
+  challenge: null as { title: string } | null,
+}));
+
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthenticatorSignInButtons: () => authenticators.buttons,
+  useAuthenticatorSignInMethods: (methods: readonly unknown[]) => [
+    ...methods,
+    ...authenticators.methods,
+  ],
+  usePasswordSignInAvailable: () => passwordAvailable.value,
+  useTwoFactorChallenge: () => authenticators.challenge,
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
@@ -97,19 +118,111 @@ describe('application authentication pages', () => {
     ).toHaveAttribute('href', '/forgot-password');
   });
 
+  it('offers to send the verification email again once a sign-in asked for it', () => {
+    const resend = vi.fn();
+    passwordLoginAction.error = { message: 'Check your inbox.' };
+    passwordLoginAction.emailVerification = {
+      isSent: true,
+      isPending: false,
+      resend,
+    };
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.getByRole('status')).toHaveTextContent('Check your inbox.');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Resend verification email' }),
+      );
+      expect(resend).toHaveBeenCalledOnce();
+    } finally {
+      passwordLoginAction.error = undefined;
+      passwordLoginAction.emailVerification = undefined;
+    }
+  });
+
+  it('shows the forms and buttons of enabled authenticators beside the password form', () => {
+    const onClick = vi.fn();
+    authenticators.buttons = [
+      { id: 'corp', label: 'Acme SSO', onClick },
+      {
+        id: 'passkey',
+        label: 'Passkey',
+        text: 'Sign in with a passkey',
+        onClick,
+      },
+    ];
+    authenticators.methods = [
+      { id: 'ldap', label: 'Directory', content: 'Directory form' },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Password',
+        'Directory',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      );
+      expect(onClick).toHaveBeenCalledOnce();
+      expect(
+        screen.getByRole('button', { name: 'Sign in with a passkey' }),
+      ).toBeVisible();
+    } finally {
+      authenticators.buttons = [];
+      authenticators.methods = [];
+    }
+  });
+
+  it('leaves the password form out while password sign-in is off', () => {
+    passwordAvailable.value = false;
+    authenticators.buttons = [
+      { id: 'corp', label: 'Acme SSO', onClick: vi.fn() },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.queryByLabelText('Password')).toBeNull();
+      expect(screen.queryByText(/email and password/u)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      ).toBeVisible();
+    } finally {
+      passwordAvailable.value = true;
+      authenticators.buttons = [];
+    }
+  });
+
+  it('is headed by the second step while a password waits for its code', () => {
+    authenticators.challenge = { title: 'Enter your code' };
+    try {
+      renderAt('/', <LoginPage />);
+      expect(
+        screen.getByRole('heading', { name: 'Enter your code' }),
+      ).toBeVisible();
+      expect(screen.queryByText(/email and password/u)).toBeNull();
+    } finally {
+      authenticators.challenge = null;
+    }
+  });
+
   it('puts the brand panel beside the form on wide screens', () => {
     renderAt('/', <LoginPage />);
     const panel = screen.getByRole('complementary', {
       name: 'About this application',
     });
     expect(panel).toHaveClass('hidden', 'xl:block');
-    expect(panel).toHaveTextContent('AI-native application platform');
+    expect(panel).toHaveTextContent('NocoBase 3');
     expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent(
-      /^AI \+ NocoBase\s*Build reliable business systems$/,
+      /^Build with AI\.\s*Build on NocoBase\.$/,
     );
-    expect(panel).toHaveTextContent('AI-native frontend');
-    expect(panel).toHaveTextContent('NocoBase foundation');
-    expect(panel).toHaveTextContent('Freedom above. Confidence below.');
+    expect(panel).toHaveTextContent(
+      'The open-source foundation for building business software with AI.',
+    );
+    expect(panel).toHaveTextContent('Ready out of the box');
+    expect(panel).toHaveTextContent('Agent-friendly');
+    expect(panel).toHaveTextContent('Extensible');
+    expect(panel).toHaveTextContent(
+      "AI writes code fast. Reliable business software shouldn't be built from scratch every time.",
+    );
   });
 
   it('shows the action error', () => {

@@ -1,4 +1,4 @@
-import { ApiClientError, type ApiClient } from '@nocobase/app-client';
+import type { ApiClient } from '@nocobase/app-client';
 import type {
   MailAccountView,
   MailUpdatedAccountView,
@@ -21,6 +21,11 @@ import type {
   MailMessage,
   MailMessageSummary,
   MailSettingsOverview,
+  MailSettingsChange,
+  MailSettingsProviderView,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailUpdateMessageInput,
   MailMoveMessageInput,
@@ -41,8 +46,12 @@ import type {
   MailSaveTemplateInput,
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
+import { requestMailUnreadCount } from './mail-unread-request.js';
 
+export { mailErrorMessage } from './mail-error-message.js';
 export { mailAdminAccountStatus } from '../shared/mail.js';
+export type { MailMessageListRow } from '../shared/message-rows.js';
 export type {
   MailAdminAccountView,
   MailProviderServerSummary,
@@ -52,6 +61,13 @@ export type {
   MailSettingValue,
   MailSettingsOverview,
   MailSettingsProviderView,
+  MailSettingsConfiguration,
+  MailSettingsProviderType,
+  MailSettingsChange,
+  MailProviderServerInput,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailAccountStatus,
   KnownMailAccountStatus,
@@ -125,6 +141,7 @@ interface ListResponse<T, M> {
 interface CursorMeta {
   readonly nextPageToken?: string;
   readonly total?: number;
+  readonly latestUpdatedAt?: string;
 }
 
 /** `meta` of a page-number-paged table. */
@@ -359,6 +376,54 @@ export class MailClient {
       .then((response) => response.data);
   }
 
+  /** Save a new Provider members can connect through at once; needs `mail.settings/manage`. */
+  public createSettingsProvider(
+    input: MailCreateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.post<MailSettingsProviderView & MailSettingsChange>(
+      'mail/settings/providers',
+      input,
+    );
+  }
+
+  /** Change a Provider; needs `mail.settings/manage`. */
+  public updateSettingsProvider(
+    name: string,
+    input: MailUpdateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.client
+      .request<DataResponse<MailSettingsProviderView & MailSettingsChange>>({
+        path: `mail/settings/providers/${encodeURIComponent(name)}`,
+        method: 'PATCH',
+        json: input,
+      })
+      .then((response) => response.data);
+  }
+
+  /** Remove a Provider saved at runtime that no account uses; needs `mail.settings/manage`. */
+  public deleteSettingsProvider(name: string, revision: string): Promise<void> {
+    return this.client.request<void>({
+      path: `mail/settings/providers/${encodeURIComponent(name)}`,
+      method: 'DELETE',
+      query: { revision },
+    });
+  }
+
+  /** Change the runtime settings, such as the synchronization interval or push; needs `mail.settings/manage`. */
+  public updateRuntimeSettings(
+    input: MailUpdateRuntimeSettingsInput,
+  ): Promise<MailSettingsOverview['runtime'] & MailSettingsChange> {
+    return this.client
+      .request<
+        DataResponse<MailSettingsOverview['runtime'] & MailSettingsChange>
+      >({
+        path: 'mail/settings/runtime',
+        method: 'PATCH',
+        json: input,
+      })
+      .then((response) => response.data);
+  }
+
   public listManagedFolders(accountId: string): Promise<readonly MailFolder[]> {
     return this.client
       .request<DataResponse<readonly MailFolder[]>>({
@@ -428,9 +493,7 @@ export class MailClient {
   }
 
   public getUnreadCount(): Promise<number> {
-    return this.client
-      .request<DataResponse<number>>({ path: 'mail/messages/countUnread' })
-      .then((response) => response.data);
+    return requestMailUnreadCount(this.client);
   }
 
   public startAuthorization(
@@ -645,10 +708,12 @@ export class MailClient {
 
   public cancelSubmission(
     submissionId: string,
+    scope?: 'draft',
   ): Promise<MailSubmissionLogView> {
     return this.post<MailSubmissionLogView>(
       `mail/submissions/${encodeURIComponent(submissionId)}/cancel`,
       {},
+      scope ? { scope } : undefined,
     );
   }
 
@@ -663,13 +728,28 @@ export class MailClient {
       .then(toCursorPage);
   }
 
-  /** How many messages match, read from a one-row page; undefined when the server does not say. */
+  /** The list's rows, one per conversation or message outside one, paged and counted by row. */
+  public listConversations(
+    input: MailMessagesQuery = {},
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.client
+      .request<ListResponse<MailMessageListRow, CursorMeta>>({
+        path: 'mail/conversations',
+        query: { ...input },
+      })
+      .then(toCursorPage);
+  }
+
+  /** How many messages match the filters. */
   public countMessages(
-    input: Omit<MailMessagesQuery, 'pageSize' | 'cursor'> = {},
-  ): Promise<number | undefined> {
-    return this.listMessages({ ...input, pageSize: 1 }).then(
-      (page) => page.total,
-    );
+    input: Omit<MailMessagesQuery, 'pageSize' | 'pageToken'> = {},
+  ): Promise<number> {
+    return this.client
+      .request<DataResponse<number>>({
+        path: 'mail/messages/count',
+        query: { ...input },
+      })
+      .then((response) => response.data);
   }
 
   public listManagedMessages(
@@ -885,41 +965,20 @@ export class MailClient {
     });
   }
 
-  private post<T>(path: string, body: unknown): Promise<T> {
+  private post<T>(
+    path: string,
+    body: unknown,
+    query?: Record<string, string>,
+  ): Promise<T> {
     return this.client
       .request<DataResponse<T>>({
         path,
         method: 'POST',
+        ...(query ? { query } : {}),
         json: body,
       })
       .then((response) => response.data);
   }
-}
-
-/**
- * Text to show a user for a failed Mail call: the translation the server attached to its error, or `fallback`. An
- * error thrown in the browser carries its own, already translated, message. A server's `message` is developer text and
- * is never shown.
- */
-export function mailErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiClientError) {
-    const localized = readLocalizedMessage(cause.payload);
-    return localized?.trim() ? localized : fallback;
-  }
-  return cause instanceof Error && cause.message.trim()
-    ? cause.message
-    : fallback;
-}
-
-function readLocalizedMessage(payload: unknown): string | undefined {
-  if (!payload || typeof payload !== 'object') return undefined;
-  const error = (payload as { readonly error?: unknown }).error;
-  if (!error || typeof error !== 'object') return undefined;
-  const localized = (error as { readonly localizedMessage?: unknown })
-    .localizedMessage;
-  if (!localized || typeof localized !== 'object') return undefined;
-  const message = (localized as { readonly message?: unknown }).message;
-  return typeof message === 'string' ? message : undefined;
 }
 
 function managedLogsQuery(
@@ -954,6 +1013,9 @@ function toCursorPage<T>(response: ListResponse<T, CursorMeta>): MailPage<T> {
       : {}),
     ...(response.meta?.nextPageToken
       ? { nextCursor: response.meta.nextPageToken }
+      : {}),
+    ...(response.meta?.latestUpdatedAt
+      ? { latestUpdatedAt: response.meta.latestUpdatedAt }
       : {}),
   };
 }

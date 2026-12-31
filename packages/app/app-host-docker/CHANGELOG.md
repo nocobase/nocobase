@@ -1,5 +1,46 @@
 # @nocobase/app-host-docker
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+- Updated dependencies [2632174]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-host@3.0.0-beta.3
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-host@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.9
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
+- Updated dependencies [2a91b6b]
+  - @nocobase/app-host@0.1.0-beta.34
+
 ## 0.1.0-beta.8
 
 ### Patch Changes

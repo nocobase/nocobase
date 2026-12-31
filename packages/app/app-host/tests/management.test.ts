@@ -1549,6 +1549,13 @@ describe('managed host reconciliation', () => {
       );
       expect(response.status).toBe(200);
       await expect(response.text()).resolves.toBe('ok');
+
+      await host.management.stopDeployment('customer');
+      const stopped = await fetch(
+        `http://127.0.0.1:${address.port}${basePath}/`,
+      );
+      expect(stopped.status).toBe(404);
+      expect(await stopped.json()).toEqual({ error: 'Not found' });
     },
   );
 

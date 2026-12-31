@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { MailMessage } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
 import { MailTextBody } from './mail-text-body.js';
 import { MailHtmlBody } from './mail-html-body.js';
@@ -15,6 +16,10 @@ interface MailMessageContentProps {
    * another member's message, the body says it can be read after the owner's next synchronization.
    */
   readonly canRetry?: boolean;
+  /** Which API serves the body's inline images; another member's message is read through `management`. */
+  readonly scope?: 'personal' | 'management';
+  /** Receives the message once a retry has downloaded its body, so its holder can show the new attachments too. */
+  readonly onLoaded?: (message: MailMessage) => void;
 }
 
 export function MailMessageContent(
@@ -26,7 +31,11 @@ export function MailMessageContent(
   )
     return <IncompleteContent key={props.message.id} {...props} />;
   return props.message.html ? (
-    <MailHtmlBody message={props.message} title={props.title} />
+    <MailHtmlBody
+      message={props.message}
+      scope={props.scope}
+      title={props.title}
+    />
   ) : (
     <MailTextBody text={props.message.text ?? props.message.preview ?? ''} />
   );
@@ -36,6 +45,8 @@ function IncompleteContent({
   message,
   title,
   canRetry = true,
+  scope,
+  onLoaded,
 }: MailMessageContentProps): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -49,7 +60,12 @@ function IncompleteContent({
     setBusy(true);
     setError(false);
     try {
-      setLoaded(await mail.retryMessageContent(message.accountId, message.id));
+      const next = await mail.retryMessageContent(
+        message.accountId,
+        message.id,
+      );
+      setLoaded(next);
+      onLoaded?.(next);
     } catch {
       setError(true);
     } finally {
@@ -59,11 +75,8 @@ function IncompleteContent({
   return (
     <div className='space-y-3'>
       {incomplete ? (
-        <div
-          className='rounded-lg border border-border bg-muted p-3 text-sm'
-          role='status'
-        >
-          <p>
+        <Alert role='status'>
+          <AlertTitle>
             {current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
               ? t('content.tooLarge')
               : canRetry
@@ -76,17 +89,17 @@ function IncompleteContent({
                     defaultValue:
                       'The body has not finished downloading. It can be read after the member’s next synchronization.',
                   })}
-          </p>
+          </AlertTitle>
           {current.size !== undefined ? (
-            <p className='text-muted-foreground'>
+            <AlertDescription>
               {t('content.size', {
                 size: (current.size / 1024 / 1024).toFixed(1),
               })}
-            </p>
+            </AlertDescription>
           ) : null}
           {canRetry ? (
             <Button
-              className='mt-2'
+              className='mt-1 w-fit'
               disabled={
                 busy || current.contentError === 'IMAP_DETAIL_BODY_TOO_LARGE'
               }
@@ -97,14 +110,14 @@ function IncompleteContent({
             </Button>
           ) : null}
           {error ? (
-            <p className='mt-2 text-destructive' role='alert'>
+            <p className='text-destructive' role='alert'>
               {t('content.retryFailed')}
             </p>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       {current.html ? (
-        <MailHtmlBody message={current} title={title} />
+        <MailHtmlBody message={current} scope={scope} title={title} />
       ) : (
         <MailTextBody text={current.text ?? current.preview ?? ''} />
       )}

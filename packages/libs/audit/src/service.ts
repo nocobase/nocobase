@@ -155,7 +155,16 @@ export class AuditCoordinator implements AuditService {
     }
     try {
       for (const [name, definition] of definitions) {
-        const { driver, options = {} } = definition;
+        const { driver, options: configured = {} } = definition;
+        const options =
+          driver === this.fileDriver.name &&
+          configured.retentionDays === undefined
+            ? {
+                ...configured,
+                retentionDays:
+                  config.retentionDays ?? auditDefaults.retentionDays,
+              }
+            : configured;
         try {
           const transport = this.drivers.get(driver)!.createTransport(options, {
             name,
@@ -177,11 +186,12 @@ export class AuditCoordinator implements AuditService {
           );
         }
       }
+      await this.fileDriver.prepare();
     } catch (error) {
       await this.close();
       throw error;
     }
-    await this.fileDriver.prepare();
+
     return this.destinations.length > 0;
   }
 

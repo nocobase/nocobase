@@ -1,6 +1,12 @@
 # Build an organisation dimension
 
-Use this reference when permission sets should follow where people sit in the organisation: departments, and optionally positions or roles. It builds the organisation in the application and plugs it into authorization as an inherited subject type, so an administrator assigns a permission set to a department and its members inherit it. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
+## Use the registered directory
+
+New Default applications enable `@nocobase/app-plugin-department`. Follow its installed `nocobase-app-plugin-department` Skill for the Departments and members and Job titles pages, department-aware people pickers, reporting queries and department record scopes. Use its public query and selection services when adapting business records.
+
+Use one directory per application. If an existing application uses the removed Organization plugins, plan the [switch to Department](../../nocobase-app-upgrade/references/organization-upgrade.md) before changing registrations.
+
+The walkthrough below is for an application that deliberately owns its directory model. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
 
 ## When to use it, and its scope
 

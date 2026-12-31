@@ -21,6 +21,7 @@ import { USERS_NAMESPACE } from '../../namespace.js';
 import type { ManagedUser, UsersOptions } from '../../user-client.js';
 import type { UserOptionsRequest } from './use-user-form.js';
 import { useSettingsData, useUserPermission } from './hooks.js';
+import { roleKeys } from './role-keys.js';
 
 const PAGE_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
 const SORT_COLUMNS: readonly string[] = ['name', 'email', 'createdAt'];
@@ -56,6 +57,11 @@ export interface UsersList<TUser extends ManagedUser = ManagedUser> {
   readonly options: UsersOptions | undefined;
   /** The list's read of `GET /users/options`; pass it to the forms as `<Outlet context={{ reload, options }} />`. */
   readonly optionsRequest: UserOptionsRequest;
+  /**
+   * Whether the list has been read, so the page's own ways to add a user belong in its header: false during the first
+   * load, after that load failed and when the viewer may not read the list.
+   */
+  readonly loaded: boolean;
   /** Whether the New user button belongs on the page: the viewer may create users and assign roles, and the list loaded. */
   readonly canCreate: boolean;
   /** The checked in-application page the viewer came from (`?returnTo=`), for a Back link. */
@@ -91,6 +97,8 @@ export interface UsersListTable extends TableUrlState {
   readonly total: number | undefined;
   readonly rowCount: number;
   readonly listState: ListState;
+  /** Why the current query could not be read, when `listState` is a failure. */
+  readonly loadError: unknown;
   readonly loading: boolean;
   /** Changes whenever the request does, so the table shows a new query's loading state. */
   readonly loadingIdentity: string;
@@ -136,17 +144,17 @@ export function useUsersList<
     });
     return () => cancelAnimationFrame(frame);
   }, [listPath, location.pathname]);
+  // What is being typed, kept against the search it started from: changing a filter or the sort before the search is
+  // applied keeps it, while a search changed elsewhere (going back, clearing the filters) replaces it.
+  const urlQuery = params.get('q') ?? '';
   const [queryDraft, setQueryDraft] = useState<{
-    key: string;
+    base: string;
     value: string;
   }>();
-  const query =
-    queryDraft?.key === location.key
-      ? queryDraft.value
-      : (params.get('q') ?? '');
+  const query = queryDraft?.base === urlQuery ? queryDraft.value : urlQuery;
   const setQuery = useCallback(
-    (value: string) => setQueryDraft({ key: location.key, value }),
-    [location.key],
+    (value: string) => setQueryDraft({ base: urlQuery, value }),
+    [urlQuery],
   );
   const [composing, setComposing] = useState(false);
   const options = useSettingsData<{ data: UsersOptions }>('users/options');
@@ -180,7 +188,7 @@ export function useUsersList<
     (subject: Pick<ManagedUser, 'roleScopes'>) =>
       Object.entries(subject.roleScopes).flatMap(([scopeKey, value]) => {
         const scope = roleScopes.find((entry) => entry.key === scopeKey);
-        return (typeof value === 'string' ? [value] : value).map((key) => {
+        return roleKeys(value).map((key) => {
           const option = scope?.options.find((entry) => entry.value === key);
           return option ? roleText(option) : key;
         });
@@ -293,6 +301,8 @@ export function useUsersList<
   });
   const clearFilters = () => {
     setQuery('');
+    // The button that cleared the filters leaves with them.
+    requestAnimationFrame(() => searchRef.current?.focus());
     setParams(
       (old) => {
         const next = new URLSearchParams(old);
@@ -339,6 +349,11 @@ export function useUsersList<
     roleNames,
     options: options.data?.data,
     optionsRequest,
+    loaded:
+      request.data !== undefined &&
+      listState !== 'failed' &&
+      listState !== 'forbidden' &&
+      listState !== 'unauthenticated',
     canCreate:
       canCreate &&
       canAssign &&
@@ -364,6 +379,7 @@ export function useUsersList<
           : undefined,
       rowCount: request.data?.meta.total ?? 0,
       listState,
+      loadError: tableState.error ?? request.error,
       loading: active && request.loading,
       loadingIdentity: requestPath,
       filtered,

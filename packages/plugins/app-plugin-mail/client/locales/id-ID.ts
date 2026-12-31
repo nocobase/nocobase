@@ -6,6 +6,7 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
+  fileUsage: 'Lampiran email',
   content: {
     memberSyncPending:
       'Isi pesan belum selesai diunduh. Isi dapat dibaca setelah sinkronisasi anggota berikutnya.',
@@ -22,13 +23,10 @@ const idID: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginasi',
-    page: 'Halaman {{page}} · {{pageSize}} per halaman',
-    total: 'Catatan {{count}}',
+    total_one: '{{count}} catatan',
+    total_other: '{{count}} catatan',
     pageSize: 'Baris per halaman',
-    perPage: '{{count}} per halaman',
     selectPage: 'Halaman {{page}}',
-    jumpTo: 'Buka halaman',
-    go: 'Pergi',
     pageOf: 'Halaman {{page}} dari {{pageCount}}',
     firstPage: 'Halaman pertama',
     lastPage: 'Halaman terakhir',
@@ -38,30 +36,32 @@ const idID: LocaleResource<typeof enUS> = {
     page: 'Halaman {{page}} · {{pageSize}} per halaman',
   },
   nav: {
-    myAccounts: 'Kotak surat saya',
-    mail: 'Surat',
-    unread: '{{count}} pesan yang belum dibaca',
+    myAccounts: 'Pengaturan email',
+    mail: 'Kotak surat',
+    unread_one: '{{count}} pesan belum dibaca',
+    unread_other: '{{count}} pesan belum dibaca',
     syncLogs: 'Sinkronisasi log',
     sendLogs: 'Kirim log',
-    devAccounts: 'Akun surat',
-    devBulkSend: 'Pengiriman massal',
+    devAccounts: 'Pengaturan email',
   },
   actions: {
     refresh: 'Segarkan',
+    done: 'Selesai',
   },
   workspace: {
-    pagination: 'Halaman pesan',
+    pagination: 'Halaman percakapan',
     pageNumber: 'Halaman {{page}}',
     pageRange: '{{start}}-{{end}} dari {{total}}',
     noResults: '0 hasil',
     accountOfMessage: 'Akun',
+    receivedInAccount: 'Diterima di',
+    sentFromAccount: 'Dikirim dari',
+    toRecipients: 'Kepada {{recipients}}',
+    noRecipients: 'Tanpa penerima',
     clearSearch: 'Hapus pencarian',
     filter: 'Filter',
     loadingConversation: 'Memuat percakapan…',
     noMatchingAccounts: 'Tidak ada akun yang cocok',
-    participantHint: 'Menampilkan email yang dikirim atau diterima orang ini.',
-    participantDomainHint:
-      'Masukkan alamat lengkap, atau @domain untuk semua orang di domain itu.',
     removeParticipantFilter: 'Hapus filter peserta {{value}}',
     selectMessageHint:
       'Pilih percakapan dari daftar, atau gunakan Filter untuk mempersempitnya.',
@@ -69,7 +69,8 @@ const idID: LocaleResource<typeof enUS> = {
       actions: 'Tindakan untuk pesan terpilih',
       addLabel: 'Tambahkan label',
       clear: 'Hapus pilihan',
-      deleteConfirm: 'Hapus {{count}} percakapan terpilih?',
+      deleteConfirm_one: 'Hapus {{count}} percakapan terpilih?',
+      deleteConfirm_other: 'Hapus {{count}} percakapan terpilih?',
       deleteDescription:
         'Pesan dipindahkan ke Sampah; pesan yang sudah di Sampah dihapus permanen.',
       result: 'Berhasil: {{succeeded}}. Gagal: {{failed}}.',
@@ -96,6 +97,10 @@ const idID: LocaleResource<typeof enUS> = {
     sentContent: 'Isi pesan',
     deleteImage: 'Hapus gambar',
     scheduledSaved: 'Dijadwalkan. Lihat atau batalkan di Draf.',
+    scheduledBatchCancelled:
+      'Pengiriman “{{subject}}” yang tertunda dibatalkan.',
+    scheduledAlreadyAccepted:
+      'Penyedia sudah menerima sebagian pengiriman “{{subject}}”. Pengiriman yang tertunda dibatalkan.',
     scheduledCancelFailed:
       'Pengiriman telah dimulai atau status telah berubah. Segarkan untuk memeriksa status pengiriman.',
     scheduledPending: 'Dijadwalkan',
@@ -106,6 +111,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Periksa hasil pengiriman dan hapus penerima yang sudah diterima sebelum mengirim lagi.',
     deliveryReviewed: 'Saya memeriksa pengiriman dan mengoreksi penerima',
     resizeImage: 'Ubah ukuran gambar',
+    bodyUnavailable: 'Isi pesan tidak dapat ditampilkan.',
     quotedContent: 'Konten yang dikutip',
     removeQuote: 'Hapus konten yang dikutip',
     restoreQuote: 'Kembalikan konten yang dikutip',
@@ -125,7 +131,6 @@ const idID: LocaleResource<typeof enUS> = {
     keepEditing: 'Teruslah mengedit',
     closeDraftTitle: 'Tutup pesan ini?',
     discardChanges: 'Buang perubahan yang belum disimpan',
-    dismiss: 'Singkirkan',
     accepted: 'Pesan antri untuk dikirim.',
     loadedCount: '{{count}} dimuat',
     mailboxNavigation: 'Kotak surat dan folder',
@@ -134,12 +139,12 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     noAccountsTitle: 'Hubungkan kotak surat pertama Anda',
     connectAccount: 'Hubungkan akun email',
-    title: 'Surat',
+    title: 'Kotak surat',
     allAccounts: 'Semua akun',
     allMail: 'Semua surat',
     search: 'Cari email',
     participant: 'Peserta',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Pengirim, penerima, atau @domain',
     participantInvalid:
       'Masukkan alamat email lengkap atau @domain yang valid.',
     unreadOnly: 'Belum dibaca',
@@ -167,12 +172,15 @@ const idID: LocaleResource<typeof enUS> = {
       forums: 'Forum',
     },
     noAccounts:
-      'Hubungkan akun email dari halaman akun Mail untuk melihat pesan yang disinkronkan.',
+      'Hubungkan kotak surat di Pengaturan email untuk melihat pesan yang disinkronkan.',
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
+    emptyFolder: 'Tidak ada pesan di folder ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',
-    conversation: 'Pesan {{count}} dalam percakapan ini',
+    conversation_one: '{{count}} pesan dalam percakapan ini',
+    conversation_other: '{{count}} pesan dalam percakapan ini',
     subjectCount: 'Pesan {{count}} dalam percakapan ini',
-    attachmentCount: 'Lampiran {{count}}',
+    attachmentCount_one: '{{count}} lampiran',
+    attachmentCount_other: '{{count}} lampiran',
     unknownSender: 'Pengirim tidak diketahui',
     noSubject: '(tanpa subjek)',
     loadEarlier: 'Muat pesan sebelumnya',
@@ -183,8 +191,8 @@ const idID: LocaleResource<typeof enUS> = {
     archive: 'Arsipkan',
     delete: 'Hapus',
     permanentlyDelete: 'Hapus secara permanen',
-    permanentlyDeleteConfirm:
-      'Hapus pesan ini secara permanen? Tindakan ini tidak dapat dibatalkan.',
+    permanentlyDeleteConfirm: 'Hapus pesan ini secara permanen?',
+    permanentlyDeleteDescription: 'Tindakan ini tidak dapat dibatalkan.',
     download: 'Unduh',
     downloadOriginal: 'Unduh pesan asli',
     downloadOriginalFailed: 'Pesan asli tidak dapat diunduh.',
@@ -249,7 +257,9 @@ const idID: LocaleResource<typeof enUS> = {
       removeLink: 'Hapus tautan',
       invalidAddress: 'Masukkan alamat yang diawali https://.',
     },
-    scheduledAt: 'Kirim nanti (opsional)',
+    scheduledAt: 'Waktu pengiriman',
+    scheduledTime: 'Jam',
+    scheduledAtPast: 'Pilih waktu pengiriman di masa mendatang.',
     scheduleSendToggle: 'Jadwalkan pengiriman',
     scheduledAtRequired: 'Pilih waktu pengiriman.',
     cancel: 'Batal',
@@ -288,7 +298,11 @@ const idID: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Tambahkan catatan pribadi…',
     more: 'Lebih banyak tindakan',
     saveNote: 'Simpan catatan',
+    savingNote: 'Menyimpan…',
+    noteSaved: 'Catatan disimpan',
     todo: 'Yang harus dilakukan',
+    hasAttachments: 'Memiliki lampiran',
+    hasNote: 'Memiliki catatan',
     markTodo: 'Tandai apa yang harus dilakukan',
     cancelTodo: 'Hapus tanda agenda',
     completeTodo: 'Tandai sudah selesai',
@@ -298,25 +312,22 @@ const idID: LocaleResource<typeof enUS> = {
     template: 'Templat',
     defaultSignature: 'Tanda tangan bawaan',
     noSignature: 'Tidak ada tanda tangan',
-    templateReplaceConfirm:
-      'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
+    templateReplaceConfirm: 'Ganti subjek dan isi pesan yang ada?',
   },
   templates: {
     list: 'Templat',
     loading: 'Memuat templat…',
-    empty: 'Belum ada templat.',
+    empty: 'Belum ada templat',
     emptyHint: 'Buat templat untuk digunakan kembali di editor email.',
-    formEyebrow: 'Penyiapan templat',
     new: 'Templat baru',
     edit: 'Edit templat',
     name: 'Nama templat',
+    useNow: 'Gunakan sekarang',
     delete: 'Hapus templat',
     deleteTitle: 'Hapus templat?',
     deleteDescription:
       'Ini menghapus template secara permanen. Tindakan ini tidak dapat dibatalkan.',
     deleting: 'Menghapus…',
-    close: 'Tutup',
-    deleteAction: 'Hapus {{name}}',
     add: 'Tambahkan templat',
     save: 'Simpan templat',
     cancel: 'Batal',
@@ -327,9 +338,8 @@ const idID: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Label',
     loading: 'Memuat label…',
-    empty: 'Belum ada label.',
+    empty: 'Belum ada label',
     emptyHint: 'Buat satu untuk mengatur pesan secara visual.',
-    formEyebrow: 'Pengaturan label',
     new: 'Label baru',
     edit: 'Sunting label',
     name: 'Nama label',
@@ -346,11 +356,9 @@ const idID: LocaleResource<typeof enUS> = {
     deleting: 'Menghapus…',
     delete: 'Hapus label',
     editAction: 'Sunting {{name}}',
-    deleteAction: 'Hapus {{name}}',
     deleteTitle: 'Hapus label?',
     deleteDescription:
       'Ini akan menghapus label dan menghapusnya dari semua pesan. Pesan-pesan tersebut tidak akan dihapus.',
-    close: 'Tutup',
     colors: {
       slate: 'Batu Tulis',
       red: 'Merah',
@@ -381,12 +389,12 @@ const idID: LocaleResource<typeof enUS> = {
       'Ditambahkan ke pesan baru yang ditulis dari akun ini. Setiap akun memiliki satu tanda tangan default.',
     imageTooLarge: 'Pilih gambar berukuran 512 KB atau kurang.',
     imageUnsupported: 'Pilih gambar PNG, JPEG, GIF, atau WebP.',
-    goToMail: 'Buka Mail',
-    goToMailSettings: 'Buka Koneksi kotak surat',
+    goToMail: 'Buka Kotak surat',
+    goToMailSettings: 'Buka pengaturan kotak surat',
     goToAccounts: 'Buka Akun',
     signaturesNeedAccount:
       'Tanda tangan dimiliki oleh akun email. Hubungkan akun terlebih dahulu.',
-    moreActions: 'Tindakan lainnya',
+    actionsFor: 'Tindakan untuk {{name}}',
     showPassword: 'Tampilkan kata sandi',
     hidePassword: 'Sembunyikan kata sandi',
   },
@@ -397,9 +405,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Akun terhubung. Pilih folder yang disinkronkan untuk mulai mengimpor pesan. Sinkronisasi awal mungkin memerlukan waktu; lihat progresnya di log sinkronisasi.',
     authorizationFailure: 'Akun email tidak dapat dihubungkan. Coba lagi.',
     initialSync: {
-      title: 'Tanggal sinkronisasi awal',
-      description:
-        'Pilih tanggal mulai sinkronisasi awal untuk akun baru. Tanggal penyimpanan setiap akun ditampilkan dalam daftar akun.',
       receivedAfter: 'Impor pesan yang diterima setelahnya',
       pickDate: 'Pilih tanggal',
     },
@@ -427,7 +432,9 @@ const idID: LocaleResource<typeof enUS> = {
       sentHint:
         'Terkirim tidak dipilih, sehingga balasan Anda sendiri mungkin tidak muncul di percakapan. Pengiriman email tetap berfungsi.',
       removeTitle: 'Hapus pesan lokal di luar cakupan?',
-      removeDescription:
+      removeDescription_one:
+        'Perubahan ini menghapus {{count}} pesan lokal beserta data lokalnya. Pesan di server email tidak dihapus, dan pesan yang masih ada di folder terpilih tetap disimpan.',
+      removeDescription_other:
         'Perubahan ini menghapus {{count}} pesan lokal beserta data lokalnya. Pesan di server email tidak dihapus, dan pesan yang masih ada di folder terpilih tetap disimpan.',
       back: 'Kembali',
       confirm: 'Hapus pesan lokal dan sinkronkan',
@@ -442,7 +449,7 @@ const idID: LocaleResource<typeof enUS> = {
       pending: 'Pilih folder untuk mulai menyinkronkan',
     },
     providers: {
-      title: 'Tambahkan akun email',
+      title: 'Hubungkan kotak surat',
       description:
         'Pilih jenis akun, lalu otorisasi atau masukkan kredensial kotak surat. Setelah terhubung, pilih folder yang disinkronkan; pesan diimpor mulai dari tanggal sinkronisasi awal. Sinkronisasi awal mungkin memerlukan waktu, tergantung jumlah pesan dan kondisi jaringan. Lihat progres di log sinkronisasi.',
       accountType: 'Jenis akun email',
@@ -457,6 +464,13 @@ const idID: LocaleResource<typeof enUS> = {
         'Minta administrator untuk mengkonfigurasi penyedia email ini terlebih dahulu',
       emailAddress: 'Alamat email',
       username: 'Nama Pengguna (opsional)',
+      passwordHints: {
+        appPassword: 'Masukkan sandi aplikasi, bukan kata sandi akun Anda.',
+        authorizationCode:
+          'Masukkan kode otorisasi atau kata sandi khusus klien, bukan kata sandi masuk Anda.',
+        generic:
+          'Jika kotak surat memakai verifikasi dua langkah atau proses masuk aman, masukkan sandi aplikasi atau kode otorisasi.',
+      },
       usernameDescription:
         'Biasanya alamat email Anda. Biarkan kosong untuk menggunakan alamat email yang Anda masukkan.',
       password: 'Kata sandi',
@@ -469,7 +483,7 @@ const idID: LocaleResource<typeof enUS> = {
       deactivate: 'Nonaktifkan',
       deactivateTitle: 'Nonaktifkan akun email?',
       deactivateDescription:
-        'Akun ini akan berhenti menyinkronkan dan mengirim email dan akan disembunyikan dari pusat Mail. Email yang disinkronkan akan tetap tersedia di manajemen Mail. Anda dapat mengaktifkan kembali akun tersebut nanti.',
+        'Akun ini akan berhenti menyinkronkan dan mengirim email serta disembunyikan dari Kotak surat. Email yang sudah disinkronkan tetap tersedia di Kotak surat tim. Anda dapat mengaktifkan kembali akun ini nanti.',
       deactivateCancel: 'Batal',
       deactivateConfirm: 'Nonaktifkan akun',
       deactivating: 'Menonaktifkan…',
@@ -480,8 +494,6 @@ const idID: LocaleResource<typeof enUS> = {
       removeTitle: 'Hapus akun email?',
       removeDescription:
         'Ini akan menghapus email, folder, tanda tangan, catatan sinkronisasi, dan data otorisasi yang disinkronkan yang disimpan di aplikasi ini. Itu tidak akan menghapus email dari penyedia Anda.',
-      removeLocalDataNotice:
-        'Hanya data akun lokal aplikasi ini yang akan dihapus.',
       removeCancel: 'Batal',
       removeConfirm: 'Hapus akun',
     },
@@ -489,9 +501,8 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Tanda tangan akun',
       list: 'Tanda tangan',
       loading: 'Memuat tanda tangan…',
-      empty: 'Belum ada tanda tangan.',
+      empty: 'Belum ada tanda tangan',
       emptyHint: 'Buat satu untuk akun email yang terhubung.',
-      formEyebrow: 'Pengaturan tanda tangan',
       new: 'Tanda tangan baru',
       edit: 'Edit tanda tangan',
       cancel: 'Batal',
@@ -503,7 +514,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan tanda tangan',
       name: 'Nama tanda tangan',
       add: 'Tambahkan tanda tangan',
-      default: 'Default',
+      default: 'Bawaan',
       clearDefault: 'Hapus default',
       makeDefault: 'Jadikan default',
       delete: 'Hapus tanda tangan',
@@ -511,10 +522,9 @@ const idID: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Ini menghapus tanda tangan secara permanen. Tindakan ini tidak dapat dibatalkan.',
       deleting: 'Menghapus…',
-      close: 'Tutup',
     },
     sendLogs: {
-      eyebrow: 'Surat',
+      eyebrow: 'Kotak surat',
       title: 'Kirim log',
       description: 'Tinjau pengiriman dan hasil pengiriman surat terkini.',
     },
@@ -526,20 +536,10 @@ const idID: LocaleResource<typeof enUS> = {
         'Pengiriman terpisah tidak mendukung Cc atau Bcc. Hapus untuk dikirim secara terpisah.',
       bulkHelp:
         'Kirim secara terpisah membuat pesan independen untuk setiap penerima (hingga 100); alamat duplikat dihapus.',
-      compose: 'Tulis email',
-      bulk: 'Pengiriman massal',
-      bulkSubmitted: 'Batch dikirimkan. Lihat kemajuan pengiriman di log Mail.',
     },
-    eyebrow: 'Alat pengembangan',
-    title: 'Taman bermain surat',
-    description:
-      'Latihan pengiriman dan sinkronisasi API terhadap akun yang terhubung. Rute ini dikecualikan dari pembangunan produksi.',
-    accountsTitle: 'Akun surat',
     accountsDescription:
       'Hubungkan dan kelola akun email Anda dan pilih kapan akan mulai menyinkronkan pesan.',
     connectedAccountsTitle: 'Akun terhubung',
-    connectedAccountsDescription:
-      'Kelola akun email dan tanggal sinkronisasi awal yang disimpan.',
     connectedAccountsEmptyDescription:
       'Pilih Hubungkan akun untuk menghubungkan kotak surat pertama Anda.',
     associateAccount: 'Hubungkan akun',
@@ -555,97 +555,14 @@ const idID: LocaleResource<typeof enUS> = {
     providerColumn: 'Penyedia',
     statusColumn: 'Status',
     initialSyncColumn: 'Tanggal mulai sinkronisasi awal',
-    actionsColumn: 'Tindakan',
     signatureManagement: 'Tanda tangan',
     signatureManagementTitle: 'Manajemen tanda tangan',
     signatureManagementDescription:
       'Kelola tanda tangan untuk setiap akun yang terhubung.',
-    syncLogsCategory: 'Riwayat waktu proses',
-    sendLogsCategory: 'Riwayat pengiriman',
-    management: {
-      pageSize: 'Pesan per halaman',
-      perPage: '{{count}} per halaman',
-      providerMessageId: 'ID pesan penyedia',
-      loadMore: 'Muat lebih banyak pesan',
-    },
     bulkSend: {
-      previousLogs: 'Halaman sebelumnya',
-      nextLogs: 'Halaman selanjutnya',
-      category: 'Operasi',
-      description:
-        'Buat satu penyerahan independen untuk setiap penerima dan tinjau setiap hasilnya.',
-      title: 'Pengiriman massal',
-      sender: 'Dari alamat',
-      noSenders: 'Tidak ada alamat pengirim yang tersedia',
-      recipients: 'Penerima',
-      clearRecipients: 'Bersihkan',
-      recipientPlaceholder:
-        'Satu alamat per baris, atau pisahkan dengan koma atau titik koma',
-      duplicatesRemoved: 'duplikat dihapus',
-      removeRecipient: 'Hapus penerima',
-      body: 'Badan pesan',
-      bodyPlaceholder: 'Tulis pesan untuk setiap penerima.',
-      review: 'Tinjau penerima',
-      signatureSelected: 'Tanda tangan: {{name}}',
-      accountRequired: 'Pilih akun dan alamat pengirim.',
-      recipientRequired: 'Tambahkan setidaknya satu penerima yang valid.',
-      invalidRecipient:
-        'Hapus atau perbaiki alamat penerima yang tidak valid terlebih dahulu.',
       tooManyRecipients: 'Pengiriman massal mendukung maksimal 100 penerima.',
-      contentRequired: 'Tambahkan subjek dan isi pesan terlebih dahulu.',
-      templateConfirm:
-        'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
-      reviewTitle: 'Tinjau pengiriman massal',
-      attachments: 'Lampiran',
-      sendNow: 'Kirim sekarang',
-      back: 'Kembali mengedit',
-      confirm: 'Konfirmasikan dan kirim',
-      sending: 'Mengirimkan…',
-      resultsTitle: 'Hasil pengiriman',
-      recipient: 'Penerima',
     },
-    sendPageTitle: 'Kirim email',
-    sendCategory: 'Operasi',
-    sendPageDescription:
-      'Latihan pengiriman surat API terhadap akun yang terhubung dan alamat utamanya.',
     account: 'Akun',
-    send: {
-      title: 'Kirim pesan',
-      description:
-        'Setiap kiriman menerima kunci idempotensi baru dan dijalankan melalui operasi pengiriman Email.',
-      to: 'Kepada',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Dari alamat',
-      noSenders: 'Tidak ada alamat pengirim yang tersedia',
-      subject: 'Subjek',
-      subjectPlaceholder: 'Tes surat NocoBase',
-      body: 'Badan teks biasa',
-      bodyPlaceholder:
-        'Pesan ini dikirim dari halaman pengembangan NocoBase Mail.',
-      sending: 'Mengirimkan…',
-      submit: 'Kirim pesan',
-      accepted: 'Penyerahan',
-      templateConfirm:
-        'Ini menggantikan subjek dan isi pesan yang ada. Melanjutkan?',
-    },
-    sync: {
-      title: 'Sinkronisasi kotak surat',
-      description:
-        'Gunakan sinkronisasi awal terbatas untuk akun baru. Gunakan sinkronisasi tambahan setelah kursor garis dasar ada.',
-      mode: 'Modus',
-      initial: 'Awal',
-      incremental: 'Tambahan',
-      receivedAfter: 'Impor pesan yang diterima setelahnya',
-      start: 'Mulai sinkronisasi',
-      run: 'Sinkronisasi berjalan',
-    },
-    messages: {
-      title: 'Pesan yang disinkronkan',
-      empty:
-        'Tidak ada pesan lokal yang tersedia. Jalankan sinkronisasi terlebih dahulu.',
-      noSubject: '(tanpa subjek)',
-      unknownSender: 'Pengirim tidak diketahui',
-    },
   },
   capabilities: {
     receive: 'Terima',
@@ -717,7 +634,7 @@ const idID: LocaleResource<typeof enUS> = {
     authentication:
       'Otorisasi akun email tidak valid atau kedaluwarsa. Hubungkan kembali akun dan coba lagi.',
     configuration:
-      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan akun.',
+      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan penyedia.',
     recipient:
       'Penyedia email menolak satu atau lebih penerima. Periksa alamat dan kebijakan penerima.',
     content:
@@ -732,128 +649,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Penyedia surat menolak operasi tersebut. Periksa pengaturan penyedia dan kode kesalahan di bawah.',
     unknown:
       'Operasi email gagal karena alasan yang tidak terduga. Bagikan kode kesalahan di bawah ini kepada administrator email.',
-  },
-  configForms: {
-    section: {
-      title: 'Kotak surat',
-      description:
-        'Penyedia email yang dipakai anggota untuk menghubungkan kotak surat, dan cara email disinkronkan',
-      providers: 'Penyedia email',
-    },
-    callback: {
-      title: 'URL pengalihan OAuth',
-      description:
-        'Daftarkan URL ini di Google Cloud Console atau Microsoft Entra ID sebelum menambahkan penyedia Gmail atau Microsoft 365.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail atau Google Workspace, melalui Google OAuth',
-        hint: 'Buat klien OAuth berjenis Aplikasi web di Google Cloud Console dan tambahkan URL pengalihan OAuth yang tampil di atas daftar penyedia ke URI pengalihan yang diizinkan. Lalu salin ID klien dan rahasia kliennya ke sini.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online, melalui Microsoft Entra ID',
-        hint: 'Daftarkan aplikasi di Microsoft Entra ID, tambahkan URL pengalihan OAuth yang tampil di atas daftar penyedia sebagai URI pengalihan Web, buat rahasia klien, lalu salin ID aplikasi (klien) dan rahasianya ke sini.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Layanan email apa pun dengan IMAP dan SMTP, seperti server email perusahaan',
-        hint: 'Di sini hanya disimpan alamat server, jadi tidak perlu rahasia. Anggota memasukkan alamat dan kata sandi atau kata sandi aplikasinya sendiri saat menghubungkan kotak surat.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Aktif',
-        description:
-          'Anggota dapat menghubungkan kotak surat baru melalui penyedia ini.',
-      },
-      clientId: {
-        title: 'ID klien',
-      },
-      clientSecret: {
-        title: 'Rahasia klien',
-        description:
-          'Disimpan terenkripsi. Saat mengedit, kosongkan untuk mempertahankan yang sekarang.',
-      },
-      scopes: {
-        title: 'Cakupan',
-        description:
-          'Cakupan OAuth yang diminta sebagai pengganti cakupan default.',
-      },
-      pushTopicName: {
-        title: 'Topik Pub/Sub',
-        description:
-          'Topik Google Cloud Pub/Sub untuk sinkronisasi waktu nyata, seperti projects/<project>/topics/<topic>. Atur juga URL webhook push.',
-      },
-      tenant: {
-        title: 'Tenant',
-        description: 'common, organizations, atau ID direktori (tenant) Anda.',
-      },
-      imapHost: {
-        title: 'Host IMAP',
-      },
-      imapPort: {
-        title: 'Port IMAP',
-      },
-      imapSecure: {
-        title: 'IMAP lewat TLS',
-        description: 'Terhubung dengan TLS sejak awal, biasanya di port 993.',
-      },
-      smtpHost: {
-        title: 'Host SMTP',
-      },
-      smtpPort: {
-        title: 'Port SMTP',
-      },
-      smtpSecure: {
-        title: 'SMTP lewat TLS',
-        description: 'Terhubung dengan TLS sejak awal, biasanya di port 465.',
-      },
-      sentCopyMode: {
-        title: 'Salinan terkirim',
-        description:
-          'server: server email menyimpan email terkirim. client: aplikasi menyimpan salinan ke folder Terkirim, untuk server yang tidak melakukannya.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Interval sinkronisasi otomatis (ms)',
-        description:
-          'Seberapa sering kotak surat yang terhubung disinkronkan; minimal 60000.',
-      },
-      syncBatchSize: {
-        title: 'Pesan per batch sinkronisasi',
-        description: 'Dari 1 sampai 200.',
-      },
-      logRetentionDays: {
-        title: 'Retensi log (hari)',
-        description:
-          'Berapa lama sinkronisasi dan pengiriman yang selesai disimpan; 0 menyimpannya selamanya.',
-      },
-      oauthCallbackUrl: {
-        title: 'Jalur pengalihan OAuth',
-        description:
-          'Tujuan Google dan Microsoft kembali setelah otorisasi. Atur di config.yml atau dengan MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Halaman setelah otorisasi',
-        description: 'Tujuan anggota setelah menghubungkan kotak surat.',
-      },
-      pushWebhookUrl: {
-        title: 'URL webhook push',
-        description: 'URL publik penerima notifikasi push Gmail.',
-      },
-      pushWebhookSecret: {
-        title: 'Rahasia webhook push',
-        description:
-          'Memastikan notifikasi push berasal dari langganan Pub/Sub Anda.',
-      },
-      jobs: {
-        title: 'Konfigurasi tugas',
-        description:
-          'Konfigurasi tugas tempat sinkronisasi dan pengiriman terjadwal berjalan; kosong mengikuti jobs.default.',
-      },
-    },
   },
 };
 

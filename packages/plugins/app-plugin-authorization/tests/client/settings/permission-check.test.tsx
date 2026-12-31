@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import {
+  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
+} from '@nocobase/app-client/plugins';
 import { answerApi } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -168,6 +172,8 @@ interface Fixture {
   batch?: (check: { resource: { id: string }; action: string }) => unknown;
   /** Which of a key's chosen records it reaches now. */
   records?: () => unknown;
+  /** The user directory's answer to one page request. */
+  users?: (query: Readonly<Record<string, unknown>>) => unknown;
 }
 
 function fixture(overrides: Partial<Fixture> = {}): Fixture {
@@ -191,6 +197,7 @@ function fetch(state: Fixture) {
       case 'authorization/inspector/options':
         return { data: state.catalog ?? catalog };
       case 'authorization/inspector/subjects/user':
+        if (state.users) return state.users(request.query ?? {});
         return {
           data: [
             { id: 'u1', title: 'Alice', description: 'alice@example.com' },
@@ -293,9 +300,186 @@ function page() {
 const count = (state: Fixture, path: string) =>
   state.requests.filter((item) => item === path).length;
 
+it('lists users twenty at a time and loads them to the end even when someone is added while paging', async () => {
+  const user = userEvent.setup();
+  const people = Array.from({ length: 25 }, (_, index) => ({
+    id: `u${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  const pages: Readonly<Record<string, unknown>>[] = [];
+  let failSecondPage = true;
+  const state = fixture({
+    users: (query) => {
+      pages.push(query);
+      const page = Number(query.page);
+      const size = Number(query.pageSize);
+      if (page === 2 && failSecondPage) {
+        failSecondPage = false;
+        return failure();
+      }
+      return {
+        data: people.slice((page - 1) * size, page * size),
+        meta: { total: people.length },
+      };
+    },
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Load more (20 of 25)' }),
+  );
+  // A next page that fails keeps the people already listed and can be loaded again.
+  expect(await screen.findByText(enUS.settings.failed)).toBeVisible();
+  expect(screen.getByText('Person 20')).toBeVisible();
+  // Someone added meanwhile comes first, so the next page repeats one person and the count grows by one.
+  people.unshift({ id: 'u0', title: 'Person 0' });
+  await user.click(
+    screen.getByRole('button', { name: 'Load more (20 of 25)' }),
+  );
+  // The last page leaves a gap, so the listed pages are read again: everyone is listed once and nothing is left.
+  expect(await screen.findByText('Person 0')).toBeVisible();
+  expect(screen.getByText('Person 25')).toBeVisible();
+  expect(screen.getAllByText('Person 20')).toHaveLength(1);
+  expect(
+    screen.queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
+  expect(pages.map((query) => query.pageSize)).toEqual(pages.map(() => '20'));
+});
+
+it('starts again from the first page when a search is cleared before its results arrive', async () => {
+  const user = userEvent.setup();
+  const people = Array.from({ length: 45 }, (_, index) => ({
+    id: `u${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  const pages: Readonly<Record<string, unknown>>[] = [];
+  let release: (() => void) | undefined;
+  const state = fixture({
+    users: async (query) => {
+      pages.push(query);
+      const page = Number(query.page);
+      // The first page after the search is cleared answers only when released.
+      if (!query.q && page === 1 && pages.length > 2)
+        await new Promise<void>((resolve) => (release = resolve));
+      const matching = query.q
+        ? people.filter((person) => person.title.endsWith(String(query.q)))
+        : people;
+      return {
+        data: matching.slice((page - 1) * 20, page * 20),
+        meta: { total: matching.length },
+      };
+    },
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+  ).toBeVisible();
+
+  const search = screen.getByPlaceholderText(words.searchUser);
+  await user.type(search, '5');
+  await user.clear(search);
+  // The two pages listed before the search do not come back while its first page is on its way.
+  expect(screen.queryByText('Person 40')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
+  await waitFor(() => expect(release).toBeDefined());
+  release!();
+  expect(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  ).toBeVisible();
+  expect(screen.queryByText('Person 21')).not.toBeInTheDocument();
+  expect(pages.at(-1)).toMatchObject({ page: '1' });
+  expect(pages.some((query) => query.page === '3')).toBe(false);
+});
+
+it('loads more users after one is picked while a next page is on its way and the user is changed', async () => {
+  const user = userEvent.setup();
+  const people = Array.from({ length: 45 }, (_, index) => ({
+    id: `u${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  let release: (() => void) | undefined;
+  let held = true;
+  const state = fixture({
+    users: async (query) => {
+      const page = Number(query.page);
+      // The first second page answers only when released, after the user is changed.
+      if (page === 2 && held) {
+        held = false;
+        await new Promise<void>((resolve) => (release = resolve));
+      }
+      return {
+        data: people.slice((page - 1) * 20, page * 20),
+        meta: { total: people.length },
+      };
+    },
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  );
+  await waitFor(() => expect(release).toBeDefined());
+  await user.click(screen.getByText('Person 3'));
+  await user.click(
+    await screen.findByRole('button', {
+      name: words.changeUser,
+    }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  ).toBeEnabled();
+  release!();
+  await user.click(
+    screen.getByRole('button', { name: 'Load more (20 of 45)' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+  ).toBeEnabled();
+});
+
 it('lays out what a member may do as the role editor does, reading each part once', async () => {
   const user = userEvent.setup();
-  const state = fixture();
+  const table = (scope: unknown, allFields: boolean, reason: unknown) => ({
+    effect: 'conditional',
+    conditions: { type: 'database', collection: 'projects', scope, allFields },
+    reasons: [reason],
+  });
+  const state = fixture({
+    batch: (check) =>
+      check.action === 'read'
+        ? table(true, true, {
+            code: 'UNRESTRICTED_ACCESS',
+            message: 'Unrestricted access allows projects.read',
+          })
+        : check.action === 'create'
+          ? table(true, true, sales)
+          : check.action === 'update'
+            ? table(
+                {
+                  root: {
+                    kind: 'condition',
+                    path: ['ownerId'],
+                    operator: '$eq',
+                    value: 'u1',
+                  },
+                },
+                true,
+                sales,
+              )
+            : undefined,
+  });
   await renderWithApp(page(), {
     route: '/permission-check',
     fetch: fetch(state),
@@ -345,7 +529,87 @@ it('lays out what a member may do as the role editor does, reading each part onc
   expect(count(state, 'authorization/inspector/configuredAccess')).toBe(1);
   expect(count(state, 'authorization/inspector/options')).toBe(1);
   expect(count(state, 'authorization/sharingRules')).toBe(1);
+
+  // The debug view tells a table reached whole, by an unrestricted role or a grant, from one a scope limits.
+  const debug = document.querySelector(
+    '[data-slot=permission-check-low-level]',
+  ) as HTMLElement;
+  await user.click(within(debug).getByText(words.lowLevel.title));
+  const lines = await within(debug).findAllByRole('listitem');
+  expect(
+    lines
+      .filter((line) => line.hasAttribute('data-effect'))
+      .map((line) => line.textContent),
+  ).toEqual([
+    `read → ${words.lowLevel.unrestricted} · ${words.lowLevel.everything}`,
+    `create → ${words.lowLevel.everything} · Sales`,
+    'update → conditional · Sales · ownerId = "u1"',
+    'delete → deny',
+  ]);
   expect(state.writes).toEqual([]);
+});
+
+it('counts a settings action two pages list once', async () => {
+  const user = userEvent.setup();
+  const settingsPage = (name: string) => ({
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    name,
+    path: `/${name}`,
+    auth: 'required' as const,
+    authz: { resource: { type: 'page', id: name }, action: 'access' },
+    navigation: { title: 'navigation.home' },
+    componentLoader: async () => ({ default: () => null }),
+  });
+  const state = fixture({
+    catalog: {
+      ...catalog,
+      sections: [
+        ...catalog.sections,
+        {
+          name: 'settings',
+          title: 'Settings',
+          order: 1,
+          subsections: [
+            {
+              name: 'directory',
+              title: 'Directory',
+              resources: [
+                {
+                  type: 'resource',
+                  id: 'directory',
+                  surface: 'settings',
+                  pageLinks: ['people', 'teams'],
+                  title: 'Directory',
+                  actions: [{ name: 'view', title: 'View directory' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    batch: ({ resource }) =>
+      ['people', 'teams', 'directory'].includes(resource.id) ? permit : deny,
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+    namespaces: appNamespaces,
+    routes: [
+      defineSystemSettingsRoutes([
+        settingsPage('people'),
+        settingsPage('teams'),
+      ]),
+    ],
+  });
+  await user.click(await screen.findByRole('button', { name: /Alice/ }));
+  await screen.findByRole('region', { name: words.summary });
+  // Two pages and the one action both list.
+  expect(
+    document.querySelector(
+      '[data-slot=permission-check-summary-tab][data-tab=settings]',
+    ),
+  ).toHaveTextContent(`3 ${words.allowedCount}`);
 });
 
 it('checks one operation step by step, linking the rules that take part', async () => {
@@ -432,7 +696,39 @@ it('names the page that opens when only a menu’s second page does', async () =
   const user = userEvent.setup();
   const board = {
     effect: 'permit',
-    reasons: [{ code: 'GRANT_MATCHED', message: 'sales opens the board' }],
+    reasons: [
+      {
+        code: 'GRANT_MATCHED',
+        message: 'A sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'sales' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+        },
+      },
+      {
+        code: 'INVALID_GRANT',
+        message: 'Another sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'old' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'Unknown data scope: view.region',
+          problem: { code: 'UNKNOWN_DATA_SCOPE', scope: 'view.region' },
+        },
+      },
+      {
+        code: 'INVALID_GRANT',
+        message: 'A third sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'odd' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'An exception of its own',
+        },
+      },
+      { code: 'PLUGIN_REASON', message: 'sales opens the board' },
+    ],
   };
   const state = fixture({
     decide: (_action, resource) =>
@@ -474,6 +770,17 @@ it('names the page that opens when only a menu’s second page does', async () =
   ) as HTMLElement;
   await user.click(within(debug).getByText(words.lowLevel.title));
   expect(debug).toHaveTextContent('page:reports.board · access');
+  // The page words the reasons it knows in the reader's language and leaves a plugin's own as the server sent it.
+  expect(debug).toHaveTextContent(
+    words.reasons.granted
+      .replace('{{source}}', 'permission-sets:sales')
+      .replace('{{target}}', 'page:reports.board.access'),
+  );
+  expect(debug).toHaveTextContent(
+    `(${words.grantProblems.unknownScope.replace('{{scope}}', 'view.region')})`,
+  );
+  expect(debug).toHaveTextContent('(An exception of its own)');
+  expect(debug).not.toHaveTextContent('only the server words');
   expect(debug).toHaveTextContent('sales opens the board');
   expect(debug).not.toHaveTextContent('reports.list');
   expect(debug).not.toHaveTextContent('NO_MATCHING_GRANT');
@@ -533,7 +840,11 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
       types: [],
       resources: [],
       identity: { subjects: [] },
-      sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+      sets: [
+        { key: 'sales', title: 'Sales', sources: [] },
+        // The key's own set carries the key's name: it is not a role.
+        { key: 'system-key-k1', title: 'Robot', hidden: true, sources: [] },
+      ],
       credential: {
         keyId: 'k1',
         holder: { type: 'user', id: 'robot' },
@@ -571,6 +882,11 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
   expect(await screen.findByText(words.pickKey)).toBeVisible();
   await user.click(await screen.findByRole('button', { name: 'Pick the key' }));
   expect(await screen.findByText(words.key.roles)).toBeVisible();
+  expect(document.querySelector('[data-slot=checked-roles]')?.textContent).toBe(
+    'Sales',
+  );
+  expect(screen.getByText(words.key.ownSetTitle)).toBeVisible();
+  expect(document.body).not.toHaveTextContent('Robot');
   const summary = await screen.findByRole('region', { name: words.summary });
   expect(summary).not.toHaveTextContent(editorWords.menusTab);
   expect(screen.queryByRole('tab', { name: editorWords.menusTab })).toBeNull();
@@ -866,7 +1182,11 @@ it('gives a key only the extension tabs for keys, listing no more than the key m
       types: [],
       resources: [],
       identity: { subjects: [] },
-      sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+      sets: [
+        { key: 'sales', title: 'Sales', sources: [] },
+        // The key's own set carries the key's name: it is not a role.
+        { key: 'system-key-k1', title: 'Robot', hidden: true, sources: [] },
+      ],
       credential: {
         keyId: 'k1',
         holder: { type: 'user', id: 'u1' },
@@ -919,7 +1239,41 @@ it('lists what no longer holds together in the configuration', async () => {
           title: 'Sales',
           resource: { type: 'composite', id: 'projects' },
           action: 'archive',
+          code: 'UNKNOWN_ACTION',
           reason: 'Unknown composite resource action: projects.archive',
+        },
+        {
+          permissionSet: 'support',
+          title: 'Support',
+          resource: { type: 'composite', id: 'projects' },
+          action: 'view',
+          code: 'INVALID_POLICY',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'DATA_SCOPE_NOT_OFFERED',
+            scope: 'view.records',
+            selection: 'region',
+          },
+        },
+        {
+          permissionSet: 'stock',
+          title: 'Stock',
+          field: 'grants.0.actions.1.policy.fields.1',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'FIELD_NOT_WRITABLE',
+            field: 'amount',
+            collection: 'counters',
+          },
+        },
+        {
+          permissionSet: 'broken',
+          title: 'Broken',
+          field: 'grants.0.actions.0.policy.fields',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: { code: 'INVALID_POLICY' },
         },
       ],
       // Projects is listed under Business operations; reports, placed nowhere, is not.
@@ -937,14 +1291,43 @@ it('lists what no longer holds together in the configuration', async () => {
   expect(grants).toHaveAttribute('href', '/roles/sales/edit');
   const stored = grants.closest('li') as HTMLElement;
   expect(stored).toHaveTextContent('grants Projects · archive');
-  expect(stored).toHaveTextContent('projects.archive');
+  expect(stored).toHaveTextContent('composite:projects.archive');
+  expect(stored).toHaveTextContent(words.health.problems.unknownAction);
+  expect(stored).not.toHaveTextContent('Unknown composite resource action');
+  const policy = screen
+    .getByRole('link', { name: 'Support' })
+    .closest('li') as HTMLElement;
+  expect(policy).toHaveTextContent(
+    words.grantProblems.scopeNotOffered
+      .replace('{{scope}}', 'view.records')
+      .replace('{{selection}}', 'region'),
+  );
+  expect(policy).not.toHaveTextContent('only the server words');
+  const write = screen
+    .getByRole('link', { name: 'Stock' })
+    .closest('li') as HTMLElement;
+  expect(write).toHaveTextContent('grants.0.actions.1.policy.fields.1');
+  expect(write).toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(write).toHaveTextContent(
+    words.grantProblems.fieldNotWritable
+      .replace('{{field}}', 'amount')
+      .replace('{{collection}}', 'counters'),
+  );
+  // Broken settings name no field, so the page does not say one cannot be written.
+  const broken = screen
+    .getByRole('link', { name: 'Broken' })
+    .closest('li') as HTMLElement;
+  expect(broken).toHaveTextContent('grants.0.actions.0.policy.fields');
+  expect(broken).toHaveTextContent(words.grantProblems.invalidPolicy);
+  expect(broken).not.toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(screen.queryByText(/only the server words/)).toBeNull();
   const hidden = document.querySelector(
     '[data-slot=permission-health-hidden-resources]',
   ) as HTMLElement;
   expect(hidden).toHaveTextContent('composite:reports');
   expect(hidden).not.toHaveTextContent('composite:projects');
   expect(screen.getByRole('status')).toHaveTextContent(
-    words.health.issues.replace('{{count}}', '2'),
+    words.health.issues.replace('{{count}}', '5'),
   );
   expect(state.writes).toEqual([]);
 });

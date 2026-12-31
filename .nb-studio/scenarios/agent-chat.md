@@ -19,7 +19,8 @@ function: Agent conversations
   {
     "key": "agent-chat.pick-chat-agent",
     "title": "A user starts a chat with a Chat Agent they choose",
-    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, the reply in the new conversation comes from the chosen agent's provider and model, and the conversation's agent tag, the reply's author and the conversation details all show the agent's name."
+    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, the reply in the new conversation comes from the chosen agent's provider and model, and the conversation's agent tag, the reply's author and the conversation details all show the agent's name.",
+    "permission": true
   },
   {
     "key": "agent-chat.chat-agent-gone",
@@ -44,7 +45,8 @@ function: Agent conversations
   {
     "key": "agent-chat.default-agent",
     "title": "A user chooses their default chat agent",
-    "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent."
+    "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent.",
+    "permission": true
   },
   {
     "key": "agent-chat.open",
@@ -126,7 +128,7 @@ function: Agent conversations
   {
     "key": "agent-chat.usage",
     "title": "A user checks usage for a resumed agent conversation",
-    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",
+    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices. Each resumed Codex reply counts only its own requests, and the AI usage report and CSV and JSON exports agree with the sum of the replies.",
     "permission": true,
     "requires": ["runner"]
   },
@@ -192,18 +194,6 @@ function: Agent conversations
     "key": "agent-chat.seen",
     "title": "A user reads an unread conversation",
     "expected": "The unread state clears for that user.",
-    "permission": true
-  },
-  {
-    "key": "agent-chat.link",
-    "title": "A user adds a business record to a conversation",
-    "expected": "The conversation lists the linked record under its title.",
-    "permission": true
-  },
-  {
-    "key": "agent-chat.unlink",
-    "title": "A user removes a business link from a conversation",
-    "expected": "The selected link disappears without deleting the original record.",
     "permission": true
   },
   {
@@ -292,6 +282,17 @@ function: Agent conversations
     "key": "agent-chat.panel-choices",
     "title": "A user picks the agent or model for a conversation in the side panel",
     "expected": "The side panel shows only the conversation title and its buttons on one header row, with a Coding Agent conversation's agent and runner in the composer toolbar, and the agent picker once, in the composer toolbar beside the attach and web search buttons, as on the full-page view; in a new and an existing conversation the picker opens the same plain list of agents with no search box or headings, an agent that cannot answer shows grayed out with a short reason and cannot be clicked even when it is the current one, a long name truncates so the reason and the check stay visible, and the chosen agent answers the next message."
+  },
+  {
+    "key": "agent-chat.by-id",
+    "title": "An application starts a conversation with a specific Chat Agent",
+    "expected": "The conversation shows the selected Chat Agent and uses its model and reasoning defaults. An unauthorized, unavailable, or conflicting selection gives an error without creating a conversation.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.shared-choice",
+    "title": "A member continues with the same agent across the chat panel and My conversations",
+    "expected": "Both views default to the agent the member most recently used to start a conversation, even after a reload, as long as that agent is still available. A manual selection takes precedence for the current draft."
   }
 ]
 ```

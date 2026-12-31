@@ -25,7 +25,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeReplaceDocPermissionsRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -37,6 +37,7 @@ export function knowledgeReplaceDocPermissionsRoute(
       tags,
       summary: 'Replace who may do what on a document',
       operationId: 'knowledgeReplaceDocPermissions',
+      ...readSecurity,
       description:
         'Requires `manage`, checked before the body is read. `inherit` adds the entries to what the parent grants; `custom` grants only them.',
       responses: {
@@ -49,6 +50,7 @@ export function knowledgeReplaceDocPermissionsRoute(
         404: docNotFoundResponse,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc permission set',
         flags: { docId: { name: 'doc' } },
         bodyFile: 'file',
@@ -75,7 +77,10 @@ export function knowledgeReplaceDocPermissionsRoute(
 
 const knowledgeReplaceDocPermissions: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'manage',
+    );
     return knowledgeReplaceDocPermissionsRoute(context, authenticate);
   });
 

@@ -1,4 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { getEventListeners } from 'node:events';
+import { Socket } from 'node:net';
+import { toFetchRequest } from '../dist/http-adapter.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -64,8 +67,9 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
 
       export function createServer(scope) {
         return {
-          async fetch(request) {
+          async fetch(request, env) {
             const url = new URL(request.url);
+            if (url.pathname === "/failure") throw new Error("failed in /private/module.js");
             if (url.pathname === "/") {
               const html = await readFile(path.join(scope.clientDir, "index.html"), "utf8");
               return new Response(html, {
@@ -90,6 +94,7 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
               clientDir: scope.clientDir,
               pathname: url.pathname,
               search: url.search,
+              clientAddress: env.clientAddress,
             });
           },
         };
@@ -121,6 +126,16 @@ it('dispatches non-asset requests to the embedded server with the app mount stri
     assetsBasePath: '/customer/assets',
     pathname: '/api/hello',
     search: '?x=1',
+    clientAddress: '127.0.0.1',
+  });
+
+  const failure = await fetch(
+    `http://127.0.0.1:${address.port}/customer/failure`,
+  );
+  expect(failure.status).toBe(500);
+  expect(await failure.json()).toEqual({
+    error: 'Internal server error',
+    code: 'INTERNAL_SERVER_ERROR',
   });
 
   const redirect = await fetch(
@@ -700,6 +715,9 @@ it('serves health information without discovered apps', async () => {
   expect(response.registered).toBe(0);
   expect(response.activeTotal).toBe(0);
   expect(response.mode).toBe('standalone');
+  const root = await fetchJson(new URL(`http://127.0.0.1:${address.port}/`));
+  expect(root.packages).toEqual({ appHost: '@nocobase/app-host' });
+  expect(JSON.stringify(root)).not.toContain('storage/apps/');
 });
 
 it('does not discover directory apps or expose management HTTP in managed mode', async () => {
@@ -848,3 +866,59 @@ function fetchAndDisconnectAfterFirstChunk(url: URL): Promise<void> {
       });
   });
 }
+
+it.each([
+  ['//other.example/customer/path', 'https', 'https:'],
+  ['/\\other.example/customer/path', 'http', 'http:'],
+  ['http://other.example/customer/path', 'https', 'https:'],
+  ['/customer/path', 'https, http', 'https:'],
+  ['/customer/path', 'ftp, https', 'http:'],
+])('keeps the host for %s with protocol %s', (target, proto, expected) => {
+  const req = new http.IncomingMessage(new Socket());
+  req.headers = { host: 'app.example:8080', 'x-forwarded-proto': proto };
+  req.url = target + '?page=1';
+  const request = toFetchRequest(req, {
+    basePath: '/customer',
+    signal: new AbortController().signal,
+  });
+  const url = new URL(request.url);
+  expect(url.origin).toBe(expected + '//app.example:8080');
+  expect(url.search).toBe('?page=1');
+});
+
+it('keeps the fallback host when Host is empty', () => {
+  const req = new http.IncomingMessage(new Socket());
+  req.headers.host = '';
+  req.url = '//other.example/path';
+  expect(
+    new URL(
+      toFetchRequest(req, {
+        basePath: '/',
+        signal: new AbortController().signal,
+      }).url,
+    ).host,
+  ).toBe('localhost');
+});
+
+it('propagates request and runtime aborts without accumulating runtime listeners', () => {
+  const runtime = new AbortController();
+  const request = () => {
+    const req = new http.IncomingMessage(new Socket());
+    req.headers.host = 'localhost';
+    return {
+      req,
+      signal: toFetchRequest(req, { basePath: '/', signal: runtime.signal })
+        .signal,
+    };
+  };
+  const active = request();
+  for (let i = 0; i < 20; i++) {
+    const { req, signal } = request();
+    req.emit('aborted');
+    expect(signal.aborted).toBe(true);
+  }
+  expect(getEventListeners(runtime.signal, 'abort')).toHaveLength(0);
+  expect(active.signal.aborted).toBe(false);
+  runtime.abort();
+  expect(active.signal.aborted).toBe(true);
+});

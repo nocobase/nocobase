@@ -8,6 +8,7 @@ import {
   AppConfig,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
   envString,
 } from '@nocobase/app-server/config';
 
@@ -151,6 +152,84 @@ describe('config variables --json', () => {
 });
 
 describe('config manifest --json', () => {
+  it('exports the named entry contract without instance state or secret examples', async () => {
+    const { runtime, rootDir } = await createRuntime();
+    runtime.config.defineSections(
+      defaultAppConfigs({
+        mail: defineAppConfig({
+          defaults: {},
+          variants: { 'providers.*': { by: 'type', fields: {} } },
+          dynamicEntries: { 'providers.*': { keyPattern: '^[a-z]+$' } },
+          writable: ['providers.*.type'],
+        }),
+      }).sections!,
+    );
+    runtime.config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'mail',
+        group: 'providers.*',
+        variant: 'custom',
+        fields: {
+          pin: {
+            secret: true,
+            required: true,
+            writable: true,
+            examples: ['never-shown'],
+          },
+          token: {
+            secret: false,
+            enum: ['one', 'two'],
+            description: 'Public slot',
+          },
+        },
+      }),
+    ]);
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigManifest, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--section', 'mail'],
+      rootDir,
+    );
+    expect(output.stdout).not.toContain('never-shown');
+    expect(output.stdout).not.toContain('storeDisabled');
+    expect(output.json()).toMatchObject({
+      result: {
+        manifest: {
+          schemaVersion: 1,
+          sections: {
+            mail: {
+              namedEntries: [
+                {
+                  path: 'mail.providers',
+                  discriminator: 'type',
+                  variants: {
+                    custom: {
+                      fields: [
+                        {
+                          path: 'pin',
+                          secret: true,
+                          required: true,
+                          writable: true,
+                        },
+                        {
+                          path: 'token',
+                          secret: false,
+                          enum: ['one', 'two'],
+                          description: 'Public slot',
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+  });
   it('writes field metadata and non-sensitive defaults without starting providers', async () => {
     const { runtime, rootDir, destroyed } = await createRuntime();
     await runtime.config.loadSectionEnvironment(runtime.env);

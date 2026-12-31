@@ -9,9 +9,13 @@
 export { runAppCli, type RunAppCliOptions } from './run.ts';
 export {
   appCliConfigOf,
+  applyBrandOverride,
+  BRAND_OVERRIDE_ENV,
+  BRAND_OVERRIDE_FILENAME,
   readAppCliPackage,
   runAppCliPackage,
   type AppCliBrand,
+  type AppCliBrandOverride,
   type AppCliPackageInfo,
 } from './brand.ts';
 export type {

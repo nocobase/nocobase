@@ -3,6 +3,8 @@ import type {
   DatabaseDialectIntegrationAdapter,
   DatabaseDialectIntegrationContext,
   DatabaseDialectIntegrationSpec,
+  DatabaseIntegrationAdapter,
+  DatabaseIntegrationContext,
 } from './index.js';
 
 let installedAdapter: DatabaseDialectIntegrationAdapter | undefined;
@@ -24,6 +26,42 @@ export function getDatabaseIntegrationAdapter(): DatabaseDialectIntegrationAdapt
 
 export type IntegrationDatabaseSpec = DatabaseDialectIntegrationSpec;
 export type IntegrationTestContext = DatabaseDialectIntegrationContext;
+
+/**
+ * Register an integration contract against a dialect-owned adapter.
+ *
+ * The adapter owns all connection details and physical cleanup. A shared
+ * contract only receives a ready context and never selects a dialect.
+ */
+export function defineDatabaseIntegrationSuite<
+  TContext extends DatabaseIntegrationContext,
+>(
+  adapter: DatabaseIntegrationAdapter<TContext>,
+  define: (context: TContext) => void,
+  title = 'database integration contract',
+): void {
+  describe(`${title} [${adapter.name}]`, () => {
+    const context = adapter.createContext();
+
+    beforeEach(async () => {
+      await adapter.setupContext?.(context);
+    });
+
+    afterEach(async () => {
+      if (adapter.cleanupContext) await adapter.cleanupContext(context);
+      else await context.cleanup();
+    });
+
+    defineContextSuite(define, () => context);
+  });
+}
+
+function defineContextSuite<TContext>(
+  define: (context: TContext) => void,
+  getContext: () => TContext,
+): void {
+  define(getContext());
+}
 
 export function describeIntegrationDatabases(
   title: string,

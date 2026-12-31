@@ -1,15 +1,19 @@
 import { Plus, Search, X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import { Button } from './ui/button.js';
-import { Input } from './ui/input.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from './ui/input-group.js';
 
 /**
- * The head of a signature, template or label list: its icon and title, how many there are, the button that starts a
- * new one, and a search field narrowing the list by what was typed.
+ * The head of a signature, template or label list: its title, how many there are, a search field narrowing the list by
+ * what was typed, and the button that starts a new one. A list with nothing in it leaves the search field out.
  */
 export function MailManagementListHeader({
-  icon,
   title,
   count,
   newLabel,
@@ -20,9 +24,9 @@ export function MailManagementListHeader({
   searchLabel,
   clearSearchLabel,
 }: {
-  readonly icon: ReactNode;
   readonly title: string;
-  readonly count: number;
+  /** Left out until the list has been read. */
+  readonly count?: number;
   readonly newLabel: string;
   readonly onNew: () => void;
   readonly newDisabled?: boolean;
@@ -31,55 +35,63 @@ export function MailManagementListHeader({
   readonly searchLabel: string;
   readonly clearSearchLabel: string;
 }): ReactElement {
-  return (
-    <div className='shrink-0 space-y-3 border-b px-4 py-3'>
-      <div className='flex items-center justify-between gap-3'>
-        <div className='flex min-w-0 items-center gap-2'>
-          <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
-            {icon}
-          </span>
-          <h2 className='truncate font-semibold'>{title}</h2>
-          <span className='inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground'>
-            {count}
-          </span>
-        </div>
-        <Button
-          aria-label={newLabel}
-          className='shrink-0'
-          disabled={newDisabled}
-          onClick={onNew}
-          size='icon-sm'
-          title={newLabel}
-          type='button'
-          variant='outline'
-        >
-          <Plus aria-hidden='true' />
-        </Button>
+  const heading = (
+    <h2 className='flex min-w-0 flex-1 items-baseline gap-2 px-1 text-sm font-semibold'>
+      <span className='truncate'>{title}</span>
+      {count === undefined ? null : (
+        <span className='text-xs font-normal tabular-nums text-muted-foreground'>
+          {count}
+        </span>
+      )}
+    </h2>
+  );
+  const newButton = (
+    <Button
+      aria-label={newLabel}
+      disabled={newDisabled}
+      onClick={onNew}
+      size='icon-sm'
+      title={newLabel}
+      type='button'
+      variant='outline'
+    >
+      <Plus aria-hidden='true' />
+    </Button>
+  );
+  if (count === 0)
+    return (
+      <div className='flex shrink-0 items-center gap-2 p-3'>
+        {heading}
+        {newButton}
       </div>
-      <div className='relative'>
-        <Search
-          aria-hidden='true'
-          className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-        />
-        <Input
-          aria-label={searchLabel}
-          className='h-8 pr-8 pl-8'
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={searchLabel}
-          value={query}
-        />
-        {query ? (
-          <Button
-            aria-label={clearSearchLabel}
-            className='absolute top-1/2 right-1 -translate-y-1/2'
-            onClick={() => onQueryChange('')}
-            size='icon-xs'
-            type='button'
-            variant='ghost'
-          >
-            <X aria-hidden='true' />
-          </Button>
-        ) : null}
+    );
+  return (
+    <div className='flex shrink-0 flex-col gap-3 p-3'>
+      {heading}
+      <div className='flex items-center gap-2'>
+        <InputGroup className='min-w-0 flex-1'>
+          <InputGroupAddon>
+            <Search aria-hidden='true' />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={searchLabel}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={searchLabel}
+            value={query}
+          />
+          {query ? (
+            <InputGroupAddon align='inline-end'>
+              <InputGroupButton
+                aria-label={clearSearchLabel}
+                onClick={() => onQueryChange('')}
+                size='icon-xs'
+              >
+                <X aria-hidden='true' />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        {newButton}
       </div>
     </div>
   );

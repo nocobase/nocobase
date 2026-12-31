@@ -1,4 +1,7 @@
-import type { PermissionGrant } from '@nocobase/authorization/core';
+import type {
+  GrantProblem,
+  PermissionGrant,
+} from '@nocobase/authorization/core';
 import type {
   FieldWritePolicy,
   RelationWritePolicy,
@@ -11,6 +14,8 @@ import type {
 export interface GrantFieldViolation {
   readonly field: string;
   readonly description: string;
+  /** What `description` says as a code and the names in it. */
+  readonly problem: GrantProblem | WritePolicyProblem['problem'];
 }
 
 /** What a grant check needs from the database plugin: db's verdict on a write policy for one Collection. */
@@ -59,6 +64,7 @@ export async function databaseGrantViolations(
         violations.push({
           field: [base, ...problem.path].join('.'),
           description: problem.message,
+          problem: problem.problem,
         });
     }
   }
@@ -78,6 +84,7 @@ function writeShape(
     violations.push({
       field: `${path}.relations`,
       description: 'Expected false or relation permissions by name.',
+      problem: { code: 'INVALID_POLICY' },
     });
     return fields;
   }
@@ -107,6 +114,7 @@ function fieldShape(
   violations.push({
     field: `${path}.fields`,
     description: "Expected '*' or a list of field names.",
+    problem: { code: 'INVALID_POLICY' },
   });
   return {};
 }
@@ -120,6 +128,7 @@ function relationShape(
     violations.push({
       field: path,
       description: 'Expected a relation permission.',
+      problem: { code: 'INVALID_POLICY' },
     });
     return {};
   }
@@ -180,6 +189,7 @@ function throughShape(
     violations.push({
       field: `${path}.through`,
       description: 'Expected false or a through permission.',
+      problem: { code: 'INVALID_POLICY' },
     });
     return {};
   }

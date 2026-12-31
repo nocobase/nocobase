@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore, type ComponentType } from 'react';
 
+import type { ConversationAssociationSlot } from './chat/associations.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
 import type { AIToolRendererProps } from './chat/tool-renderer.js';
 
@@ -70,6 +71,32 @@ function component(what: string, value: unknown): void {
 
 // --- Tool renderers ---------------------------------------------------------------------------------------------
 
+/**
+ * A tool's name as a person reads it: fixed text, a function called on every render (so it follows the language), or
+ * a translation key, optionally with its namespace, translated in the current language.
+ */
+export type AgentToolLabel =
+  string | (() => string) | { readonly key: string; readonly ns?: string };
+
+/** The text of `label` in the current language (`t` from `useTranslation`); null when it gives none. */
+export function resolveToolLabel(
+  label: AgentToolLabel | undefined,
+  t: (key: string, options?: { readonly ns?: string }) => string,
+): string | null {
+  let value: unknown;
+  try {
+    value =
+      typeof label === 'function'
+        ? label()
+        : typeof label === 'object' && label
+          ? t(label.key, label.ns ? { ns: label.ns } : undefined)
+          : label;
+  } catch {
+    return null;
+  }
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 export interface AgentToolRendererRegistration {
   /** The SDK tool name the card renders (`tool-<name>` parts and dynamic tools of that name). */
   readonly name: string;
@@ -78,8 +105,11 @@ export interface AgentToolRendererRegistration {
    * are steps of the process group, named by `label` and `summary`.
    */
   readonly component?: ComponentType<AIToolRendererProps>;
-  /** The tool's name as a person reads it ("Query orders"), wherever the panel names the tool. */
-  readonly label?: string;
+  /**
+   * The tool's name as a person reads it ("Query orders"), wherever the panel names the tool: text, a function, or
+   * `{ key, ns }` to translate, both following the current language.
+   */
+  readonly label?: AgentToolLabel;
   /**
    * One line about a call, from its input and (once it returned) its output: "ACME · this month". Without it the
    * step shows the tool's name, and opens to its input and output as formatted JSON.
@@ -90,7 +120,7 @@ export interface AgentToolRendererRegistration {
 /** What is registered for a tool: its card, or how its calls read as steps. */
 export interface AgentToolRegistration {
   readonly component?: ComponentType<AIToolRendererProps>;
-  readonly label?: string;
+  readonly label?: AgentToolLabel;
   readonly summary?: (input: unknown, output: unknown) => string | null;
 }
 
@@ -108,14 +138,23 @@ const toolRenderers: AgentToolRenderers = {
   add({ name, component: renderer, label, summary }) {
     const key = nonEmpty('A tool renderer name', name);
     if (renderer !== undefined) component(`Tool renderer "${key}"`, renderer);
-    if (label !== undefined) nonEmpty(`The label of tool "${key}"`, label);
+    if (typeof label === 'string')
+      nonEmpty(`The label of tool "${key}"`, label);
+    else if (typeof label === 'object' && label !== null)
+      nonEmpty(`The label key of tool "${key}"`, label.key);
+    else if (label !== undefined && typeof label !== 'function')
+      throw new Error(
+        `The label of tool "${key}" must be text, a function or { key, ns }.`,
+      );
     if (summary !== undefined && typeof summary !== 'function')
       throw new Error(`The summary of tool "${key}" must be a function.`);
     if (renderer === undefined && label === undefined && summary === undefined)
       throw new Error(`Tool "${key}" needs a component, a label or a summary.`);
     return toolRendererStore.set(key, {
       ...(renderer ? { component: renderer } : {}),
-      ...(label ? { label: label.trim() } : {}),
+      ...(label
+        ? { label: typeof label === 'string' ? label.trim() : label }
+        : {}),
       ...(summary ? { summary } : {}),
     });
   },
@@ -162,6 +201,15 @@ export interface AgentSlotProps {
     readonly message: Readonly<AppUIMessage>;
   };
   /**
+   * Under an agent's reply once its turn has ended, above its actions: once per turn, on the turn's last message. A
+   * registration with a `scope` shows only in conversations of that scope.
+   */
+  readonly messageFooter: {
+    readonly conversationId: string;
+    /** The reply; `metadata.executionId` identifies its turn. */
+    readonly message: Readonly<AppUIMessage>;
+  };
+  /**
    * Under the empty state of a new conversation, before its first message. A registration with a `scope` takes the
    * place of the introduction instead, on a conversation opened in that scope (`openScopedChat`).
    */
@@ -187,9 +235,9 @@ export interface AgentSlotRegistration<S extends AgentSlotName> {
   /** Lower first; defaults to 0, ties in registration order. */
   readonly order?: number;
   /**
-   * `emptyState` only: the business scope this component belongs to. It then replaces the panel's own introduction on
-   * an empty conversation opened in that scope, also when the introduction is hidden (`hideEmptyIntro`), and shows
-   * nowhere else. Left out, the component shows under the introduction of every empty conversation.
+   * `emptyState` and `messageFooter` only: the business scope this component belongs to; it shows nowhere else. In
+   * `emptyState` it replaces the panel's own introduction on an empty conversation opened in that scope, also when the
+   * introduction is hidden (`hideEmptyIntro`). Left out, the component shows in every conversation.
    */
   readonly scope?: string;
 }
@@ -201,6 +249,7 @@ export interface AgentSlot<S extends AgentSlotName> {
 export const AGENT_SLOT_NAMES: readonly AgentSlotName[] = [
   'composerActions',
   'messageActions',
+  'messageFooter',
   'emptyState',
 ];
 
@@ -211,6 +260,7 @@ type AnySlotRegistration = AgentSlotRegistration<AgentSlotName> & {
 const slotStores: Record<AgentSlotName, Store<AnySlotRegistration>> = {
   composerActions: new Store(),
   messageActions: new Store(),
+  messageFooter: new Store(),
   emptyState: new Store(),
 };
 let slotSequence = 0;
@@ -226,8 +276,10 @@ function slot<S extends AgentSlotName>(name: S): AgentSlot<S> {
       )
         throw new Error(`Slot "${name}" order of "${key}" must be finite.`);
       if (registration.scope !== undefined) {
-        if (name !== 'emptyState')
-          throw new Error(`Only the emptyState slot takes a scope ("${key}").`);
+        if (name !== 'emptyState' && name !== 'messageFooter')
+          throw new Error(
+            `Only the emptyState and messageFooter slots take a scope ("${key}").`,
+          );
         nonEmpty(
           `The scope of slot "${name}" component "${key}"`,
           registration.scope,
@@ -249,16 +301,18 @@ function slot<S extends AgentSlotName>(name: S): AgentSlot<S> {
 export interface AgentSlots {
   readonly composerActions: AgentSlot<'composerActions'>;
   readonly messageActions: AgentSlot<'messageActions'>;
+  readonly messageFooter: AgentSlot<'messageFooter'>;
   readonly emptyState: AgentSlot<'emptyState'>;
 }
 
 const slots: AgentSlots = {
   composerActions: slot('composerActions'),
   messageActions: slot('messageActions'),
+  messageFooter: slot('messageFooter'),
   emptyState: slot('emptyState'),
 };
 
-/** The components registered in a slot, in order, each with its key and, in `emptyState`, its scope. */
+/** The components registered in a slot, in order, each with its key and its scope, if any. */
 export function useAgentSlot<S extends AgentSlotName>(
   name: S,
 ): readonly {
@@ -294,6 +348,7 @@ export type AgentComponentName =
   | 'Composer'
   | 'ConversationListItem'
   | 'PanelHeader'
+  | 'PanelHistoryHeader'
   | 'ToolCard'
   | 'ConfirmationCard';
 
@@ -302,6 +357,7 @@ export const AGENT_COMPONENT_NAMES: readonly AgentComponentName[] = [
   'Composer',
   'ConversationListItem',
   'PanelHeader',
+  'PanelHistoryHeader',
   'ToolCard',
   'ConfirmationCard',
 ];
@@ -402,7 +458,33 @@ export function usePreferenceSections(): readonly AgentPreferenceSectionRegistra
 
 // --- The public surface -----------------------------------------------------------------------------------------
 
+export interface AgentAssociations {
+  registerKind(kind: string, options: ConversationAssociationSlot): () => void;
+}
+
+const associationStore = new Store<ConversationAssociationSlot>();
+
+export function useAssociationKinds(): (
+  kind: string,
+) => ConversationAssociationSlot | undefined {
+  useSyncExternalStore(
+    associationStore.subscribe,
+    associationStore.version,
+    associationStore.version,
+  );
+  return (kind) => associationStore.get(kind);
+}
+
+const associations: AgentAssociations = {
+  registerKind(kind, options) {
+    return associationStore.set(nonEmpty('An association kind', kind), {
+      ...options,
+    });
+  },
+};
+
 export interface AgentsUi {
+  readonly associations: AgentAssociations;
   readonly toolRenderers: AgentToolRenderers;
   readonly slots: AgentSlots;
   readonly components: AgentComponents;
@@ -410,6 +492,7 @@ export interface AgentsUi {
 }
 
 export const agentsUi: AgentsUi = Object.freeze({
+  associations,
   toolRenderers,
   slots,
   components,

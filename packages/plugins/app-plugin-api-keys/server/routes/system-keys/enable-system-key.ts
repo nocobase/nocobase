@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   SystemKeyViewSchema,
   systemKeyAudit,
   systemKeyNotFound,
@@ -39,11 +40,16 @@ const apiKeysEnableSystemKey: AppApiRouteContribution<AppPluginApplication> =
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/systemApiKeys/:identityId/enable',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       systemKeyAudit('enableSystemKey'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system enable',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+        }),
         tags,
         summary: `Enable a system key`,
         operationId: 'apiKeysEnableSystemKey',

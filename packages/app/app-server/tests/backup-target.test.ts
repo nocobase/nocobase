@@ -511,6 +511,68 @@ it('rejects exclusions for unknown disks', async () => {
   });
 });
 
+it.each([
+  ['tenant_a', 'tenant_a'],
+  ['', 'public'],
+  [undefined, 'public'],
+])(
+  'scopes KingbaseES backups to the configured schema (%s)',
+  async (schema, expected) => {
+    const { app } = await application();
+    app.config.mergeDefaults({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'kingbase',
+            database: 'shared',
+            username: 'tenant',
+            schema,
+          },
+        },
+      },
+    });
+    const target = await resolveAppBackupTarget(app, { tenant: true });
+    expect(target.connections[0]).toMatchObject({
+      dialect: 'kingbase',
+      schema: expected,
+    });
+  },
+);
+
+it.each([
+  [undefined, false],
+  [false, false],
+  ['false', false],
+  [true, true],
+  ['true', true],
+] as const)(
+  'maps only explicit MySQL public key retrieval opt-ins (%s)',
+  async (value, expected) => {
+    const { app } = await application();
+    app.config.mergeDefaults({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'mysql',
+            database: 'example',
+            username: 'exporter',
+            driverOptions: {
+              allowPublicKeyRetrieval: value,
+              multipleStatements: true,
+            },
+          },
+        },
+      },
+    });
+    const { connections } = await resolveAppBackupTarget(app);
+    expect(connections[0]).toMatchObject({ allowPublicKeyRetrieval: expected });
+    expect(connections[0]).not.toHaveProperty('driverOptions');
+    expect(connections[0]).not.toHaveProperty('multipleStatements');
+  },
+);
+
 it('keeps explicit backup TLS and executable overrides for a database', async () => {
   const { app, paths } = await application();
   app.config.mergeDefaults({
@@ -649,6 +711,21 @@ it('rejects factory disks even when excluded from a parent disk backup', async (
     details: { disk: 'factory' },
   });
   await expect(access(output)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it("refuses a disk of a plugin's driver, whose storage the archive cannot identify", async () => {
+  const { app } = await application({
+    local: {
+      driver: 'fs',
+      location: join(root, 'storage'),
+      visibility: 'private',
+    },
+    attic: { driver: 'shelf', visibility: 'private' } as never,
+  });
+  await expect(resolveAppBackupTarget(app)).rejects.toMatchObject({
+    code: 'BACKUP_DISK_METADATA_REQUIRED',
+    details: { disk: 'attic' },
+  });
 });
 
 const nestedDisks = (): AppDriveConfig['disks'] => ({

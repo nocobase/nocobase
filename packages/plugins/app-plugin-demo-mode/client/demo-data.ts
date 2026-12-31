@@ -21,6 +21,7 @@ export interface DemoDataControls {
   refresh(): Promise<void>;
   importData(language?: string): Promise<void>;
   clear(): Promise<void>;
+  resetWithPassphrase(password: string): Promise<void>;
   reset(language?: string): Promise<void>;
 }
 
@@ -59,7 +60,11 @@ export function useDemoData(
         ...(body ? { json: body } : {}),
       });
       if (aliveRef.current && requestRef.current.sequence === requestId) {
-        setStatus(payload.data);
+        setStatus(
+          method === 'POST' && path !== '/resetWithPassphrase'
+            ? { ...payload.data, canManage: true }
+            : payload.data,
+        );
         setError(null);
         setLoading(false);
       }
@@ -131,6 +136,8 @@ export function useDemoData(
     refresh,
     importData: (language) => act('/import', language ? { language } : {}),
     clear: () => act('/clear'),
+    resetWithPassphrase: (password) =>
+      act('/resetWithPassphrase', { password }),
     reset: (language) => act('/reset', language ? { language } : {}),
   };
 }

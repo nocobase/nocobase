@@ -12,12 +12,14 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const {
+  SKILL_EDIT_ACTIONS,
   tags,
   SkillViewSchema,
   SkillRestoreInput,
@@ -38,10 +40,12 @@ const agentsRestoreSkillVersion: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       editableSkill,
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Restore a skill version',
         operationId: 'agentsRestoreSkillVersion',
         ...cliRoute({
+          requiresAny: SKILL_EDIT_ACTIONS,
           command: 'skill version restore',
           args: ['skillId', 'version'],
           flags: {

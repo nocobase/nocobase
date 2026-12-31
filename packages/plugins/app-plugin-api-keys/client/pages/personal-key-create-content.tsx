@@ -1,9 +1,13 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ArrowUpRightIcon, InfoIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
-import { Label } from '#components/ui/label';
 import type { CreatedApiKey } from '../../shared/scopes.js';
+import { KeyFormField } from '../components/key-form-errors.js';
 import { KeySecret } from '../components/key-secret.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
@@ -47,41 +51,65 @@ export function CreatedKey({
   );
 }
 
-/** Groups a key form field with its label and help text. */
-export function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  readonly label: string;
-  readonly htmlFor?: string;
-  readonly children: ReactElement;
-}): ReactElement {
+/**
+ * Why Same as me cannot be chosen. Someone who can open System settings › API keys, read rules and change them is told
+ * which key rule turns it on, with a link to Key rules; anyone else is told to ask an administrator.
+ */
+export function SameAsMeOffNotice(): ReactElement | null {
+  const { t } = useTranslation(API_KEYS_NAMESPACE);
+  const pageCheck = useCan(pageAccess('settings.apiKeys'));
+  const readCheck = useCan(actionAccess('apiKeys', 'read'));
+  const manageCheck = useCan(actionAccess('apiKeys', 'manage'));
+  if (pageCheck.isPending || readCheck.isPending || manageCheck.isPending)
+    return null;
+  const mayManageRules = pageCheck.can && readCheck.can && manageCheck.can;
   return (
-    <div className='grid min-w-0 gap-1.5 md:grid-cols-[8rem_1fr] md:gap-4'>
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} className='md:pt-2'>
-          {label}
-        </Label>
-      ) : (
-        <span className='text-sm font-medium md:pt-2'>{label}</span>
-      )}
-      <div className='min-w-0'>{children}</div>
+    <div
+      id='api-key-same-as-me-off'
+      data-slot='api-key-same-as-me-off'
+      className='flex min-w-0 items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
+    >
+      <InfoIcon aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+      <p className='min-w-0'>
+        {mayManageRules
+          ? t('create.sameAsMeOffManager')
+          : t('create.sameAsMeOff')}
+        {mayManageRules ? (
+          <>
+            {' '}
+            <Link
+              to='/settings/api-keys/rules'
+              className='inline-flex items-center gap-0.5 font-medium text-primary hover:underline'
+            >
+              {t('create.goToKeyRules')}
+              <ArrowUpRightIcon aria-hidden className='size-3' />
+            </Link>
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }
+
+/** Groups a key form field with its label above, an optional required mark and its error below; see `KeyFormField`. */
+export const Field: typeof KeyFormField = KeyFormField;
 
 /** A selectable personal key scope with its description. */
 export function Choice({
   checked,
   disabled = false,
+  describedBy,
   title,
+  tag,
   hint,
   onSelect,
 }: {
   readonly checked: boolean;
   readonly disabled?: boolean;
+  readonly describedBy?: string;
   readonly title: string;
+  /** A warning label beside the title, such as High risk. */
+  readonly tag?: string;
   readonly hint: string;
   readonly onSelect: () => void;
 }): ReactElement {
@@ -90,6 +118,7 @@ export function Choice({
       type='button'
       role='radio'
       aria-checked={checked}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={onSelect}
       className={`flex min-w-0 items-start gap-3 rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 ${checked ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`}
@@ -99,7 +128,14 @@ export function Choice({
         className={`mt-0.5 size-4 shrink-0 rounded-full border ${checked ? 'border-4 border-primary' : ''}`}
       />
       <span className='grid min-w-0 gap-0.5'>
-        <span className='text-sm font-medium'>{title}</span>
+        <span className='flex flex-wrap items-center gap-1.5 text-sm font-medium'>
+          {title}
+          {tag ? (
+            <span className='inline-flex shrink-0 rounded bg-destructive/10 px-1.5 text-[11px] leading-[1.125rem] whitespace-nowrap text-destructive'>
+              {tag}
+            </span>
+          ) : null}
+        </span>
         <span className='text-xs text-muted-foreground'>{hint}</span>
       </span>
     </button>

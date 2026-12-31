@@ -91,6 +91,9 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     // UTF-8 hex escapes and the literal character are the same value.
     ['CN=Caf\\C3\\A9,DC=example', 'CN=Café,DC=example'],
     ['2.5.4.3=Sales,0.9.2342.19200300.100.1.25=example', 'cn=sales,dc=example'],
+    // Every separator, with spaces around it, may follow a BER value.
+    ['CN=#04024869 ; OU=Users', 'cn=#04024869,ou=Users'],
+    ['CN=#04024869 + UID=b,DC=example', 'uid=b+cn=#04024869,dc=example'],
     // `=` needs no escape inside a value.
     ['CN=a=b,DC=example', 'CN=a\\=b,DC=example'],
     // An escaped trailing space is part of the value; unescaped ones around separators are not.
@@ -128,6 +131,11 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     // The RFC 2253 quoted form is not accepted rather than decoded differently.
     'CN="Smith, John",DC=example',
     'CN=#0,DC=example',
+    // Only a separator may follow a BER value: anything else would be read as one.
+    'CN=#0401xOU=Users',
+    'CN=#0401 xOU=Users',
+    'CN=#0401=OU=Users',
+    'CN=#0401\\,OU=Users',
     'CN=\\C3,DC=example',
   ])('refuses %j as a DN', (text) => {
     expect(parseDn(text)).toBeUndefined();

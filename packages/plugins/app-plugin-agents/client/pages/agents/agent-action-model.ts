@@ -4,6 +4,10 @@ import type {
   PermissionSettingsPage,
   PermissionValue,
 } from '@nocobase/app-plugin-authorization/client/permission-editor';
+import type {
+  PermissionSettingsMenuSlot,
+  SettingsMenuResource,
+} from '@nocobase/app-plugin-authorization/client/settings';
 
 import type { AgentActionOption } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
@@ -115,11 +119,71 @@ function groupIntoObjects(
   );
 }
 
+/**
+ * The System settings rows: one per row of the role editor's list (`menu`) that sets any of these groups, in its order
+ * and under its parents, so the agent's list reads like the settings menu. Groups no row sets, or all of them while the
+ * menu is unknown, follow one per row, those with anything to set first.
+ */
+function arrangeSettings(
+  objects: readonly PermissionObject[],
+  menu: readonly PermissionSettingsMenuSlot[] | undefined,
+): PermissionSettingsPage[] {
+  const placed = new Set<string>();
+  const pages: PermissionSettingsPage[] = [];
+  for (const slot of menu ?? []) {
+    const resources = new Set(slot.resources);
+    const used = objects.filter(
+      (object) => resources.has(object.id) && !placed.has(object.id),
+    );
+    if (!used.length) continue;
+    used.forEach((object) => placed.add(object.id));
+    pages.push({
+      id: `menu:${slot.id}`,
+      label: slot.label,
+      ...(slot.parentPath ? { parentPath: slot.parentPath } : {}),
+      objects: used,
+    });
+  }
+  return [
+    ...pages,
+    ...partitionConfigurable(
+      objects.filter((object) => !placed.has(object.id)),
+      (object) => object.actions.some((action) => !action.managed),
+    ).map((object) => ({
+      id: object.id,
+      label: object.label,
+      objects: [object],
+    })),
+  ];
+}
+
+/** The settings resources the catalog lists, with their actions and the pages that use them, to place in the menu. */
+export function settingsMenuResources(
+  options: readonly AgentActionOption[],
+): SettingsMenuResource[] {
+  const resources = new Map<string, { actions: string[]; pages: string[] }>();
+  for (const item of options) {
+    if (surfaceOf(item) !== 'settings') continue;
+    const resource = resources.get(item.group) ?? { actions: [], pages: [] };
+    resource.actions.push(item.key.slice(item.key.lastIndexOf('/') + 1));
+    for (const page of item.pages ?? [])
+      if (!resource.pages.includes(page)) resource.pages.push(page);
+    resources.set(item.group, resource);
+  }
+  return [...resources].map(([id, { actions, pages }]) => ({
+    id,
+    actions,
+    ...(pages.length ? { pages } : {}),
+  }));
+}
+
 /** Projects the plugin's `AgentActionOption[]` catalog into the shape `PermissionEditor` expects. */
 export function buildAgentPermissionModel(
   options: readonly AgentActionOption[],
   translate: TranslateText,
   defaultHumanOnlyReason = '',
+  /** The role editor's System settings rows (`useSettingsMenuSlots`), to list settings in the settings menu's order. */
+  menu?: readonly PermissionSettingsMenuSlot[],
 ): AgentPermissionModel {
   const appItems: AgentActionOption[] = [];
   const settingsItems: AgentActionOption[] = [];
@@ -147,11 +211,7 @@ export function buildAgentPermissionModel(
     translate,
     defaultHumanOnlyReason,
   );
-  const settings: PermissionSettingsPage[] = settingsObjects.map((object) => ({
-    id: object.id,
-    label: object.label,
-    objects: [object],
-  }));
+  const settings = arrangeSettings(settingsObjects, menu);
   const portals: PortalSurfaceGroup[] = [...portalMap.entries()].map(
     ([surface, items]) => ({
       surface,

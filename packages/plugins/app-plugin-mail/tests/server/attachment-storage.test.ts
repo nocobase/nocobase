@@ -22,6 +22,7 @@ describe('outbound attachment bytes and metadata', () => {
   let store: MailStore;
   let directory: string;
   let storage: DriveMailOutboundAttachmentStorage;
+  let defaultDisk: string;
   const objectPath = (key: string) => join(directory, key.replaceAll('/', '_'));
   const disk = {
     putStream:
@@ -52,12 +53,14 @@ describe('outbound attachment bytes and metadata', () => {
     disk.delete.mockImplementation(async (key) => {
       await rm(objectPath(key));
     });
+    defaultDisk = 'local';
     storage = new DriveMailOutboundAttachmentStorage(
       store,
       {
         use: () => disk,
+        useRecorded: async () => disk,
       },
-      'local',
+      () => defaultDisk,
     );
   });
   afterEach(async () => {
@@ -100,11 +103,38 @@ describe('outbound attachment bytes and metadata', () => {
     expect(await new Response(opened.stream).text()).toBe('hello');
     expect(await readFile(objectPath(row!.key), 'utf8')).toBe('hello');
     disk.getStream.mockClear();
-    await expect(storage.open('bob', uploaded.id)).rejects.toThrow('not found');
+    // Another member's upload and a missing one answer the same 404.
+    const notFound = {
+      status: 'NOT_FOUND',
+      reason: 'MAIL_ATTACHMENT_NOT_FOUND',
+    };
+    await expect(storage.open('bob', uploaded.id)).rejects.toMatchObject(
+      notFound,
+    );
     await expect(
       storage.open('alice', '00000000-0000-4000-8000-000000000001'),
-    ).rejects.toThrow('not found');
+    ).rejects.toMatchObject(notFound);
     expect(disk.getStream).not.toHaveBeenCalled();
+  });
+
+  it('stores new attachments on the default disk of the moment and reads each from its own', async () => {
+    const opened: string[] = [];
+    storage = new DriveMailOutboundAttachmentStorage(
+      store,
+      {
+        use: () => disk,
+        useRecorded: async (name) => {
+          opened.push(name);
+          return disk;
+        },
+      },
+      () => defaultDisk,
+    );
+    const before = await storage.create('alice', input({}));
+    defaultDisk = 'archive';
+    const after = await storage.create('alice', input({}));
+    for (const { id } of [before, after]) await storage.open('alice', id);
+    expect(opened).toEqual(['local', 'archive']);
   });
 
   it.each([
@@ -167,9 +197,10 @@ describe('outbound attachment bytes and metadata', () => {
     const row = await store.getOutboundAttachment('alice', uploaded.id);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(row!.expiresAt));
-    await expect(storage.open('alice', uploaded.id)).rejects.toThrow(
-      'not found',
-    );
+    await expect(storage.open('alice', uploaded.id)).rejects.toMatchObject({
+      status: 'NOT_FOUND',
+      reason: 'MAIL_ATTACHMENT_NOT_FOUND',
+    });
     expect(await storage.cleanupExpired(row!.expiresAt)).toBe(1);
     expect(
       await store.getOutboundAttachment('alice', uploaded.id),

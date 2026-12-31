@@ -11,7 +11,7 @@ const zhCN: AuditLocaleResource = {
       deleteUser: '删除用户',
       disableUser: '禁用用户',
       enableUser: '启用用户',
-      replaceUserRoles: '替换用户在角色作用域内的角色',
+      replaceUserRoles: '替换用户在角色范围内的角色',
       resetUserPassword: '重置用户密码',
       revokeUserSessions: '注销用户的所有会话',
     },

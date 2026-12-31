@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -5,6 +6,7 @@ import {
   RESTRICTION_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -36,10 +38,12 @@ const authorizationListRestrictionRuleSubjects: AppApiRouteContribution<AppPlugi
       '/authorization/restrictionRules/subjects/:type',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/view` }),
         tags,
         summary: `List the subjects of one type for restriction rule settings`,
         operationId: 'authorizationListRestrictionRuleSubjects',
-        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
+        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: listResponse(SubjectOptionSchema, PageMetaSchema),
           ...apiErrorResponses,

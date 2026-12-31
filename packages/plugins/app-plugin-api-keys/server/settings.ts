@@ -1,7 +1,8 @@
 /**
  * The permissions about API keys a role grants, as settings items of the authorization plugin: `personalApiKeys`
  * `create` lets a person create keys of their own; `apiKeys` `read` lists system keys and
- * `manage` manages system keys there. No key may hold any of them: keys never manage keys.
+ * `manage` manages system keys there. Issuing a key is high risk: a key or an agent manages keys only when it was given
+ * the action by name, and never issues one that reaches further than itself.
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 
@@ -12,7 +13,6 @@ import {
 
 const NAMESPACE = '@nocobase/app-plugin-api-keys';
 const text = (key: string) => ({ key, ns: NAMESPACE });
-const humanOnly = text('permissions.humanOnly');
 
 export function registerApiKeySettings(authz: AppAuthorization): void {
   authz.resources.define({
@@ -21,10 +21,18 @@ export function registerApiKeySettings(authz: AppAuthorization): void {
     usedOn: ['settings.apiKeys'],
     legacyAliases: [{ type: 'settings', id: API_KEYS_SETTINGS }],
     title: text('permissions.apiKeys'),
-    humanOnly,
     actions: {
-      read: { title: text('permissions.read') },
-      manage: { title: text('permissions.manage'), risk: 'high' },
+      read: {
+        title: text('permissions.read'),
+        description: text('permissions.readDescription'),
+        defaultFor: ['settings.apiKeys'],
+      },
+      manage: {
+        title: text('permissions.manage'),
+        description: text('permissions.manageDescription'),
+        risk: 'high',
+        requires: ['read'],
+      },
     },
   });
   authz.resources.define({
@@ -33,7 +41,12 @@ export function registerApiKeySettings(authz: AppAuthorization): void {
     usedOn: [{ page: 'settings.apiKeys', linkPage: false }],
     legacyAliases: [{ type: 'settings', id: PERSONAL_API_KEYS_SETTINGS }],
     title: text('permissions.personalApiKeys'),
-    humanOnly,
-    actions: { create: { title: text('permissions.create') } },
+    actions: {
+      create: {
+        title: text('permissions.create'),
+        description: text('permissions.createDescription'),
+        risk: 'high',
+      },
+    },
   });
 }

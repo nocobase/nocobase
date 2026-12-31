@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { PLUGIN_SOURCES } from '@nocobase/app-server/plugins';
+
 import {
   FOUNDATION_PLUGIN_EDITIONS,
   FOUNDATION_PLUGIN_POLICIES,
@@ -45,6 +47,7 @@ type PluginShape = {
   packageName: z.ZodString;
   name: z.ZodString;
   version: z.ZodOptional<z.ZodString>;
+  source: z.ZodType<FoundationPluginView['source']>;
   title: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
   description: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
   docs: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
@@ -80,6 +83,10 @@ export const PluginSchema: z.ZodObject<PluginShape> = z
     }),
     version: z.string().optional().meta({
       description: 'The installed version in the source project or deployment.',
+    }),
+    source: z.enum(PLUGIN_SOURCES as [FoundationPluginView['source']]).meta({
+      description:
+        "Where it comes from, as `plugin inspect` reports it: `custom` for a package in the application's own source, whatever its name; otherwise `official` in the `@nocobase` scope and `third-party` in any other. `unknown` only in a deployment whose build did not record it.",
     }),
     title: LocalizedText.optional(),
     description: LocalizedText.optional(),
@@ -166,12 +173,18 @@ export const PluginSchema: z.ZodObject<PluginShape> = z
   .meta({ ref: 'FoundationPlugin' }) satisfies z.ZodType<FoundationPluginView>;
 
 type PluginsMetaShape = {
+  total: z.ZodNumber;
   deployed: z.ZodBoolean;
   packageManager: z.ZodType<FoundationPackageManager>;
 };
 
 /** A `ZodObject`, so an application that ejects the route can `.extend()` it. */
 export const PluginsMetaSchema: z.ZodObject<PluginsMetaShape> = z.object({
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .meta({ description: 'Number of plugins in this list.' }),
   deployed: z.boolean().meta({
     description:
       'The application runs from a build, which installs only dependencies.',

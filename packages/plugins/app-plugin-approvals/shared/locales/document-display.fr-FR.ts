@@ -1,0 +1,21 @@
+import type { DocumentDisplay } from './document-display.en-US.js';
+
+const display: DocumentDisplay = {
+  status: {
+    draft: 'Brouillon',
+    running: 'En approbation',
+    returned: 'Renvoyée',
+    approved: 'Approuvée',
+    rejected: 'Refusée',
+    withdrawnToRevise: 'Retirée',
+    withdrawn: 'Annulée',
+    terminated: 'Interrompue',
+    unassigned: 'Sans personne chargée',
+  },
+  values: {
+    yes: 'Oui',
+    no: 'Non',
+  },
+};
+
+export default display;

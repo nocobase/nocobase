@@ -59,6 +59,52 @@ const io: CliParseIo = {
 };
 
 describe('parseCommandLine', () => {
+  it('consumes flag-like values and treats everything after -- as positional', async () => {
+    const call = await parseCommandLine(
+      attach,
+      ['--content', '--json', '--', '-h'],
+      { bin: 'acme', io },
+    );
+    expect(call.json).toBe(false);
+    expect(call.help).toBe(false);
+    expect(call.values.get(attach.parameters[0]!)).toBe('-h');
+    expect(call.values.get(attach.parameters[1]!)).toBe('--json');
+  });
+
+  it('prefers declared flags over generated file flags and splits only the first equals sign', async () => {
+    const flag = {
+      ...attach.parameters[1]!,
+      name: 'content-file',
+      field: 'other',
+    };
+    const call = await parseCommandLine(
+      { ...attach, parameters: [...attach.parameters, flag] },
+      ['1', '--content=x', '--content-file=a=b'],
+      { bin: 'acme', io },
+    );
+    expect(call.values.get(flag)).toBe('a=b');
+  });
+
+  it.each([
+    [
+      ['--help', '--bad=value'],
+      'Unknown flag --bad. Run `acme issue comment add --help`.',
+    ],
+    [['--content'], '--content needs a value.'],
+    [
+      ['1', '2', '--content-file=missing'],
+      'Too many arguments: acme issue comment add takes 1.',
+    ],
+    [
+      ['--content=x', '--content-file=missing'],
+      'Give --content or --content-file, not both.',
+    ],
+  ] as const)('reports the first error for %j', async (args, message) => {
+    await expect(
+      parseCommandLine(attach, args, { bin: 'acme', io }),
+    ).rejects.toMatchObject({ message });
+  });
+
   it('reads files through its environment', async () => {
     const call = await parseCommandLine(
       attach,

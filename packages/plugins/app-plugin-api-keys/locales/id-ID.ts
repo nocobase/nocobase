@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const idID: AuditLocaleResource = {
+  authenticator: {
+    label: 'Kunci API',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Buat kunci API pribadi',

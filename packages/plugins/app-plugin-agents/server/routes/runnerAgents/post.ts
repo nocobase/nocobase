@@ -12,6 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -27,9 +28,10 @@ const agentsCreateRunnerAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).post(
       '/agents/runnerAgents',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Create an agent from an available model',
         operationId: 'agentsCreateRunnerAgent',

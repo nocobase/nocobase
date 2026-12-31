@@ -19,23 +19,15 @@ Each sign-in and connection test has an overall deadline (`deadline`, 20 seconds
 
 ## Add it to an application
 
-Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts`:
+Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts` and declares its `ldap` configuration section in `server/config/ldap.ts` and `server/config/index.ts`:
 
 ```bash
 pnpm nocobase plugin register auth-ldap
 ```
 
-Declare its configuration section in `server/config/index.ts`, beside the other sections:
+An application that registered the plugin before the command added the section gets it by running the command again.
 
-```ts
-import { defineLdapConfig } from '@nocobase/app-plugin-auth-ldap/server';
-
-const ldap = defineLdapConfig();
-// …
-defaultAppConfigs({ /* …, */ ldap });
-```
-
-Add the sign-in endpoint to `auth.plugins` in `server/config/auth.ts`, beside `apiKey()`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
+Add the sign-in endpoint to `plugins` in `server/config/auth.ts`, beside the application's `authenticators`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
 
 ```ts
 import { ldap } from '@nocobase/app-plugin-auth-ldap/server';
@@ -100,7 +92,7 @@ Then declare the tab in `client/plugins.ts`, where the application registers the
 authentication({ signInMethods: ['ldap'] }),
 ```
 
-The Authentication page then lists the tab under "What the sign-in page shows" by the name configured below. While LDAP is enabled and the application declares other methods only (the default template declares `signInMethods: []`), the page lists it as "enabled, but your sign-in page doesn’t show it". An application that declares no `signInMethods` at all keeps the earlier behavior, in which every enabled method with a sign-in entry counts as shown.
+The Authentication page then lists the tab under "Sign-in page contents" by the name configured below. While LDAP is enabled and the application declares other methods only, the page lists it as "enabled, but your sign-in page doesn’t show it". An application that declares no `signInMethods` at all keeps the earlier behavior, in which every enabled method with a sign-in entry counts as shown.
 
 Name the method after the directory people know, such as `Contoso AD` or `OpenLDAP`, rather than leaving the generic "LDAP" (`LDAP 登录` in Chinese). `ldap.label` is one name for everybody; `ldap.labels` gives one name per locale, from `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, `id-ID`, `ko-KR` and `ru-RU`. The sign-in page shows the `labels` name for the person's locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else `label`, else the `en-US` name, else the translated "LDAP"; blank names count as absent. (Configuration publishes only single values to the browser, so the per-locale names have a key of their own.)
 

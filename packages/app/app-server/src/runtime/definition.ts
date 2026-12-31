@@ -3,6 +3,7 @@ import { resolveDatabaseConfig } from '../database/resolve-config.js';
 import type { AppDatabaseConfig } from '../database/types.js';
 import type { AppConfigFactory } from '../config/index.js';
 import type { ConfigMap } from '@nocobase/config';
+import { resolvePluginConfigSections } from '@nocobase/config/plugin-sections';
 import {
   AppConfig,
   defineConfigStoreSettings,
@@ -106,6 +107,14 @@ export function defineAppRuntime(
   });
 }
 
+function registerPluginConfigVariants(
+  config: AppConfig,
+  plugins: ResolvedAppServerPlugins,
+): void {
+  for (const { definition } of plugins.plugins)
+    config.registerConfigVariants(definition.configVariants ?? []);
+}
+
 export async function resolveAppRuntime(
   definition: AppRuntimeDefinition,
   scope: AppScope,
@@ -118,7 +127,13 @@ export async function resolveAppRuntime(
   const context = createAppRuntimeConfigContext(definition, scope, base);
   const appConfig = definition.createAppConfig(context);
   await appConfig.loadAll();
-  registerDriveConfig(appConfig, context.paths.storageDir);
+  registerDriveConfig(
+    appConfig,
+    context.paths.storageDir,
+    context.plugins.plugins.flatMap(
+      ({ definition: plugin }) => plugin.configVariants ?? [],
+    ),
+  );
   registerCachingConfig(appConfig);
   registerBackupConfig(appConfig);
   appConfig.defineSections(
@@ -154,12 +169,38 @@ export async function resolveAppRuntime(
   appConfig.defineSections(
     new Map([['config', defineConfigStoreSettings.rules!]]),
   );
+  const pluginConfigs = resolvePluginConfigSections(
+    context.plugins.plugins.map(({ definition: plugin }) => plugin),
+    'Server',
+  );
+  const hostSections = definition.defaultConfigs?.sections;
+  if (pluginConfigs.size > 0) {
+    const pluginDefaults: Record<string, unknown> = {};
+    const pluginRules = new Map<
+      string,
+      NonNullable<AppConfigFactory['rules']>
+    >();
+    for (const [section, factory] of pluginConfigs) {
+      // When the host declares a full defineAppConfig section with rules in server/config/,
+      // skip the plugin's factory so validators do not run twice and host rules win cleanly.
+      if (hostSections?.has(section)) continue;
+      pluginDefaults[section] = factory(runtime);
+      if (factory.rules) pluginRules.set(section, factory.rules);
+    }
+    if (Object.keys(pluginDefaults).length > 0) {
+      runtime.config.mergeDefaults(pluginDefaults as ConfigMap);
+    }
+    if (pluginRules.size > 0) {
+      runtime.config.defineSections(pluginRules);
+    }
+  }
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
     if (definition.defaultConfigs.sections) {
       runtime.config.defineSections(definition.defaultConfigs.sections);
     }
   }
+  registerPluginConfigVariants(appConfig, context.plugins);
   await appConfig.loadSectionEnvironment(context.environment);
   // The default store needs its plugin and a default database connection. Without them runtime writes stay off; another
   // store the application or the deployment selects is kept, and reported when nothing registers it.

@@ -5,7 +5,7 @@ import type {
   NotificationPreferenceChannel,
   NotificationPreferenceKind,
   NotificationPreferencesView,
-} from '../../shared/preferences.js';
+} from '@nocobase/notification/shared';
 import { Switch } from '../components/ui/switch.js';
 import { type Translate, type ResolveText } from '../text.js';
 import {
@@ -60,7 +60,7 @@ function PreferenceCell({
   return (
     <span className='inline-flex items-center gap-1.5'>
       <Switch
-        aria-label={`${text(kind.name)} · ${column.title}`}
+        aria-label={`${text(kind.name)}, ${column.title}`}
         aria-busy={busy || undefined}
         checked={channel.enabled}
         disabled={busy}
@@ -223,15 +223,22 @@ export function NotificationPreferenceTable({
       ) : (
         <div className='overflow-x-auto'>
           <table className='w-full'>
-            <thead className='bg-muted/40 text-xs text-muted-foreground'>
+            {/* A plain table, for its row and group headings; its column headings carry the table primitive's slots, so they take the shared heading style. */}
+            <thead data-slot='table-header' className='bg-hover'>
               <tr className='border-b'>
-                <th className='px-4 py-2 text-left font-normal'>
+                <th
+                  scope='col'
+                  data-slot='table-head'
+                  className='h-12 px-3 text-left font-semibold text-foreground'
+                >
                   {t('preferences.notification')}
                 </th>
                 {columns.map((column) => (
                   <th
                     key={column.type}
-                    className='px-3 py-2 text-center font-normal'
+                    scope='col'
+                    data-slot='table-head'
+                    className='h-12 px-3 text-center font-semibold text-foreground'
                   >
                     <ColumnName column={column} />
                   </th>
@@ -245,7 +252,7 @@ export function NotificationPreferenceTable({
                     <th
                       scope='rowgroup'
                       colSpan={columns.length + 1}
-                      className='px-4 py-1.5 text-left text-xs font-medium text-muted-foreground'
+                      className='px-3 py-1.5 text-left text-xs font-medium text-muted-foreground'
                     >
                       {group.label}
                     </th>
@@ -254,7 +261,7 @@ export function NotificationPreferenceTable({
                     <tr key={kind.id} className='border-b last:border-b-0'>
                       <th
                         scope='row'
-                        className='px-4 py-3 text-left font-normal'
+                        className='px-3 py-3 text-left font-normal'
                       >
                         {kindName(kind)}
                       </th>

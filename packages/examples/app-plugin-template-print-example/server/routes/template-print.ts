@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { render } from '@nocobase/app-plugin-template-print/server';
 import carbone from 'carbone';
 import { QUOTES } from '@nocobase/app-plugin-authorization-example/server';
 import type {
@@ -294,11 +296,13 @@ function formatCents(cents: number): string {
   }).format(cents / 100);
 }
 
-function renderInvoiceDocument(
+async function renderInvoiceDocument(
   templatePath: string,
   data: Record<string, unknown>,
   format: OutputFormat,
 ): Promise<Buffer> {
+  const docx = await render({ template: await readFile(templatePath), data });
+  if (format === 'docx') return docx;
   return new Promise((resolve, reject) => {
     const callback = (
       error: NodeJS.ErrnoException | null,
@@ -306,7 +310,7 @@ function renderInvoiceDocument(
     ): void => {
       if (error) {
         const message = error instanceof Error ? error.message : String(error);
-        if (format === 'pdf' && /cannot find libreoffice/iu.test(message)) {
+        if (/cannot find libreoffice/iu.test(message)) {
           reject(pdfConverterUnavailable(message));
           return;
         }
@@ -320,8 +324,6 @@ function renderInvoiceDocument(
       resolve(result);
     };
 
-    if (format === 'pdf')
-      carbone.render(templatePath, data, { convertTo: 'pdf' }, callback);
-    else carbone.render(templatePath, data, callback);
+    carbone.convert(docx, { extension: 'docx', convertTo: 'pdf' }, callback);
   });
 }

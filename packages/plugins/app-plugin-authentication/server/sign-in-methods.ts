@@ -21,8 +21,13 @@ export interface SignInMethodDefinition {
   readonly id: string;
   readonly title: SignInMethodText;
   readonly description?: SignInMethodText;
-  /** The configuration that turns it on, as code or a configuration path, such as `apiKey()`. */
+  /** The configuration that turns it on, as code or a configuration path, such as `auth.authenticators.api-key`. */
   readonly config?: string;
+  /**
+   * The type of the authenticator that turns the method on, such as `api-key`, when it allows one entry. The settings
+   * page then edits that entry from the method's row, and tells an entry that is off or left out from none.
+   */
+  readonly authenticatorType?: string;
   /**
    * Whether the method has an entry on the sign-in page, such as a tab or a button. The application's sign-in page
    * renders it, and declares so with `authentication({ signInMethods: [id] })` on the client; the settings page then
@@ -57,19 +62,32 @@ export interface SignInMethodRegistry {
 
 export function createSignInMethodRegistry(): SignInMethodRegistry {
   const methods = new Map<string, SignInMethodDefinition>();
-  const hidden = new Set<string>();
+  const hidden = new Map<string, number>();
+  const builtins = new Set([
+    'password',
+    'device',
+    'sso',
+    'social',
+    'twoFactor',
+    'passkey',
+  ]);
   return {
     hideProvider(providerId) {
-      hidden.add(providerId);
+      hidden.set(providerId, (hidden.get(providerId) ?? 0) + 1);
+      let released = false;
       return () => {
-        hidden.delete(providerId);
+        if (released) return;
+        released = true;
+        const remaining = hidden.get(providerId)! - 1;
+        if (remaining) hidden.set(providerId, remaining);
+        else hidden.delete(providerId);
       };
     },
     hiddenProviders() {
-      return new Set(hidden);
+      return new Set(hidden.keys());
     },
     add(method) {
-      if (methods.has(method.id))
+      if (builtins.has(method.id) || methods.has(method.id))
         throw new Error(`Sign-in method "${method.id}" is already registered.`);
       methods.set(method.id, method);
       return () => {

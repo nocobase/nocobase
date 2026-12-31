@@ -1,18 +1,18 @@
+import type { NotificationProviderDefinition } from '../../compatibility.js';
+import type { NotificationSettingField } from '@nocobase/notification';
+import { SMTP_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type {
   ChannelConfigSummaryItem,
   ChannelContext,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 import {
   PROVIDERS_CONTRIBUTOR,
   secretItem,
   settingItem,
 } from '../../summary.js';
-import {
-  type NotificationProviderDefinition,
-  type ProviderSendResult,
-} from '@nocobase/app-plugin-notification';
+import { type ProviderSendResult } from '@nocobase/notification';
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import { validateSmtpProviderConfig } from '@nocobase/mailer';
 import { notificationProviderText } from '../../i18n.js';
@@ -67,7 +67,11 @@ export interface SmtpChannelConfig extends Omit<
 /** Legacy inline channel. It creates its own sender from the application factory and closes it with itself. */
 export class SmtpChannel extends MailSenderChannel {
   static readonly type = 'smtp';
+  static readonly fields: readonly NotificationSettingField[] =
+    SMTP_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
+  /** Kept for channels configured with inline credentials; a new email channel uses a mailer. */
+  static readonly legacy = true;
   /** Connection settings with the secret masked. */
   static summarize(
     config: SmtpChannelConfig,
@@ -95,7 +99,7 @@ export class SmtpChannel extends MailSenderChannel {
         provider: 'smtp',
       }),
       undefined,
-      context.container,
+      context,
     );
     if (context.container.has(loggingToken))
       context.container

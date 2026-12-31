@@ -38,8 +38,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   };
 });
 
-vi.mock('../client/api.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../client/api.js')>()),
+vi.mock('../client/unread-count.js', () => ({
   fetchUnreadCount: mocks.fetchUnreadCount,
 }));
 
@@ -104,6 +103,9 @@ describe('in-app notification client plugin', () => {
     const routes = JSON.stringify(routesOf(registration));
     expect(routes).toContain('"layout":"fullWidth"');
     expect(routes).toContain('"breadcrumb":{"title":"inbox.title"}');
+    expect(routes).toContain('"visibility":"optional"');
+    const inboxRoute = registration.routes[0]?.routes[0];
+    expect(inboxRoute?.navigation?.badge).toBe(useInboxBadge);
     expect(registration.headerActions.map((action) => action.name)).toEqual([
       'inbox',
     ]);

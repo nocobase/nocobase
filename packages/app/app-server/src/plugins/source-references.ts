@@ -9,6 +9,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import {
+  createConfigReader,
+  planConfigUnregistration,
+} from './config-registration.js';
+import {
   PLUGIN_SOURCE_DEFINITIONS,
   removePluginSourceEntry,
   type PluginSourceDefinition,
@@ -34,6 +38,10 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist']);
  * JavaScript, and neither is a name inside a comment or a string that is not a module specifier. A package nothing
  * would import is left out of the result.
  *
+ * The configuration file `plugin register` created is read the same way: unregistering deletes it while it still only
+ * passes on the plugin's factory, so it does not count. One the application changed, or uses elsewhere, counts even
+ * when all it imports is a type, because it stays wired into `server/config/index.ts`.
+ *
  * A composition root the edit cannot read, because it does not pass an array literal to its `define…Plugins()` call,
  * is read as it stands; `plugin unregister` refuses such a file before it checks anything.
  */
@@ -53,9 +61,19 @@ export async function findPluginSourceReferences(
       definition,
     ]),
   );
+  const config = createConfigReader(appRoot);
   for (const packageName of packageNames) {
-    for (const { file, source } of files) {
-      if (!source.includes(packageName)) continue;
+    const { edits, retained } = await planConfigUnregistration(
+      appRoot,
+      packageName,
+      config,
+    );
+    const edited = new Map(
+      edits.map((edit) => [path.join(appRoot, edit.path), edit.sourceText]),
+    );
+    for (const { file, source: original } of files) {
+      const source = edited.has(file) ? edited.get(file) : original;
+      if (!source?.includes(packageName)) continue;
       const parsed = parsedFile(file, source);
       const root = roots.get(file);
       const specifiers = root
@@ -73,6 +91,14 @@ export async function findPluginSourceReferences(
       found.push(path.relative(appRoot, file));
       references.set(packageName, found);
     }
+    const kept = retained
+      .map((item) => path.normalize(item.path))
+      .filter((file) => !references.get(packageName)?.includes(file));
+    if (kept.length > 0)
+      references.set(packageName, [
+        ...(references.get(packageName) ?? []),
+        ...kept,
+      ]);
   }
   return references;
 }

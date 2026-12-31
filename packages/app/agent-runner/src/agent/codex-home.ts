@@ -1,10 +1,10 @@
 // Codex's state directory (`CODEX_HOME`) is outside disposable attempt worktrees: its sessions,
 // history and logs stay with the task, so runs on the same subject can resume their thread, while the login and the
 // person's settings come from the real `~/.codex` through links to `auth.json` and `config.toml`. Its downloaded
-// plugin bundles (`plugins/`) and plugin catalog (`cache/`) are linked from the real home too, so a new workspace does
-// not download them again; a workspace home that already has its own directory there keeps it.
+// plugin bundles (`plugins/`) and plugin catalog (`cache/`) and personal skills (`skills/`) are shared too.
+// The adapter registers run-specific skills separately through skills/extraRoots/set.
 import { existsSync, lstatSync } from 'node:fs';
-import { mkdir, symlink } from 'node:fs/promises';
+import { mkdir, readdir, realpath, rm, rmdir, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -12,9 +12,13 @@ import path from 'node:path';
 export const CODEX_HOME_LINKS: readonly string[] = ['auth.json', 'config.toml'];
 
 /** The directories the workspace's Codex home shares with the real one, created there when missing. */
-export const CODEX_HOME_SHARED_DIRS: readonly string[] = ['plugins', 'cache'];
+export const CODEX_HOME_SHARED_DIRS: readonly string[] = [
+  'plugins',
+  'cache',
+  'skills',
+];
 
-/** Creates `dir` with links to the login, settings and plugin caches in `realCodexHome`. Returns `dir`. */
+/** Creates `dir` with links to the login, settings, plugin caches and skills in `realCodexHome`. Returns `dir`. */
 export async function prepareCodexHome(
   dir: string,
   realCodexHome: string = process.env.CODEX_HOME ??
@@ -30,11 +34,21 @@ export async function prepareCodexHome(
     const source = path.join(realCodexHome, entry);
     const target = path.join(dir, entry);
     if (!existsSync(source)) continue;
-    try {
-      lstatSync(target);
-      continue;
-    } catch {
-      // Not there yet.
+    const existing = lstatSync(target, { throwIfNoEntry: false });
+    if (existing) {
+      if (entry !== 'skills' || !existing.isDirectory()) continue;
+      if ((await realpath(target)) === (await realpath(source))) continue;
+
+      // Older homes may contain only Codex's regenerable built-ins.
+      // Never recursively remove skills itself, even if a file appears after readdir.
+      const entries = await readdir(target, { withFileTypes: true });
+      if (
+        entries.some((item) => item.name !== '.system' || !item.isDirectory())
+      )
+        continue;
+      if (entries.length)
+        await rm(path.join(target, '.system'), { recursive: true });
+      await rmdir(target);
     }
     await symlink(source, target);
   }

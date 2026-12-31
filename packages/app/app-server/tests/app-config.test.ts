@@ -34,6 +34,12 @@ import {
   createAppPaths,
   createConfigStoreRegistry,
   defineAppConfig,
+  defineConfigVariant,
+  namedEntryConfig,
+  planLeafPatch,
+  commitNamedEntryChanges,
+  unredactedDeploymentLayer,
+  envString,
   redactConnection,
 } from '../src/config/index.js';
 
@@ -1719,6 +1725,79 @@ describe('runtime configuration', () => {
     }
   });
 
+  it('gives validators the deployment value under a stored one', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(file, 'feature:\n  count: 3\n');
+    const seen: unknown[] = [];
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1, limit: 5 },
+            writable: true,
+            validate: (value: { count: number }, context) => {
+              seen.push([
+                value.count,
+                context.deployed?.('count'),
+                context.deployed?.('limit'),
+              ]);
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    await config.attachStore(memoryStore({ initial: { 'feature.count': 7 } }));
+    // The stored 7 wins, while the deployment's own 3 stays visible and a code default is not the deployment's.
+    expect(config.get('feature.count')).toBe(7);
+    expect(seen.at(-1)).toEqual([7, 3, undefined]);
+  });
+
+  it('lets a field that declares several scalar types change type in the store, and only that field', async () => {
+    const { config, store, deployment } = await fixture();
+    for (const legacy of [true, false]) {
+      writeFileSync(
+        deployment,
+        `feature:\n  count: 2\nbrand:\n  mark: ${legacy}\n  flag: ${legacy}\n`,
+      );
+      await config.reload();
+      const brand = defineAppConfig({
+        defaults: {},
+        writable: ['mark', 'flag'],
+        fields: {
+          mark: { type: 'string', types: ['string', 'boolean'] },
+          flag: { type: 'boolean' },
+        },
+        apply: 'live',
+        liveMode: 'read-on-use',
+      });
+      config.defineSections(new Map([['brand', brand.rules!]]));
+      await config.attachStore(store);
+      // config.yml's switch becomes an image address, then empty, and each is read back after a reload.
+      for (const value of ['/api/config/appearance/assets/w.png', '']) {
+        await config.update([{ op: 'set', path: 'brand.mark', value }], {
+          expectedRevision: config.status().revision,
+        });
+        await config.reload();
+        expect(config.get('brand.mark')).toBe(value);
+      }
+      // And back to a switch.
+      await config.update([{ op: 'set', path: 'brand.mark', value: !legacy }], {
+        expectedRevision: config.status().revision,
+      });
+      await config.reload();
+      expect(config.get('brand.mark')).toBe(!legacy);
+      // A field without `types` keeps the type its current value has.
+      await expect(
+        config.update([{ op: 'set', path: 'brand.flag', value: 'on' }], {
+          expectedRevision: config.status().revision,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFIG_TYPE_MISMATCH' });
+    }
+  });
+
   it('discovers optional fixed leaves, reloads overrides and resets to absence', async () => {
     const { config, store } = await fixture();
     const options = defineAppConfig({
@@ -2622,5 +2701,323 @@ describe('connection credentials', () => {
     'sqlserver://host:1433;databaseName=app',
   ])('keeps %s without credentials unchanged', (value) => {
     expect(redactConnection(value)).toBe(value);
+  });
+});
+
+describe('named entry configuration operations', () => {
+  const group = 'delivery.providers';
+  async function setup(withStore = true, supportsSecrets = true) {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      [
+        'config:',
+        '  locked: ["delivery.providers.*.server.port", "delivery.providers.locked"]',
+        'delivery:',
+        '  label: base',
+        '  providers:',
+        '    builtin: { type: alpha }',
+        '    locked: { type: alpha }',
+        '    work: { type: alpha, server: { pin: deployed } }',
+      ].join('\n'),
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.mergeDefaults({ delivery: { count: 0, limit: 2 } });
+    config.defineSections(
+      new Map([
+        [
+          'delivery',
+          defineAppConfig({
+            defaults: {},
+            writable: ['providers.*.type', 'label', 'limit', 'count'],
+            readonly: ['providers.fixed.server.pin'],
+            variants: { 'providers.*': { by: 'type', fields: {} } },
+            dynamicEntries: {
+              'providers.*': { keyPattern: '^[a-z]+$', protected: ['builtin'] },
+            },
+            env: { LABEL: envString('label'), LIMIT: envInteger('limit') },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant: 'alpha',
+        aliases: { code: 'server.pin', port: 'server.port' },
+        fields: {
+          'server.port': { writable: true, type: 'number' },
+          'server.pin': { secret: true, writable: true },
+          label: { writable: true },
+        },
+      }),
+    ]);
+    await config.loadSectionEnvironment({ LABEL: 'env', LIMIT: '5' });
+    const store = memoryStore({
+      supportsSecrets,
+      initial: {
+        'delivery.limit': 3,
+        'delivery.providers.work.server.pin': 'saved',
+        'delivery.providers.new.type': 'alpha',
+        'delivery.providers.new.label': 'old',
+      },
+    });
+    await config.attachStore(withStore ? store : undefined);
+    return { config, store, ops: namedEntryConfig(config, group) };
+  }
+  it('saves aliased secrets as leaves and whole entries with the canonical sealing policy', async () => {
+    const { config, store } = await setup();
+    const path = group + '.new.code';
+    for (const value of ['initial-pin', 'changed-pin']) {
+      await config.update([{ op: 'set', path, value }], {
+        expectedRevision: config.revisions().store,
+      });
+      expect((await store.read()).entries[path]).toBe(value);
+      expect(config.requiresSealing(path, value, await store.read())).toBe(
+        true,
+      );
+      expect(config.desired()).toMatchObject({
+        delivery: { providers: { new: { code: '[redacted]' } } },
+      });
+    }
+    const { config: unsealed } = await setup(true, false);
+    await expect(
+      unsealed.update(
+        [
+          {
+            op: 'set',
+            path: group + '.other',
+            value: { type: 'alpha', code: 'private-pin' },
+          },
+        ],
+        { expectedRevision: '0' },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+  });
+
+  it('enforces canonical locks and readonly rules on aliased leaves and replacements', async () => {
+    const { config, store } = await setup();
+    for (const [path, value, reason] of [
+      ['new.port', 123, 'locked'],
+      ['fresh', { type: 'alpha', port: 123 }, 'locked'],
+      ['fixed', { type: 'alpha', code: 'private-pin' }, 'notWritable'],
+    ] as const) {
+      await expect(
+        config.update([{ op: 'set', path: group + '.' + path, value }], {
+          expectedRevision: '0',
+        }),
+      ).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: [{ reason }],
+      });
+    }
+    expect((await store.read()).revision).toBe('0');
+  });
+
+  it('inspects inherited entries and locks even on absent fields and only deletes runtime entries', async () => {
+    const { ops, store } = await setup();
+    expect(ops.inspectOne('work')).toMatchObject({
+      editable: true,
+      deletable: false,
+      readonlyFields: ['server.port'],
+      inDeployment: true,
+      stored: true,
+    });
+    expect(ops.inspectOne('locked')).toMatchObject({
+      editable: false,
+      readonlyReason: 'locked',
+    });
+    expect(ops.inspectOne('new')).toMatchObject({
+      inDeployment: false,
+      stored: true,
+      deletable: true,
+    });
+    expect(ops.planDelete('work')).toEqual({
+      ok: false,
+      reason: 'inDeployment',
+    });
+    expect(ops.planDelete('builtin')).toEqual({
+      ok: false,
+      reason: 'protected',
+    });
+    expect(ops.planDelete('unknown')).toEqual({
+      ok: false,
+      reason: 'notFound',
+    });
+    const remove = ops.planDelete('new');
+    expect(remove.ok).toBe(true);
+    if (remove.ok) await ops.commit(remove, { expectedRevision: '0' });
+    expect(Object.keys((await store.read()).entries)).not.toContain(
+      'delivery.providers.new.type',
+    );
+  });
+  it.each(['token', 'key', 'password', 'secret', 'credentials', 'cookie'])(
+    'treats an entry named %s like any other and hides only its secret fields',
+    async (name) => {
+      const { config, ops, store } = await setup();
+      const pin = 'a-private-pin';
+      await ops.commit(
+        ops.planCreate(name, {
+          type: 'alpha',
+          // Also the label of the entry `new`, which must stay readable.
+          label: 'old',
+          server: { pin },
+        }),
+        { expectedRevision: '0' },
+      );
+      const path = `${group}.${name}`;
+      const values = () =>
+        Object.fromEntries(
+          config
+            .items()
+            .map((item) => [item.path, item.pendingValue ?? item.value]),
+        );
+      expect(ops.inspectOne(name)).toMatchObject({
+        variant: 'alpha',
+        editable: true,
+        deletable: true,
+      });
+      expect(ops.inspectOne('new')).toMatchObject({ deletable: true });
+      expect(values()).toMatchObject({
+        [`${path}.type`]: 'alpha',
+        [`${path}.label`]: 'old',
+        [`${path}.server.pin`]: '[redacted]',
+        [`${group}.new.type`]: 'alpha',
+        [`${group}.new.label`]: 'old',
+      });
+      expect(JSON.stringify([config.items(), config.desired()])).not.toContain(
+        pin,
+      );
+      expect(config.publicPath(`${path}.label`)).toBe(`${path}.label`);
+      const { entries } = await store.read();
+      expect(
+        config.requiresSealing(`${path}.server.pin`, pin, { entries }),
+      ).toBe(true);
+      expect(config.requiresSealing(`${path}.label`, 'old', { entries })).toBe(
+        false,
+      );
+      // A bare value in the place of an entry may be a credential.
+      expect(config.isSensitive(path, 'sk-pasted-by-mistake')).toBe(true);
+
+      const remove = ops.planDelete(name);
+      expect(remove.ok).toBe(true);
+      if (remove.ok) await ops.commit(remove, { expectedRevision: '1' });
+      expect(ops.inspectOne(name)).toBeUndefined();
+    },
+  );
+  it('deletes a stored notification channel despite its derived provider alias', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'notification',
+          defineAppConfig({
+            defaults: {},
+            writable: ['channels.*.type', 'channels.*.host'],
+            variants: {
+              'channels.*': { by: 'type', fields: { smtp: ['host'] } },
+            },
+            dynamicEntries: { 'channels.*': { keyPattern: '^[a-z]+$' } },
+          }).rules!,
+        ],
+      ]),
+    );
+    await config.attachStore(
+      memoryStore({
+        initial: {
+          'notification.channels.ops.type': 'smtp',
+          'notification.channels.ops.host': 'smtp.example.test',
+        },
+      }),
+    );
+    const ops = namedEntryConfig(config, 'notification.channels');
+    expect(ops.inspectOne('ops')).toMatchObject({
+      inDeployment: false,
+      deletable: true,
+    });
+    expect(ops.planDelete('ops').ok).toBe(true);
+  });
+  it('omits empty branches on create and compares patches against the raw baseline', async () => {
+    const { ops, config } = await setup();
+    const create = ops.planCreate('example', {
+      type: 'alpha',
+      empty: { x: null, y: undefined },
+      server: { pin: 'short', port: null },
+    });
+    expect(create).toEqual({
+      changes: [
+        {
+          op: 'set',
+          path: group + '.example',
+          value: { type: 'alpha', server: { pin: 'short' } },
+        },
+      ],
+      shadowed: [],
+    });
+    expect(() => ops.planCreate('work', { type: 'alpha' })).not.toThrow();
+    expect(() => ops.planPatch('a.b', { label: 'new' })).toThrow();
+    expect(unredactedDeploymentLayer(config)).toMatchObject({
+      delivery: {
+        label: 'base',
+        limit: 2,
+        providers: { work: { server: { pin: 'deployed' } } },
+      },
+    });
+    for (const pin of [null, 'deployed'])
+      expect(ops.planPatch('work', { server: { pin } }).changes).toEqual([
+        { op: 'unset', path: group + '.work.server.pin' },
+      ]);
+    for (const pin of ['[redacted]', undefined, 'saved'])
+      expect(ops.planPatch('work', { server: { pin } }).changes).toEqual([]);
+    expect(
+      ops.planPatch('work', { server: { pin: 'changed' } }).changes,
+    ).toEqual([
+      { op: 'set', path: group + '.work.server.pin', value: 'changed' },
+    ]);
+    await ops.commit(create, { expectedRevision: '0' });
+    expect(ops.inspectOne('example')?.pendingRestart).toBe(true);
+  });
+  it('merges saved and unsaved shadowing without copying environment values', async () => {
+    const { config, store } = await setup();
+    expect(
+      planLeafPatch(config, 'delivery', { label: 'env', count: 0 }).changes,
+    ).toEqual([]);
+    const plan = planLeafPatch(config, 'delivery', { label: 'base', limit: 5 });
+    expect(plan).toEqual({
+      changes: [{ op: 'set', path: 'delivery.limit', value: 5 }],
+      shadowed: [{ path: 'delivery.label', variable: 'LABEL' }],
+    });
+    const result = await commitNamedEntryChanges(config, plan, {
+      expectedRevision: '0',
+    });
+    expect(result.takesEffect).toBe('shadowed');
+    expect(result.hint).toContain('delivery.label (LABEL)');
+    expect(result.hint).toContain('delivery.limit (LIMIT)');
+    expect((await store.read()).entries['delivery.limit']).toBe(5);
+  });
+  it('checks store availability and the revision on empty patches without an audit or write', async () => {
+    const { config, ops, store } = await setup();
+    const audit = vi.fn();
+    config.setRuntimeHooks({ audit });
+    const plan = ops.planPatch('new', { label: 'old' });
+    await expect(
+      ops.commit(plan, { expectedRevision: 'stale' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    expect((await ops.commit(plan, { expectedRevision: '0' })).changed).toEqual(
+      [],
+    );
+    expect(audit).not.toHaveBeenCalled();
+    expect((await store.read()).revision).toBe('0');
+    const disabled = await setup(false);
+    expect(disabled.ops.inspectOne('work')).toMatchObject({
+      editable: false,
+      readonlyReason: 'storeDisabled',
+    });
+    await expect(
+      disabled.ops.commit(plan, { expectedRevision: '0' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_STORE_DISABLED' });
   });
 });

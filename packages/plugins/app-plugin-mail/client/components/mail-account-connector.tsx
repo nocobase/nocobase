@@ -1,11 +1,27 @@
-import { Eye, EyeOff, Link2 } from 'lucide-react';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Eye, EyeOff } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 
+import { findMailProviderPreset } from '../../shared/provider-presets.js';
 import type { MailAccountView, MailProviderView } from '../mail-client.js';
 import { useMailExtensions } from '../extensions.js';
+import { useReportDirty } from '../hooks/use-report-dirty.js';
+import {
+  mailProviderLabel,
+  type MailTranslate,
+} from '../lib/mail-provider-label.js';
+import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
+import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from './ui/input-group.js';
 import { Input } from './ui/input.js';
 import {
   Select,
@@ -57,6 +73,13 @@ export interface MailAccountConnectorProps {
   readonly receivedAfter?: string;
   /** Called by a registered Provider type's own connection form once it has connected an account. */
   readonly onConnected?: (account?: MailAccountView) => void;
+  /**
+   * Where the connect button renders, such as the footer of the drawer holding this form; `null` until that element is
+   * there. Without it the button stands beside the account type or below the credentials.
+   */
+  readonly actionContainer?: HTMLElement | null;
+  /** Told whether the credentials form holds input that closing the panel would lose. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function MailAccountConnector({
@@ -69,16 +92,20 @@ export function MailAccountConnector({
   onConnectCredentials,
   receivedAfter = '',
   onConnected,
+  actionContainer,
+  onDirtyChange,
 }: MailAccountConnectorProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
   const providerTypes = useMailExtensions().providerTypes;
   const titleOf = (provider: MailProviderView): string =>
     providerTypes.get(provider.type)?.title ?? provider.label;
   const usernameDescriptionId = useId();
   const accountTypeLabelId = useId();
   const passwordId = useId();
-  // Its type and, where it is not the type's only service, its name, such as Gmail · google.
+  const passwordHintId = useId();
+  const formId = useId();
   const optionLabel = (provider: MailProviderView): string =>
-    `${titleOf(provider)}${provider.name === provider.type ? '' : ` · ${provider.name}`}`;
+    mailProviderLabel(provider, titleOf(provider), t);
   const [selectedKey, setSelectedKey] = useState('');
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
@@ -105,6 +132,18 @@ export function MailAccountConnector({
   const Icon = registered?.icon;
   const usesCredentials =
     !CustomConnect && selectedProvider?.connection === 'credentials';
+  useReportDirty(
+    usesCredentials &&
+      (address !== '' ||
+        displayName !== '' ||
+        username !== (credentialDefaults?.username ?? '') ||
+        password !== (credentialDefaults?.password ?? '')),
+    onDirtyChange,
+  );
+  const passwordHint =
+    usesCredentials && selectedProvider
+      ? mailPasswordHint(selectedProvider, t)
+      : undefined;
   const credentialsReady =
     address.trim().length > 0 &&
     password.length > 0 &&
@@ -124,18 +163,24 @@ export function MailAccountConnector({
               if (selectedProvider) onConnect(selectedProvider);
             }
       }
+      form={usesCredentials ? formId : undefined}
       type={usesCredentials ? 'submit' : 'button'}
     >
-      <Link2 aria-hidden='true' className='size-4' />
       {connecting ? labels.connecting : labels.connect}
     </Button>
   );
 
+  const inlineButton = actionContainer === undefined ? connectButton : null;
+
   return (
     <div className='space-y-4'>
+      {/* A registered type's own form brings its own button. */}
+      {actionContainer && !CustomConnect
+        ? createPortal(connectButton, actionContainer)
+        : null}
       <div
         className={
-          CustomConnect || usesCredentials
+          CustomConnect || usesCredentials || !inlineButton
             ? 'grid gap-3'
             : 'grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end'
         }
@@ -155,8 +200,7 @@ export function MailAccountConnector({
           >
             <SelectTrigger
               aria-labelledby={accountTypeLabelId}
-              // As high as the Connect account button beside it.
-              className='w-full font-normal data-[size=default]:h-9'
+              className='w-full font-normal'
             >
               <SelectValue>
                 {(key: string | null) => {
@@ -193,7 +237,7 @@ export function MailAccountConnector({
           </Select>
         </div>
         {/* An authorized type connects from here; one with credentials connects below its form. */}
-        {CustomConnect || usesCredentials ? null : connectButton}
+        {CustomConnect || usesCredentials ? null : inlineButton}
       </div>
 
       {CustomConnect && selectedProvider ? (
@@ -209,6 +253,7 @@ export function MailAccountConnector({
       {usesCredentials && providerConfigured ? (
         <form
           className='grid items-start gap-3 sm:grid-cols-2'
+          id={formId}
           onSubmit={(event) => {
             event.preventDefault();
             if (!selectedProvider || connecting || !credentialsReady) return;
@@ -248,40 +293,47 @@ export function MailAccountConnector({
           </div>
           <div className='grid gap-2 text-sm font-medium'>
             <label htmlFor={passwordId}>{labels.password ?? 'Password'}</label>
-            <div className='relative'>
-              <Input
+            <InputGroup>
+              <InputGroupInput
+                aria-describedby={passwordHint ? passwordHintId : undefined}
                 autoComplete='current-password'
-                className='pr-10'
                 id={passwordId}
                 onChange={(event) => setPassword(event.target.value)}
                 type={passwordVisible ? 'text' : 'password'}
                 value={password}
               />
-              <Button
-                aria-label={
-                  passwordVisible
-                    ? (labels.hidePassword ?? 'Hide password')
-                    : (labels.showPassword ?? 'Show password')
-                }
-                aria-pressed={passwordVisible}
-                className='absolute top-1/2 right-1 -translate-y-1/2'
-                onClick={() => setPasswordVisible((visible) => !visible)}
-                size='icon-sm'
-                title={
-                  passwordVisible
-                    ? (labels.hidePassword ?? 'Hide password')
-                    : (labels.showPassword ?? 'Show password')
-                }
-                type='button'
-                variant='ghost'
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  aria-label={
+                    passwordVisible
+                      ? (labels.hidePassword ?? 'Hide password')
+                      : (labels.showPassword ?? 'Show password')
+                  }
+                  aria-pressed={passwordVisible}
+                  onClick={() => setPasswordVisible((visible) => !visible)}
+                  size='icon-xs'
+                  title={
+                    passwordVisible
+                      ? (labels.hidePassword ?? 'Hide password')
+                      : (labels.showPassword ?? 'Show password')
+                  }
+                >
+                  {passwordVisible ? (
+                    <EyeOff aria-hidden='true' />
+                  ) : (
+                    <Eye aria-hidden='true' />
+                  )}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            {passwordHint ? (
+              <p
+                className='text-xs font-normal text-muted-foreground'
+                id={passwordHintId}
               >
-                {passwordVisible ? (
-                  <EyeOff aria-hidden='true' />
-                ) : (
-                  <Eye aria-hidden='true' />
-                )}
-              </Button>
-            </div>
+                {passwordHint}
+              </p>
+            ) : null}
           </div>
           <label className='grid gap-2 text-sm font-medium'>
             <span>{labels.displayName ?? 'Sender name (optional)'}</span>
@@ -291,19 +343,21 @@ export function MailAccountConnector({
               value={displayName}
             />
           </label>
-          <div className='flex justify-end sm:col-span-2'>{connectButton}</div>
+          {inlineButton ? (
+            <div className='flex justify-end sm:col-span-2'>{inlineButton}</div>
+          ) : null}
         </form>
       ) : null}
 
       {selectedProvider ? (
-        <div className='rounded-lg border bg-muted/20 p-4'>
+        <div className='rounded-lg border p-3 text-sm'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <div className='flex items-center gap-3'>
               {Icon ? (
                 <Icon className='size-5 shrink-0 text-muted-foreground' />
               ) : null}
               <div>
-                <p className='font-medium'>{titleOf(selectedProvider)}</p>
+                <p className='font-medium'>{optionLabel(selectedProvider)}</p>
                 <p className='text-xs text-muted-foreground'>
                   {providerConfigured
                     ? labels.connectedAccounts(
@@ -316,12 +370,9 @@ export function MailAccountConnector({
             {providerConfigured ? (
               <div className='flex flex-wrap justify-end gap-1.5'>
                 {capabilities.map((capability) => (
-                  <span
-                    className='rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground'
-                    key={capability}
-                  >
+                  <Badge key={capability} variant='outline'>
                     {labels.capability(capability)}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             ) : null}
@@ -330,6 +381,35 @@ export function MailAccountConnector({
       ) : null}
     </div>
   );
+}
+
+/** Which password an IMAP/SMTP service expects, as its preset tells; other Provider types explain their own. */
+function mailPasswordHint(
+  provider: MailProviderView,
+  t: MailTranslate,
+): string | undefined {
+  if (provider.type !== 'imap-smtp') return undefined;
+  switch (findMailProviderPreset(provider)?.key) {
+    case 'gmail-imap':
+    case 'yahoo-mail':
+    case 'icloud-mail':
+    case 'fastmail':
+      return t('settings.providers.passwordHints.appPassword', {
+        defaultValue: 'Enter an app password, not your account password.',
+      });
+    case 'tencent-exmail':
+    case 'aliyun-qiye':
+    case 'qq-mail':
+      return t('settings.providers.passwordHints.authorizationCode', {
+        defaultValue:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+      });
+    default:
+      return t('settings.providers.passwordHints.generic', {
+        defaultValue:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      });
+  }
 }
 
 function providerKey(provider: MailProviderView): string {

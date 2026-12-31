@@ -26,7 +26,7 @@ Single components that pages are built from. Each is its own item, installs into
 
 ## Page layout
 
-`PageContainer` renders a `section` with the full width, the responsive padding (`p-6 md:p-8`) and the spacing between sections (`space-y-6`). It accepts every `section` prop, and `className` is merged with `cn`, so it can override the defaults. `PageHeader` renders the page's only `h1`, an optional `description`, and `actions` aligned to the right from the `sm` breakpoint up.
+`PageContainer` renders a `section` with the full width, the responsive padding (`p-6 md:p-8`) and the spacing between sections (`space-y-6`). It accepts every `section` prop, and `className` is merged with `cn`, so it can override the defaults. `PageHeader` renders the page's only `h1`, an optional `description`, and `actions` aligned to the right from the `sm` breakpoint up. The title is 24px, and 20px below the `md` breakpoint.
 
 ```tsx
 import { PageContainer } from '#components/page-container';
@@ -185,15 +185,12 @@ The shared DataTable and its column header and pagination controls use these key
 | `taskProgress.processed`       | {{processed}} processed                                 | 已处理 {{processed}}             |
 | `taskProgress.background`      | It keeps running if you leave this page.                | 离开此页面后任务会继续运行。     |
 | `listFeedback.loading`         | Loading                                                 | 加载中                           |
-| `listFeedback.empty`           | No data yet                                             | 暂无数据                         |
-| `listFeedback.noResults`       | No results                                              | 无结果                           |
 | `listFeedback.forbidden`       | Access denied                                           | 无权访问                         |
 | `listFeedback.unauthenticated` | Session expired                                         | 会话已过期                       |
-| `listFeedback.failed`          | Unable to load list                                     | 列表加载失败                     |
 | `listFeedback.refreshFailed`   | Refresh failed; showing previous data                   | 刷新失败，仍显示旧数据           |
 | `listFeedback.retry`           | Retry                                                   | 重试                             |
 | `listFeedback.retrying`        | Retrying…                                               | 正在重试…                        |
-| `listFeedback.clear`           | Clear filters                                           | 清空筛选                         |
+| `listFeedback.clear`           | Clear filters                                           | 清除筛选                         |
 | `listFeedback.signIn`          | Sign in                                                 | 登录                             |
 
 ## In a plugin
@@ -324,3 +321,7 @@ Add these keys to the application namespace. Device approval exports them with i
 | `formFeedback.denied`       | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
 | `formFeedback.required`     | Fill in this field.                                                               | 请填写此字段。                               |
 | `formFeedback.invalidValue` | Check this value.                                                                 | 请检查此值。                                 |
+
+## Drawer
+
+Install `@nocobase/drawer` for a swipeable Base UI surface. Match `swipeDirection` to the closing direction (`left`, `right`, or `down` for the bottom handle); `left` and `right` name the start and end edges and mirror in a right-to-left language. The host supplies `actions.close` (Close / 关闭). Set `backDismiss={false}` when navigation already owns the layer.

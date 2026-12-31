@@ -20,6 +20,7 @@ const test = createAppTest({
       trustedOrigins: ['http://localhost'],
       emailAndPassword: { disableSignUp: false },
     },
+    agents: { cli: { enabled: true } },
   },
 });
 const key = () => `${Date.now()}.${randomUUID()}`;

@@ -1,6 +1,7 @@
 import { StreamOutput } from './stream-output.ts';
 /** Drives a catalog agent through the same ACP client used by personal sessions. */
 import { execFile } from 'node:child_process';
+import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { AGENTS } from '@nocobase/acp-bridge/catalog';
 import {
@@ -16,12 +17,15 @@ import {
   errorMessage,
   isAuthRequired,
   ModelSelectionError,
+  RequestError,
   methods,
+  promptUsage,
   resolveAgent,
   sessionModels,
 } from '@nocobase/acp-bridge/client';
 import type { SessionNotification } from '@nocobase/acp-bridge/client';
-import { classifyProviderAvailability } from './classify.ts';
+import { antigravityQuota } from './quota.ts';
+import { classifyAcpFailure } from './classify.ts';
 import { programFingerprint } from './program-fingerprint.ts';
 import { withDetectionEnvironment } from './detection.ts';
 import { detectExec } from './detect-exec.ts';
@@ -35,6 +39,7 @@ import type {
   AdapterSession,
   AgentAdapter,
   ToolDetection,
+  Usage,
 } from './types.ts';
 import {
   AcpToolModelSchema,
@@ -415,6 +420,81 @@ const MERGE_FLUSH_MS = 1000;
 /** How large the accumulated text of one merged event may grow before it flushes early. */
 const MERGE_FLUSH_BYTES = 4 * 1024;
 
+const tokens = z.number().int().nonnegative();
+const turnUsage = z.object({
+  turnUsage: z.object({
+    inputTokens: tokens,
+    outputTokens: tokens,
+    cachedReadTokens: tokens.nullish(),
+    cachedWriteTokens: tokens.nullish(),
+    thoughtTokens: tokens.nullish(),
+  }),
+});
+
+function addUsage(
+  total: Usage,
+  delta: z.infer<typeof turnUsage>['turnUsage'],
+): void {
+  total.inputTokens += delta.inputTokens;
+  // Antigravity already includes thoughts in output.
+  total.outputTokens += delta.outputTokens;
+  if (delta.cachedReadTokens != null)
+    total.cacheReadTokens =
+      (total.cacheReadTokens ?? 0) + delta.cachedReadTokens;
+  if (delta.cachedWriteTokens != null)
+    total.cacheWriteTokens =
+      (total.cacheWriteTokens ?? 0) + delta.cachedWriteTokens;
+  if (delta.thoughtTokens != null)
+    total.reasoningTokens = (total.reasoningTokens ?? 0) + delta.thoughtTokens;
+}
+
+// Use error fields only. RPC data can also contain the original prompt or unrelated provider metadata.
+const rpcDetail = z.object({
+  code: z.union([z.string(), z.number()]).optional(),
+  status: z.union([z.string(), z.number()]).optional(),
+  reason: z.string().optional(),
+  message: z.string().optional(),
+});
+function classifyRequest(error: unknown) {
+  const rpc = error instanceof RequestError ? error : undefined;
+  const data = rpc?.data;
+  const detail = rpcDetail.safeParse(
+    data && typeof data === 'object' && 'error' in data ? data.error : data,
+  );
+  const fields = detail.success ? detail.data : {};
+  const status =
+    typeof fields.status === 'number'
+      ? fields.status
+      : typeof fields.code === 'number'
+        ? fields.code
+        : rpc?.code;
+  return classifyAcpFailure(
+    [
+      errorMessage(error),
+      fields.message,
+      fields.status,
+      fields.reason,
+      fields.code,
+    ].join(' '),
+    status,
+  );
+}
+
+async function readAntigravityUsage(
+  command: string,
+  session: AdapterSession,
+): Promise<unknown> {
+  try {
+    const signal = AbortSignal.any([session.abort, AbortSignal.timeout(6000)]);
+    const result = await detectExec(session.env)(command, ['usage', '--json'], {
+      signal,
+    });
+    if (result.code === 0) return JSON.parse(result.stdout);
+  } catch {
+    // Optional telemetry must never change the prompt outcome.
+  }
+}
+
 function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   const events = new EventQueue<AdapterEvent>();
   let process: AgentProcess | undefined;
@@ -423,6 +503,20 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   let cancelled = false;
   let finished = false;
   let summary = '';
+  // The raw end of the text stream, without the blank lines `summary` adds between passages.
+  let textTail = '';
+  // A step ran since the last text, so the next text starts a new passage.
+  let stepSinceText = false;
+  let command: string | undefined;
+  let defaultModel = '';
+  const usage: Usage[] = [];
+  const newUsage = (): Usage => ({
+    tool: spec.id as AgentTool,
+    ...(session.model ? { model: session.model } : {}),
+    inputTokens: 0,
+    outputTokens: 0,
+  });
+  let rejectPrompt: ((error: Error) => void) | undefined;
   const opening = new AbortController();
   const toolCalls = new Map<string, ToolCall>();
   const emit = (event: Omit<AdapterEvent, 'at'>): void => {
@@ -504,16 +598,77 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
     session.outputBlocks
       ? emitStreamChunk(type, text)
       : emitLegacyChunk(type, text);
+  const reportQuota = async (exhausted: boolean): Promise<void> => {
+    const quota =
+      spec.id === 'antigravity'
+        ? antigravityQuota(
+            command ? await readAntigravityUsage(command, session) : undefined,
+            session.model ?? '',
+            exhausted,
+            defaultModel,
+          )
+        : exhausted
+          ? {
+              windows: [
+                {
+                  scope: 'tool',
+                  target: '',
+                  window: 'account',
+                  exhausted: true,
+                  resetsAt: null,
+                },
+              ],
+            }
+          : undefined;
+    if (quota) emit({ type: 'status', content: 'quota', meta: { quota } });
+  };
   const update = ({ update }: SessionNotification): void => {
     if (replaying) return;
+    if (
+      rejectPrompt &&
+      update.sessionUpdate === 'notice' &&
+      update.severity === 'error'
+    ) {
+      const message = [update.title, update.description].join(' ');
+      if (classifyAcpFailure(message) === 'toolQuota')
+        rejectPrompt(new Error(message));
+    }
     if (
       (update.sessionUpdate === 'agent_message_chunk' ||
         update.sessionUpdate === 'agent_thought_chunk') &&
       update.content.type === 'text'
     ) {
       const text = update.content.text;
-      if (update.sessionUpdate === 'agent_message_chunk')
-        summary = (summary + text).slice(-64 * 1024);
+      if (update.sessionUpdate === 'agent_message_chunk') {
+        if (text) {
+          // Chunks of one passage join as they are. Text after a step is a new passage: without a blank line, a
+          // heading, table or list that opens it would run into the previous sentence and lose its formatting.
+          if (stepSinceText && summary)
+            summary += '\n'.repeat(
+              Math.max(
+                0,
+                2 -
+                  /\n*$/u.exec(summary)![0].length -
+                  /^\n*/u.exec(text)![0].length,
+              ),
+            );
+          stepSinceText = false;
+          summary = (summary + text).slice(-64 * 1024);
+          textTail = (textTail + text).slice(-512);
+        }
+        // agy 1.5 can stream its terminal warning as assistant text and then return end_turn.
+        // Never apply generic quota wording to arbitrary model output.
+        if (
+          spec.id === 'antigravity' &&
+          rejectPrompt &&
+          /(?:^|\n)\s*⚠\uFE0F?\s*Individual quota reached\.\s*Please upgrade your subscription to increase your limits\.\s*Resets in \d+[dhms]/u.test(
+            textTail,
+          )
+        ) {
+          rejectPrompt(new Error('Individual quota reached.'));
+          return;
+        }
+      } else if (text) stepSinceText = true;
       emitChunk(
         update.sessionUpdate === 'agent_message_chunk' ? 'text' : 'thinking',
         text,
@@ -525,6 +680,8 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       flushPendingChunk();
       const previous = toolCalls.get(update.toolCallId);
       if (previous?.finished) return;
+      // Only a new call: an earlier one can report progress while the agent is in the middle of a sentence.
+      if (!previous) stepSinceText = true;
       const call: ToolCall = {
         title: update.title ?? previous?.title,
         kind: update.kind ?? previous?.kind,
@@ -561,6 +718,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       }
       toolCalls.set(update.toolCallId, call);
     } else if (update.sessionUpdate === 'plan') {
+      stepSinceText = true;
       flushPendingChunk();
       emit({
         type: 'status',
@@ -578,6 +736,15 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         content: update.sessionUpdate,
         meta: { update: capInput(update).input },
       });
+      if (
+        spec.id === 'antigravity' &&
+        rejectPrompt &&
+        update.sessionUpdate === 'usage_update'
+      ) {
+        const sample = turnUsage.safeParse(update._meta?.antigravity);
+        if (sample.success)
+          addUsage((usage[0] ??= newUsage()), sample.data.turnUsage);
+      }
       // How full the context window is, the same event every runner reports it as.
       if (
         update.sessionUpdate === 'usage_update' &&
@@ -624,6 +791,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       const resolved = await resolveAgent(spec, session.env);
       if (!resolved)
         throw new Error('The selected coding tool is not installed.');
+      command = resolved.command;
       process = await AgentProcess.start(resolved, {
         cwd: session.workDir,
         env: session.env,
@@ -704,9 +872,18 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       }
       await configureSession(process, sessionId, opened, spec, session.model);
       if (cancelled) return { exit: 'aborted', usage: [], sessionId };
-      const response = await process.agent.request(
-        methods.agent.session.prompt,
-        {
+      const selected = opened.configOptions?.find(
+        (option) => option.category === 'model',
+      );
+      if (selected?.type === 'select') defaultModel = selected.currentValue;
+      else if ('models' in opened)
+        defaultModel = opened.models?.currentModelId ?? '';
+      const failure = new Promise<never>((_, reject) => {
+        rejectPrompt = reject;
+      });
+      const response = await Promise.race([
+        failure,
+        process.agent.request(methods.agent.session.prompt, {
           sessionId,
           prompt: [
             { type: 'text', text: session.systemPrompt },
@@ -720,27 +897,14 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
               : []),
             { type: 'text', text: session.prompt },
           ],
-        },
-      );
-      const usage = response.usage
-        ? [
-            {
-              tool: spec.id as AgentTool,
-              ...(session.model ? { model: session.model } : {}),
-              inputTokens: response.usage.inputTokens,
-              outputTokens: response.usage.outputTokens,
-              ...(response.usage.cachedReadTokens == null
-                ? {}
-                : { cacheReadTokens: response.usage.cachedReadTokens }),
-              ...(response.usage.cachedWriteTokens == null
-                ? {}
-                : { cacheWriteTokens: response.usage.cachedWriteTokens }),
-              ...(response.usage.thoughtTokens == null
-                ? {}
-                : { reasoningTokens: response.usage.thoughtTokens }),
-            },
-          ]
-        : [];
+        }),
+      ]);
+      rejectPrompt = undefined;
+      const reported = promptUsage(response);
+      if (reported) {
+        usage[0] = newUsage();
+        addUsage(usage[0], reported);
+      }
       if (session.outputBlocks) flushStreamChunk();
       else flushLegacyChunk();
       if (usage.length) emit({ type: 'usage', meta: { usage } });
@@ -759,6 +923,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
             message: `The agent stopped: ${response.stopReason}.`,
           },
         };
+      if (spec.id === 'antigravity') await reportQuota(false);
       return { exit: 'completed', usage, sessionId, summary };
     } catch (error) {
       const unavailable = sessionUnavailable(error);
@@ -766,19 +931,18 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       if (session.outputBlocks && cancelled) flushStreamChunk();
       const providerError =
         error instanceof ModelSelectionError ? (error.cause ?? error) : error;
-      const availability = classifyProviderAvailability(
-        errorMessage(providerError),
-      );
-      const reason =
-        availability ??
-        (isAuthRequired(error)
-          ? 'toolAuth'
-          : error instanceof ModelSelectionError
+      rejectPrompt = undefined;
+      const reason = isAuthRequired(error)
+        ? 'toolAuth'
+        : (classifyRequest(providerError) ??
+          (error instanceof ModelSelectionError
             ? 'modelUnavailable'
-            : 'toolProcess');
+            : 'toolProcess'));
+      if (usage.length) emit({ type: 'usage', meta: { usage } });
+      if (!cancelled && reason === 'toolQuota') await reportQuota(true);
       return {
         exit: cancelled ? 'aborted' : 'error',
-        usage: [],
+        usage,
         ...(sessionId ? { sessionId } : {}),
         error: {
           reason,

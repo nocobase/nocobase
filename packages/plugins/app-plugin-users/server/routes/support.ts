@@ -3,6 +3,7 @@ import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { ApiError, type ApiErrorStatus } from '@nocobase/app-server/router';
 import { PermissionSetLastAssignmentError } from '@nocobase/authorization/permission-sets';
 
+import { InvitationEmailConflict } from '../invitations/rules.js';
 import { UserPreferenceError } from '../preferences/service.js';
 import {
   UserManagementError,
@@ -17,7 +18,7 @@ export interface AuthorizedContext {
   get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
 }
 
-/** Requires `action` on the user `userId`, or on every user with `'*'`. */
+/** @deprecated Use guardUsers and bind the resulting users resource policy to the target. */
 export async function requireUserAction(
   context: AuthorizedContext,
   userId: string,
@@ -40,7 +41,8 @@ export function toUsersApiError(error: unknown): ApiError | undefined {
     error instanceof UserRoleScopeError
   )
     return new ApiError({
-      status: statusOf(error.status),
+      status:
+        error.code === 'INVITATION_CLOSED' ? 'ABORTED' : statusOf(error.status),
       reason: error.code,
       domain: 'users',
       message: error.message,
@@ -64,7 +66,13 @@ export function toUsersApiError(error: unknown): ApiError | undefined {
       message: error.message,
       cause: error,
     });
-  if (error instanceof UserAdministrationError)
+  if (error instanceof UserAdministrationError) {
+    const field =
+      error instanceof InvitationEmailConflict
+        ? `emails.${error.index}`
+        : error.code === 'INVALID_USERNAME'
+          ? 'username'
+          : undefined;
     return new ApiError({
       status:
         error.code === 'USER_NOT_FOUND'
@@ -75,15 +83,12 @@ export function toUsersApiError(error: unknown): ApiError | undefined {
       reason: error.code,
       domain: 'authentication',
       message: error.message,
-      ...(error.code === 'INVALID_USERNAME'
-        ? {
-            fieldViolations: [
-              { field: 'username', description: error.message },
-            ],
-          }
+      ...(field
+        ? { fieldViolations: [{ field, description: error.message }] }
         : {}),
       cause: error,
     });
+  }
   return undefined;
 }
 
@@ -124,7 +129,8 @@ export function toInvitationTokenError(error: unknown): ApiError | undefined {
  * `UserManagementError` and `UserRoleScopeError` carry the HTTP-style status a role scope chose. A `409` there means
  * the account's current state forbids the operation, which the standard body reports as `FAILED_PRECONDITION`.
  */
-function statusOf(status: 400 | 404 | 409): ApiErrorStatus {
+function statusOf(status: 400 | 403 | 404 | 409): ApiErrorStatus {
+  if (status === 403) return 'PERMISSION_DENIED';
   if (status === 404) return 'NOT_FOUND';
   if (status === 409) return 'FAILED_PRECONDITION';
   return 'INVALID_ARGUMENT';

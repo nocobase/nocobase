@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -27,14 +28,17 @@ const usersRevokeUserSessions: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users/:userId/revokeSessions',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('revokeUserSessions'),
       guardUsers(container, 'revokeSessions'),
       describeRoute({
         tags: ['Users'],
         summary: 'Sign a user out of every session',
         operationId: 'usersRevokeUserSessions',
+        security: credentialRouteSecurity,
         ...cliRoute({
+          action: 'users/revokeSessions',
+          requiresAll: ['users/view'],
           command: 'user revoke-sessions',
           flags: { userId: { name: 'user' } },
           confirm: 'Sign this user out of every session?',

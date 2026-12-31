@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import type { ReactNode } from 'react';
-import { useRealtimeRefresh } from '@nocobase/app-client';
+import { ListEmpty, ListError, useRealtimeRefresh } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
@@ -30,20 +30,25 @@ import {
 } from '../hooks/use-mail-accounts-settings.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
+import { RefreshButton } from '../components/refresh-button.js';
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
+import { MailFormError } from '../components/mail-form-error.js';
+import { Skeleton } from '../components/ui/skeleton.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
-import { TabError } from '../components/mail-tab-error.js';
 import { useMailLeaveGuard } from '../hooks/use-mail-discard-confirm.js';
-import { cn } from '../lib/utils.js';
-import { RefreshCw } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 import {
   mailErrorMessage,
   type MailAccountView,
   type MailSubmissionLogView,
   type MailSyncRunView,
+  type MailTemplate,
 } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { useMailWorkspaceState } from '../hooks/use-mail-workspace.js';
+import { EMPTY_COMPOSER } from '../lib/mail-composer-state.js';
 import { useMailClient } from '../runtime.js';
 import MailAccountsPage from '../pages/mail-accounts-page.js';
 
@@ -63,19 +68,33 @@ export function MailAccountsSettingsView<TExtra extends string>({
   // Signatures, templates and labels report unsaved changes; another tab or page asks before it drops them.
   const [dirty, setDirty] = useState(false);
   const leaveDialog = useMailLeaveGuard(dirty);
+  // Inside the Mail workspace, Use now writes a message from a template in the composer the Mail pages share.
+  const navigation = useMailWorkspaceState();
+  const writeFromTemplate =
+    navigation && navigation.canSend
+      ? (template: MailTemplate) =>
+          navigation.openComposer(
+            EMPTY_COMPOSER,
+            [],
+            undefined,
+            undefined,
+            template,
+          )
+      : undefined;
 
   return (
-    <PageContainer>
+    // The description says who can read the user's mail, so a phone shows all of it instead of PageHeader's two lines.
+    <PageContainer className='h-full overflow-y-auto [&>header>p]:line-clamp-none'>
       <PageHeader
         actions={headerActions}
-        title={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
+        title={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         description={t('pages.accounts.description', {
           defaultValue:
-            'Connect your mailboxes to send and receive in Mail. Only you can see your mail; people with Team mail access can read it without changing it.',
+            'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
         })}
       />
       <MailPageTabs
-        label={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
+        label={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         onChange={setTab}
         tabs={[
           ...MAIL_ACCOUNTS_TABS.filter(
@@ -96,7 +115,10 @@ export function MailAccountsSettingsView<TExtra extends string>({
         />
       ) : null}
       {activeTab === 'templates' ? (
-        <MailTemplateManager onDirtyChange={setDirty} />
+        <MailTemplateManager
+          onDirtyChange={setDirty}
+          onUse={writeFromTemplate}
+        />
       ) : null}
       {activeTab === 'labels' ? (
         <MailLabelManager onDirtyChange={setDirty} />
@@ -147,7 +169,8 @@ function useOwnAccounts(): {
     };
   }, [mail, t, version]);
   const reload = useCallback(() => {
-    setState((current) => ({ ...current, loading: true, error: undefined }));
+    // The failure stays shown until the retry settles.
+    setState((current) => ({ ...current, loading: true }));
     setVersion((current) => current + 1);
   }, []);
   return { ...state, reload };
@@ -163,38 +186,33 @@ function SignaturesTab({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const { accounts, loading, error: loadError, reload } = useOwnAccounts();
   const [error, setError] = useState<string>();
-  if (loadError) return <TabError message={loadError} onRetry={reload} />;
+  if (loadError)
+    return (
+      <ListError description={loadError} onRetry={reload} retrying={loading} />
+    );
   // Until the accounts are known the tab shows their shape, not an empty state that may be wrong.
   if (loading) return <SkeletonRows rows={3} />;
   if (accounts.length === 0)
     return (
-      <Card className='p-8 text-center shadow-sm'>
-        <p className='font-medium'>
-          {t('settings.accounts.emptyTitle', {
-            defaultValue: 'No accounts connected',
-          })}
-        </p>
-        <p className='mt-1 text-sm text-muted-foreground'>
-          {t('personal.signaturesNeedAccount', {
-            defaultValue:
-              'A signature belongs to a mail account. Connect an account first.',
-          })}
-        </p>
-        <Button className='mt-4' onClick={onOpenAccounts} type='button'>
-          {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
-        </Button>
-      </Card>
+      <ListEmpty
+        action={
+          <Button onClick={onOpenAccounts} type='button' variant='outline'>
+            {t('personal.goToAccounts', { defaultValue: 'Go to Accounts' })}
+          </Button>
+        }
+        description={t('personal.signaturesNeedAccount', {
+          defaultValue:
+            'A signature belongs to a mail account. Connect an account first.',
+        })}
+        icon={<PenLine />}
+        title={t('settings.accounts.emptyTitle', {
+          defaultValue: 'No accounts connected',
+        })}
+      />
     );
   return (
     <div className='space-y-4'>
-      {error ? (
-        <p
-          className='rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive'
-          role='alert'
-        >
-          {error}
-        </p>
-      ) : null}
+      <MailFormError message={error} />
       <MailSignatureManager
         accounts={accounts}
         onDirtyChange={onDirtyChange}
@@ -251,103 +269,81 @@ function ActivityTab(): ReactElement {
   // Until the accounts arrive an address is not known yet, which a dash would misreport as missing.
   const accountLabel = (accountId: string): ReactNode =>
     accountsLoading ? (
-      <span
-        aria-hidden='true'
-        className='inline-block h-3.5 w-36 animate-pulse rounded bg-muted align-middle'
-      />
+      <Skeleton className='h-3.5 w-36' />
     ) : (
       (accountLabels.get(accountId) ?? '—')
     );
   const current = kind === 'sends' ? submissions : runs;
   return (
-    <Card className='overflow-hidden shadow-sm'>
+    <Card className='overflow-hidden'>
       <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
-        <div
-          aria-label={t('pages.accounts.tabs.activity', {
-            defaultValue: 'Activity',
-          })}
-          className='inline-flex rounded-lg bg-muted p-0.5'
-          role='group'
+        <Tabs
+          onValueChange={(value) => setKind(value as typeof kind)}
+          value={kind}
         >
-          {(['sends', 'syncs'] as const).map((value) => (
-            <button
-              aria-pressed={kind === value}
-              className={cn(
-                'h-7 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                kind === value
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'hover:text-foreground',
-              )}
-              key={value}
-              onClick={() => setKind(value)}
-              type='button'
-            >
-              {t(`pages.activity.${value}`, { defaultValue: value })}
-            </button>
-          ))}
+          <TabsList
+            activateOnFocus
+            aria-label={t('pages.accounts.tabs.activity', {
+              defaultValue: 'Activity',
+            })}
+          >
+            {(['sends', 'syncs'] as const).map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`pages.activity.${value}`, { defaultValue: value })}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <RefreshButton
+          label={t('actions.refresh', { defaultValue: 'Refresh' })}
+          onRefresh={current.reload}
+          refreshing={current.loading}
+        />
+      </div>
+      {actionError ? (
+        <div className='border-b px-4 py-3'>
+          <MailFormError message={actionError} />
         </div>
-        <Button
-          disabled={current.loading}
-          onClick={current.reload}
-          size='sm'
-          variant='outline'
-        >
-          <RefreshCw
-            aria-hidden='true'
-            className={cn('size-4', current.loading && 'animate-spin')}
-          />
-          {t('actions.refresh', { defaultValue: 'Refresh' })}
-        </Button>
-      </div>
-      {current.error || actionError ? (
-        <p className='px-4 pt-3 text-sm text-destructive' role='alert'>
-          {actionError ?? current.error}
-        </p>
       ) : null}
-      {/* The page shown stays in place, dimmed, while the next one loads. */}
-      <div
-        aria-busy={current.loading}
-        className={cn(
-          'transition-opacity',
-          current.loading && current.items.length > 0 && 'opacity-60',
-        )}
-      >
-        {kind === 'sends' ? (
-          <MailOwnSubmissionsTable
-            accountLabel={accountLabel}
-            actions={
-              canSend
-                ? {
-                    busyId,
-                    onRetry: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.retrySubmission(submission.id),
-                      ),
-                    onCancel: (submission: MailSubmissionLogView) =>
-                      act(submission.id, () =>
-                        mail.cancelSubmission(submission.id),
-                      ),
-                  }
-                : {}
-            }
-            loading={submissions.loading}
-            submissions={submissions.items}
-          />
-        ) : (
-          <MailSyncRunsTable
-            accountLabel={accountLabel}
-            actions={{
-              busyId,
-              onRetry: (run: MailSyncRunView) =>
-                act(run.id, () => mail.retrySyncRun(run.id)),
-              onCancel: (run: MailSyncRunView) =>
-                act(run.id, () => mail.cancelSyncRun(run.id)),
-            }}
-            loading={runs.loading}
-            runs={runs.items}
-          />
-        )}
-      </div>
+      {kind === 'sends' ? (
+        <MailOwnSubmissionsTable
+          accountLabel={accountLabel}
+          actions={
+            canSend
+              ? {
+                  busyId,
+                  onRetry: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.retrySubmission(submission.id),
+                    ),
+                  onCancel: (submission: MailSubmissionLogView) =>
+                    act(submission.id, () =>
+                      mail.cancelSubmission(submission.id),
+                    ),
+                }
+              : {}
+          }
+          error={submissions.error}
+          loading={submissions.loading}
+          onRetry={submissions.reload}
+          submissions={submissions.items}
+        />
+      ) : (
+        <MailSyncRunsTable
+          accountLabel={accountLabel}
+          actions={{
+            busyId,
+            onRetry: (run: MailSyncRunView) =>
+              act(run.id, () => mail.retrySyncRun(run.id)),
+            onCancel: (run: MailSyncRunView) =>
+              act(run.id, () => mail.cancelSyncRun(run.id)),
+          }}
+          error={runs.error}
+          loading={runs.loading}
+          onRetry={runs.reload}
+          runs={runs.items}
+        />
+      )}
       <MailLogPagination
         loading={current.loading}
         onPageChange={current.setPage}

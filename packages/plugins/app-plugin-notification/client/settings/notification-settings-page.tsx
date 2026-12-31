@@ -4,16 +4,22 @@ import { Button } from '#components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  canAddChannel,
+  ChannelGuide,
   ChannelsTab,
   DeliveriesTab,
   FailureBanner,
   NotificationKinds,
   NOTIFICATION_SETTINGS_TABS,
+  offersChannelGuide,
+  RefreshButton,
+  RuntimeTab,
+  TemplateGuide,
   useNotificationSettings,
 } from '@nocobase/app-plugin-notification/client/page-kit';
-import { RefreshCwIcon } from 'lucide-react';
+import { FileTextIcon, PlusIcon } from 'lucide-react';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export function NotificationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
@@ -23,8 +29,12 @@ export function NotificationSettingsPage(): ReactElement {
     kinds,
     reloadKinds,
     refresh,
+    refreshing,
+    onTabLoadingChange,
     revision,
     failures,
+    failuresDismissed,
+    dismissFailures,
     tab,
     openTab,
     filter,
@@ -33,71 +43,114 @@ export function NotificationSettingsPage(): ReactElement {
     selectKind,
     selectDelivery,
     changeFilter,
+    adding,
+    setAdding,
+    addType,
+    guide,
+    openGuide,
+    field,
+    clearField,
   } = useNotificationSettings();
-  const channels = loaded.state === 'ready' ? loaded.data.data : undefined;
-  const counts = {
-    channels: channels?.length,
-    kinds: kinds.state === 'ready' ? kinds.data.length : undefined,
-    deliveries: undefined,
-  };
+  const data = loaded.state === 'ready' ? loaded.data : undefined;
+  const channels = data?.data;
+  // Templates are added in code; the dialog gives the prompt for a development agent.
+  const [templateGuide, setTemplateGuide] = useState(false);
   return (
     <PageContainer>
       <PageHeader
         title={t('settings.title')}
-        description={t('settings.description')}
+        description={t('nav.notificationsDescription')}
         actions={
           <>
-            <Button variant='outline' onClick={refresh}>
-              <RefreshCwIcon aria-hidden />
-              {t('settings.refresh')}
-            </Button>
+            {tab !== 'channels' ? null : canAddChannel(data) ? (
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('channels.add')}
+                onClick={() => setAdding(true)}
+              >
+                <PlusIcon aria-hidden />
+                <span className='max-sm:sr-only'>{t('channels.add')}</span>
+              </Button>
+            ) : offersChannelGuide(data) ? (
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('channels.guideTitle')}
+                onClick={() => openGuide('')}
+              >
+                <FileTextIcon aria-hidden />
+                <span className='max-sm:sr-only'>
+                  {t('channels.guideTitle')}
+                </span>
+              </Button>
+            ) : null}
+            {tab === 'kinds' && kinds.state === 'ready' ? (
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('templates.add')}
+                onClick={() => setTemplateGuide(true)}
+              >
+                <PlusIcon aria-hidden />
+                <span className='max-sm:sr-only'>{t('templates.add')}</span>
+              </Button>
+            ) : null}
+            <RefreshButton
+              label={t('settings.refresh')}
+              refreshing={refreshing}
+              onRefresh={refresh}
+            />
           </>
         }
       />
       <FailureBanner
-        count={failures}
-        onShow={() => openTab('deliveries', { status: 'failed', range: '24h' })}
+        count={failuresDismissed ? 0 : failures}
+        onShow={() => {
+          dismissFailures();
+          openTab('deliveries', { status: 'failed', range: '24h' });
+        }}
+        onDismiss={dismissFailures}
       />
       <Tabs
         value={tab}
         onValueChange={(value) =>
           openTab(value as (typeof NOTIFICATION_SETTINGS_TABS)[number])
         }
-        className='min-w-0'
+        className='min-w-0 gap-6'
       >
-        <TabsList
-          variant='line'
-          className='h-auto w-full justify-start overflow-x-auto border-b'
-        >
-          {NOTIFICATION_SETTINGS_TABS.map((value) => (
-            <TabsTrigger key={value} value={value} className='flex-none'>
-              {t(`settings.tabs.${value}`)}
-              {counts[value] !== undefined ? (
-                <span className='rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums'>
-                  {counts[value]}
-                </span>
-              ) : null}
-              {value === 'deliveries' && failures > 0 ? (
-                <span className='rounded-full bg-destructive/10 px-1.5 text-xs text-destructive tabular-nums'>
-                  {t('settings.failedBadge', { count: failures })}
-                </span>
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value='channels' className='pt-4'>
+        <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+          <TabsList variant='line' aria-label={t('settings.title')}>
+            {NOTIFICATION_SETTINGS_TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`settings.tabs.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value='channels'>
           <ChannelsTab
-            onShowTest={(channel, q) =>
-              openTab('deliveries', { channel, q, range: '24h' })
+            onShowTest={(channel, q, delivery) =>
+              openTab('deliveries', {
+                channel,
+                q,
+                range: '24h',
+                ...(delivery ? { delivery } : {}),
+              })
             }
             loaded={loaded}
             reload={reload}
             onShowDeliveries={(channel) =>
               openTab('deliveries', { channel, status: 'failed', range: '24h' })
             }
+            // A link may ask for the dialog where channels cannot be added; it opens only where they can.
+            adding={adding && canAddChannel(data)}
+            addType={addType}
+            onAddingChange={setAdding}
+            onGuideChange={openGuide}
+            onIssueLink={(link) =>
+              openTab(link.tab, link.field ? { field: link.field } : undefined)
+            }
           />
         </TabsContent>
-        <TabsContent value='kinds' className='pt-4'>
+        <TabsContent value='kinds'>
           <NotificationKinds
             selectedId={selectedKind}
             onSelect={selectKind}
@@ -106,7 +159,7 @@ export function NotificationSettingsPage(): ReactElement {
             channels={channels}
           />
         </TabsContent>
-        <TabsContent value='deliveries' className='pt-4'>
+        <TabsContent value='deliveries'>
           <DeliveriesTab
             filter={filter}
             onFilterChange={changeFilter}
@@ -116,9 +169,30 @@ export function NotificationSettingsPage(): ReactElement {
             onChanged={reload}
             channels={channels}
             kinds={kinds.state === 'ready' ? kinds.data : undefined}
+            onLoadingChange={onTabLoadingChange.deliveries}
+          />
+        </TabsContent>
+        <TabsContent value='runtime'>
+          <RuntimeTab
+            revision={revision}
+            onGuide={() => openGuide('retry')}
+            focusField={field}
+            onFocused={clearField}
+            onLoadingChange={onTabLoadingChange.runtime}
           />
         </TabsContent>
       </Tabs>
+      {templateGuide ? (
+        <TemplateGuide onClose={() => setTemplateGuide(false)} />
+      ) : null}
+      {guide !== null && data ? (
+        <ChannelGuide
+          channelTypes={data.meta.channelTypes}
+          channels={data.data}
+          initial={guide}
+          onClose={() => openGuide(null)}
+        />
+      ) : null}
     </PageContainer>
   );
 }

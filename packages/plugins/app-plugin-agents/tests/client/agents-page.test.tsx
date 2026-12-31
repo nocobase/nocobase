@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -41,6 +42,44 @@ vi.mock('@nocobase/app-client', () => clientMocks.appClient());
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
+);
+// The role editor's System settings rows the Agent's editor arranges its settings by; none unless a test sets them.
+const settingsMenu = vi.hoisted(() => ({
+  slots: undefined as
+    | readonly {
+        readonly id: string;
+        readonly label: string;
+        readonly parentPath?: readonly string[];
+        readonly resources: readonly string[];
+      }[]
+    | undefined,
+  /** The settings resources the editor last asked to place. */
+  resources: undefined as
+    | readonly {
+        readonly id: string;
+        readonly actions: readonly string[];
+        readonly pages?: readonly string[];
+      }[]
+    | undefined,
+}));
+vi.mock(
+  '@nocobase/app-plugin-authorization/client/settings',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@nocobase/app-plugin-authorization/client/settings')
+      >();
+    return {
+      ...actual,
+      loadSettingsMenuSlots: async () => ({
+        ...(await actual.loadSettingsMenuSlots()),
+        useSettingsMenuSlots: (resources: typeof settingsMenu.resources) => {
+          settingsMenu.resources = resources;
+          return settingsMenu.slots;
+        },
+      }),
+    };
+  },
 );
 
 const { NavigationGuardProvider, PageBreadcrumbProvider } =
@@ -103,6 +142,8 @@ describe('the Agent page', () => {
     expect(toasts.at(-1)).not.toHaveProperty('requestId');
   });
   beforeEach(() => {
+    settingsMenu.slots = undefined;
+    settingsMenu.resources = undefined;
     agents = [
       agent('sonnet', {
         name: 'Claude · Sonnet 5',
@@ -499,6 +540,46 @@ describe('the Agent page', () => {
     expect(
       await screen.findByTestId('agent-unavailable-reason'),
     ).toHaveTextContent('agents.unusable.serviceOff(service=Acme AI)');
+  });
+
+  it('tells no agent, no match, only disabled agents and a failed first load apart', async () => {
+    const saved = agents;
+    let fail = true;
+    const list = api.routes['settings/agents'];
+    api.routes['settings/agents'] = (request) => {
+      if (fail) throw new FakeApiError(503);
+      return list!(request);
+    };
+    agents = [];
+    renderPage(<AgentsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'agents.loadFailed',
+    );
+    expect(screen.queryByText('agents.emptyTitle')).toBeNull();
+    expect(screen.queryByTestId('agents-available-open')).toBeNull();
+    expect(screen.queryByTestId('agents-search')).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    expect(await screen.findByText('agents.emptyTitle')).toBeVisible();
+    expect(screen.queryByTestId('agents-search')).toBeNull();
+    expect(screen.getAllByTestId('agents-available-open')).toHaveLength(1);
+
+    cleanup();
+    agents = saved.map((each) => ({ ...each, status: 'enabled' }));
+    renderPage(<AgentsPage />);
+    await userEvent.type(await screen.findByTestId('agents-search'), 'zzz');
+    expect(screen.getByText('agents.noMatch')).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'list.clearFilters' }),
+    );
+    expect(screen.getByTestId(`agent-${saved[0]!.id}`)).toBeVisible();
+
+    cleanup();
+    agents = saved.map((each) => ({ ...each, status: 'disabled' }));
+    renderPage(<AgentsPage />);
+    expect(await screen.findByText('agents.noneEnabled')).toBeVisible();
+    expect(screen.queryByText('agents.emptyTitle')).toBeNull();
+    expect(screen.getByTestId('agents-filter-disabled')).toBeVisible();
   });
 
   it('offers no change to who does not manage agents', async () => {
@@ -1223,7 +1304,7 @@ describe('the Agent page', () => {
     api.routes['POST agents/discoverModels'] = () =>
       keyWorks
         ? { ok: true, items: [{ id: 'reasoner', kind: 'chat' }] }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['PATCH agents/services/deepseek'] = () => deepseek;
     granted.add('agents.services/read');
     granted.add('agents.services/manage');
@@ -1469,7 +1550,7 @@ describe('the Agent page', () => {
     api.routes['POST agents/discoverModels'] = () =>
       keyWorks
         ? { ok: true, items: [{ id: 'deepseek-v4-pro', kind: 'chat' }] }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['POST agents/services'] = () => {
       services = [{ ...deepseek, models: [] }];
       return services[0];
@@ -1487,6 +1568,10 @@ describe('the Agent page', () => {
     expect(
       await within(form).findByTestId('add-agent-service-error'),
     ).toHaveTextContent('401 Unauthorized');
+    expect(within(form).getByTestId('add-agent-service-key')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(callsTo('POST', 'agents/services')).toHaveLength(0);
     keyWorks = true;
     fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
@@ -1500,6 +1585,111 @@ describe('the Agent page', () => {
       apiKey: 'sk-wrong',
       models: [],
     });
+  });
+
+  it('says the provider could not be reached and what to check, without blaming the API key', async () => {
+    let answer: object = {
+      ok: false,
+      message: 'fetch failed (ETIMEDOUT)',
+      reason: 'network',
+    };
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () => answer;
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    const key = within(form).getByTestId('add-agent-service-key');
+    fireEvent.change(key, { target: { value: 'sk-key' } });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    const alert = await within(form).findByRole('alert');
+    expect(alert).toHaveTextContent('agents.add.unreachable.hint');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    // Connecting through a model id would not reach it either, so it is not offered.
+    expect(within(form).queryByTestId('add-agent-service-model-id')).toBeNull();
+    // An answer that names neither the key nor the network leaves the key alone too.
+    answer = { ok: false, message: 'Overloaded' };
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('Overloaded');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+  });
+
+  it('shows only the latest attempt when the address changes after a model id was refused the key', async () => {
+    let listing: object = { ok: false, message: 'Listing unsupported' };
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'private',
+        title: 'Private',
+        defaultBaseUrl: null,
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () => listing;
+    api.routes['POST agents/checkConnection'] = () => ({
+      ok: false,
+      message: '401 Unauthorized',
+      reason: 'auth',
+    });
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    const key = within(form).getByTestId('add-agent-service-key');
+    const url = await within(form).findByRole('textbox', {
+      name: /serviceForm\.baseUrl/u,
+    });
+    const connect = within(form).getByTestId('add-agent-service-connect');
+    const modelId = () =>
+      within(form).getByTestId('add-agent-service-model-id');
+    const refuseById = async () => {
+      fireEvent.click(
+        within(form).getByTestId('add-agent-service-connect-by-id'),
+      );
+      await within(form).findByTestId('add-agent-service-by-id-error');
+      expect(key).toHaveAttribute('aria-invalid', 'true');
+    };
+    fireEvent.change(key, { target: { value: 'sk-key' } });
+    fireEvent.change(url, { target: { value: 'https://old.example.com' } });
+    fireEvent.click(connect);
+    await within(form).findByTestId('add-agent-service-error');
+    fireEvent.change(modelId(), { target: { value: 'private-chat' } });
+    await refuseById();
+    // The refusal was about the old address.
+    fireEvent.change(url, { target: { value: 'https://new.example.com' } });
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(modelId()).toHaveValue('private-chat');
+    // Without touching the address, fetching the list again replaces the refusal too.
+    await refuseById();
+    listing = { ok: false, message: 'fetch failed', reason: 'network' };
+    fireEvent.click(connect);
+    await within(form).findByTestId('add-agent-service-unreachable');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(form).queryByTestId('add-agent-service-by-id-error'),
+    ).toBeNull();
+    expect(modelId()).toHaveValue('private-chat');
+    // And the other way round: a refused key replaces the network failure.
+    await refuseById();
+    expect(
+      within(form).queryByTestId('add-agent-service-unreachable'),
+    ).toBeNull();
   });
 
   it('connects a service that lists no models through a model id, saving nothing when the model does not answer', async () => {
@@ -1518,12 +1708,13 @@ describe('the Agent page', () => {
     // The provider has no model list at all; its chat endpoint answers only with the right key.
     api.routes['POST agents/discoverModels'] = () => ({
       ok: false,
-      message: 'Listing unsupported',
+      message: 'The provider answered HTTP 404.',
+      failure: { reason: 'httpStatus', status: 404 },
     });
     api.routes['POST agents/checkConnection'] = () =>
       keyWorks
         ? { ok: true, message: null }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['POST agents/services'] = () => {
       services = [{ ...deepseek, models: [] }];
       return services[0];
@@ -1539,7 +1730,7 @@ describe('the Agent page', () => {
     fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
     expect(
       await within(form).findByTestId('add-agent-service-error'),
-    ).toHaveTextContent('Listing unsupported');
+    ).toHaveTextContent('modelChecks.httpStatus(');
     fireEvent.change(within(form).getByTestId('add-agent-service-model-id'), {
       target: { value: 'private-chat' },
     });
@@ -2231,6 +2422,100 @@ describe('the Agent page', () => {
     );
   });
 
+  it('lists System settings in the settings menu’s order and under its parents, found by them, the rest after', async () => {
+    api.routes['agents/actions'] = () => [
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+      {
+        key: 'system/manage',
+        group: 'system',
+        surface: 'settings',
+        grantable: false,
+        reason: { key: 'Only people manage the system' },
+      },
+      { key: 'models/view', group: 'models', surface: 'settings' },
+      {
+        key: 'skills/view',
+        group: 'skills',
+        surface: 'settings',
+        pages: ['settings.skills'],
+      },
+      { key: 'users/view', group: 'users', surface: 'settings' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    settingsMenu.slots = [
+      { id: 'admin:users', label: 'Users', resources: ['users'] },
+      {
+        id: 'admin:roles',
+        label: 'Roles',
+        parentPath: ['Roles & permissions'],
+        resources: ['system'],
+      },
+      {
+        id: 'admin:models',
+        label: 'Model services',
+        parentPath: ['AI'],
+        resources: ['models'],
+      },
+      {
+        id: 'admin:skills',
+        label: 'Skills',
+        parentPath: ['AI'],
+        resources: ['skills'],
+      },
+    ];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const form = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(form.getByTestId('agent-tab-permissions'));
+    const matrix = within(await form.findByTestId('agent-action-matrix'));
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    const rows = () =>
+      matrix
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => [
+          heading.previousElementSibling?.textContent ?? null,
+          heading.textContent,
+        ]);
+    // A row the menu has keeps its place even with nothing an agent may set; a group no row sets follows.
+    expect(rows()).toEqual([
+      [null, 'Users'],
+      ['Roles & permissions', 'Roles'],
+      ['AI', 'Model services'],
+      ['AI', 'Skills'],
+      [null, 'logs'],
+    ]);
+    expect(matrix.getByRole('checkbox', { name: 'manage' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // Every settings action the agent catalog lists is placed, with the pages that use it, whatever the person may grant.
+    expect(settingsMenu.resources).toEqual([
+      { id: 'logs', actions: ['read'] },
+      { id: 'system', actions: ['manage'] },
+      { id: 'models', actions: ['view'] },
+      { id: 'skills', actions: ['view'], pages: ['settings.skills'] },
+      { id: 'users', actions: ['view'] },
+    ]);
+    await userEvent.type(matrix.getAllByRole('textbox').at(-1)!, 'AI');
+    expect(rows()).toEqual([
+      ['AI', 'Model services'],
+      ['AI', 'Skills'],
+    ]);
+    await userEvent.click(
+      matrix.getAllByRole('checkbox', { name: 'view' })[0]!,
+    );
+    await userEvent.click(form.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actions: ['models/view'],
+      }),
+    );
+  });
+
   it('switches between caller_business and custom scopes and hides empty portals tab', async () => {
     api.routes['agents/actions'] = () => [
       { key: 'deals/view', group: 'deals', surface: 'app' },
@@ -2427,6 +2712,33 @@ describe('the Agent page', () => {
     );
   });
 
+  it('offers the model default once when the model lists the provider default too', async () => {
+    agents = [
+      ...agents,
+      chatAgent('flash', {
+        effort: 'provider-default',
+        efforts: ['provider-default', 'none', 'low'],
+      }),
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    expect(await screen.findByTestId('agent-flash')).toHaveTextContent(
+      'agents.effortModelDefault',
+    );
+    await editAgent('flash');
+    const sheet = await screen.findByTestId('agent-detail-page');
+    await userEvent.click(
+      within(sheet).getByRole('combobox', { name: 'agents.columns.effort' }),
+    );
+    expect(
+      (await screen.findAllByRole('option')).map((item) => item.textContent),
+    ).toEqual([
+      'agents.effortModelDefault',
+      'agents.effort.none',
+      'agents.effort.low',
+    ]);
+  });
+
   it('refuses to save an agent whose name was cleared', async () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
@@ -2435,6 +2747,10 @@ describe('the Agent page', () => {
     fireEvent.change(within(sheet).getByTestId('agent-name'), {
       target: { value: '  ' },
     });
+    // The page words the problem itself; the browser's own message would come first and in the browser's language.
+    expect(
+      (within(sheet).getByTestId('agent-name') as HTMLInputElement).form,
+    ).toHaveProperty('noValidate', true);
     fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     expect(
       await within(sheet).findByText('agents.settings.nameRequired'),

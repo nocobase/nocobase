@@ -23,11 +23,13 @@ import { TASK_STATUSES, type Task, type User } from '../client/lib/api.js';
 const state = vi.hoisted(() => ({
   api: undefined as ApiClient | undefined,
   request: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock('@nocobase/app-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@nocobase/app-client')>()),
   useApiClient: () => state.api,
+  useToaster: () => ({ show: state.toast }),
 }));
 
 import TaskDetailPage from '../client/pages/task-detail.js';
@@ -95,7 +97,7 @@ beforeEach(() => {
           assigneeId,
           assignee: userById(assigneeId),
         });
-        return { data: stored };
+        return { data: { ...stored, notificationFailed: true } };
       }
       if (path.startsWith('notificationExample/tasks/') && method === 'PATCH') {
         const assigneeId = String(json?.assigneeId ?? stored.assigneeId);
@@ -222,6 +224,12 @@ it.each(['en-US', 'zh-CN'] as const)(
 
     fireEvent.click(
       screen.getByRole('button', { name: messages.tasks.create }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        type: 'warning',
+        title: messages.tasks.createdWithoutNotification,
+      }),
     );
     await waitFor(() => expect(requestFor('POST')).toBeDefined());
     expect(requestFor('POST')?.path).toBe('notificationExample/tasks');

@@ -39,7 +39,7 @@ A demo is a public showcase: anyone may enter any listed account, administrators
 1. **Confirm the target and enable.** Check [the dedicated deployment](#confirm-the-dedicated-deployment), then complete [enable the deployment](#enable-the-deployment) and its verification. Check the required host capabilities below.
 2. **Provide the dataset.** Adapt the application's business services using [data adaptation](references/adapting-data.md). For a new application with no business domain, use the [executable non-AI example](references/minimal-example.md). Register one dataset on the original `demoDataToken` in an application provider's `boot()`; registration does not generate records.
 3. **Adapt interactions.** Keep normal business authorization. Enable [collection write exceptions](references/policies.md#collection-write-exceptions) for visitor mutations. The guard covers request-scoped database writes; adapt [external calls and background work](references/integration-checklist.md) where the application has them. Read [simulation](references/simulation.md) only for AI or Runner flows the demo uses.
-4. **Provide entry and management.** Mount `DemoModeSettings` from `@nocobase/app-plugin-demo-mode/client/settings` on an application-owned page inside the application's existing System management (settings) navigation group, protected by `pageAccess('settings.demoMode')`. Wrap its route declarations with `demoModeRoutes([...])` from `@nocobase/app-plugin-demo-mode/client` so both the menu and route are absent outside Demo Mode, including for root. `defineDemoModeConfig()` publishes the enabled flag automatically; existing applications must adopt the helper. Grant [management access](#management-access) and see the [route example](references/minimal-example.md#2-wire-existing-composition-roots). Visitor accounts keep their business permissions. The Client plugin automatically enters Super Admin for anonymous visitors opening the home page or a protected application route and provides `/demo-sign-in` for all enabled person accounts; mount the standalone `DemoModeMenu` in the top header actions as described in [visitor entry](references/visitor-entry.md#required-header-entry).
+4. **Provide entry and management.** Mount `DemoModeSettings` from `@nocobase/app-plugin-demo-mode/client/settings` on an application-owned page inside the application's existing System management (settings) navigation group, protected by `pageAccess('settings.demoMode')`. Wrap its route declarations with `demoModeRoutes([...])` from `@nocobase/app-plugin-demo-mode/client` so both the menu and route are absent outside Demo Mode, including for root. `defineDemoModeConfig()` publishes the enabled flag automatically; existing applications must adopt the helper. Grant [management access](#management-access) and see the [route example](references/minimal-example.md#2-wire-existing-composition-roots). Visitor accounts keep their business permissions. The Client plugin automatically enters Super Admin for anonymous visitors opening the home page, a protected route or a guest route and provides `/demo-sign-in` for all enabled person accounts; mount the standalone `DemoModeMenu` in the top header actions as described in [visitor entry](references/visitor-entry.md#required-header-entry).
 5. **Generate and verify.** Generate through the [CLI or API](references/policies.md#data-operations), enter representative visitor accounts and check the requested business journeys. Verify that each role sees its intended pages, that reset is repeatable and, when writes are enabled, that reset removes visitor additions. Report the application URL, visitor entry, demonstrated interactions, cleanup scope and checks performed.
 
 For a CLI-only dataset, omit the page and visitor steps. A non-AI demo needs no model or Agent integration. With the application's jobs service composed, daily reset is always enabled after the first generation and reads its schedule from the deployment environment; see [reset variables and defaults](references/policies.md#daily-reset). Preserve other saved policies.
@@ -80,40 +80,14 @@ Give the demo its own storage and databases:
 - **Redis.** When `queue.default`, `jobs.default`, the session store or a caching provider uses Redis, give the demo its own Redis instance or a distinct `db` number in each of those sections. A shared Redis lets one instance consume the other's queue messages and job firings and write them into its own database.
 - **File disks.** When `drive.default` or a disk the application uses is `s3` or another remote driver, give the demo its own bucket or prefix. Cleanup of generated and visitor-uploaded files acts on that disk.
 
-A new demo database starts with only the initial administrator, created on first start from `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (`users.initialAdmin`); without them it is `nocobase` / `admin@nocobase.com` / `admin123`. This administrator holds the unrestricted root Permission Set, so it can open the read-only management page and use the data API without extra grants. In Demo Mode this account is publicly enterable alongside other enabled person accounts. Anonymous visitors opening the home page or a protected application route enter it automatically; existing sessions are retained. No dataset generation is needed for this entry.
+A new demo database starts with only the initial administrator, created on first start from `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (`users.initialAdmin`); without them it is `nocobase` / `admin@nocobase.com` / `admin123`. This administrator holds the unrestricted root Permission Set, so it can open the management page and view data status without extra grants. In Demo Mode this account is publicly enterable alongside other enabled person accounts. Anonymous visitors opening the home page, a protected route or a guest route enter it automatically; existing sessions are retained. No dataset generation is needed for this entry.
 
 ## Enable the deployment
 
 Complete these steps in order, preserving existing registrations and configuration sections:
 
-1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
-2. **Register the configuration section.** Without it, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section is read. Follow the application's one-file-per-section layout: create `server/config/demo-mode.ts`,
-
-   ```ts
-   import type { AppConfigFactory } from '@nocobase/app-server/config';
-   import {
-     defineDemoModeConfig,
-     type DemoModeConfig,
-   } from '@nocobase/app-plugin-demo-mode/config';
-
-   const demoMode: AppConfigFactory<DemoModeConfig> = defineDemoModeConfig();
-
-   export default demoMode;
-   ```
-
-   then add it to `server/config/index.ts` in both places the other sections appear, keeping the existing entries:
-
-   ```ts
-   import demoMode from './demo-mode.js';
-
-   const defaultConfigs: AppConfigFactory<{
-     // ...existing sections
-     demoMode: ReturnType<typeof demoMode>;
-   }> = defaultAppConfigs({
-     // ...existing sections
-     demoMode,
-   });
-   ```
+1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and the configuration section, and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
+2. **Confirm the configuration section.** The same command creates `server/config/demo-mode.ts` and adds `demoMode` to `server/config/index.ts`; without the section, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section of `config.yml` is read. Run it again when an application registered the plugin without the section. When it reports `PLUGIN_CONFIG_NOT_REGISTERED`, add the file and the entry it prints by hand.
 
 3. **Switch it on.** Set `NOCOBASE_DEMO_MODE=true` in this deployment's environment (its process environment or environment file), or set it in this deployment's `config.yml`:
 
@@ -134,7 +108,7 @@ Use the plugin defaults for quick sign-in and scheduling. Customize only what th
 
 ## Management access
 
-While Demo Mode is enabled, root, including the initial administrator, is unrestricted and can open the management page without grants. Give viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. The page is read-only for every account, including root: it shows status, the reset schedule and account entry links, with no data operations or language selector. Grant the human-only `demoMode.data/manage` or `demoMode.configuration/manage` only for the corresponding API mutations. A dataset account may hold these actions too when the demo should show administration, through the dataset's `createPermissionSet`; reset restores whatever a visitor changes. Clear and failed reset automatically preserve the executing administrator's existing access; see [administrator lifecycle](references/adapting-data.md#keep-the-executing-administrator-available).
+While Demo Mode is enabled, root, including the initial administrator, is unrestricted and can open the management page without grants. Give viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. The page shows status, the reset schedule and account entry links. Only deployments with a [reset passphrase](references/policies.md#data-operations) offer a reset button. Grant the high-risk `demoMode.data/manage` or the sensitive `demoMode.configuration/manage` only for the corresponding API mutations. Except for passphrase reset, browser management requires a new password sign-in, even for root. Automatic entry, account switching and sessions from before the upgrade cannot use the administrator APIs. For custom controls, require `canManage === true` on the corresponding data or configuration GET response. Use a private administrator password and keep management grants off accounts with public sample passwords. Clear and failed reset automatically preserve the executing administrator's existing access; see [administrator lifecycle](references/adapting-data.md#keep-the-executing-administrator-available).
 
 These settings items are registered only while Demo Mode is enabled. In an ordinary deployment of the same application, `authz.settings.grant('demoMode.data', …)` throws `Unknown settings item`, and `demoModeRoutes()` omits the management menu and route. Do not add these grants to seeds or migrations that also run in ordinary deployments: assign them in the demo deployment through permission administration, through the dataset's Permission Sets, or from code that runs only when `demoModeServiceToken` reports `enabled`.
 

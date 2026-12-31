@@ -2191,7 +2191,6 @@ export function createRunService(deps: RunServiceDeps): RunService {
 
     async events(runId, afterSeq, limit, types) {
       const conn = tx.read();
-      await require(conn, runId);
       const rows = await eventsRepo(conn).findMany({
         filter: (f) =>
           f.and([
@@ -2204,6 +2203,9 @@ export function createRunService(deps: RunServiceDeps): RunService {
         sort: (sort) => sort.field('seq').asc(),
         limit: Math.min(Math.max(limit, 1), 1000),
       });
+      // Each event references its run by foreign key. Only an empty page
+      // needs to distinguish a missing run from the end of the transcript.
+      if (!rows.length) await require(conn, runId);
       const events: RunEvent[] = rows.map((row) => ({
         seq: Number(row.seq),
         at: row.at,

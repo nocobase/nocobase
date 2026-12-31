@@ -5,9 +5,26 @@ function: Agent configuration and runs
 ```json
 [
   {
+    "key": "agents.chat-visible-roles",
+    "title": "An agent administrator limits chat to a visible role",
+    "expected": "The chat audience picker includes ordinary roles and omits internal system key roles.",
+    "permission": true
+  },
+  {
     "key": "agents.action-scope",
     "title": "An administrator limits an agent’s business and portal actions",
     "expected": "The three action tabs show labels without counts. Business actions and Multi-portal retain their separate selections after the agent is reopened. The agent can use a selected portal action only when the person running it has access to that portal and action.",
+    "permission": true
+  },
+  {
+    "key": "agents.action-editor-layout",
+    "title": "An administrator reviews an agent's custom actions in its panel",
+    "expected": "In the agent's action settings, Business operations, System settings and each portal tab list modules with their operations wrapping by their own width inside the panel, without cut-off names or tags broken across lines."
+  },
+  {
+    "key": "agents.action-settings-menu-order",
+    "title": "A person who manages agents finds an agent's System settings action where the settings menu puts it",
+    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. An administrator and a member who may manage agents but not Skills see the same rows, Skills included under AI. Every action can be checked: sensitive and high-risk ones carry a tag, and no action is locked as people only.",
     "permission": true
   },
   {
@@ -19,7 +36,7 @@ function: Agent configuration and runs
   {
     "key": "agents.diagnostics",
     "title": "An administrator configures an agent for read-only troubleshooting",
-    "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only low-risk reads. The agent cannot manage model services, runtimes, agents or prices, and the hidden actions list identifies those exclusions.",
+    "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only reads without a risk tag. The agent cannot manage model services, runtimes, agents or prices until someone checks those actions.",
     "permission": true
   },
   {
@@ -142,7 +159,7 @@ function: Agent configuration and runs
   {
     "key": "agents.usage",
     "title": "An administrator checks agent usage",
-    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report.",
+    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report. Searching the person filter finds people beyond the first page, and reopening the filtered URL shows the selected name and the corresponding report.",
     "permission": true
   },
   {
@@ -172,7 +189,7 @@ function: Agent configuration and runs
   {
     "key": "agents.prices",
     "title": "An administrator updates model usage prices",
-    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
+    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model, or adds a rule for a coding tool; the model and every price show a red asterisk after the label, the currency and the note do not; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
     "permission": true
   },
   {
@@ -180,6 +197,11 @@ function: Agent configuration and runs
     "title": "An administrator removes the price of a model",
     "expected": "After confirming Remove price in the price dialog, the model reads Unpriced on the Prices tab and its usage costs read “—” on the usage page; cancelling the confirmation keeps the price.",
     "permission": true
+  },
+  {
+    "key": "agents.usage-chart-retry",
+    "title": "An administrator recovers a usage chart that could not be loaded",
+    "expected": "The figures and the table stay readable, the chart's place says it could not be loaded, and after the connection is back Retry shows the chart without reloading the page."
   },
   {
     "key": "agents.prices-conflict",
@@ -252,6 +274,27 @@ function: Agent configuration and runs
     "key": "agents.open-row",
     "title": "An administrator opens an agent by clicking its row",
     "expected": "Clicking anywhere on a row opens its settings sheet; the row menu still opens on its own. Closing the sheet with unsaved changes asks Discard changes? first, and saving with an empty name shows Enter a name instead of saving."
+  },
+  {
+    "key": "agents.high-risk-actions",
+    "title": "An administrator gives an agent a high-risk action",
+    "expected": "Follow current user leaves out System settings and high-risk operations, even when the person chatting holds them. Under Custom scope, neither the whole-row and whole-table checkboxes nor the templates check a sensitive or high-risk action. Checking a high-risk one, such as Create under Roles, asks for confirmation and saves; the agent then takes it only for a person whose own roles allow it.",
+    "permission": true
+  },
+  {
+    "key": "agents.list-empty",
+    "title": "An administrator opens Agents before any agent exists",
+    "expected": "The page says there are no agents yet, without a search box, filters or column headers, and Add agent appears once, in the page header."
+  },
+  {
+    "key": "agents.list-no-match",
+    "title": "An administrator filters agents down to nothing",
+    "expected": "The search box and filters stay in place, and Clear filters under the message lists the agents again. When only disabled agents exist, the page says none is enabled instead of saying there are no agents."
+  },
+  {
+    "key": "agents.list-load-failed",
+    "title": "An administrator opens Agents, Model services or Skills while the list cannot be loaded",
+    "expected": "The page says the list could not be loaded and offers Retry, without filters, the empty-list text or a button to add an entry. They appear once Retry succeeds."
   }
 ]
 ```

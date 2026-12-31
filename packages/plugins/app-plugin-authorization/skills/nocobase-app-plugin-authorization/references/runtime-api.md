@@ -8,7 +8,7 @@ Register the client and server plugins after Authentication in their respective 
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public protocol or webhook | Explicit public contract, signature or one-time capability, no ambient identity                                                                           |
 | Self-service `/api/me/*`   | `auth.required()` and ownership from the authenticated user ID. Add session and action checks for sensitive or policy-controlled changes.                 |
-| Settings                   | Dedicated resource on `surface: 'settings'`, dedicated schemas and guarded handlers. Require a real sign-in session for credentials and account security. |
+| Settings                   | Dedicated resource on `surface: 'settings'`, dedicated schemas and guarded handlers. Accept scoped credentials and mark harmful actions with `risk`.      |
 | Business API               | Authenticate and guard the action. Apply [record policies](core-api.md) and return the smallest permitted projection.                                     |
 | Generated CRUD             | Map each exposed operation through [Repository authorization](repository-routes.md). Keep system tables private.                                          |
 | Portal                     | Verify enabled state, container access, action and rows. See [extension surfaces](subjects-and-administration.md).                                        |
@@ -16,7 +16,7 @@ Register the client and server plugins after Authentication in their respective 
 
 ## Credentials and Agents
 
-Opt eligible routes into scoped credentials with `auth.required({ scopedKeys: true })`. On human-only routes use `auth.required()` with `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` when sign-in is required. A localized `humanOnly` reason on the resource or action also blocks Same as me and Agents. CLI browser sign-in uses a person's session. An external tool presenting a key is a key caller.
+Opt eligible routes into scoped credentials with `auth.required({ scopedKeys: true })`. Mark harmful actions `risk: 'sensitive'` or `risk: 'high'`: a key or Agent takes either when it was ticked for it. A Same as me key takes both as its owner does; an Agent that follows its person never takes a `high` one. Only page access (`page:*`) uses `humanOnly`. Keep `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` for browser protocol steps and a person's own account settings. CLI browser sign-in uses a person's session. An external tool presenting a key is a key caller.
 
 Personal keys inherit their holder's ceilings. A system key uses a service identity. For record picking, register `authz.credentials.objectSources.add` and scope lookup, search and count with `await authz.for(identity).policy(viewOrders)` for the supplied issuer identity. Return minimal labels and IDs. `keyScope.objects(id)` limits the selected records. On multiple tables declare `objectSlot` explicitly unless a unique collection matches the resource ID. An ambiguous binding with a picked-record limit must fail closed.
 

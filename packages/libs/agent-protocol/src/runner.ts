@@ -174,7 +174,8 @@ export interface ToolCapabilities {
  * detection ran out of time (`timeout`), it started but the handshake or first session failed for another reason
  * (`startFailed`), it is simply not signed in (`notLoggedIn`), or its handshake succeeds whether or not it is signed
  * in, so sign-in could not be confirmed one way or the other (`signInUnconfirmed`; reported as detection failure,
- * never as confirmed missing setup or as `ready` from a handshake alone). Added within version 13: absent from a runner that
+ * never as confirmed missing setup or as `ready` from a handshake alone), or the tool refuses to work for the root user
+ * the runner runs as (`rootUser`). Added within version 13: absent from a runner that
  * predates it, or when the runner has nothing more specific to say than `status` itself.
  */
 export type ToolStatusReason =
@@ -184,7 +185,8 @@ export type ToolStatusReason =
   | 'otherProgram'
   | 'timeout'
   | 'startFailed'
-  | 'signInUnconfirmed';
+  | 'signInUnconfirmed'
+  | 'rootUser';
 
 export const TOOL_STATUS_REASONS: readonly ToolStatusReason[] = [
   'notLoggedIn',
@@ -194,6 +196,7 @@ export const TOOL_STATUS_REASONS: readonly ToolStatusReason[] = [
   'timeout',
   'startFailed',
   'signInUnconfirmed',
+  'rootUser',
 ];
 
 export const ToolStatusReasonSchema: z.ZodType<ToolStatusReason> = z.enum([
@@ -204,6 +207,7 @@ export const ToolStatusReasonSchema: z.ZodType<ToolStatusReason> = z.enum([
   'timeout',
   'startFailed',
   'signInUnconfirmed',
+  'rootUser',
 ]);
 
 /** How much of a tool's own words about its status the runner keeps, redacted and cut to this length. */
@@ -378,6 +382,70 @@ export const RunnerCapacitySchema: z.ZodType<RunnerCapacity> = z.object({
   toolSlots: ToolSlotsSchema,
 });
 
+/**
+ * The code hosts whose official command line a runner can find or install for a run (`RunGit.tools`), by the name a
+ * connection to them uses, and the executable each one is: GitHub `gh`, GitLab `glab`, Gitea `gt` (not Graphite's `gt`)
+ * and Gitee `gitee`.
+ */
+export const HOST_TOOL_PLATFORMS = [
+  'github',
+  'gitlab',
+  'gitea',
+  'gitee',
+] as const;
+export type HostToolPlatform = (typeof HOST_TOOL_PLATFORMS)[number];
+export const HostToolPlatformSchema: z.ZodType<HostToolPlatform> =
+  z.enum(HOST_TOOL_PLATFORMS);
+export const HOST_TOOL_BINS: Readonly<Record<HostToolPlatform, string>> = {
+  github: 'gh',
+  gitlab: 'glab',
+  gitea: 'gt',
+  gitee: 'gitee',
+};
+
+/** How long a reported installation error may be; the runner redacts it and cuts it to this length. */
+export const MAX_HOST_TOOL_ERROR_LENGTH = 300;
+
+/**
+ * One code host CLI as the runner last found it: `ready` with where it came from (`system`: the machine's own on
+ * `PATH`; `managed`: installed by the runner into its own directory) and its version; `missing` when neither exists
+ * (the runner installs it on the first call of a run); `failed` when the last installation failed, with the redacted
+ * reason. Never carries a path.
+ */
+export interface HostToolState {
+  readonly platform: HostToolPlatform;
+  readonly bin: string;
+  readonly status: 'ready' | 'missing' | 'failed';
+  readonly source?: 'system' | 'managed';
+  readonly version?: string;
+  readonly error?: string;
+}
+
+export const HostToolStateSchema: z.ZodType<HostToolState> = z.object({
+  platform: HostToolPlatformSchema,
+  bin: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u),
+  status: z.enum(['ready', 'missing', 'failed']),
+  source: z.enum(['system', 'managed']).optional(),
+  version: z.string().max(64).optional(),
+  error: z.string().max(MAX_HOST_TOOL_ERROR_LENGTH).optional(),
+});
+
+/**
+ * The code host CLIs of a runner (`HeartbeatRequest.hostTools`): one entry per platform, and whether this machine's
+ * system and architecture are ones the runner installs them on by itself (macOS and Linux on amd64 and arm64); on any
+ * other a missing CLI has to be installed by hand. Optional and within protocol 11: older runners leave it out and
+ * older servers ignore it.
+ */
+export interface HostToolsReport {
+  readonly installSupported: boolean;
+  readonly tools: readonly HostToolState[];
+}
+
+export const HostToolsReportSchema: z.ZodType<HostToolsReport> = z.object({
+  installSupported: z.boolean(),
+  tools: z.array(HostToolStateSchema).max(HOST_TOOL_PLATFORMS.length),
+});
+
 export interface RegisterRequest {
   /** The one-time token from "Add runner"; it decides the runner's trust level and owner. */
   readonly registrationToken: string;
@@ -403,6 +471,8 @@ export interface RegisterRequest {
   readonly policy?: RunnerPolicy;
   /** The names of the variables it provides to a run that asks for them (`RunnerVariableNamesSchema`); absent for unknown. */
   readonly variables?: readonly string[];
+  /** As in `HeartbeatRequest`: the code host CLIs it has. */
+  readonly hostTools?: HostToolsReport;
 }
 
 /** How many variable names a runner reports at most. */
@@ -432,6 +502,7 @@ export const RegisterRequestSchema: z.ZodType<RegisterRequest> = z.object({
   toolSlots: ToolSlotsSchema.optional(),
   policy: RunnerPolicySchema.optional(),
   variables: RunnerVariableNamesSchema.optional(),
+  hostTools: HostToolsReportSchema.optional(),
 });
 
 export interface RegisterResponse {
@@ -477,8 +548,41 @@ export const ActiveRunSchema: z.ZodType<ActiveRun> = z.object({
   startedAt: z.string().optional(),
 });
 
+/** Host measurements available at this heartbeat, independent of the runner's slot capacity. */
+export interface HostResources {
+  /** Busy time since the preceding sample, absent until two samples are available. */
+  readonly cpuPercent?: number;
+  readonly cpuCores?: number;
+  /** One, five and fifteen minute load averages. */
+  readonly loadAvg?: readonly [number, number, number];
+  readonly memoryTotalBytes?: number;
+  readonly memoryAvailableBytes?: number;
+  readonly swapTotalBytes?: number;
+  readonly swapUsedBytes?: number;
+  readonly uptimeSeconds?: number;
+  readonly measuredAt?: string;
+}
+
+const bytes = z.number().int().nonnegative();
+const loadAverage = z.number().nonnegative();
+
+export const HostResourcesSchema: z.ZodType<HostResources> = z.object({
+  cpuPercent: z.number().min(0).max(100).optional(),
+  cpuCores: z.number().int().positive().optional(),
+  loadAvg: z.tuple([loadAverage, loadAverage, loadAverage]).optional(),
+  memoryTotalBytes: bytes.optional(),
+  memoryAvailableBytes: bytes.optional(),
+  swapTotalBytes: bytes.optional(),
+  swapUsedBytes: bytes.optional(),
+  uptimeSeconds: z.number().nonnegative().optional(),
+  measuredAt: z.iso.datetime({ offset: true }).optional(),
+});
+
 /** What a runner reports every `heartbeatIntervalMs`: what it offers now, and the runs and jobs it holds. */
 export interface HeartbeatRequest {
+  readonly hostResources?: HostResources;
+  /** The code host CLIs it has (`HostToolsReport`); absent from runners that do not report them. */
+  readonly hostTools?: HostToolsReport;
   /** Disk sampled for this heartbeat; null when measurement failed. */
   readonly disk?: WorkspaceDisk | null;
   readonly version: string;
@@ -510,6 +614,8 @@ export interface HeartbeatRequest {
 }
 
 export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
+  hostResources: HostResourcesSchema.optional(),
+  hostTools: HostToolsReportSchema.optional(),
   disk: WorkspaceDiskSchema.nullable().optional(),
   version: z.string().max(64),
   product: z.string().regex(DIST_PRODUCT_PATTERN).optional(),
@@ -584,7 +690,17 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
   message: z.string(),
 });
 
+export type FreeSpace =
+  { readonly bytes: number } | { readonly percent: number };
+
+export const FreeSpaceSchema: z.ZodType<FreeSpace> = z.union([
+  z.strictObject({ bytes: z.number().int().positive() }),
+  z.strictObject({ percent: z.number().gt(0).lt(100) }),
+]);
+
 export interface HeartbeatResponse {
+  /** Omit to inherit local settings, or send null to disable this application's disk reserve. */
+  readonly minFreeDisk?: FreeSpace | null;
   readonly diagnostics?: DiagnosticsRequest;
   /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
   readonly gzipRequests?: boolean;
@@ -617,6 +733,7 @@ export interface HeartbeatResponse {
 }
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
+  minFreeDisk: FreeSpaceSchema.nullable().optional(),
   diagnostics: DiagnosticsRequestSchema.optional(),
   gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),
@@ -834,6 +951,8 @@ export const RepoReportSchema: z.ZodType<RepoReport> = z.object({
 
 export interface CompleteRequest {
   readonly summary: string;
+  /** Durable conversation events skipped or still queued at completion. */
+  readonly undeliveredEvents?: number;
   /**
    * Must cover every input the run was given, or the server answers `RUN_INPUT_PENDING` with the rest
    * (`details.inputIds`, `details.inputs`). An input counts as handled once it was delivered to the agent (the runner
@@ -848,6 +967,7 @@ export interface CompleteRequest {
 
 export const CompleteRequestSchema: z.ZodType<CompleteRequest> = z.object({
   summary: z.string().max(100_000),
+  undeliveredEvents: z.number().int().nonnegative().optional(),
   handledInputIds: z.array(z.string()),
   usage: z.array(UsageSchema).optional(),
   sessionId: z.string().max(200).optional(),

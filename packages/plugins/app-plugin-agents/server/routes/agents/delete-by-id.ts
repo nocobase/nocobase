@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -29,9 +30,10 @@ const agentsDeleteAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).delete(
       '/agents/:agentId',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Remove a Chat Agent',
         operationId: 'agentsDeleteAgent',

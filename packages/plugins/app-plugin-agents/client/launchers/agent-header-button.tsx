@@ -6,8 +6,7 @@
  * on purpose — it never imports the panel; hovering or focusing it starts loading the panel's code and data.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { BotMessageSquareIcon } from 'lucide-react';
-import type { ComponentProps, ReactElement } from 'react';
+import { useContext, type ComponentProps, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
@@ -16,6 +15,7 @@ import { CHAT_PANEL_ID, useChatPanel } from '../chat/provider.js';
 import { Button } from '../components/ui/button.js';
 import { Kbd } from '../components/ui/kbd.js';
 import { useChatPanelPreload } from '../shell/panel-preload.js';
+import { AgentsOptionsContext } from '../shell/options.js';
 import {
   Tooltip,
   TooltipContent,
@@ -35,6 +35,7 @@ export function AgentHeaderButton({
   const panel = useChatPanel();
   const preload = useChatPanelPreload();
   const { t } = useTranslation(ACCESS_NAMESPACE);
+  const { icon: Icon } = useContext(AgentsOptionsContext);
   if (!panel.available) return null;
   const onPage = panel.onChatPage === true;
   const readOnly = onPage && panel.chatPageReadOnly === true;
@@ -46,8 +47,8 @@ export function AgentHeaderButton({
     : onPage
       ? t('chat.focusPageComposer', { defaultValue: 'Go to the message box' })
       : panel.open
-        ? t('chat.closeLauncher', { defaultValue: 'Close Agent' })
-        : t('chat.launcher', { defaultValue: 'Open Agent' });
+        ? t('chat.closeLauncher', { defaultValue: 'Close chat' })
+        : t('chat.launcher', { defaultValue: 'Open chat' });
   return (
     <Tooltip>
       <TooltipTrigger
@@ -85,7 +86,7 @@ export function AgentHeaderButton({
           />
         }
       >
-        <BotMessageSquareIcon />
+        <Icon />
       </TooltipTrigger>
       <TooltipContent side='bottom'>
         {label}

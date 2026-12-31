@@ -161,10 +161,13 @@ describe('API documentation access with an API key', () => {
       .resolve(signInMethodsToken)
       .list()
       .find((candidate) => candidate.id === 'api-key');
-    expect(method).toMatchObject({ config: 'apiKey()', signInEntry: false });
+    expect(method).toMatchObject({
+      config: 'auth.authenticators.api-key',
+      signInEntry: false,
+    });
     expect(method?.describe()).toEqual({
       status: 'enabled',
-      configPath: 'auth.plugins',
+      configPath: 'auth.authenticators',
     });
   });
 

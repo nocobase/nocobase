@@ -54,6 +54,7 @@ export default class Uninstall extends RunnerCommand {
   async run(): Promise<UninstallResult> {
     const { flags } = await this.parse(Uninstall);
     const dryRun = flags['dry-run'];
+    this.dryRun = dryRun;
     const paths = this.paths;
     const removed: string[] = [];
     const say = (message: string) =>

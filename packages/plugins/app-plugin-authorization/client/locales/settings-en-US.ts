@@ -1,16 +1,16 @@
 // The Roles and permissions pages: the role list and editor, data rules and their shared components.
 const settings = {
   permissionManagement: 'Roles & permissions',
+  refresh: 'Refresh',
   permissionManagementDescription:
     'Set what each role can open and do, and the data it can see.',
   rolesDescription: 'Choose which pages and actions each role can access.',
   createRoleAction: 'Create',
   deleteRole: 'Delete role',
   deleteRoleHint:
-    'Delete “{{name}}”? Members will lose the permissions granted by this role.',
+    'Delete “{{name}}”? Members will lose the permissions granted only by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
-  ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
   chooseRecords: 'Select specific records',
   recordsRequired: 'Select at least one record.',
@@ -21,7 +21,7 @@ const settings = {
   wideRoleDefault:
     'Default access adds all records for this action. A narrower role scope cannot reduce access.',
   dataRulesDescription:
-    '+ Default access for everyone   + Role scope   + Sharing rules   − Records excluded by restrictions',
+    'People still need permission for each operation. Records allowed by default access, role scopes and sharing rules are combined, then those that restriction rules exclude are removed.',
   noDataRules: 'No data rules are installed in this application.',
   listChanged: 'The list has changed. Please retry.',
   defaultAccess: {
@@ -51,6 +51,8 @@ const settings = {
     edit: 'Default scope details',
     resource: 'Business object',
     chooseResource: 'Choose a business object',
+    scopesAfterResource:
+      'Choose a business object to set the data scope of each operation.',
     action: 'Operation',
     scope: 'Data scope',
     scopes: 'Operations & data scopes',
@@ -80,6 +82,9 @@ const settings = {
       'This removes the baseline access supplied by this rule. Existing role grants and other rules remain. This cannot be undone.',
     back: 'Back to default scopes',
     open: 'View / edit',
+    emptyTitle: 'No default access yet',
+    emptyHint:
+      'Add one to let everyone allowed an operation reach the records you choose.',
   },
   sharingRules: {
     title: 'Sharing rules',
@@ -111,6 +116,9 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No sharing rules yet',
+    emptyHint:
+      'Add one to give particular people records their roles do not cover.',
   },
   restrictionRules: {
     title: 'Restriction rules',
@@ -142,6 +150,8 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No restriction rules yet',
+    emptyHint: 'Add one to limit the records particular people can reach.',
   },
   permissionCheck: {
     key: {
@@ -149,7 +159,8 @@ const settings = {
       step: 'The key',
       disabled: 'This key is disabled: every request made with it is refused.',
       expired: 'This key has expired: every request made with it is refused.',
-      unbounded: 'The key does whatever its holder’s roles allow.',
+      unbounded:
+        'The key does what its holder’s roles allow, except page access.',
       bounded:
         'Operations the key allows: {{count}}. It reaches only what its holder’s roles and the data rules also allow.',
       personless:
@@ -175,6 +186,10 @@ const settings = {
       unrestricted:
         'The key’s holder holds an unrestricted role; the key still keeps only what it includes.',
       noRoles: 'The key’s holder holds no role.',
+      ownSet: 'the key’s own permission set',
+      ownSetTitle: 'Key’s own permission set',
+      ownSetHint:
+        'The key is granted access through a permission set created with it. It is not a role and is not listed under Roles.',
       stepRoleNone: 'No role of the key’s holder allows it.',
       chosen: 'chosen records ({{count}}): {{ids}}',
     },
@@ -280,6 +295,8 @@ const settings = {
       title: 'Low-level debug view',
       hint: 'The data tables underneath and the conditions the database layer applies, for engineers.',
       none: 'No data table is registered.',
+      unrestricted: 'unrestricted role',
+      everything: 'every record and field',
     },
     health: {
       title: 'Configuration health',
@@ -297,6 +314,48 @@ const settings = {
       untitledHint:
         'No route title names these pages, so the role editor shows their path. Give the route a navigation or breadcrumb title.',
       none: 'Nothing found.',
+      problems: {
+        unknownAction: 'The application no longer declares this operation.',
+        invalidPolicy: 'Its stored settings no longer fit this operation.',
+        invalidWriteGrant:
+          'It names a field or relation that cannot be written.',
+      },
+    },
+    grantProblems: {
+      unknownAction: 'Unknown operation: {{action}}',
+      unknownScope: 'Unknown data scope: {{scope}}',
+      invalidScope: 'Invalid value for data scope {{scope}}',
+      scopeNotOffered: 'Data scope {{scope}} does not offer {{selection}}',
+      duplicateScope: 'Data scope {{scope}} is set twice',
+      invalidPolicy: 'The stored settings are not valid',
+      unregisteredType:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type that is not registered',
+      noRecordAccess:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type without data scopes',
+      fieldNotWritable:
+        '“{{field}}” is not a writable scalar field of “{{collection}}”',
+      relationNotFound: '“{{collection}}” has no relation “{{relation}}”',
+      relationTargetNotFound:
+        'The target “{{target}}” of relation “{{relation}}” does not exist',
+      throughNotSupported:
+        '“through” requires a belongsToMany relation, which “{{relation}}” is not',
+      throughNotFound:
+        'The through data table “{{through}}” of relation “{{relation}}” does not exist',
+    },
+    reasons: {
+      granted: '{{source}} allows {{target}}.',
+      unrestricted: 'Unrestricted access allows {{target}}.',
+      noGrant: 'No grant allows {{target}}.',
+      grantInvalid:
+        '{{source}} grants {{target}}, but the grant no longer applies.',
+      fieldNotAllowed:
+        'One or more input, output, filter, sort or group fields are not allowed.',
+      unknownField: '{{target}} asks for a field that is not registered.',
+      noRecordAccess: 'No data scope allows this operation.',
+      emptyRecordAccess: 'The data scope matches no records.',
+      databaseUnavailable:
+        'Database permissions are installed without a database connection.',
+      userRequired: 'The data scope depends on a signed-in user.',
     },
   },
   ruleSubjects: {
@@ -305,14 +364,16 @@ const settings = {
     addSubject: 'Add',
     removeSubject: 'Remove {{name}}',
     addSubjectTitle: 'Add people',
-    addSubjectDescription:
-      'Choose who the rule applies to: a user, a role, or another kind of group.',
+    addSubjectDescription: 'Choose one or more: {{types}}.',
     subjectType: 'Kind',
     searchSubjects: 'Search',
     noSubjects: 'Nothing matches.',
-    add: 'Add',
-    addNamed: 'Add {{name}}',
-    added: 'Added',
+    required: 'Required',
+    coversEveryone:
+      'Covers everyone who can sign in, including people added later.',
+    coversEveryoneAndOthers:
+      '“{{name}}” already covers everyone else listed here, including people added later. The others stay in the rule and take effect on their own once you remove “{{name}}”.',
+    coversAny: 'Applies to anyone who matches at least one of these.',
   },
   unnamedPage: 'Unnamed page ({{path}})',
   keyConflict: 'This role key is already in use.',
@@ -348,11 +409,14 @@ const settings = {
   unsaved: 'Unsaved changes',
   discardTitle: 'Discard changes?',
   discardHint: 'Your unsaved changes will be lost.',
+  keepEditing: 'Keep editing',
   failed: 'Unable to complete the request. Try again.',
   invalidRequest:
     'Some values are invalid. Check your input or filters and try again.',
   retry: 'Retry',
   loading: 'Loading',
+  loadMore: 'Load more ({{shown}} of {{total}})',
+  loadingMore: 'Loading…',
   denied: 'You do not have access. Contact an administrator.',
   missing: 'This record does not exist or has been deleted.',
   conflict:
@@ -414,14 +478,16 @@ const settings = {
       'Anyone who can create or change roles can give any role, including their own, any permission. The server does not limit them to the permissions they hold, so grant this only to trusted administrators.',
     users:
       'Assigning roles gives users everything those roles allow, including administrator roles. Grant it only to trusted administrators.',
+    deleteUsers:
+      'Deleting users removes their accounts for good: they can no longer sign in, and it cannot be undone. Grant it only to trusted administrators.',
   },
   reviewAndSave: 'Review and save',
-  unsavedRisky: 'Unsaved changes · includes high-risk permissions',
+  unsavedRisky: 'Unsaved changes (includes high-risk permissions)',
   review: {
     extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
     description_one:
-      'Check this change before saving it. Members are not listed: adding or removing one takes effect at once.',
+      'Check {{count}} change before saving it. Members are not listed: adding or removing one takes effect at once.',
     description_other:
       'Check these {{count}} changes before saving them. Members are not listed: adding or removing one takes effect at once.',
     highRisk_one:
@@ -439,7 +505,11 @@ const settings = {
     added: 'Allowed',
     removed: 'Removed',
     scope: 'Scope changed',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'From {{before}} to {{after}}',
+    scopeSet: 'Scope: {{scope}}',
+    scopeFilter: 'Conditions of {{scope}} changed',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Back to editing',
     confirm: 'Confirm and save',
   },
@@ -480,9 +550,10 @@ const settings = {
     removeMember: 'Remove {{name}}',
     removed: 'Removed {{name}}',
     keepOne: 'This role must keep at least one member.',
+    onlyTypes: 'This role can only be given to: {{types}}.',
+    typeNotAllowed: 'This role cannot be given to {{type}}.',
     immediate:
       'Adding and removing members takes effect at once and does not affect unsaved permission changes.',
-    more: 'Showing {{shown}} of {{total}}. Search to narrow the list.',
   },
   keyPermissions: {
     missing: "You don't have: {{actions}}",
@@ -492,8 +563,9 @@ const settings = {
     everything: 'Everything I can do',
     clear: 'Clear',
     hiddenSummary:
-      'Hidden: people-only actions in {{count}} areas and all page access. No API key can hold them.',
-    hiddenPagesOnly: 'Hidden: all page access. No API key can hold it.',
+      'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
+    hiddenPagesOnly:
+      'Page permissions are hidden because API keys cannot open pages. Select all includes sensitive and high-risk operations. Quick templates skip both.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -520,10 +592,10 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint: 'Turns on every operation except high-risk ones',
+    quickAllHint: 'Turns on or off all configurable operations',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page turns on the operations it uses; adjust them here. A check takes effect at once; click a scope tag to change the data scope, and a dashed tag means it is the same as view.',
+      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',
@@ -533,7 +605,7 @@ const settings = {
     managed: 'Managed by the application',
     unrestrictedTitle: 'All permissions (unrestricted)',
     unrestrictedDescription:
-      'This role opens every page and performs every operation on all data, including pages and operations added later. There is nothing to set.',
+      'This role has every permission, including ones added later. Its permissions are read-only.',
     confirmDisable_one:
       'Turning off {{actions}} also turns off {{dependents}}, which needs it.',
     confirmDisable_other:
@@ -541,13 +613,15 @@ const settings = {
     confirm: 'Turn off',
     confirmDisableTitle: 'Turn these off too?',
     confirmRisky: '“{{action}}” is a high-risk operation.',
+    confirmRiskyMany:
+      'This turns on {{count}} high-risk operations: {{actions}}.',
     confirmRiskyTitle: 'Turn on a high-risk operation?',
     confirmRiskyAction: 'Turn on',
     dismiss: 'Dismiss',
     noticeScopeReset_one:
-      '{{actions}} now follows the view scope ({{view}}) again.',
+      '{{actions}} is now limited to the view scope ({{view}}) and will not widen when view does.',
     noticeScopeReset_other:
-      '{{actions}} now follow the view scope ({{view}}) again.',
+      '{{actions}} are now limited to the view scope ({{view}}) and will not widen when view does.',
     noticeAutoEnabled: 'Also turned on {{actions}}, which this needs.',
     noticeStaysOff_one: '{{actions}} stays off.',
     noticeStaysOff_other: '{{actions}} stay off.',
@@ -580,6 +654,7 @@ const settings = {
     settingsVisible: 'This role sees in System settings: {{pages}}.',
     settingsNoneVisible:
       'This role sees no System settings pages. Turn on Enter page to show one.',
+    settingsPagesOpen: '{{visible}} / {{total}} pages open',
     publicPage: 'Everyone',
     searchPages: 'Search pages',
     onlyChecked: 'Only checked',
@@ -598,7 +673,6 @@ const settings = {
     searchTab: 'Search this tab',
     undo: 'Undo',
     showIds: 'Show permission IDs',
-    noSettingsPage: 'Capabilities without a settings page',
     noSettingsPageEntry: 'No page of its own',
     pageNotOpen: 'Actions are on, but this role cannot open the page.',
     openPage: 'Open the page',

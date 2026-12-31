@@ -1,17 +1,18 @@
 /**
- * The rules for API keys an administrator sets in System settings › API keys › Rules, kept in one row of
- * `apiKeyRules`. Until someone saves them, the application's configuration (`apiKeys` in its config) applies. They
- * act on keys made or rotated afterwards; idle disabling acts on every key, counting idle time only from when it was
- * turned on or changed.
+ * The rules for API keys, read from `apiKeys` in the application's configuration each time they are used, so a value
+ * saved from System settings › API keys › Key rules applies at once. They act on keys made or rotated afterwards; a key
+ * keeps the idle rule it took when it was issued or last rotated.
  */
-import type { DatabaseConnection } from '@nocobase/db';
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
 
-import { ApiKeyRequestError, type ApiKeysConfig } from './scoped-keys.js';
+import {
+  DEFAULT_EXPIRY_DAYS,
+  ruleDays,
+  type ApiKeyRuleField,
+  type ApiKeysConfig,
+} from './config.js';
 
-/** The expiry a new key with permissions starts with, when no rule says otherwise. */
-export const DEFAULT_EXPIRY_DAYS = 90;
-const ROW = 'default';
-const MAX_DAYS = 365;
+export { DEFAULT_EXPIRY_DAYS } from './config.js';
 
 /** The rules as they apply now. */
 export interface ApiKeyRules {
@@ -23,166 +24,57 @@ export interface ApiKeyRules {
   readonly personalDefaultDays: number;
   /** After how many days unused a key is disabled; null when keys are never disabled for being idle. */
   readonly idleDisableDays: number | null;
-  /** When idle disabling was turned on or last changed: idle time before it does not count. */
-  readonly idleSince: string | null;
-  /** Whether an administrator saved these rules; otherwise they come from the configuration. */
-  readonly saved: boolean;
-}
-
-/** What `PUT /api/apiKeys/rules` takes. */
-export interface ApiKeyRulesInput {
-  readonly allowSameAsMe: boolean;
-  readonly personalMaxDays: number | null;
-  readonly personalDefaultDays: number;
-  readonly idleDisableDays: number | null;
-}
-
-interface RulesRow {
-  readonly allowSameAsMe: unknown;
-  readonly personalMaxDays: unknown;
-  readonly personalDefaultDays: unknown;
-  readonly idleDisableDays: unknown;
-  readonly idleSince: unknown;
-}
-
-const days = (value: unknown): number | null =>
-  value === null || value === undefined ? null : Number(value);
-
-const iso = (value: unknown): string | null => {
-  if (value === null || value === undefined) return null;
-  const date = value instanceof Date ? value : new Date(value as string);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
-
-function fromConfig(config: ApiKeysConfig | undefined): ApiKeyRules {
-  const max =
-    typeof config?.maxScopedKeyDays === 'number' &&
-    Number.isInteger(config.maxScopedKeyDays) &&
-    config.maxScopedKeyDays > 0
-      ? config.maxScopedKeyDays
-      : null;
-  return {
-    allowSameAsMe: config?.allowSameAsMe === true,
-    personalMaxDays: max,
-    personalDefaultDays: Math.min(
-      DEFAULT_EXPIRY_DAYS,
-      max ?? DEFAULT_EXPIRY_DAYS,
-    ),
-    idleDisableDays: null,
-    idleSince: null,
-    saved: false,
-  };
-}
-
-/** The rules now: the saved row, or the configuration when none was saved. */
-export async function readRules(
-  connection: DatabaseConnection,
-  config: ApiKeysConfig | undefined,
-): Promise<ApiKeyRules> {
-  const row = await connection.query
-    .selectFrom('apiKeyRules')
-    .select([
-      'allowSameAsMe',
-      'personalMaxDays',
-      'personalDefaultDays',
-      'idleDisableDays',
-      'idleSince',
-    ])
-    .where('id', '=', ROW)
-    .executeTakeFirst<RulesRow>();
-  if (!row) return fromConfig(config);
-  const max = days(row.personalMaxDays);
-  return {
-    allowSameAsMe:
-      row.allowSameAsMe === true || Number(row.allowSameAsMe) === 1,
-    personalMaxDays: max,
-    personalDefaultDays:
-      days(row.personalDefaultDays) ??
-      Math.min(DEFAULT_EXPIRY_DAYS, max ?? DEFAULT_EXPIRY_DAYS),
-    idleDisableDays: days(row.idleDisableDays),
-    idleSince: iso(row.idleSince),
-    saved: true,
-  };
-}
-
-function wholeDays(value: unknown, name: string, nullable: boolean) {
-  if (value === null && nullable) return null;
-  if (
-    typeof value !== 'number' ||
-    !Number.isInteger(value) ||
-    value < 1 ||
-    value > MAX_DAYS
-  )
-    throw new ApiKeyRequestError(
-      400,
-      'INVALID_RULES',
-      `${name} must be a whole number of days from 1 to ${MAX_DAYS}${nullable ? ', or null' : ''}.`,
-    );
-  return value;
 }
 
 /**
- * Saves the rules. Idle disabling counts from now when it is turned on or changed, so idle time before does not count.
+ * The rules from `apiKeys`. `explicit` tells whether a rule was set rather than left at its default; without it a rule
+ * counts as set when it has a value, as in an application that declares no `apiKeys` section.
  */
-export async function writeRules(
-  connection: DatabaseConnection,
+export function resolveRules(
   config: ApiKeysConfig | undefined,
-  input: ApiKeyRulesInput,
-  actorId: string,
-  now: Date = new Date(),
-): Promise<ApiKeyRules> {
-  const personalMaxDays = wholeDays(
-    input.personalMaxDays,
-    'personalMaxDays',
-    true,
+  explicit: (field: ApiKeyRuleField) => boolean = (field) =>
+    config?.[field] !== undefined && config[field] !== null,
+): ApiKeyRules {
+  // `maxScopedKeyDays` is the former name, read while `personalMaxDays` is not set.
+  const personalMaxDays =
+    !explicit('personalMaxDays') && config?.maxScopedKeyDays !== undefined
+      ? ruleDays(config.maxScopedKeyDays)
+      : ruleDays(config?.personalMaxDays);
+  const chosen = explicit('personalDefaultDays')
+    ? ruleDays(config?.personalDefaultDays)
+    : null;
+  const fallback = Math.min(
+    DEFAULT_EXPIRY_DAYS,
+    personalMaxDays ?? DEFAULT_EXPIRY_DAYS,
   );
-  const personalDefaultDays = wholeDays(
-    input.personalDefaultDays,
-    'personalDefaultDays',
-    false,
-  )!;
-  const idleDisableDays = wholeDays(
-    input.idleDisableDays,
-    'idleDisableDays',
-    true,
-  );
-  if (idleDisableDays !== null && idleDisableDays <= 7)
-    throw new ApiKeyRequestError(
-      400,
-      'INVALID_RULES',
-      'idleDisableDays must leave a week for the reminder: more than 7 days.',
-    );
-  if (personalMaxDays !== null && personalDefaultDays > personalMaxDays)
-    throw new ApiKeyRequestError(
-      400,
-      'INVALID_RULES',
-      'personalDefaultDays cannot be longer than personalMaxDays.',
-    );
-  const current = await readRules(connection, config);
-  const idleSince =
-    idleDisableDays === null
-      ? null
-      : idleDisableDays === current.idleDisableDays && current.idleSince
-        ? new Date(current.idleSince)
-        : now;
-  const values = {
-    allowSameAsMe: input.allowSameAsMe === true,
+  return {
+    allowSameAsMe: config?.allowSameAsMe === true,
     personalMaxDays,
-    personalDefaultDays,
-    idleDisableDays,
-    idleSince,
-    updatedById: actorId,
-    updatedAt: now,
+    personalDefaultDays:
+      chosen === null
+        ? fallback
+        : Math.min(chosen, personalMaxDays ?? Number.POSITIVE_INFINITY),
+    idleDisableDays: ruleDays(config?.idleDisableDays),
   };
-  const updated = await connection.query
-    .updateTable('apiKeyRules')
-    .set(values)
-    .where('id', '=', ROW)
-    .execute();
-  if (!updated.updatedCount)
-    await connection.query
-      .insertInto('apiKeyRules')
-      .values({ id: ROW, ...values })
-      .execute();
-  return readRules(connection, config);
+}
+
+/** Whether a rule was set rather than left at its default, by where its value comes from. */
+export function ruleIsSet(
+  config: Pick<AppConfigAccessor, 'get' | 'provenance'>,
+  section: ApiKeysConfig | undefined = config.get<ApiKeysConfig>('apiKeys'),
+): (field: ApiKeyRuleField) => boolean {
+  return (field) => {
+    const origin = config.provenance?.(`apiKeys.${field}`);
+    return origin
+      ? origin.source !== 'defaults'
+      : section?.[field] !== undefined && section[field] !== null;
+  };
+}
+
+/** The rules from an application's configuration, telling a rule left at its default by where its value comes from. */
+export function readConfiguredRules(
+  config: Pick<AppConfigAccessor, 'get' | 'provenance'>,
+): ApiKeyRules {
+  const section = config.get<ApiKeysConfig>('apiKeys');
+  return resolveRules(section, ruleIsSet(config, section));
 }

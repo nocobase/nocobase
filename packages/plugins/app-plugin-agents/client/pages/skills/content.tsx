@@ -7,6 +7,11 @@
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
+import {
+  ListEmpty,
+  ListNoResults,
+  useFirstLoadFailure,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, PuzzleIcon, SearchIcon } from 'lucide-react';
@@ -14,14 +19,16 @@ import { useState, type ReactElement } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import { ListPagination } from '../../components/list-pagination.js';
 import { useClientPage } from '../../hooks/use-client-page.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { Button } from '../../components/ui/button.js';
 import {
   InputGroup,
@@ -80,7 +87,6 @@ export function SkillsContent({
   const [chosenMount, setChosenMount] = useState<MountFilter>('all');
   const mount: MountFilter = mountsKnown ? chosenMount : 'all';
   const needle = search.trim().toLowerCase();
-  const filtered = needle !== '' || mount !== 'all';
   const matching = (skills.data ?? []).filter(
     (skill) =>
       (mount === 'all' || (mount === 'global') === global.has(skill.id)) &&
@@ -93,80 +99,112 @@ export function SkillsContent({
     label: t(`skills.filters.${value}`),
   }));
 
-  const newButton = () =>
-    canManage ? (
-      <>
-        <ImportSkillButton
-          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
-        />
-        <Button nativeButton={false} render={<Link to='new' />}>
-          <PlusIcon data-icon='inline-start' />
-          {t('skills.new')}
-        </Button>
-      </>
-    ) : null;
-
+  const isPhone = useIsPhone();
+  const filterCount = mount !== 'all' ? 1 : 0;
+  const failure = useFirstLoadFailure(skills);
   let content: ReactElement;
-  if (skills.isError && !skills.data)
-    content = (
-      <AgLoadError
-        title={t('skills.loadFailed')}
-        error={skills.error}
-        onRetry={() => void skills.refetch()}
-      />
-    );
+  if (failure)
+    content = <AgListError title={t('skills.loadFailed')} failure={failure} />;
   else if (!skills.data) content = <AgListSkeleton rows={2} />;
   else if (skills.data.length === 0)
     content = (
-      <AgEmpty
+      <ListEmpty
         icon={<PuzzleIcon />}
         title={t('skills.emptyTitle')}
         description={
           canManage ? t('skills.emptyDescription') : t('skills.emptyReadOnly')
         }
-        action={newButton()}
       />
     );
   else
     content = (
       <div className='flex min-w-0 flex-col gap-3'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <InputGroup className='h-9 w-full sm:w-64'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('skills.search')}
-              aria-label={t('skills.search')}
-              data-testid='skills-search'
-            />
-          </InputGroup>
-          <Select
-            items={mountItems}
-            value={mount}
-            disabled={!mountsKnown}
-            onValueChange={(value: MountFilter | null) =>
-              setChosenMount(value ?? 'all')
-            }
-          >
-            <SelectTrigger
-              className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
-              aria-label={t('skills.filters.label')}
-              data-testid='skills-mount-filter'
+        {isPhone ? (
+          <div className='flex items-center gap-2'>
+            <InputGroup className='h-9 min-w-0 flex-1'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('skills.search')}
+                aria-label={t('skills.search')}
+                data-testid='skills-search'
+              />
+            </InputGroup>
+            <MobileFilterSheet
+              title={t('common.filters')}
+              count={filterCount}
+              clearLabel={t('skills.filters.clear')}
+              onClear={() => setChosenMount('all')}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {mountItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+              <MobileFilterField label={t('skills.filters.label')}>
+                <Select
+                  items={mountItems}
+                  value={mount}
+                  disabled={!mountsKnown}
+                  onValueChange={(value: MountFilter | null) =>
+                    setChosenMount(value ?? 'all')
+                  }
+                >
+                  <SelectTrigger
+                    className='h-9 w-full'
+                    aria-label={t('skills.filters.label')}
+                    data-testid='skills-mount-filter'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mountItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </MobileFilterField>
+            </MobileFilterSheet>
+          </div>
+        ) : (
+          <div className='flex flex-wrap items-center gap-2'>
+            <InputGroup className='h-9 w-full sm:w-64'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('skills.search')}
+                aria-label={t('skills.search')}
+                data-testid='skills-search'
+              />
+            </InputGroup>
+            <Select
+              items={mountItems}
+              value={mount}
+              disabled={!mountsKnown}
+              onValueChange={(value: MountFilter | null) =>
+                setChosenMount(value ?? 'all')
+              }
+            >
+              <SelectTrigger
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-48 sm:flex-none'
+                aria-label={t('skills.filters.label')}
+                data-testid='skills-mount-filter'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {mountItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {globalMounts.isError && !mountsKnown ? (
           <div
             role='alert'
@@ -184,24 +222,13 @@ export function SkillsContent({
           </div>
         ) : null}
         {matching.length === 0 ? (
-          <div
-            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-            data-testid='skills-no-match'
-          >
-            <p>{t('skills.noMatch')}</p>
-            {filtered ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setSearch('');
-                  setChosenMount('all');
-                }}
-              >
-                {t('skills.filters.clear')}
-              </Button>
-            ) : null}
-          </div>
+          <ListNoResults
+            description={t('skills.noMatch')}
+            onClear={() => {
+              setSearch('');
+              setChosenMount('all');
+            }}
+          />
         ) : (
           <div className='min-w-0 overflow-x-auto rounded-lg border'>
             <Table>
@@ -238,6 +265,18 @@ export function SkillsContent({
                         >
                           {skill.name}
                         </Link>
+                        {skill.shipped ? (
+                          <span className='flex flex-wrap gap-1'>
+                            <AgTag tone='blue' title={skill.shipped.app.name}>
+                              {t('skills.shipped.tag')}
+                            </AgTag>
+                            {skill.shipped.update ? (
+                              <AgTag tone='amber'>
+                                {t('skills.shipped.available')}
+                              </AgTag>
+                            ) : null}
+                          </span>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell className='hidden max-w-md md:table-cell'>
@@ -296,7 +335,35 @@ export function SkillsContent({
 
   return (
     <Layout
-      actions={skills.data && skills.data.length > 0 ? newButton() : null}
+      actions={
+        <>
+          {skills.data && canManage ? (
+            <>
+              <ImportSkillButton
+                compactOnPhone
+                onImported={(skill) =>
+                  void navigate(encodeURIComponent(skill.id))
+                }
+              />
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('skills.new')}
+                nativeButton={false}
+                render={<Link to='new' />}
+              >
+                <PlusIcon data-icon='inline-start' />
+                <span className='max-sm:sr-only'>{t('skills.new')}</span>
+              </Button>
+            </>
+          ) : null}
+          <RefreshButton
+            refreshing={skills.isFetching || globalMounts.isFetching}
+            onRefresh={() =>
+              Promise.all([skills.refetch(), globalMounts.refetch()])
+            }
+          />
+        </>
+      }
     >
       {content}
       <Outlet />

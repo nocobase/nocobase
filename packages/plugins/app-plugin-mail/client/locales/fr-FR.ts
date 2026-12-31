@@ -6,6 +6,7 @@ import pagesFrFR from '../../shared/locales/pages.fr-FR.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   ...pagesFrFR,
+  fileUsage: 'Pièces jointes des e-mails',
   content: {
     memberSyncPending:
       'Le corps n’est pas encore entièrement téléchargé. Il sera lisible après la prochaine synchronisation du membre.',
@@ -22,13 +23,11 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Pagination',
-    page: 'Page {{page}} · {{pageSize}} par page',
-    total: 'Enregistrements {{count}}',
+    total_one: '{{count}} enregistrement',
+    total_other: '{{count}} enregistrements',
+    total_many: '{{count}} enregistrements',
     pageSize: 'Lignes par page',
-    perPage: '{{count}} par page',
     selectPage: 'Page {{page}}',
-    jumpTo: 'Aller à la page',
-    go: 'Allez',
     pageOf: 'Page {{page}} sur {{pageCount}}',
     firstPage: 'Première page',
     lastPage: 'Dernière page',
@@ -38,30 +37,33 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} · {{pageSize}} par page',
   },
   nav: {
-    myAccounts: 'Mes boîtes aux lettres',
-    mail: 'Courrier',
-    unread: 'Messages non lus {{count}}',
+    myAccounts: 'Paramètres de messagerie',
+    mail: 'Boîtes mail',
+    unread_one: '{{count}} message non lu',
+    unread_other: '{{count}} messages non lus',
+    unread_many: '{{count}} messages non lus',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
-    devAccounts: 'Comptes de messagerie',
-    devBulkSend: 'Envoi groupé',
+    devAccounts: 'Paramètres de messagerie',
   },
   actions: {
     refresh: 'Actualiser',
+    done: 'Terminé',
   },
   workspace: {
-    pagination: 'Pages de messages',
+    pagination: 'Pages de conversations',
     pageNumber: 'Page {{page}}',
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 résultats',
     accountOfMessage: 'Compte',
+    receivedInAccount: 'Reçu dans',
+    sentFromAccount: 'Envoyé depuis',
+    toRecipients: 'À {{recipients}}',
+    noRecipients: 'Aucun destinataire',
     clearSearch: 'Effacer la recherche',
     filter: 'Filtre',
     loadingConversation: 'Chargement de la conversation…',
     noMatchingAccounts: 'Aucun compte correspondant',
-    participantHint: 'Affiche les e-mails envoyés ou reçus par cette personne.',
-    participantDomainHint:
-      'Saisissez une adresse complète, ou @domaine pour toutes les personnes de ce domaine.',
     removeParticipantFilter: 'Retirer le filtre de participant {{value}}',
     selectMessageHint:
       'Choisissez une conversation dans la liste, ou affinez avec Filtre.',
@@ -69,7 +71,9 @@ const frFR: LocaleResource<typeof enUS> = {
       actions: 'Actions sur les messages sélectionnés',
       addLabel: 'Ajouter un libellé',
       clear: 'Effacer la sélection',
-      deleteConfirm: 'Supprimer {{count}} conversations sélectionnées ?',
+      deleteConfirm_one: 'Supprimer {{count}} conversation sélectionnée ?',
+      deleteConfirm_other: 'Supprimer {{count}} conversations sélectionnées ?',
+      deleteConfirm_many: 'Supprimer {{count}} conversations sélectionnées ?',
       deleteDescription:
         'Les messages sont déplacés dans la corbeille ; ceux qui y sont déjà sont supprimés définitivement.',
       result: 'Réussis : {{succeeded}}. Échecs : {{failed}}.',
@@ -96,6 +100,9 @@ const frFR: LocaleResource<typeof enUS> = {
     sentContent: 'Contenu du message',
     deleteImage: "Supprimer l'image",
     scheduledSaved: 'Programmé. Affichez-le ou annulez-le dans les brouillons.',
+    scheduledBatchCancelled: 'Envois en attente de « {{subject}} » annulés.',
+    scheduledAlreadyAccepted:
+      'Le fournisseur a déjà accepté certains envois de « {{subject}} ». Les envois en attente sont annulés.',
     scheduledCancelFailed:
       "L'envoi a commencé ou l'état a changé. Actualisez pour vérifier l’état de l’envoi.",
     scheduledPending: 'Programmé',
@@ -106,6 +113,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Vérifiez les résultats de livraison et supprimez les destinataires déjà acceptés avant de réenvoyer.',
     deliveryReviewed: "J'ai vérifié la livraison et corrigé les destinataires",
     resizeImage: "Redimensionner l'image",
+    bodyUnavailable: "Le corps du message n'a pas pu être affiché.",
     quotedContent: 'Contenu cité',
     removeQuote: 'Supprimer le contenu cité',
     restoreQuote: 'Restaurer le contenu cité',
@@ -125,7 +133,6 @@ const frFR: LocaleResource<typeof enUS> = {
     keepEditing: 'Continuer à éditer',
     closeDraftTitle: 'Fermer ce message ?',
     discardChanges: 'Annuler les modifications non enregistrées',
-    dismiss: 'Rejeter',
     accepted: "Message en file d'attente pour livraison.",
     loadedCount: '{{count}} chargé',
     mailboxNavigation: 'Boîtes aux lettres et dossiers',
@@ -134,12 +141,12 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayez',
     noAccountsTitle: 'Connectez votre première boîte aux lettres',
     connectAccount: 'Connecter le compte de messagerie',
-    title: 'Courrier',
+    title: 'Boîtes mail',
     allAccounts: 'Tous les comptes',
     allMail: 'Tout le courrier',
     search: 'Rechercher du courrier',
     participant: 'Participant',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Expéditeur, destinataire ou @domaine',
     participantInvalid: 'Entrez une adresse e-mail complète valide ou @domain.',
     unreadOnly: 'Non lu',
     starredOnly: 'Favoris',
@@ -166,12 +173,17 @@ const frFR: LocaleResource<typeof enUS> = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connectez un compte de messagerie à partir de la page Comptes de messagerie pour afficher les messages synchronisés.',
+      'Connectez une boîte mail dans Paramètres de messagerie pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
+    emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',
-    conversation: 'Messages {{count}} dans cette conversation',
+    conversation_one: '{{count}} message dans cette conversation',
+    conversation_other: '{{count}} messages dans cette conversation',
+    conversation_many: '{{count}} messages dans cette conversation',
     subjectCount: 'Messages {{count}} dans cette conversation',
-    attachmentCount: 'Pièces jointes {{count}}',
+    attachmentCount_one: '{{count}} pièce jointe',
+    attachmentCount_other: '{{count}} pièces jointes',
+    attachmentCount_many: '{{count}} pièces jointes',
     unknownSender: 'Expéditeur inconnu',
     noSubject: '(pas de sujet)',
     loadEarlier: 'Charger les messages précédents',
@@ -182,8 +194,8 @@ const frFR: LocaleResource<typeof enUS> = {
     archive: 'Archiver',
     delete: 'Supprimer',
     permanentlyDelete: 'Supprimer définitivement',
-    permanentlyDeleteConfirm:
-      'Supprimer définitivement ce message ? Cette action ne peut pas être annulée.',
+    permanentlyDeleteConfirm: 'Supprimer définitivement ce message ?',
+    permanentlyDeleteDescription: 'Cette action ne peut pas être annulée.',
     download: 'Télécharger',
     downloadOriginal: 'Télécharger l’original',
     downloadOriginalFailed: 'Impossible de télécharger le message original.',
@@ -248,7 +260,9 @@ const frFR: LocaleResource<typeof enUS> = {
       removeLink: 'Supprimer le lien',
       invalidAddress: 'Saisissez une adresse commençant par https://.',
     },
-    scheduledAt: 'Envoyer plus tard (facultatif)',
+    scheduledAt: "Date et heure d'envoi",
+    scheduledTime: 'Heure',
+    scheduledAtPast: "Choisissez une heure d'envoi dans le futur.",
     scheduleSendToggle: "Programmer l'envoi",
     scheduledAtRequired: "Choisissez une heure d'envoi.",
     cancel: 'Annuler',
@@ -289,7 +303,11 @@ const frFR: LocaleResource<typeof enUS> = {
     notePlaceholder: 'Ajouter une note privée…',
     more: "Plus d'actions",
     saveNote: 'Enregistrer la note',
+    savingNote: 'Enregistrement…',
+    noteSaved: 'Note enregistrée',
     todo: 'À faire',
+    hasAttachments: 'Contient des pièces jointes',
+    hasNote: 'Contient une note',
     markTodo: 'Marquez comme faire',
     cancelTodo: 'Supprimer la marque de tâche',
     completeTodo: 'Marquer comme terminé',
@@ -300,24 +318,22 @@ const frFR: LocaleResource<typeof enUS> = {
     defaultSignature: 'Signature par défaut',
     noSignature: 'Aucune signature',
     templateReplaceConfirm:
-      'Ceci remplace le sujet et le corps du message existants. Continuer?',
+      "Remplacer l'objet et le corps du message existants ?",
   },
   templates: {
     list: 'Modèles',
     loading: 'Chargement des modèles…',
-    empty: "Aucun modèle pour l'instant.",
+    empty: "Aucun modèle pour l'instant",
     emptyHint: 'Créez-en un pour le réutiliser dans le composer.',
-    formEyebrow: 'Configuration du modèle',
     new: 'Nouveau modèle',
     edit: 'Modifier le modèle',
     name: 'Nom du modèle',
+    useNow: 'Utiliser maintenant',
     delete: 'Supprimer le modèle',
     deleteTitle: 'Supprimer le modèle ?',
     deleteDescription:
       'Cela supprime définitivement le modèle. Cette action ne peut pas être annulée.',
     deleting: 'Suppression…',
-    close: 'Fermer',
-    deleteAction: 'Supprimer {{name}}',
     add: 'Ajouter un modèle',
     save: 'Enregistrer le modèle',
     cancel: 'Annuler',
@@ -328,9 +344,8 @@ const frFR: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiquettes',
     loading: 'Chargement des étiquettes…',
-    empty: "Pas encore d'étiquettes.",
+    empty: "Pas encore d'étiquettes",
     emptyHint: 'Créez-en un pour organiser les messages visuellement.',
-    formEyebrow: 'Configuration des étiquettes',
     new: 'Nouvelle étiquette',
     edit: "Modifier l'étiquette",
     name: "Nom de l'étiquette",
@@ -347,11 +362,9 @@ const frFR: LocaleResource<typeof enUS> = {
     deleting: 'Suppression…',
     delete: "Supprimer l'étiquette",
     editAction: 'Modifier {{name}}',
-    deleteAction: 'Supprimer {{name}}',
     deleteTitle: "Supprimer l'étiquette ?",
     deleteDescription:
       "Cela supprime l'étiquette et la supprime de tous les messages. Les messages ne seront pas supprimés.",
-    close: 'Fermer',
     colors: {
       slate: 'Ardoise',
       red: 'Rouge',
@@ -382,12 +395,12 @@ const frFR: LocaleResource<typeof enUS> = {
       'Ajoutée aux nouveaux messages rédigés depuis ce compte. Chaque compte a une seule signature par défaut.',
     imageTooLarge: 'Choisissez une image de 512 Ko au maximum.',
     imageUnsupported: 'Choisissez une image PNG, JPEG, GIF ou WebP.',
-    goToMail: 'Aller à Messagerie',
-    goToMailSettings: 'Aller à Connexions de boîtes mail',
+    goToMail: 'Aller à Boîtes mail',
+    goToMailSettings: 'Aller aux paramètres des boîtes mail',
     goToAccounts: 'Aller à Comptes',
     signaturesNeedAccount:
       'Une signature appartient à un compte de messagerie. Connectez d’abord un compte.',
-    moreActions: 'Plus d’actions',
+    actionsFor: 'Actions pour {{name}}',
     showPassword: 'Afficher le mot de passe',
     hidePassword: 'Masquer le mot de passe',
   },
@@ -399,9 +412,6 @@ const frFR: LocaleResource<typeof enUS> = {
     authorizationFailure:
       "Le compte de messagerie n'a pas pu être connecté. Essayer à nouveau.",
     initialSync: {
-      title: 'Date de synchronisation initiale',
-      description:
-        'Choisissez la date de début de synchronisation initiale pour les nouveaux comptes. La date enregistrée de chaque compte est affichée dans la liste des comptes.',
       receivedAfter: 'Importer les messages reçus après',
       pickDate: 'Choisissez une date',
     },
@@ -431,7 +441,11 @@ const frFR: LocaleResource<typeof enUS> = {
       sentHint:
         'Envoyés n’est pas sélectionné : vos propres réponses peuvent manquer dans les conversations. L’envoi de messages fonctionne toujours.',
       removeTitle: 'Supprimer les messages locaux hors de l’étendue ?',
-      removeDescription:
+      removeDescription_one:
+        'Cette modification supprime {{count}} message local et ses données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
+      removeDescription_other:
+        'Cette modification supprime {{count}} messages locaux et leurs données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
+      removeDescription_many:
         'Cette modification supprime {{count}} messages locaux et leurs données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
       back: 'Retour',
       confirm: 'Supprimer les messages locaux et synchroniser',
@@ -446,7 +460,7 @@ const frFR: LocaleResource<typeof enUS> = {
       pending: 'Choisissez les dossiers pour lancer la synchronisation',
     },
     providers: {
-      title: 'Ajouter un compte de messagerie',
+      title: 'Connecter une boîte mail',
       description:
         'Choisissez un type de compte, puis autorisez-le ou saisissez les identifiants de la boîte aux lettres. Après la connexion, choisissez les dossiers à synchroniser ; les messages sont importés à partir de la date de synchronisation initiale. La synchronisation initiale peut prendre du temps selon le nombre de messages et le réseau. Suivez la progression dans les journaux de synchronisation.',
       accountType: 'Type de compte de messagerie',
@@ -461,6 +475,14 @@ const frFR: LocaleResource<typeof enUS> = {
         "Demandez d'abord à un administrateur de configurer ce fournisseur de messagerie",
       emailAddress: 'Adresse e-mail',
       username: "Nom d'utilisateur (facultatif)",
+      passwordHints: {
+        appPassword:
+          'Saisissez un mot de passe d’application, pas celui de votre compte.',
+        authorizationCode:
+          'Saisissez un code d’autorisation ou un mot de passe propre au client, pas votre mot de passe de connexion.',
+        generic:
+          'Si la boîte mail utilise la validation en deux étapes ou la connexion sécurisée, saisissez un mot de passe d’application ou un code d’autorisation.',
+      },
       usernameDescription:
         "Généralement votre adresse e-mail. Laissez vide pour utiliser l'adresse e-mail que vous avez saisie.",
       password: 'Mot de passe',
@@ -473,7 +495,7 @@ const frFR: LocaleResource<typeof enUS> = {
       deactivate: 'Désactiver',
       deactivateTitle: 'Désactiver le compte de messagerie ?',
       deactivateDescription:
-        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué du centre de messagerie. Le courrier synchronisé restera disponible dans la gestion du courrier. Vous pourrez réactiver le compte plus tard.",
+        "Ce compte cessera de synchroniser et d'envoyer du courrier et sera masqué dans Boîtes mail. Le courrier synchronisé restera disponible dans Boîtes mail de l'équipe. Vous pourrez réactiver le compte plus tard.",
       deactivateCancel: 'Annuler',
       deactivateConfirm: 'Désactiver le compte',
       deactivating: 'Désactivation…',
@@ -484,8 +506,6 @@ const frFR: LocaleResource<typeof enUS> = {
       removeTitle: 'Supprimer le compte de messagerie ?',
       removeDescription:
         "Cela supprimera le courrier synchronisé, les dossiers, les signatures, les enregistrements de synchronisation et les données d'autorisation stockés dans cette application. Il ne supprimera pas le courrier de votre fournisseur.",
-      removeLocalDataNotice:
-        'Seules les données du compte local de cette application seront supprimées.',
       removeCancel: 'Annuler',
       removeConfirm: 'Supprimer le compte',
     },
@@ -493,9 +513,8 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Signatures de compte',
       list: 'Signature',
       loading: 'Chargement des signatures…',
-      empty: "Aucune signature pour l'instant.",
+      empty: "Aucune signature pour l'instant",
       emptyHint: 'Créez-en un pour un compte de messagerie connecté.',
-      formEyebrow: 'Configuration des signatures',
       new: 'Nouvelle signature',
       edit: 'Modifier la signature',
       cancel: 'Annuler',
@@ -515,10 +534,9 @@ const frFR: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Cela supprime définitivement la signature. Cette action ne peut pas être annulée.',
       deleting: 'Suppression…',
-      close: 'Fermer',
     },
     sendLogs: {
-      eyebrow: 'Courrier',
+      eyebrow: 'Boîtes mail',
       title: 'Envoyer les journaux',
       description:
         'Examinez les soumissions et les résultats récents de la livraison du courrier.',
@@ -531,21 +549,10 @@ const frFR: LocaleResource<typeof enUS> = {
         "L'envoi séparé ne prend pas en charge Cc ou Bcc. Désactivez-les pour les envoyer séparément.",
       bulkHelp:
         "Envoyer séparément crée un message indépendant pour chaque destinataire (jusqu'à 100) ; les adresses en double sont supprimées.",
-      compose: 'Rédiger',
-      bulk: 'Envoi groupé',
-      bulkSubmitted:
-        'Lot soumis. Affichez la progression de la livraison dans les journaux de messagerie.',
     },
-    eyebrow: 'Outils de développement',
-    title: 'Terrain de jeu du courrier',
-    description:
-      "Exercez les API d'envoi et de synchronisation sur un compte connecté. Cette route est exclue des versions de production.",
-    accountsTitle: 'Comptes de messagerie',
     accountsDescription:
       'Connectez-vous et gérez vos comptes de messagerie et choisissez quand commencer la synchronisation des messages.',
     connectedAccountsTitle: 'Comptes connectés',
-    connectedAccountsDescription:
-      'Gérer les comptes de messagerie et leurs dates de synchronisation initiale enregistrées.',
     connectedAccountsEmptyDescription:
       'Sélectionnez Connecter le compte pour connecter votre première boîte aux lettres.',
     associateAccount: 'Connecter le compte',
@@ -561,98 +568,15 @@ const frFR: LocaleResource<typeof enUS> = {
     providerColumn: 'Fournisseur',
     statusColumn: 'Statut',
     initialSyncColumn: 'Date de début de la synchronisation initiale',
-    actionsColumn: 'Actions',
     signatureManagement: 'Signature',
     signatureManagementTitle: 'Gestion des signatures',
     signatureManagementDescription:
       'Gérer les signatures pour chaque compte connecté.',
-    syncLogsCategory: "Historique d'exécution",
-    sendLogsCategory: 'Historique des livraisons',
-    management: {
-      pageSize: 'Messages par page',
-      perPage: '{{count}} par page',
-      providerMessageId: 'ID du message du fournisseur',
-      loadMore: 'Charger plus de messages',
-    },
     bulkSend: {
-      previousLogs: 'Page précédente',
-      nextLogs: 'Page suivante',
-      category: 'Opérations',
-      description:
-        'Créez une soumission indépendante pour chaque destinataire et examinez chaque résultat.',
-      title: 'Envoi groupé',
-      sender: "De l'adresse",
-      noSenders: "Aucune adresse d'expéditeur disponible",
-      recipients: 'Destinataires',
-      clearRecipients: 'Effacer',
-      recipientPlaceholder:
-        'Une adresse par ligne, ou séparée par des virgules ou des points-virgules',
-      duplicatesRemoved: 'doublons supprimés',
-      removeRecipient: 'Supprimer le destinataire',
-      body: 'Corps du message',
-      bodyPlaceholder: 'Écrivez un message pour chaque destinataire.',
-      review: 'Réviser les destinataires',
-      signatureSelected: 'Signature : {{name}}',
-      accountRequired: "Sélectionnez un compte et une adresse d'expéditeur.",
-      recipientRequired: 'Ajoutez au moins un destinataire valide.',
-      invalidRecipient:
-        "Supprimez ou corrigez d'abord les adresses de destinataires non valides.",
       tooManyRecipients:
         "L'envoi groupé prend en charge au maximum 100 destinataires.",
-      contentRequired: "Ajoutez d'abord un sujet et un corps de message.",
-      templateConfirm:
-        'Ceci remplace le sujet et le corps du message existants. Continuer?',
-      reviewTitle: "Vérifier l'envoi groupé",
-      attachments: 'Pièces jointes',
-      sendNow: 'Envoyer maintenant',
-      back: "Retour à l'édition",
-      confirm: 'Confirmer et envoyer',
-      sending: 'Soumettre…',
-      resultsTitle: 'Résultats de livraison',
-      recipient: 'Destinataire',
     },
-    sendPageTitle: 'Envoyer un courrier',
-    sendCategory: 'Opérations',
-    sendPageDescription:
-      "Exercer l'envoi du mail API sur un compte connecté et son adresse principale.",
     account: 'Compte',
-    send: {
-      title: 'Envoyer un message',
-      description:
-        "Chaque soumission reçoit une nouvelle clé d'idempotence et exécute l'opération d'envoi de courrier.",
-      to: 'À',
-      toPlaceholder: 'alice@exemple.com, bob@exemple.com',
-      from: "De l'adresse",
-      noSenders: "Aucune adresse d'expéditeur disponible",
-      subject: 'Objet',
-      subjectPlaceholder: 'Test de courrier NocoBase',
-      body: 'Corps en texte brut',
-      bodyPlaceholder:
-        'Ce message a été envoyé depuis la page de développement de NocoBase Mail.',
-      sending: 'Soumettre…',
-      submit: 'Soumettre le message',
-      accepted: 'Soumission',
-      templateConfirm:
-        'Ceci remplace le sujet et le corps du message existants. Continuer?',
-    },
-    sync: {
-      title: 'Synchroniser la boîte aux lettres',
-      description:
-        "Utilisez la synchronisation initiale limitée pour un nouveau compte. Utilisez la synchronisation incrémentielle après l'existence d'un curseur de ligne de base.",
-      mode: 'Mode',
-      initial: 'Initiale',
-      incremental: 'Incrémentiel',
-      receivedAfter: 'Importer les messages reçus après',
-      start: 'Démarrer la synchronisation',
-      run: 'Exécution de synchronisation',
-    },
-    messages: {
-      title: 'Messages synchronisés',
-      empty:
-        "Aucun message local n'est disponible. Exécutez d’abord une synchronisation.",
-      noSubject: '(pas de sujet)',
-      unknownSender: 'Expéditeur inconnu',
-    },
   },
   capabilities: {
     receive: 'Recevoir',
@@ -725,7 +649,7 @@ const frFR: LocaleResource<typeof enUS> = {
     authentication:
       "L'autorisation du compte de messagerie est invalide ou a expiré. Reconnectez le compte et réessayez.",
     configuration:
-      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du compte.",
+      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du fournisseur.",
     recipient:
       'Le fournisseur de messagerie a rejeté un ou plusieurs destinataires. Vérifiez les adresses et la politique des destinataires.',
     content:
@@ -740,133 +664,6 @@ const frFR: LocaleResource<typeof enUS> = {
       "Le fournisseur de messagerie a rejeté l'opération. Vérifiez les paramètres du fournisseur et le code d'erreur ci-dessous.",
     unknown:
       "L'opération de messagerie a échoué pour une raison inattendue. Partagez le code d'erreur ci-dessous avec l'administrateur de messagerie.",
-  },
-  configForms: {
-    section: {
-      title: 'Boîtes aux lettres',
-      description:
-        'Les fournisseurs de messagerie par lesquels les membres connectent leurs boîtes, et la synchronisation du courrier',
-      providers: 'Fournisseurs de messagerie',
-    },
-    callback: {
-      title: 'URL de redirection OAuth',
-      description:
-        'Enregistrez cette URL dans Google Cloud Console ou Microsoft Entra ID avant d’ajouter un fournisseur Gmail ou Microsoft 365.',
-    },
-    variants: {
-      gmail: {
-        title: 'Gmail',
-        description: 'Gmail ou Google Workspace, via Google OAuth',
-        hint: 'Créez dans Google Cloud Console un client OAuth de type application Web et ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs à ses URI de redirection autorisés. Copiez ensuite ici son ID client et son code secret.',
-      },
-      microsoft: {
-        title: 'Microsoft 365',
-        description: 'Exchange Online, via Microsoft Entra ID',
-        hint: 'Inscrivez une application dans Microsoft Entra ID, ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs comme URI de redirection Web, créez un secret client, puis copiez ici l’ID d’application (client) et le secret.',
-      },
-      'imap-smtp': {
-        title: 'IMAP / SMTP',
-        description:
-          'Tout service de messagerie IMAP et SMTP, comme un serveur d’entreprise',
-        hint: 'Seules les adresses des serveurs sont enregistrées ici : aucun secret n’est nécessaire. Chaque membre saisit son adresse et son mot de passe ou mot de passe d’application en connectant une boîte.',
-      },
-    },
-    fields: {
-      enabled: {
-        title: 'Activé',
-        description:
-          'Les membres peuvent connecter de nouvelles boîtes via ce fournisseur.',
-      },
-      clientId: {
-        title: 'ID client',
-      },
-      clientSecret: {
-        title: 'Secret client',
-        description:
-          'Stocké chiffré. En modification, laissez vide pour garder le secret actuel.',
-      },
-      scopes: {
-        title: 'Portées',
-        description:
-          'Les portées OAuth demandées à la place de celles par défaut.',
-      },
-      pushTopicName: {
-        title: 'Sujet Pub/Sub',
-        description:
-          'Le sujet Google Cloud Pub/Sub de la synchronisation en temps réel, comme projects/<project>/topics/<topic>. Définissez aussi l’URL du webhook de notification.',
-      },
-      tenant: {
-        title: 'Locataire',
-        description:
-          'common, organizations ou l’ID de votre annuaire (locataire).',
-      },
-      imapHost: {
-        title: 'Hôte IMAP',
-      },
-      imapPort: {
-        title: 'Port IMAP',
-      },
-      imapSecure: {
-        title: 'IMAP en TLS',
-        description:
-          'Se connecte en TLS dès le départ, généralement sur le port 993.',
-      },
-      smtpHost: {
-        title: 'Hôte SMTP',
-      },
-      smtpPort: {
-        title: 'Port SMTP',
-      },
-      smtpSecure: {
-        title: 'SMTP en TLS',
-        description:
-          'Se connecte en TLS dès le départ, généralement sur le port 465.',
-      },
-      sentCopyMode: {
-        title: 'Copie des envois',
-        description:
-          'server : le serveur de messagerie conserve les envois. client : l’application enregistre une copie dans Envoyés, pour les serveurs qui ne le font pas.',
-      },
-      automaticSyncIntervalMs: {
-        title: 'Intervalle de synchronisation automatique (ms)',
-        description:
-          'La fréquence de synchronisation des boîtes connectées ; au moins 60000.',
-      },
-      syncBatchSize: {
-        title: 'Messages par lot de synchronisation',
-        description: 'De 1 à 200.',
-      },
-      logRetentionDays: {
-        title: 'Conservation des journaux (jours)',
-        description:
-          'Durée de conservation des synchronisations et envois terminés ; 0 les garde indéfiniment.',
-      },
-      oauthCallbackUrl: {
-        title: 'Chemin de redirection OAuth',
-        description:
-          'Là où Google et Microsoft reviennent après l’autorisation. À définir dans config.yml ou avec MAIL_OAUTH_CALLBACK_URL.',
-      },
-      oauthReturnUrl: {
-        title: 'Page après l’autorisation',
-        description:
-          'Là où arrivent les membres après avoir connecté une boîte.',
-      },
-      pushWebhookUrl: {
-        title: 'URL du webhook de notification',
-        description:
-          'L’URL publique qui reçoit les notifications push de Gmail.',
-      },
-      pushWebhookSecret: {
-        title: 'Secret du webhook de notification',
-        description:
-          'Vérifie que les notifications viennent de votre abonnement Pub/Sub.',
-      },
-      jobs: {
-        title: 'Configuration des tâches',
-        description:
-          'La configuration de tâches sur laquelle tournent la synchronisation et les envois planifiés ; vide, elle suit jobs.default.',
-      },
-    },
   },
 };
 

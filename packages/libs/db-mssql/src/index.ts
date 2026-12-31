@@ -1,5 +1,9 @@
 import { createRequire } from 'node:module';
 import { RepositoryError } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
@@ -79,14 +83,10 @@ export const mssqlDriver: DatabaseDriverDefinition<
           onDelete(action: string): unknown;
           onUpdate(action: string): unknown;
         };
-        if (constraint.onDelete)
-          builder.onDelete(
-            constraint.onDelete === 'restrict'
-              ? 'NO ACTION'
-              : constraint.onDelete.toUpperCase(),
-          );
-        if (constraint.onUpdate)
-          builder.onUpdate(constraint.onUpdate.toUpperCase());
+        const action = (value: string) =>
+          value === 'restrict' ? 'NO ACTION' : value.toUpperCase();
+        if (constraint.onDelete) builder.onDelete(action(constraint.onDelete));
+        if (constraint.onUpdate) builder.onUpdate(action(constraint.onUpdate));
       },
       buildPredicate: ({ client, predicate }) => {
         const query = client.queryBuilder();
@@ -111,6 +111,16 @@ export const mssqlDriver: DatabaseDriverDefinition<
         client.raw('cast(?? as varbinary(max))', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
         const method = boolean === 'or' ? 'orWhereRaw' : 'whereRaw';
+        if (node.operator === '$in') {
+          // One parameter per set, even when several scopes share a paginated statement.
+          // OPENJSON's value column is nvarchar(max), so long identifiers are never truncated.
+          const comparison =
+            field?.type === 'enum'
+              ? 'cast(?? as varbinary(max)) in (select cast([value] as varbinary(max)) from openjson(?))'
+              : '?? in (select [value] from openjson(?))';
+          query[method](comparison, [name, JSON.stringify(node.value)]);
+          return { handled: true };
+        }
         if (
           field?.type === 'enum' &&
           typeof node.value === 'string' &&
@@ -429,29 +439,6 @@ export default mssql;
 
 function quoteMssql(identifier: string): string {
   return `[${identifier.replaceAll(']', ']]')}]`;
-}
-
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 function mssqlPredicate(

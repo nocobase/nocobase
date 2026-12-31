@@ -67,6 +67,11 @@ export type ExpressionFactory<T = SqlBool> = (
 export type ExpressionInput<T = unknown> = Expression<T> | ExpressionFactory<T>;
 
 export interface FunctionModule {
+  /** LIKE with an explicit ! escape character for literal pattern metacharacters. */
+  escapedLike(
+    column: ReferenceExpression | Expression<unknown>,
+    pattern: Expression<unknown>,
+  ): Expression<SqlBool>;
   /** SQL LOWER for portable ASCII case-insensitive matching; Unicode casing follows the database. */
   lower(
     column: ReferenceExpression | Expression<unknown>,

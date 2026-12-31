@@ -9,10 +9,7 @@ import {
   createSecretsTableStore,
   secretsServiceToken,
 } from '@nocobase/app-server/secrets';
-import {
-  notificationExtensionRegistryToken,
-  notificationServiceToken,
-} from '@nocobase/app-plugin-notification/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   createSubscriptions,
   DEFAULT_MAX_PUSH_DEVICES,
@@ -30,6 +27,7 @@ import { webPushServiceToken } from '../tokens.js';
 import { WebPushChannel } from '../channel.js';
 import { installLegacyMessageHandler } from '../compatibility.js';
 import { createPushTransport, type PushTransport } from '../transport.js';
+import { vapidKeys } from '../keys.js';
 import { PushError } from '../subscriptions.js';
 import {
   isPlaceholderContact,
@@ -99,6 +97,17 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
     };
   }
 
+  /** The VAPID public key of the private key configured now; a key the configuration has not validated yet gives none. */
+  private serverKey(): string | undefined {
+    const privateKey = this.app.config.get<string>('push.privateKey');
+    if (!privateKey) return undefined;
+    try {
+      return vapidKeys(privateKey).publicKey;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** What the push setup has and lacks, for the channel's summary and diagnosis; secrets stay out. */
   private readiness(): PushReadiness {
     const config = this.app.config.get<PushConfig>('push');
@@ -137,6 +146,7 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
             this.app.config.get<number>('push.maxDevices') ??
             DEFAULT_MAX_PUSH_DEVICES,
           this.exclusive(),
+          () => this.serverKey(),
         ),
         notifications: () => resolver.resolve(notificationServiceToken),
         base: this.app.config.get<string>('app.publicBasePath') ?? '/',
@@ -164,16 +174,18 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
         connection: () => container.resolve(databaseManagerToken).connection(),
       }),
     );
-    const registry = container.resolve(notificationExtensionRegistryToken);
-    installLegacyMessageHandler(registry, () =>
-      container.resolve(webPushServiceToken),
-    );
-    registry.registerChannelType(
-      WebPushChannel.forApplication(() => this.readiness()),
-    );
   }
 
   public override async boot(): Promise<void> {
+    const { container } = this.app;
+    installLegacyMessageHandler(container, () =>
+      container.resolve(webPushServiceToken),
+    );
+    container
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(
+        WebPushChannel.forApplication(() => this.readiness()),
+      );
     const config = this.app.config.get<PushConfig>('push');
     // Push services contact this address about abuse or outages; the template default reaches nobody.
     if (config?.privateKey && isPlaceholderContact(config.contact))

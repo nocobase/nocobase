@@ -12,6 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -27,9 +28,10 @@ const agentsCreateChatAgents: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).post(
       '/agents/chatAgents',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Add Chat Agents from a model service's chat models",
         operationId: 'agentsCreateChatAgents',

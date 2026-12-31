@@ -6,6 +6,7 @@ import {
 } from '@nocobase/app-server/plugins';
 
 import serviceProviders from './providers/index.js';
+import mcpEndpoint from './mcp/endpoint.js';
 import routes from './routes/index.js';
 
 const agentsPlugin: AppServerPlugin = defineServerPlugin({
@@ -14,7 +15,7 @@ const agentsPlugin: AppServerPlugin = defineServerPlugin({
   packageName: '@nocobase/app-plugin-agents',
   locales: () => import('./locales/index.js'),
   serviceProviders,
-  routes,
+  routes: [...routes, mcpEndpoint],
   database: {
     migrations: './database/migrations',
     seeds: './database/seeds',

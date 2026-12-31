@@ -25,6 +25,8 @@ const esES: LocaleResource<typeof enUS> = {
     close: 'Cerrar',
     cancel: 'Cancelar',
     create: 'Crear',
+    createdWithoutNotification:
+      'Se creó la tarea, pero no se pudo enviar la notificación.',
     created: 'Tarea creada "{{title}}"',
     status: {
       open: 'Para hacer',
@@ -35,6 +37,12 @@ const esES: LocaleResource<typeof enUS> = {
       'in-progress': 'Iniciar',
       done: 'Completo',
       open: 'Reabrir',
+    },
+    discard: {
+      title: '¿Descartar los cambios?',
+      description: 'Lo que has introducido no se ha guardado y se perderá.',
+      keep: 'Seguir editando',
+      confirm: 'Descartar cambios',
     },
     form: {
       help: 'Describa la obra y elija quién debe encargarse de ella.',

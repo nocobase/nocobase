@@ -24,6 +24,18 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.early-wake",
+    "title": "A member queues work just after an idle single-app Runner wakes early",
+    "expected": "The Runner picks up the queued work immediately after an isolated empty wake without waiting for the fallback interval.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.mac-memory",
+    "title": "An operator checks available memory on a Mac Runner",
+    "expected": "The runtime reports free and inactive memory together, capped at physical memory, and continues reporting free memory if vm_stat fails.",
+    "requires": ["runner", "device"]
+  },
+  {
     "key": "agent-runtimes.enable-trae",
     "title": "在执行机上启用 TRAE CLI",
     "expected": "执行机的工具列表显示已启用的 TRAE CLI。",
@@ -71,8 +83,8 @@ function: Agent runtime administration
   },
   {
     "key": "agent-runtimes.clear-quota",
-    "title": "An operator clears a resolved quota wait",
-    "expected": "The runtime's quota display clears the selected waiting state.",
+    "title": "清除旧额度记录让暂停的工具恢复接活",
+    "expected": "工具因达到暂停接活阈值或额度用尽而停止接活时，运行环境的所有者或管理员点击「已达额度阈值」或额度用尽标记旁的「清除」并确认后，提示消失，排队的工作立即被领取，原阈值数值不变；两种提示同时存在时清除一次即全部解除。只能查看的人看得到提示，但没有「清除」按钮。",
     "permission": true,
     "requires": ["runner"]
   },
@@ -105,10 +117,66 @@ function: Agent runtime administration
     "expected": "Opening a runtime adds ?runtime=<id> to the address; opening that address shows the runtime's sheet directly, and the browser's Back closes it."
   },
   {
+    "key": "agent-runtimes.antigravity-windows",
+    "title": "An operator checks Antigravity usage by model group",
+    "expected": "The runtime shows separate five-hour and weekly usage bars for Gemini and Claude / GPT after each group has run.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.antigravity-threshold",
+    "title": "An operator pauses new work for a model group at its usage threshold",
+    "expected": "Only the group at the threshold shows a pause, and new work for the other group can still start.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.antigravity-reset",
+    "title": "A member resumes work after an Antigravity quota reset",
+    "expected": "The pause clears at the last applicable reset and the original runtime can take the waiting work again.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.acp-quota",
+    "title": "A member finds a way to continue a task after an ACP tool runs out of quota",
+    "expected": "The task explains the quota wait and offers to switch runtimes or agents, even if the reset time is unknown.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.acp-rate-limit",
+    "title": "A member uses the same runtime after a temporary ACP rate limit",
+    "expected": "A temporary rate limit or a lack of model capacity leaves the runtime free of quota exhaustion warnings and able to accept new work.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.interrupted-usage",
+    "title": "An operator reviews token usage for an interrupted Antigravity run",
+    "expected": "Usage history includes the tokens consumed before the interruption and counts reasoning only once in the output total.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.quota-ceiling",
     "title": "Two administrators set different tools' pause thresholds at once",
     "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",
     "permission": true
+  },
+  {
+    "key": "agent-runtimes.empty",
+    "title": "An administrator opens Runtimes before any runtime is connected",
+    "expected": "The page says that no runtimes are connected yet and what connecting one allows, without column headers, filters or a zero count, and Add runtime appears once, in the page header."
+  },
+  {
+    "key": "agent-runtimes.load-failed",
+    "title": "An administrator opens Runtimes while the list cannot be loaded",
+    "expected": "The page says that the runtimes could not be loaded and does not offer Add runtime or the empty-list text. Retry keeps the message on screen until the list loads, and then the runtimes and Add runtime appear."
+  },
+  {
+    "key": "agent-runtimes.connect-unsaved",
+    "title": "An administrator closes Add runtime after changing the concurrency",
+    "expected": "Cancel, the close button, Escape and browser Back each ask whether to discard the changes. Keep editing leaves the dialog open with the changed concurrency, and Discard closes it. An unchanged form, or one whose install command is already shown, closes without asking."
+  },
+  {
+    "key": "agent-runtimes.connect-failed",
+    "title": "An administrator generates an install command while the server refuses it",
+    "expected": "The dialog cannot be closed while the command is being generated. When it fails, the reason stays at the top of the form with every entered value kept, and trying again shows the install command once the server accepts it."
   }
 ]
 ```

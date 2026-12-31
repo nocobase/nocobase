@@ -4,7 +4,7 @@ Use Client Routes for navigable browser pages. A plugin contributes its pages th
 
 ## Settings pages
 
-A plugin's administration page is declared with `defineSystemSettingsRoutes()` and mounted under `/settings`, in the application's System settings ([System settings navigation](../../nocobase-app-development/references/settings-navigation.md)). The definition is the same as an App route's; its `path` is relative to `/settings`, a top-level page names a built-in category with `parent` through `SYSTEM_SETTINGS_CATEGORIES` (`application`, `account`, `automation`, `messages`, `ai`, `data`, `system` or `other`), a top-level group declares `kind: 'module'`, and without its own `authz` it admits only unrestricted administrators. A plugin with business configuration may add its own category with a root group declaring `category: true`; a page naming an unknown category is shown under `other` ([categories](../../nocobase-app-development/references/settings-navigation.md#categories)). Pass several contributions as an array:
+A plugin's administration page is declared with `defineSystemSettingsRoutes()` and mounted under `/settings`, in the application's System settings ([System settings navigation](../../nocobase-app-development/references/settings-navigation.md)). The definition is the same as an App route's; its `path` is relative to `/settings`, a top-level page names a built-in category with `parent` through `SYSTEM_SETTINGS_CATEGORIES` (`account`, `ai`, `messages`, `automation`, `data`, `application`, `system` or `other`), a top-level group declares `kind: 'module'`, and without its own `authz` it admits only unrestricted administrators. A plugin with business configuration may add its own category with a root group declaring `category: true`; a page naming an unknown category is shown under `other` ([categories](../../nocobase-app-development/references/settings-navigation.md#categories)). Pass several contributions as an array:
 
 ```ts
 import {
@@ -128,6 +128,30 @@ export default function OrdersPage(): ReactElement {
 }
 ```
 
+A pathless group never matches its parent's address on its own: under a page, the parent address still renders that page with an empty `Outlet`, so a heading group in a page's sidebar does not hide the page. When a page, or a group whose `path` gives it an address other than its parent's, should open one of its pages instead, declare `defaultChild` with that page's route name (`<packageName>:<name>` or `app:<name>` for another package). The application replaces the address with the page's, so Back skips the parent address; do not write a `<Navigate>` that depends on `useOutlet()` for this. The target must be a descendant page with a static path other than the parent's, and a group declaring it serves its address, so no page may share that address; start-up checks both. A group without `defaultChild` can still share its address with a home page. The redirect does not check permissions: the target applies its own `authz` like any link to it and shows its denied state to a viewer it does not admit, so name a page everyone who opens the parent may open. For a default that depends on data or keeps the query, such as the first report, keep the redirect in the page as [child routes](client-child-routes.md) shows.
+
+```ts
+export default defineAppRoutes([
+  {
+    name: 'center',
+    path: '/center',
+    authz: 'skip',
+    defaultChild: 'center-pending',
+    componentLoader: () => import('./pages/center/layout.js'),
+    children: [
+      {
+        name: 'center-lists',
+        navigation: { title: 'center.lists' },
+        children: [
+          { name: 'center-pending', path: 'pending', componentLoader: () => import('./pages/center/pending.js') },
+          { name: 'center-done', path: 'done', componentLoader: () => import('./pages/center/done.js') },
+        ],
+      },
+    ],
+  },
+]);
+```
+
 ### Badges on navigation entries
 
 `navigation.badge` puts a count beside a menu entry, such as unread messages. It is a React hook returning `{ count, tone? }` (`tone` is `default` or `attention`) or `undefined`; the menu calls it while it renders the entry, and `undefined` or `0` shows nothing. The hook runs inside the signed-in session, and the shell remounts when the person changes, so it starts over for each person. The hook owns its data: read it with a query and refresh it from a realtime topic or a write's invalidation; never start a request from the hook's body on each render. The templates show it on every page entry, including a page that has a sub-menu of its own, inside sub-menus, sections and the collapsed sidebar's popover too; a layout may pass its own count for an entry through `NavigationMenu`'s `badges`, which replaces the declared one.
@@ -156,7 +180,7 @@ export default defineAppRoutes([
 
 Relative links resolve from the current route. Test direct navigation, refresh, browser back and forward, parent layout preservation, menu selection, denied access, and each intended Outlet.
 
-A root App route may declare `parent` to be appended to an existing navigation group: a group name in the same package, or `package-name:group-name` for one another package declares. Only root entries may declare it; its path is relative to the target group. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
+A root App route may declare `parent` to be appended to a navigation group or a layout route with both `componentLoader` and `children`. Use the route name within the same package or `package-name:route-name` across packages. Only root entries may declare `parent`. The child path is relative to the target, and a layout must render an `Outlet` for the child. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
 
 ## Implement page Tabs through child routes
 

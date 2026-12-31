@@ -1,8 +1,23 @@
 import { z } from 'zod';
 
+import {
+  OCCURRENCE_STATUSES,
+  SETTING_LIMITS,
+  type OccurrencePageMeta as OccurrencePageMetaValue,
+  type OccurrenceView,
+  type ScheduleDetailView,
+  type ScheduleListMeta,
+  type ScheduleRunReceipt,
+  type SchedulerConfigChange,
+  type ScheduleView,
+} from '../../shared/types.js';
+import type { OccurrenceCursor, OccurrenceQuery } from '../store.js';
+
 /** Rows a page holds unless the caller asks otherwise, and the most it may ask for. */
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
+/** The furthest page of Schedules a caller may ask for. */
+export const MAX_PAGE = 1000;
 
 const PageSize = z.coerce
   .number()
@@ -14,90 +29,43 @@ const PageSize = z.coerce
 export const ScheduleParams: z.ZodObject<{ scheduleId: z.ZodString }> =
   z.object({ scheduleId: z.string().min(1) });
 
-export type ScheduleParams = z.infer<typeof ScheduleParams>;
+export const OccurrenceParams: z.ZodObject<{ occurrenceId: z.ZodString }> =
+  z.object({ occurrenceId: z.string().min(1) });
+
+const visibility = z.enum(['system', 'business']);
+
+/** The query string as the request carries it, before validation. */
+type QueryString = Record<string, unknown>;
+
+export interface ScheduleListInput {
+  page: number;
+  pageSize: number;
+  visibility?: 'system' | 'business' | undefined;
+}
 
 /** The administration table pages by number, so it can show a total. */
-export const ScheduleListQuery: z.ZodObject<{
-  page: z.ZodDefault<z.ZodCoercedNumber>;
-  pageSize: z.ZodDefault<z.ZodCoercedNumber>;
-}> = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: PageSize,
-});
-
-export type ScheduleListQuery = z.infer<typeof ScheduleListQuery>;
-
-/**
- * The page token is opaque to clients: it encodes how many of the newest occurrences earlier pages already returned.
- * History grows at the head, so an offset can repeat a row a new firing pushed down; it never skips one.
- */
-export function encodeOccurrencePageToken(offset: number): string {
-  return Buffer.from(`occurrences:${offset}`, 'utf8').toString('base64url');
-}
-
-function decodeOccurrencePageToken(token: string): number | undefined {
-  const match = /^occurrences:(\d{1,9})$/u.exec(
-    Buffer.from(token, 'base64url').toString('utf8'),
-  );
-  return match ? Number(match[1]) : undefined;
-}
-
-/** History is a feed, so it pages by cursor. */
-export const OccurrenceListQuery: z.ZodObject<{
-  pageSize: z.ZodDefault<z.ZodCoercedNumber>;
-  pageToken: z.ZodPipe<
-    z.ZodOptional<z.ZodString>,
-    z.ZodTransform<number, string | undefined>
-  >;
-}> = z.object({
-  pageSize: PageSize,
-  pageToken: z
-    .string()
-    .optional()
-    .transform((token, context): number => {
-      if (token === undefined || token === '') return 0;
-      const offset = decodeOccurrencePageToken(token);
-      if (offset !== undefined) return offset;
-      context.addIssue({
-        code: 'custom',
-        message: 'The page token is not one this server issued.',
-      });
-      return z.NEVER;
+export const ScheduleListQuery: z.ZodType<ScheduleListInput, QueryString> =
+  z.object({
+    page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+    pageSize: PageSize,
+    visibility: visibility.optional().meta({
+      description:
+        'Only business tasks (`business`) or system maintenance (`system`).',
     }),
-});
+  });
 
-export type OccurrenceListQuery = z.infer<typeof OccurrenceListQuery>;
+const occurrenceStatus = z.enum(OCCURRENCE_STATUSES);
+const triggerType = z.enum(['scheduled', 'manual']);
 
-const OCCURRENCE_STATUSES = [
-  'pending',
-  'running',
-  'waiting',
-  'succeeded',
-  'failed',
-  'skipped',
-  'cancelled',
-  'timed_out',
-  'triggered',
-] as const;
-
-type OccurrenceStatus = (typeof OCCURRENCE_STATUSES)[number];
-const occurrenceStatus: z.ZodEnum<{ [Status in OccurrenceStatus]: Status }> =
-  z.enum(OCCURRENCE_STATUSES);
-
-/** Where the next page of the application-wide history starts: after the last row of this one. */
-export function encodeHistoryPageToken(
-  scheduledAt: string,
-  id: string,
-): string {
+/** Where the next page starts: after the last row of this one. */
+export function encodePageToken(cursor: OccurrenceCursor): string {
   return Buffer.from(
-    JSON.stringify(['history', scheduledAt, id]),
+    JSON.stringify(['runs', cursor.scheduledAt, cursor.id]),
     'utf8',
   ).toString('base64url');
 }
 
-function decodeHistoryPageToken(
-  token: string,
-): { readonly scheduledAt: string; readonly id: string } | undefined {
+function decodePageToken(token: string): OccurrenceCursor | undefined {
   try {
     const value: unknown = JSON.parse(
       Buffer.from(token, 'base64url').toString('utf8'),
@@ -105,7 +73,7 @@ function decodeHistoryPageToken(
     if (
       Array.isArray(value) &&
       value.length === 3 &&
-      value[0] === 'history' &&
+      value[0] === 'runs' &&
       typeof value[1] === 'string' &&
       typeof value[2] === 'string' &&
       !Number.isNaN(Date.parse(value[1]))
@@ -118,263 +86,322 @@ function decodeHistoryPageToken(
 }
 
 /**
- * The history of every Schedule, filtered and paged by cursor. A repeated `status` keeps occurrences in any of them;
- * `from` and `to` bound the planned time `scheduledAt`, `from` inclusive and `to` exclusive.
+ * The runs of one Schedule or of all of them, filtered and paged by a `(scheduledAt, id)` cursor. A repeated `status`
+ * keeps runs in any of them; `from` (inclusive) and `to` (exclusive) bound the planned time.
  */
-export interface HistoryListQueryValue {
-  readonly scheduleId?: string;
-  readonly status?: (typeof OCCURRENCE_STATUSES)[number][];
-  readonly from?: string;
-  readonly to?: string;
-  readonly pageSize: number;
-  readonly pageToken?: { readonly scheduledAt: string; readonly id: string };
+export interface OccurrenceListInput {
+  scheduleId?: string | undefined;
+  status?: (typeof OCCURRENCE_STATUSES)[number][] | undefined;
+  triggerType?: 'scheduled' | 'manual' | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  pageSize: number;
+  pageToken?: OccurrenceCursor | undefined;
 }
 
-export const HistoryListQuery: z.ZodObject<{
-  scheduleId: z.ZodOptional<z.ZodString>;
-  status: z.ZodPreprocess<z.ZodOptional<z.ZodArray<typeof occurrenceStatus>>>;
-  from: z.ZodOptional<z.ZodISODateTime>;
-  to: z.ZodOptional<z.ZodISODateTime>;
-  pageSize: z.ZodDefault<z.ZodCoercedNumber>;
-  pageToken: z.ZodPipe<
-    z.ZodOptional<z.ZodString>,
-    z.ZodTransform<HistoryListQueryValue['pageToken'], string | undefined>
-  >;
-}> = z.object({
-  scheduleId: z.string().min(1).optional().meta({
-    description: 'Only the occurrences of this Schedule.',
+export const OccurrenceListQuery: z.ZodType<OccurrenceListInput, QueryString> =
+  z
+    .object({
+      scheduleId: z.string().min(1).optional().meta({
+        description:
+          'Only the runs of this Schedule (application-wide history only).',
+      }),
+      status: z
+        .preprocess(
+          (value) =>
+            value === undefined || Array.isArray(value) ? value : [value],
+          z.array(occurrenceStatus).optional(),
+        )
+        .meta({
+          description:
+            'Only runs in one of these states; repeat the parameter for several.',
+        }),
+      triggerType: triggerType.optional().meta({
+        description: 'Only scheduled or only manual runs.',
+      }),
+      from: z.iso.datetime({ offset: true }).optional().meta({
+        description: 'Only runs planned for this time or later.',
+      }),
+      to: z.iso.datetime({ offset: true }).optional().meta({
+        description: 'Only runs planned for before this time.',
+      }),
+      pageSize: PageSize,
+      pageToken: z
+        .string()
+        .optional()
+        .transform((token, context) => {
+          if (token === undefined || token === '') return undefined;
+          const cursor = decodePageToken(token);
+          if (cursor) return cursor;
+          context.addIssue({
+            code: 'custom',
+            message: 'The page token is not one this server issued.',
+          });
+          return z.NEVER;
+        }),
+    })
+    .superRefine((value, context) => {
+      if (
+        value.from &&
+        value.to &&
+        Date.parse(value.from) > Date.parse(value.to)
+      )
+        context.addIssue({
+          code: 'custom',
+          path: ['from'],
+          message: 'must not be after `to`.',
+        });
+    });
+
+/** The store query a validated history request asks for. */
+export function occurrenceQueryOf(
+  input: OccurrenceListInput,
+  scheduleId: string | undefined = input.scheduleId,
+): OccurrenceQuery {
+  return {
+    ...(scheduleId !== undefined ? { scheduleId } : {}),
+    ...(input.status?.length ? { statuses: input.status } : {}),
+    ...(input.triggerType ? { triggerType: input.triggerType } : {}),
+    ...(input.from ? { from: new Date(input.from) } : {}),
+    ...(input.to ? { to: new Date(input.to) } : {}),
+    ...(input.pageToken ? { after: input.pageToken } : {}),
+    limit: input.pageSize,
+  };
+}
+
+const days = SETTING_LIMITS.retentionDays;
+const occurrences = SETTING_LIMITS.maxOccurrencesPerSchedule;
+
+export interface ConfigUpdateValue {
+  revision: string;
+  retentionDays?: number | undefined;
+  maxOccurrencesPerSchedule?: number | undefined;
+  restore?:
+    true | ('retentionDays' | 'maxOccurrencesPerSchedule')[] | undefined;
+}
+
+export const ConfigUpdateInput: z.ZodType<
+  ConfigUpdateValue,
+  ConfigUpdateValue
+> = z.strictObject({
+  revision: z.string().min(1).meta({
+    description:
+      'The configuration revision the settings were read at (`meta.jobs.settings.revision`).',
   }),
-  status: z
-    .preprocess(
-      (value) =>
-        value === undefined || Array.isArray(value) ? value : [value],
-      z.array(occurrenceStatus).optional(),
-    )
+  retentionDays: z.number().int().min(days.min).max(days.max).optional(),
+  maxOccurrencesPerSchedule: z
+    .number()
+    .int()
+    .min(occurrences.min)
+    .max(occurrences.max)
+    .optional(),
+  restore: z
+    .union([
+      z.literal(true),
+      z.array(z.enum(['retentionDays', 'maxOccurrencesPerSchedule'])),
+    ])
+    .optional()
     .meta({
       description:
-        'Only occurrences in one of these states; repeat the parameter for several.',
-    }),
-  from: z.iso.datetime({ offset: true }).optional().meta({
-    description: 'Only occurrences planned for this time or later.',
-  }),
-  to: z.iso.datetime({ offset: true }).optional().meta({
-    description: 'Only occurrences planned for before this time.',
-  }),
-  pageSize: PageSize,
-  pageToken: z
-    .string()
-    .optional()
-    .transform((token, context) => {
-      if (token === undefined || token === '') return undefined;
-      const cursor = decodeHistoryPageToken(token);
-      if (cursor) return cursor;
-      context.addIssue({
-        code: 'custom',
-        message: 'The page token is not one this server issued.',
-      });
-      return z.NEVER;
+        'Remove the values saved here, for every setting (`true`) or the ones named, returning to config.yml or the defaults.',
     }),
 });
 
-// Response schemas. They describe what the routes send in the API document at `/api/swagger/docs`; nothing validates a
-// response against them.
-
-const targetState = z.enum(['ready', 'disabled', 'missing', 'invalid']);
+// Response schemas. They describe what the routes send in the API document; nothing validates a response against them.
 
 const lastRun = z
   .object({
+    id: z.string(),
     status: occurrenceStatus,
+    triggerType,
     reason: z.string().optional(),
+    scheduledAt: z.iso.datetime().optional(),
     finishedAt: z.iso.datetime().optional(),
+    durationMs: z.number().int().min(0).optional(),
   })
   .meta({
     ref: 'SchedulerLastRun',
-    description: "The outcome of the Schedule's latest firing.",
+    description: "The Schedule's latest run.",
   });
 
 const scheduleFields = {
   id: z.string(),
-  appName: z.string(),
-  key: z.string().meta({
+  sourceType: z.enum(['code', 'managed']).meta({
     description:
-      'The key the Schedule was defined with, unique within the application.',
+      '`code` for a job a plugin registers; `managed` is reserved for Schedules administrators create later.',
   }),
-  sourceType: z.string().meta({
+  scope: z.string().meta({
     description:
-      'Where the definition comes from: `code` for a Schedule `defineSchedule` declares.',
+      'The package that registered the job, by convention its package name.',
   }),
-  title: z.string(),
+  jobName: z.string(),
+  backendName: z.string().meta({
+    description:
+      'The `jobs` configuration it runs on; `memory` for the built-in one.',
+  }),
+  visibility,
+  title: z.string().meta({
+    description: 'In the language of the request.',
+  }),
   description: z.string().optional(),
-  cron: z
-    .string()
-    .meta({ description: 'The cron expression, evaluated in `timezone`.' }),
-  timezone: z
-    .string()
-    .meta({ description: 'An IANA time zone, such as `Asia/Shanghai`.' }),
-  from: z.iso
-    .datetime()
-    .optional()
-    .meta({ description: 'The first moment the Schedule may fire.' }),
-  to: z.iso.datetime().optional().meta({
-    description: 'The moment after which the Schedule no longer fires.',
+  cron: z.string().optional(),
+  everyMs: z.number().int().min(1).optional().meta({
+    description: 'The interval in milliseconds, for a Schedule without `cron`.',
   }),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .meta({ description: 'How many firings the Schedule has in all.' }),
-  enabled: z.boolean().meta({
-    description: 'Whether an administrator has the Schedule switched on.',
-  }),
-  targetType: z
-    .string()
-    .meta({ description: 'The registered target type a firing runs.' }),
-  lifecycleState: z.enum(['active', 'inactive']).meta({
+  timezone: z.string(),
+  overlap: z.enum(['skip', 'allow']),
+  pausable: z.boolean().meta({
     description:
-      '`inactive` when the application no longer defines the Schedule; `inactiveReason` says why.',
+      'Whether its code lets an administrator switch it on and off (`meta.pausable`).',
   }),
-  inactiveReason: z
-    .string()
-    .optional()
-    .meta({ description: 'Such as `definition_removed`.' }),
-  definitionHash: z.string(),
-  runCount: z
-    .number()
-    .int()
-    .min(0)
-    .meta({ description: 'How many times the Schedule has fired.' }),
-  completedCount: z
-    .number()
-    .int()
-    .min(0)
-    .meta({ description: 'How many occurrences finished `succeeded`.' }),
+  manualTrigger: z.boolean().meta({
+    description:
+      'Whether its code lets an administrator run it now and retry a failed run (`meta.manualTrigger`).',
+  }),
+  enabled: z.boolean(),
+  lifecycleState: z.enum(['active', 'inactive']),
+  inactiveReason: z.string().optional().meta({
+    description: '`definition_removed` or `plugin_removed`.',
+  }),
+  scheduleStatus: z.enum(['active', 'paused', 'inactive']),
+  running: z.boolean().meta({
+    description: 'Whether a run holds the Schedule now.',
+  }),
+  runCount: z.number().int().min(0),
+  succeededCount: z.number().int().min(0),
   nextRunAt: z.iso.datetime().optional(),
   lastRunAt: z.iso.datetime().optional(),
   lastRun: lastRun.optional(),
-  scheduleStatus: z.enum(['active', 'paused']).meta({
-    description:
-      '`active` when the Schedule is enabled and its lifecycle is active; otherwise `paused`.',
-  }),
-  targetState,
-  targetSummary: z.object({
-    targetLabel: z.string(),
-    description: z.string().optional(),
-    href: z.string().optional().meta({
-      description: 'An application path to the target, when it has a page.',
-    }),
-    state: targetState.optional(),
-  }),
 };
 
-export const ScheduleSchema: z.ZodType = z
+export const ScheduleSchema: z.ZodType<ScheduleView> = z
   .object(scheduleFields)
   .meta({ ref: 'SchedulerSchedule' });
 
-export const ScheduleDetailSchema: z.ZodType = z
+export const ScheduleDetailSchema: z.ZodType<ScheduleDetailView> = z
   .object({
     ...scheduleFields,
     upcomingRuns: z.array(z.iso.datetime()).meta({
       description:
-        'The next firings, at most three, within the window and limit; empty while the Schedule is paused.',
+        'The next planned runs, at most three; empty unless the Schedule is active.',
     }),
   })
   .meta({ ref: 'SchedulerScheduleDetail' });
 
-const configSource = z.enum(['environment', 'config', 'default']);
-
-const removedFromCode = z.object({
-  id: z.string(),
-  key: z.string(),
-  title: z.string(),
-  lastRunAt: z.iso.datetime().optional(),
-  lastRun: lastRun.optional(),
-});
-
-export const SchedulerJobsSchema: z.ZodType = z
+const setting = z
   .object({
-    configuration: z.string().nullable().meta({
-      description:
-        'The `jobs.backends` entry the Schedules run on; `null` for the built-in memory configuration.',
-    }),
+    value: z.union([z.number(), z.boolean()]),
+    source: z.enum(['default', 'config', 'environment', 'store', 'code']),
+    editable: z.boolean(),
+    readonlyReason: z.string().optional(),
+    env: z.string().optional(),
+    stored: z.boolean(),
+  })
+  .meta({ ref: 'SchedulerSetting' });
+
+const settings = z
+  .object({
+    revision: z.string().optional(),
+    retentionDays: setting,
+    maxOccurrencesPerSchedule: setting,
+    autoPrune: setting,
+  })
+  .meta({ ref: 'SchedulerSettings' });
+
+const jobs = z
+  .object({
+    configuration: z.string().nullable(),
     selectedBy: z.enum(['scheduler.jobs', 'jobs.default', 'built-in']),
     adapter: z.string(),
-    pluginRegistered: z.boolean(),
     multiInstance: z.boolean().meta({
-      description: 'Whether more than one instance may run the Schedules.',
+      description:
+        'Whether the configured backend is shared by instances. It does not check that every instance uses it.',
     }),
-    persistencePath: z.string().optional().meta({
-      description: 'Where the memory adapter writes its rules on shutdown.',
-    }),
+    persistencePath: z.string().optional(),
     concurrency: z.number().int().min(1),
     attempts: z.number().int().min(1),
     namespace: z.string().optional(),
     connection: z.string().optional().meta({
+      description: 'The backend address; credentials are never included.',
+    }),
+    queueStatus: z.enum(['reachable', 'unreachable']).meta({
+      description: 'Whether this instance read its job queues just now.',
+    }),
+    backendStatus: z.enum(['reachable', 'unreachable', 'unverified']).meta({
       description:
-        'The backend address, `host:port` or a URL; credentials are never included.',
+        "Whether the backend the Scheduler's schedules run on answered just now: unverified when this instance had nothing on it to ask.",
     }),
-    sources: z.object({
-      configuration: configSource,
-      adapter: configSource,
-      concurrency: configSource,
-      attempts: configSource,
-      namespace: configSource.optional(),
-      connection: configSource.optional(),
-    }),
-    removedFromCode: z.array(removedFromCode).meta({
-      description:
-        'Schedules the database still holds as active that no definition this instance loaded declares; `scheduler sync --finalize` deactivates them.',
-    }),
+    queues: z.array(
+      z.object({
+        scope: z.string(),
+        backend: z.string(),
+        counts: z.record(z.string(), z.number()).optional(),
+      }),
+    ),
+    settings,
   })
   .meta({ ref: 'SchedulerJobs' });
 
-export const SchedulePageMeta: z.ZodType = z
+export const SchedulePageMeta: z.ZodType<ScheduleListMeta> = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     total: z.number().int().min(0),
-    jobs: SchedulerJobsSchema.optional().meta({
-      description:
-        'The jobs configuration the Schedules run on, for the administration page.',
+    counts: z.object({
+      all: z.number().int().min(0),
+      business: z.number().int().min(0),
+      system: z.number().int().min(0),
+      enabled: z.number().int().min(0),
+      paused: z.number().int().min(0),
+      attention: z.number().int().min(0),
     }),
+    canManage: z.boolean(),
+    jobs,
   })
   .meta({ ref: 'SchedulerPageMeta' });
 
-export const ScheduleOccurrenceSchema: z.ZodType = z
+export const OccurrenceSchema: z.ZodType<OccurrenceView> = z
   .object({
     id: z.string(),
     scheduleId: z.string(),
+    scheduleTitle: z.string().optional(),
     status: occurrenceStatus,
-    reason: z.string().optional(),
-    executionCount: z.number().int().min(0),
-    startedAt: z.iso.datetime(),
-    scheduledAt: z.iso.datetime().optional().meta({
-      description:
-        'The firing time the occurrence was planned for, by which the history is sorted and filtered. Records written before planned times were kept carry their start time.',
+    triggerType,
+    triggeredByUserId: z.string().optional(),
+    reason: z.string().optional().meta({
+      description: 'Redacted, at most 255 characters.',
     }),
-    acceptedAt: z.iso.datetime().optional(),
+    executionCount: z.number().int().min(0),
+    scheduledAt: z.iso.datetime(),
+    startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().optional(),
-    targetReceipt: z.record(z.string(), z.unknown()).optional(),
-    resultSummary: z.record(z.string(), z.unknown()).optional(),
-    target: z.object({
-      type: z.string(),
-      reference: z
-        .object({ type: z.string(), id: z.string() })
-        .optional()
-        .meta({
-          description:
-            'What the target created for this firing, such as a run it started.',
-        }),
-      href: z.string().optional().meta({
-        description: 'An application path to `reference`, when it has a page.',
-      }),
+    durationMs: z.number().int().min(0).optional(),
+    resultSummary: z.record(z.string(), z.unknown()).optional().meta({
+      description: 'What the job returned, with secrets redacted.',
     }),
   })
   .meta({ ref: 'SchedulerOccurrence' });
 
-export const HistoryPageMeta: z.ZodType = z.object({
-  nextPageToken: z.string().optional().meta({
-    description:
-      'Pass back unchanged as `pageToken` for the next page; absent on the last page.',
-  }),
-});
+export const OccurrencePageMeta: z.ZodType<OccurrencePageMetaValue> = z
+  .object({
+    nextPageToken: z.string().optional().meta({
+      description:
+        'Pass back unchanged as `pageToken` for the next page; absent on the last page.',
+    }),
+  })
+  .meta({ ref: 'SchedulerOccurrencePageMeta' });
+
+export const RunReceiptSchema: z.ZodType<ScheduleRunReceipt> = z
+  .object({
+    occurrenceId: z.string(),
+    scheduleId: z.string(),
+    enqueuedAt: z.iso.datetime(),
+  })
+  .meta({ ref: 'SchedulerRunReceipt' });
+
+export const ConfigChangeSchema: z.ZodType<SchedulerConfigChange> = z
+  .object({
+    settings,
+    takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']),
+  })
+  .meta({ ref: 'SchedulerConfigChange' });

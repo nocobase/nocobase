@@ -275,7 +275,7 @@ describe('entry counts', () => {
   it('shows the count a route declares, nothing at zero or none, and lets the layout replace it', () => {
     const declared = (
       name: string,
-      badge: { count: number; tone?: 'attention' } | undefined,
+      badge: { count: number; tone?: 'attention' | 'danger' } | undefined,
     ): RouteNavigationItem => ({
       route: {
         ...page(name),
@@ -288,6 +288,7 @@ describe('entry counts', () => {
       declared('tasks', { count: 0 }),
       declared('drafts', undefined),
       declared('alerts', { count: 7 }),
+      declared('reconnect', { count: 1, tone: 'danger' }),
     ];
     const badgeOf = (name: string) =>
       screen
@@ -299,6 +300,8 @@ describe('entry counts', () => {
     expect(badgeOf('tasks')).toBeNull();
     expect(badgeOf('drafts')).toBeNull();
     expect(badgeOf('alerts · 7')).not.toHaveClass('bg-primary');
+    // Something that stops working until the viewer acts is red.
+    expect(badgeOf('reconnect · 1')).toHaveClass('text-destructive');
     unmount();
     render(shell(items, undefined, true, { alerts: 2, mail: 0 }), {
       wrapper: I18n,
@@ -669,9 +672,8 @@ describe('sidebar shell', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Navigation' });
     expect(sheet).toHaveAttribute('data-sidebar', 'sidebar');
     await user.click(within(sheet).getByRole('link', { name: 'Home' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    // A followed link removes the drawer at once, without waiting for its exit animation.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -681,6 +683,33 @@ describe('sidebar shell', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+  });
+
+  it('swipes the phone sheet out through the start edge, following a language switch', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    const switched = await createTestI18nRuntime({
+      strict: false,
+      application: {
+        namespace: '@nocobase/test-app',
+        resources: {
+          'en-US': () => Promise.resolve({}),
+          'fa-IR': () => Promise.resolve({}),
+        },
+      },
+    });
+    render(
+      <TestI18nProvider runtime={switched}>
+        {shell([{ route: page('Home'), children: [] }])}
+      </TestI18nProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Navigation' });
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'left');
+    await act(() => switched.changeLanguage('fa-IR'));
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'right');
+    await act(() => switched.changeLanguage('en-US'));
+    expect(sheet).toHaveAttribute('data-swipe-direction', 'left');
   });
 });
 

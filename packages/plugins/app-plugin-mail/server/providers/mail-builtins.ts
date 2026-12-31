@@ -7,14 +7,15 @@ import { microsoftMailProviderDefinition } from '../adapters/microsoft/definitio
 import { createImapSmtpMailProviderDefinition } from '../adapters/imap-smtp/definition.js';
 import { ImapConnectionPool } from '../adapters/imap-smtp/connection-pool.js';
 import { createImapLocationPersistence } from '../store/sync.js';
-import { mailProviderRegistryToken } from '../tokens.js';
+import { mailProviderRegistryToken, mailRuntimeToken } from '../tokens.js';
 
 export class MailBuiltinsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-mail/builtins';
 
   private readonly imapPool = new ImapConnectionPool();
 
-  public override shutdown(): Promise<void> {
+  public override async shutdown(): Promise<void> {
+    await this.app.container.resolveIfCreated(mailRuntimeToken)?.close();
     return this.imapPool.closeAll();
   }
 

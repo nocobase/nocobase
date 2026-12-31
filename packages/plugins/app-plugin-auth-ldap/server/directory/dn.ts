@@ -147,6 +147,9 @@ export function parseDn(dn: string): ParsedDn | undefined {
       return rdns;
     }
     const separator = text[index];
+    // A BER value ends at the first character that is not hex, which may be anything.
+    if (separator !== ',' && separator !== ';' && separator !== '+')
+      return undefined;
     index += 1;
     if (separator === '+') continue;
     rdns.push(rdn);

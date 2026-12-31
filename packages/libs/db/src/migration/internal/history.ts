@@ -3,6 +3,17 @@ import type { MigrationConnection, MigrationHistoryRecord } from '../types.js';
 
 export const DEFAULT_MIGRATION_TABLE = '__nocobase_migrations';
 
+/** History and dry runs must not create a ledger on a fresh connection. */
+export async function readTaskHistoryIfPresent<T>(
+  connection: MigrationConnection,
+  tableName: string,
+  read: (connection: MigrationConnection, tableName: string) => Promise<T[]>,
+): Promise<T[]> {
+  const knex = await connection.client<Knex>();
+  if (!(await knex.schema.hasTable(tableName))) return [];
+  return read(connection, tableName);
+}
+
 /**
  * A task ledger: one table recording what has run. Migrations and seeds keep
  * separate ledgers because only one of them is reversible, but the table, its

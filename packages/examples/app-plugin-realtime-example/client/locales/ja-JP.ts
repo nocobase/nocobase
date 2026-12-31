@@ -25,6 +25,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     close: '閉じる',
     cancel: 'キャンセル',
     create: '作成',
+    createdWithoutNotification:
+      'タスクを作成しましたが、通知を送信できませんでした。',
     created: 'タスク「{{title}}」を作成しました',
     status: {
       open: 'やるべきこと',
@@ -35,6 +37,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       'in-progress': '開始',
       done: '完了',
       open: '再開',
+    },
+    discard: {
+      title: '変更を破棄しますか？',
+      description: '入力した内容は保存されておらず、失われます。',
+      keep: '編集を続ける',
+      confirm: '変更を破棄',
     },
     form: {
       help: '作業を説明し、誰がそれを担当するかを選択します。',

@@ -10,7 +10,12 @@ import {
 
 export type ReadState<T> =
   | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly error: unknown }
+  | {
+      readonly status: 'error';
+      readonly error: unknown;
+      /** The same read is running again; its failure stays in place until it settles. */
+      readonly retrying: boolean;
+    }
   | { readonly status: 'ready'; readonly data: T };
 
 /** What a read is given: a signal that fires when its result is no longer wanted, and whether to bypass caches. */
@@ -20,12 +25,35 @@ export interface ReadContext {
   readonly refresh: boolean;
 }
 
+/** Whether a read is under way, for the first time or again after a failure. */
+export function isReading(state: ReadState<unknown>): boolean {
+  return (
+    state.status === 'loading' || (state.status === 'error' && state.retrying)
+  );
+}
+
+/** Tells the page whether one part of it (`part`) is reading, and that it stopped when the part goes away. */
+export type ReportReading = (part: string, reading: boolean) => void;
+
+/** Reports `reading` for `part` while it changes, and `false` when the part unmounts. */
+export function useReportReading(
+  report: ReportReading,
+  part: string,
+  reading: boolean,
+): void {
+  useEffect(() => {
+    report(part, reading);
+  }, [report, part, reading]);
+  useEffect(() => () => report(part, false), [report, part]);
+}
+
 /**
  * Reads what `key` names and returns only a result that belongs to it.
  *
  * Each result is stored with the key it was read for, so after a switch the
  * previous selection's data, error or late response is never shown under the
- * new one: until the new read settles the state is `loading`. A read that is
+ * new one: until the new read settles the state is `loading`. A failure read
+ * again keeps showing, with `retrying` set, until the retry settles. A read that is
  * no longer wanted is also cancelled, so a long listing of the previous
  * connection stops requesting pages instead of running on in the background.
  */
@@ -61,7 +89,11 @@ export function useRead<T>(
       },
       (error: unknown) => {
         if (!controller.signal.aborted)
-          setResult({ key, attempt, state: { status: 'error', error } });
+          setResult({
+            key,
+            attempt,
+            state: { status: 'error', error, retrying: false },
+          });
       },
     );
     return () => controller.abort();
@@ -74,10 +106,12 @@ export function useRead<T>(
       }),
     [],
   );
-  const state: ReadState<T> =
-    result && result.key === key && result.attempt === attempt
-      ? result.state
-      : { status: 'loading' };
+  let state: ReadState<T> = { status: 'loading' };
+  if (result?.key === key) {
+    if (result.attempt === attempt) state = result.state;
+    else if (result.state.status === 'error')
+      state = { ...result.state, retrying: true };
+  }
   return { ...state, reload };
 }
 

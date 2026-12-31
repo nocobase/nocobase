@@ -11,8 +11,9 @@ import {
 } from '@nocobase/i18n/server';
 import type { Context, ErrorHandler } from 'hono';
 
+import { NotificationTemplateChannelError } from './templates.js';
 import enUS from './locales/en-US.js';
-import { NOTIFICATION_NAMESPACE } from './types.js';
+import { NOTIFICATION_NAMESPACE } from '@nocobase/notification';
 
 /** The error domain of every notification route: the plugin's URL namespace. */
 export const NOTIFICATION_ERROR_DOMAIN = 'notifications';
@@ -56,7 +57,20 @@ export function notificationApiError(
   });
 }
 
-export const notificationErrorHandler: ErrorHandler = apiErrorHandler;
+export const notificationErrorHandler: ErrorHandler = (error, context) =>
+  apiErrorHandler(
+    error instanceof NotificationTemplateChannelError
+      ? notificationApiError(context, {
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_TEMPLATE_CHANNEL',
+          key: 'errors.preferenceUnknown',
+          fieldViolations: [
+            { field: 'channelType', description: error.message },
+          ],
+        })
+      : error,
+    context,
+  );
 
 function localize(
   context: Context,
@@ -101,6 +115,15 @@ function englishMessage(
       ? String(value)
       : JSON.stringify(value);
   });
+}
+
+/** The text of `key` with the request's language, for an error's `localizedMessage`; `undefined` without one. */
+export function localizedNotificationText(
+  context: Context,
+  key: string,
+  params?: Readonly<Record<string, unknown>>,
+): { readonly locale: string; readonly message: string } | undefined {
+  return localize(context, key, params);
 }
 
 /** The text of `key` in the request's language when the i18n middleware resolved one, else in English. */

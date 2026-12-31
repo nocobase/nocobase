@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const server = vi.hoisted(() => ({
   values: {} as Record<string, unknown>,
   writes: [] as [string, unknown][],
+  failing: new Set<string>(),
 }));
 
 vi.mock('@nocobase/app-client', () => {
@@ -13,8 +14,9 @@ vi.mock('@nocobase/app-client', () => {
         if (!input.method) return { data: { ...server.values } };
         const key = decodeURIComponent(input.path.split('/').at(-1) ?? '');
         const value = (input.json as { value: unknown }).value;
-        server.values[key] = value;
         server.writes.push([key, value]);
+        if (server.failing.has(key)) throw new TypeError('Failed to fetch');
+        server.values[key] = value;
         return { data: { value } };
       },
     ),
@@ -39,6 +41,7 @@ describe('useUserPreference', () => {
   beforeEach(() => {
     server.values = {};
     server.writes = [];
+    server.failing.clear();
     localStorage.clear();
   });
 
@@ -80,6 +83,20 @@ describe('useUserPreference', () => {
     await waitFor(() => expect(result.current[2].stored).toBe(true));
     expect(result.current[0]).toBe(false);
     expect(server.writes).toEqual([['inbox.chime', false]]);
+  });
+  it('tries moving a browser value once when the server refuses it, instead of retrying on every render', async () => {
+    server.failing.add('inbox.sound');
+    const legacy = () => false;
+    const { result, rerender } = renderHook(() =>
+      useUserPreference('inbox.sound', { defaultValue: true, legacy }),
+    );
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    await waitFor(() => expect(result.current[0]).toBe(true));
+    rerender();
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(server.writes).toEqual([['inbox.sound', false]]);
   });
 });
 

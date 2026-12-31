@@ -3,14 +3,16 @@ import {
   useApiClient,
   useSubmission,
   useToaster,
+  type Submission,
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 import {
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -28,7 +30,12 @@ import { RecordLink } from '../../components/record-link.js';
 import { RowActions } from '../../components/row-actions.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import { Input } from '../../components/ui/input.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
 import { Label } from '../../components/ui/label.js';
 import {
   Select,
@@ -37,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import { ListRecoveryError } from '../../hooks/use-table-url-state.js';
 import { useDateFormat } from '../../lib/format.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
 import {
@@ -44,6 +52,7 @@ import {
   type ManagedUser,
   type UsersOptions,
 } from '../../user-client.js';
+import { settingsErrorKey } from './error-message.js';
 import { useUserPermission } from './hooks.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import type { UsersList } from './use-users-list.js';
@@ -62,21 +71,25 @@ const PHONE_PLUS =
 const SELECT_CONTENT =
   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
-/** A user's name, linking to the Edit user drawer when the viewer may change the user or their roles. */
+/**
+ * A user's name, linking to the user's drawer: the Edit user form, or the same fields read-only for a viewer who may
+ * change neither the user nor their roles.
+ */
 export function UserName({
   user,
 }: {
   readonly user: ManagedUser;
 }): ReactElement {
-  const canUpdate = useUserPermission('edit');
-  const canAssign = useUserPermission('assignRole');
   const location = useLocation();
-  return canUpdate || canAssign ? (
-    <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
+  return (
+    <RecordLink
+      to={{
+        pathname: `${encodeURIComponent(user.id)}/edit`,
+        search: location.search,
+      }}
+    >
       {user.name}
     </RecordLink>
-  ) : (
-    <span className='font-medium'>{user.name}</span>
   );
 }
 
@@ -162,7 +175,16 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const [password, setPassword] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const submission = useSubmission();
+  // One submission per action, so an action whose result is unknown keeps its key for its own retry and never blocks
+  // another action on the same user.
+  const submissions: Readonly<Record<UserAction, Submission>> = {
+    disable: useSubmission(),
+    enable: useSubmission(),
+    revokeSessions: useSubmission(),
+    resetPassword: useSubmission(),
+    delete: useSubmission(),
+  };
+  const submission = submissions[action];
   const busy = requestBusy || submission.submitting;
   const passwordId = useId();
   const policy = options?.passwordPolicy;
@@ -181,71 +203,92 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
     setPassword('');
     setOpen(true);
   };
+  // Set once a retry is refused after a lost attempt: what became of that attempt is unknown, so the list is read
+  // again when the dialog closes. Reading it while the dialog is open would replace the row, and the dialog with it.
+  const staleRow = useRef(false);
   const close = () => {
     setOpen(false);
     setError(undefined);
+    if (staleRow.current) {
+      staleRow.current = false;
+      reload();
+    }
   };
   const perform = async (
     current: UserAction,
     key: string,
     newPassword: string,
+    signal: AbortSignal,
   ): Promise<TUser | undefined> => {
-    if (current === 'disable') return client.disable<TUser>(user.id, key);
-    if (current === 'enable') return client.enable<TUser>(user.id, key);
+    if (current === 'disable')
+      return client.disable<TUser>(user.id, key, signal);
+    if (current === 'enable') return client.enable<TUser>(user.id, key, signal);
     if (current === 'resetPassword')
-      await client.resetPassword(user.id, newPassword, key);
-    else if (current === 'delete') await client.remove(user.id, key);
-    else await client.revokeSessions(user.id, key);
+      await client.resetPassword(user.id, newPassword, key, signal);
+    else if (current === 'delete') await client.remove(user.id, key, signal);
+    else await client.revokeSessions(user.id, key, signal);
     return undefined;
   };
   const run = async () => {
     const newPassword = shownPassword;
-    if (action === 'resetPassword' && !newPassword) {
-      setError(new PasswordRequiredError());
-      return;
+    if (action === 'resetPassword' && !passwordLocked) {
+      const problem = passwordProblem(newPassword, policy);
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
     setRequestBusy(true);
     setError(undefined);
     let sent = false;
     let retried = false;
+    // The password belongs to the reset's own submission: only the end of a reset releases it. Another action ending,
+    // even refused, leaves an unconfirmed reset locked on the password its retry must send again.
+    const releasePassword = () => {
+      if (action === 'resetPassword') setSentPassword(undefined);
+    };
     try {
       const outcome = await submission.run(
         // The password stays out of the operation's fingerprint, which is kept in session storage; `sentPassword`
         // keeps a retry's body the same instead.
         { action, id: user.id },
-        async (key, _signal, _snapshot, recovering) => {
-          if (action === 'resetPassword') {
-            sent = true;
-            retried = recovering;
-            setSentPassword(newPassword);
-          }
-          return { updated: await perform(action, key, newPassword) };
+        async (key, signal, _snapshot, recovering) => {
+          sent = true;
+          retried = recovering;
+          if (action === 'resetPassword') setSentPassword(newPassword);
+          return { updated: await perform(action, key, newPassword, signal) };
         },
       );
       if (!outcome) return;
-      setSentPassword(undefined);
+      releasePassword();
       toaster.show({
         type: 'success',
         title: t(`management.userActionSaved.${action}`, { name: user.name }),
       });
       setOpen(false);
       setPassword('');
+      staleRow.current = false;
       reload(outcome.updated ?? undefined);
     } catch (next) {
-      if (sent && refusedPassword(next)) {
-        // The server applied the password rules and changed nothing, even on a retry under the original key: the
-        // operation is settled, so the field can be edited again and the next attempt gets a new key.
-        if (retried) submission.acknowledgeOutcome('not-committed');
-        setSentPassword(undefined);
+      if (sent && retried && settledRefusal(next)) {
+        // The retry under the original key was definitely refused. Every action here converges on a state (disabled,
+        // enabled, reset, deleted, signed out), so the operation is settled whatever became of the lost attempt: the
+        // next attempt gets a new key, and the list shows what the user's state now is once the dialog closes.
+        submission.acknowledgeOutcome('not-committed');
+        releasePassword();
+        staleRow.current = true;
       } else if (sent && !retried && settledRefusal(next))
         // The submission drops a first attempt's key after a definite refusal; drop its password with it.
-        setSentPassword(undefined);
+        releasePassword();
       setError(next);
     } finally {
       setRequestBusy(false);
     }
   };
   const keys = CONFIRM_KEYS[action];
+  // Only Reset password takes input. Once the server definitely refuses any other action, such as disabling the last
+  // administrator, confirming again would send the same request to the same refusal, so the dialog offers only Cancel.
+  const refused = action !== 'resetPassword' && finalRefusal(error);
   return (
     <>
       <RowActions
@@ -256,7 +299,10 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
             label: t('management.edit'),
             render: (
               <Link
-                to={{ pathname: `${user.id}/edit`, search: location.search }}
+                to={{
+                  pathname: `${encodeURIComponent(user.id)}/edit`,
+                  search: location.search,
+                }}
               />
             ),
           },
@@ -308,6 +354,7 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
             : 'destructive'
         }
         busy={busy}
+        confirmDisabled={refused}
         onCancel={close}
         onConfirm={() => void run()}
       >
@@ -328,7 +375,16 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
               value={shownPassword}
               disabled={busy || passwordLocked}
               aria-invalid={error instanceof PasswordRequiredError}
-              aria-describedby={policy ? `${passwordId}-hint` : undefined}
+              aria-describedby={
+                [
+                  policy ? `${passwordId}-hint` : '',
+                  error instanceof PasswordRequiredError
+                    ? `${passwordId}-error`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               onChange={(event) => {
                 setPassword(event.target.value);
                 if (error instanceof PasswordRequiredError) setError(undefined);
@@ -351,23 +407,17 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
               </p>
             ) : null}
             {error instanceof PasswordRequiredError ? (
-              <p className='text-xs text-destructive'>
-                {t('management.required')}
+              <p
+                id={`${passwordId}-error`}
+                className='text-xs text-destructive'
+              >
+                {t(error.key, error.values)}
               </p>
             ) : null}
           </form>
         ) : null}
       </ConfirmAction>
     </>
-  );
-}
-
-/** The server refused the password by its rules, so the reset changed nothing. */
-function refusedPassword(error: unknown): boolean {
-  return (
-    error instanceof ApiClientError &&
-    (error.reason === 'PASSWORD_TOO_SHORT' ||
-      error.reason === 'PASSWORD_TOO_LONG')
   );
 }
 
@@ -383,8 +433,40 @@ function settledRefusal(error: unknown): boolean {
   );
 }
 
-/** The reset password dialog was confirmed without a password; shown under the field instead of as a request error. */
-class PasswordRequiredError extends Error {}
+/** A definite refusal that repeating the same request cannot change; a rate limit passes with time, so it is not one. */
+function finalRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    settledRefusal(error) &&
+    error.status !== 429
+  );
+}
+
+/** The new password breaks a rule the dialog checks itself; shown under the field instead of as a request error. */
+class PasswordRequiredError extends Error {
+  public constructor(
+    public readonly key: string,
+    public readonly values?: Readonly<Record<string, unknown>>,
+  ) {
+    super(key);
+  }
+}
+
+/** What is wrong with a new password before it is sent: missing, or outside the application's length policy. */
+function passwordProblem(
+  password: string,
+  policy: UsersOptions['passwordPolicy'] | undefined,
+): PasswordRequiredError | undefined {
+  // The server trims the password before it checks the length, so the check here counts what it will count.
+  const length = password.trim().length;
+  if (!length) return new PasswordRequiredError('management.required');
+  if (policy && (length < policy.minLength || length > policy.maxLength))
+    return new PasswordRequiredError('management.passwordHint', {
+      min: policy.minLength,
+      max: policy.maxLength,
+    });
+  return undefined;
+}
 
 /**
  * A user's roles as separate labels: the first two, then "+N" naming the rest, so a user with many roles does not
@@ -409,9 +491,13 @@ export function UserRoles({
       className='flex max-w-72 flex-wrap items-center gap-1'
       title={names.join(', ')}
     >
-      {shown.map((name) => (
-        <StatusBadge key={name} className='max-w-40 truncate'>
-          {name}
+      {shown.map((name, index) => (
+        <StatusBadge
+          // Two scopes can give roles of the same name; the second takes its position along.
+          key={shown.indexOf(name) === index ? name : `${name}:${index}`}
+          className='max-w-44'
+        >
+          <span className='truncate'>{name}</span>
         </StatusBadge>
       ))}
       {rest.length > 0 ? (
@@ -500,16 +586,31 @@ export function UserSearch({
   const { t } = useTranslation(USERS_NAMESPACE);
   const { search } = list;
   return (
-    <Input
-      ref={search.inputRef}
-      className='w-full'
-      value={search.value}
-      aria-label={t('management.userSearch')}
-      placeholder={t('management.userSearch')}
-      onCompositionStart={() => search.setComposing(true)}
-      onCompositionEnd={() => search.setComposing(false)}
-      onChange={(event) => search.setValue(event.target.value)}
-    />
+    <InputGroup className='w-full'>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden='true' />
+      </InputGroupAddon>
+      <InputGroupInput
+        ref={search.inputRef}
+        value={search.value}
+        aria-label={t('management.userSearch')}
+        placeholder={t('management.userSearch')}
+        onCompositionStart={() => search.setComposing(true)}
+        onCompositionEnd={() => search.setComposing(false)}
+        onChange={(event) => search.setValue(event.target.value)}
+      />
+      {search.value ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('management.clearSearch')}
+            onClick={() => search.setValue('')}
+          >
+            <XIcon aria-hidden='true' />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
   );
 }
 
@@ -529,7 +630,9 @@ export function UserStatusFilter({
       <Select
         items={choices}
         value={list.status}
-        onValueChange={(value) => list.setStatus(String(value))}
+        onValueChange={(value) => {
+          if (typeof value === 'string' && value) list.setStatus(value);
+        }}
       >
         <SelectTrigger className='w-full' aria-label={t('management.status')}>
           <SelectValue />
@@ -681,6 +784,16 @@ export function UsersTable<TUser extends ManagedUser = ManagedUser>({
         loading={table.loading}
         loadingIdentity={table.loadingIdentity}
         listState={table.listState}
+        placeholder={{
+          noResults: { description: t('management.noMatch') },
+          error: {
+            title: t('management.loadFailed'),
+            description:
+              table.loadError instanceof ListRecoveryError
+                ? table.loadError.message
+                : t(settingsErrorKey(table.loadError)),
+          },
+        }}
         onRetry={table.retry}
         onClearFilters={table.clearFilters}
         filtered={table.filtered}
@@ -689,18 +802,6 @@ export function UsersTable<TUser extends ManagedUser = ManagedUser>({
         filterCount={filterCount ?? table.filterCount}
         renderCard={renderCard}
         getColumnLabel={columnLabel}
-        toolbar={() => (
-          <Button
-            variant='outline'
-            size='icon'
-            aria-label={t('management.refresh')}
-            title={t('management.refresh')}
-            disabled={table.loading}
-            onClick={() => list.reload()}
-          >
-            <RefreshCwIcon className={table.loading ? 'animate-spin' : ''} />
-          </Button>
-        )}
       />
     </>
   );

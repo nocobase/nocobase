@@ -62,17 +62,18 @@ const DEFAULT_IDENTITY_SCHEMES: Readonly<Record<string, CliIdentity>> = {
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
-const REPOSITORY_ACTIONS: ReadonlySet<string> = new Set<RepositoryApiAction>([
-  'findMany',
-  'findOne',
-  'count',
-  'aggregate',
-  'groupBy',
-  'exists',
-  'createOne',
-  'updateOne',
-  'deleteOne',
-]);
+export const REPOSITORY_ACTIONS: ReadonlySet<string> =
+  new Set<RepositoryApiAction>([
+    'findMany',
+    'findOne',
+    'count',
+    'aggregate',
+    'groupBy',
+    'exists',
+    'createOne',
+    'updateOne',
+    'deleteOne',
+  ]);
 
 /** `issueId` → `issue-id`, `AiEmployee` → `ai-employee`. */
 export function kebabCase(value: string): string {
@@ -601,6 +602,9 @@ function deriveOne(
       ? [...options.identities]
       : identitiesOf(document, operation, schemes),
     ...(options.action ? { action: options.action } : {}),
+    ...(options.requiresAll?.length
+      ? { requiresAll: options.requiresAll }
+      : {}),
     ...(options.requiresAny?.length
       ? { requiresAny: options.requiresAny }
       : {}),
@@ -719,6 +723,9 @@ function missingAction(
 ): string | undefined {
   if (command.action && !caller.actions?.has(command.action))
     return command.action;
+  for (const key of command.requiresAll ?? []) {
+    if (!caller.actions?.has(key)) return key;
+  }
   if (
     command.requiresAny?.length &&
     !command.requiresAny.some((key) => caller.actions?.has(key))

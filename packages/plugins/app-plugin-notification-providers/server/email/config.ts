@@ -9,7 +9,7 @@ import type { SmsChannelConfig } from '../sms/types.js';
 import {
   validateDingTalkWebhookConfig,
   validateFeishuWebhookConfig,
-  validateWebhookConfig,
+  validateWeComWebhookConfig,
 } from '../im/config.js';
 import {
   defineAppConfig,
@@ -21,6 +21,10 @@ import {
 } from '@nocobase/app-server/config';
 
 export interface MailChannelsConfig {
+  readonly logs?: {
+    readonly pruneBatchSize?: number;
+    readonly retentionDays?: number;
+  };
   readonly channels: Readonly<Record<string, unknown>>;
 }
 
@@ -28,6 +32,12 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
   config,
   context,
 ) => {
+  const batch = config.logs?.pruneBatchSize;
+  if (
+    batch !== undefined &&
+    (!Number.isInteger(batch) || batch < 1 || batch > 500)
+  )
+    context.error('logs.pruneBatchSize', 'must be an integer from 1 to 500.');
   for (const [name, channel] of Object.entries(config.channels ?? {})) {
     if (!channel || typeof channel !== 'object') continue;
     if (
@@ -71,7 +81,7 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
         continue;
       }
       if (provider === 'wecom-webhook') {
-        validateWebhookConfig(normalized, ['qyapi.weixin.qq.com']);
+        validateWeComWebhookConfig(normalized);
         continue;
       }
       if (provider === 'feishu-webhook') {
@@ -106,8 +116,8 @@ function normalizeChannel(channel: object): object {
 }
 
 /**
- * The credentials of every channel, whatever its name: `GET /api/config`, `nocobase config get` and exports show them as
- * `[redacted]`. A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
+ * `app.config.items()` and `nocobase config get` redact credentials for every channel. Store exports seal or omit them.
+ * A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
  * channel name of one or more segments, since a name such as `ops.cn` is split at its dot.
  */
 export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
@@ -119,6 +129,23 @@ export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
   'channels.*.**.aliyun.accessKeySecret',
   'channels.*.**.tencent.secretId',
   'channels.*.**.tencent.secretKey',
+];
+
+/** Log retention, delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
+  'logs.retentionDays',
+  'logs.pruneBatchSize',
+  'retry.maxAttempts',
+  'retry.intervalMs',
+  ...[
+    'channelTest',
+    'deliveryRetry',
+    'kindPreview',
+    'preferencesUpdate',
+  ].flatMap((action) => [
+    `rateLimits.${action}.max`,
+    `rateLimits.${action}.windowMs`,
+  ]),
 ];
 
 /** Declare the existing notification section without installing any notification plugin. */
@@ -164,7 +191,8 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
           ],
           'feishu-webhook': ['enabled', 'webhookUrl', 'secret'],
           'dingtalk-webhook': ['enabled', 'webhookUrl', 'secret'],
-          'wecom-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'wecom-webhook': ['enabled', 'webhookUrl'],
+          'web-push': ['enabled'],
         },
         aliases: Object.fromEntries(
           [
@@ -175,6 +203,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
             'feishu-webhook',
             'dingtalk-webhook',
             'wecom-webhook',
+            'web-push',
           ].map((type) => [type, { provider: 'type' }]),
         ),
       },
@@ -206,8 +235,21 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
       'tencent.sdkAppId',
       'tencent.region',
       'tencent.endpoint',
-    ].map((field) => 'channels.*.' + field),
-    apply: 'restart',
+    ]
+      .map((field) => 'channels.*.' + field)
+      .concat(
+        MAIL_CHANNEL_RUNTIME_PATHS,
+        definition.writable === true ? ['**'] : definition.writable || [],
+      ),
+    // Channels, retries and rate limits are read on every use: a changed channel is rebuilt for its next delivery.
+    apply: {
+      '*': 'restart',
+      'channels.**': 'live',
+      ...Object.fromEntries(
+        MAIL_CHANNEL_RUNTIME_PATHS.map((path) => [path, 'live' as const]),
+      ),
+    },
+    liveMode: 'read-on-use',
     secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {
       SMTP_PASSWORD: envString('channels.system-email.auth.pass', {

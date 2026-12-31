@@ -5,11 +5,8 @@ import { ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import manifest from '../../../package.json' with { type: 'json' };
-import {
-  resolveSidebarEdition,
-  useShellConfig,
-  type ProductEdition,
-} from '#lib/shell-config';
+import { appEdition as edition, templatePackage } from '#lib/edition';
+import { useShellConfig, type ProductEdition } from '#lib/shell-config';
 import type { SidebarFooterText } from '../../config/shell.js';
 import { Badge } from '#components/ui/badge';
 import { SidebarFooter, useSidebar } from '#components/ui/sidebar';
@@ -32,30 +29,23 @@ const EDITION_BADGE_CLASSES: Readonly<Record<ProductEdition, string>> = {
 };
 
 // create-app records the original package before renaming the generated application.
-const metadata: typeof manifest.nocobase & {
-  templatePackage?: string;
-  edition?: string;
-} = manifest.nocobase;
-const templatePrefix = '@nocobase/app-template-';
-const isTemplatePackage = manifest.name.startsWith(templatePrefix);
-const sourcePackage =
-  metadata.templatePackage ?? (isTemplatePackage ? manifest.name : undefined);
-const shortName = sourcePackage?.startsWith(templatePrefix)
-  ? sourcePackage.slice(templatePrefix.length)
+const metadata: typeof manifest.nocobase = manifest.nocobase;
+const isTemplatePackage = manifest.name.startsWith('@nocobase/app-template-');
+const shortName = templatePackage?.startsWith('@nocobase/app-template-')
+  ? templatePackage.slice('@nocobase/app-template-'.length)
   : '';
 const templateName = shortName
   ? shortName.charAt(0).toUpperCase() + shortName.slice(1)
-  : sourcePackage;
+  : templatePackage;
 const templateVersion =
   metadata.defaultTemplateVersion ??
   (isTemplatePackage ? manifest.version : undefined);
-const edition = resolveSidebarEdition(metadata.edition, sourcePackage);
 const editionLabel = edition ? EDITION_BADGE_LABELS[edition] : undefined;
 
 /**
  * The application's sidebar footer, as `client.layout.sidebarFooter` sets it: the brand, product edition badge
  * (`CE` / `Pro` / `EE`) and template version across two compact lines (`default`), a single line with the brand and
- * edition badge (`compact`), the application's own title and subtitle, or nothing (`false`). Every page, settings
+ * edition badge (`compact`), the application's own title and subtitle in Professional and Enterprise, or nothing (`false`). Every page, settings
  * included, renders the same footer so moving between areas never shifts the sidebar. In icon mode only the shield
  * remains, and a tooltip carries the full brand, slogan and version.
  */
@@ -82,7 +72,7 @@ export function AppSidebarFooter(): ReactElement | null {
     ? `${brandPartnership} · ${editionLabel}`
     : brandPartnership;
   const buildReliableSystems = t('shell.buildReliableSystems', {
-    defaultValue: 'Build reliable business systems',
+    defaultValue: 'Build with AI. Build on NocoBase.',
   });
   const partnership = (
     <Trans
@@ -252,9 +242,9 @@ function FooterFrame({
       className='shrink-0 border-t border-sidebar-border'
       data-footer={compact ? 'compact' : 'default'}
     >
-      {/* The menu button's inset (`p-2`, `gap-2`), so the shield lines up with the menu icons above. */}
+      {/* The menu button's horizontal inset (`px-2`, `gap-2`), so the shield lines up with the menu icons above without doubling `SidebarFooter`'s vertical padding. */}
       <div
-        className={`flex min-w-0 gap-2 p-2 text-xs leading-5 ${compact ? 'items-center' : 'items-start'}`}
+        className={`flex min-w-0 gap-2 px-2 text-xs leading-5 ${compact ? 'items-center' : 'items-start'}`}
       >
         <Tooltip>
           <TooltipTrigger

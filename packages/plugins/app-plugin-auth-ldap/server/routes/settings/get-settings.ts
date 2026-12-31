@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import {
   AUTH_LDAP_TAGS,
   AUTHENTICATION_SETTINGS_ID,
@@ -23,10 +24,11 @@ const authLdapGetSettings: AppApiRouteContribution<AppPluginApplication> =
     const auth = container.resolve(authenticationToken);
     return new Hono().onError(handleAuthLdapRouteError).get(
       '/authLdap/settings',
-      auth.required(),
+      auth.required({ scopedKeys: true }),
       requireAuthenticationSettings(container),
       describeRoute({
-        ...cliRoute(false),
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${AUTHENTICATION_SETTINGS_ID}/read` }),
         operationId: 'authLdapGetSettings',
         summary: 'Read the LDAP sign-in settings',
         description: `Returns the effective \`ldap\` configuration with every default applied, whether the sign-in endpoint is installed, and the problems to fix as codes. Server URLs show only scheme, host and port, and the bind password is never returned, only whether it is set. Requires the \`settings:${AUTHENTICATION_SETTINGS_ID}\` \`read\` permission, like the Authentication settings page.`,

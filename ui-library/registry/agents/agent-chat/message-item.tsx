@@ -717,7 +717,7 @@ export function DefaultMessageItem({
     if (extra == null && !context) return null;
     return (
       <li
-        className='min-w-0 max-w-full overflow-x-auto wrap-anywhere'
+        className='min-w-0 max-w-full overflow-x-auto wrap-anywhere empty:hidden'
         data-chat-message={message.role}
         data-message-id={message.id}
         data-seq={segment?.seq ?? message.metadata?.seq}
@@ -776,7 +776,7 @@ export function DefaultMessageItem({
         </p>
       ) : null}
       {extra == null ? null : (
-        <div className='min-w-0 max-w-full overflow-x-auto wrap-anywhere'>
+        <div className='min-w-0 max-w-full overflow-x-auto wrap-anywhere empty:hidden'>
           {extra}
         </div>
       )}
@@ -942,6 +942,11 @@ export function PendingItem({
               </Button>
             ) : null}
           </div>
+        ) : null}
+        {failed && message.attachmentsGone ? (
+          <p role='alert' className='mt-1 text-xs text-destructive'>
+            {t('chat.pending.attachmentsGone')}
+          </p>
         ) : null}
         {failed ? (
           <div className='mt-1 flex gap-1'>

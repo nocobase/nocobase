@@ -1,7 +1,7 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AuditFileOptions } from './config.js';
+import { auditDefaults, type AuditFileOptions } from './config.js';
 import { FileAuditOutput } from './file-output.js';
 import type {
   AuditTransport,
@@ -53,7 +53,11 @@ function createFileAuditTransport(
   { paths, report }: AuditTransportContext,
   outputs: Map<string, FileAuditOutput>,
 ): AuditTransport & { prepare(): Promise<FileAuditOutput> } {
-  const { path: value, maxFileSizeMB = 50, retentionDays = 180 } = options;
+  const {
+    path: value,
+    maxFileSizeMB = 50,
+    retentionDays = auditDefaults.retentionDays,
+  } = options;
   const relative = !path.isAbsolute(value);
   const storage = path.resolve(paths.storageDir);
   const destination = path.resolve(storage, value);

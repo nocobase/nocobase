@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-scheduler",
   "displayName": "Scheduler App Plugin",
   "description": "Scheduler App Plugin.",
-  "version": "1.0.0-beta.33",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -10,13 +10,36 @@
   },
   "nocobase": {
     "pluginPolicy": "preinstall-and-enable",
+    "deprecatedEntries": [
+      "cli"
+    ],
     "title": {
       "en-US": "Scheduled jobs",
-      "zh-CN": "定时任务"
+      "zh-CN": "定时任务",
+      "zh-TW": "排程任務",
+      "ja-JP": "スケジュールタスク",
+      "ko-KR": "예약 작업",
+      "ru-RU": "Задачи по расписанию",
+      "de-DE": "Zeitpläne",
+      "es-ES": "Programaciones",
+      "fr-FR": "Planifications",
+      "pt-BR": "Agendamentos",
+      "id-ID": "Jadwal",
+      "vi-VN": "Lịch chạy"
     },
     "description": {
       "en-US": "Jobs that run on a schedule",
-      "zh-CN": "按时间运行的任务"
+      "zh-CN": "按时间运行的任务",
+      "zh-TW": "依排程執行的任務",
+      "ja-JP": "スケジュールに従って実行されるタスク",
+      "ko-KR": "일정에 따라 실행되는 작업",
+      "ru-RU": "Задачи, которые выполняются по расписанию",
+      "de-DE": "Aufgaben, die nach Zeitplan laufen",
+      "es-ES": "Tareas que se ejecutan según una programación",
+      "fr-FR": "Tâches exécutées selon une planification",
+      "pt-BR": "Tarefas executadas conforme um agendamento",
+      "id-ID": "Tugas yang berjalan sesuai jadwal",
+      "vi-VN": "Tác vụ chạy theo lịch"
     },
     "ejectable": {
       "client": {
@@ -28,7 +51,10 @@
         "schedulerGetSchedule": "server/routes/schedules/get.ts",
         "schedulerListOccurrences": "server/routes/schedules/list-occurrences.ts",
         "schedulerEnableSchedule": "server/routes/schedules/enable.ts",
-        "schedulerDisableSchedule": "server/routes/schedules/disable.ts"
+        "schedulerDisableSchedule": "server/routes/schedules/disable.ts",
+        "schedulerRunSchedule": "server/routes/schedules/run.ts",
+        "schedulerRetryOccurrence": "server/routes/occurrences/retry.ts",
+        "schedulerUpdateConfig": "server/routes/config/update.ts"
       }
     }
   },
@@ -121,13 +147,14 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@nocobase/authorization": "workspace:^",
     "@base-ui/react": "catalog:",
     "@nocobase/app-cli": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/jobs": "workspace:^",
@@ -147,18 +174,20 @@
     "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
+    "@nocobase/audit": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@nocobase/i18n": "workspace:*",
+    "@nocobase/jobs": "workspace:*",
     "@nocobase/service-provider": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "oxlint": "catalog:",
-    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "lucide-react": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

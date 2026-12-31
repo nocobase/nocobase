@@ -24,14 +24,20 @@ function Picker({
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   const admin = useApiKeysAdminApi();
   const search = useCallback(
-    async (query: string) =>
-      (await admin.systemKeys(query ? { search: query } : {})).data.map(
-        (key) => ({
+    async (query: string, page: number) => {
+      const found = await admin.systemKeys({
+        ...(query ? { search: query } : {}),
+        page,
+      });
+      return {
+        items: found.data.map((key) => ({
           id: key.id,
           title: key.name ?? key.id,
           description: t('check.systemIdentity'),
-        }),
-      ),
+        })),
+        total: found.total,
+      };
+    },
     [admin, t],
   );
   const resolve = useCallback(

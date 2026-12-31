@@ -27,6 +27,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ConversationView } from '../../../client/panel/conversation-view.js';
 import enUS from '../../../client/locales/en-US.js';
+import { unsentMessages } from '../../../client/chat/unsent-messages.js';
 
 const host = vi.hoisted(() => ({
   request: vi.fn(),
@@ -70,11 +71,11 @@ function Open() {
   useLayoutEffect(() => openChat({ conversationId: 'c' }), [openChat]);
   return null;
 }
-function scene() {
+function scene(person?: string) {
   return (
     <TestI18nProvider runtime={runtime}>
       <MemoryRouter>
-        <ChatProvider>
+        <ChatProvider memoryScope={person}>
           <Open />
           <ConversationView conversationId='c' />
         </ChatProvider>
@@ -82,8 +83,8 @@ function scene() {
     </TestI18nProvider>
   );
 }
-function mount() {
-  return render(scene());
+function mount(person?: string) {
+  return render(scene(person));
 }
 beforeEach(() => {
   agentsQueryClient().clear();
@@ -637,6 +638,78 @@ it('lets the person undo or rechoose a refused switch before sending again, neve
   await user.click(screen.getByRole('button', { name: 'Send again' }));
   await waitFor(() => expect(host.stream).toHaveBeenCalledTimes(2));
   expect(host.stream.mock.calls[1]![0].json).not.toHaveProperty('runnerId');
+});
+
+it('shows a message kept across a reload, says when its files are gone, and deletes them on discard', async () => {
+  const file = {
+    id: 'f1',
+    filename: 'plan.txt',
+    ext: 'txt',
+    mimeType: 'text/plain',
+    size: 4,
+    contentUrl: '/f1',
+    downloadUrl: '/f1?download=true',
+    previewable: false,
+  };
+  unsentMessages('/', 'alice').write([
+    {
+      clientId: 'kept-1',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      content: 'Read my plan',
+      context: undefined,
+      attachments: [file],
+      conversationId: 'c',
+      editorKey: 'registry:panel:c:0',
+      create: {},
+      operation: 0,
+      status: 'notSubmitted',
+    },
+  ]);
+  const user = userEvent.setup();
+  const first = mount('alice');
+  expect(await screen.findByText('Read my plan')).toBeVisible();
+  expect(screen.getByText('Not sent')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(host.stream).not.toHaveBeenCalled();
+
+  host.stream.mockRejectedValueOnce(
+    Object.assign(new Error('refused'), {
+      domain: 'agents',
+      reason: 'INVALID_REQUEST',
+      status: 400,
+      payload: {
+        error: { metadata: { field: 'attachmentIds', fileId: 'f1' } },
+      },
+    }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Send again' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Some files are no longer available',
+  );
+  first.unmount();
+  mount('alice');
+  expect(await screen.findByRole('alert')).toBeVisible();
+  // Sending it again did not delete the files it carries.
+  const deletes = () =>
+    host.request.mock.calls.filter(([input]) => input.method === 'DELETE');
+  expect(deletes()).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen.queryByText('Read my plan')).toBeNull();
+  expect(deletes()).toMatchObject([[{ path: expect.stringContaining('f1') }]]);
+  expect(unsentMessages('/', 'alice').read()).toEqual([]);
+});
+
+it('keeps no refused message when the application names no person', async () => {
+  window.sessionStorage.clear();
+  host.stream.mockRejectedValueOnce(
+    Object.assign(new Error('busy'), { domain: 'agents', reason: 'CONFLICT' }),
+  );
+  mount();
+  await ready();
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox'), 'Hello{Enter}');
+  expect(await screen.findByText('Not sent')).toBeVisible();
+  expect(JSON.stringify({ ...window.sessionStorage })).not.toContain('Hello');
 });
 
 it('sends a Runner conversation’s saved effort while the agent catalog is still loading', async () => {
