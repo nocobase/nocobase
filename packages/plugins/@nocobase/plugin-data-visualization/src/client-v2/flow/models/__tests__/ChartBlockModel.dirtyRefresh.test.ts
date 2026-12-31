@@ -268,6 +268,7 @@ describe('ChartBlockModel chart events binding', () => {
     const click = on.mock.calls[0][1];
     await click();
     expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+    expect(request.mock.calls[1][0]).not.toHaveProperty('data.sqlContext.recovery');
     request.mockClear();
     if (action === 'cancel') {
       await model.cancelPreview();
@@ -279,14 +280,15 @@ describe('ChartBlockModel chart events binding', () => {
     if (action !== 'save') {
       await click();
       expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
+      expect(request.mock.calls[1][0]).not.toHaveProperty('data.sqlContext.recovery');
       return;
     }
     await model.applyEvents(raw, chart);
     expect(on).toHaveBeenCalledTimes(1);
     await click();
-    expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById']);
+    expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);
     expect(request.mock.calls[1][0]).toMatchObject({
-      data: { uid: 'event-report', modelUid: model.uid, automatic: { code: raw, version: 'v1' } },
+      data: { uid: 'event-report', sqlContext: { modelUid: model.uid, recovery: { code: raw, version: 'v1' } } },
     });
   });
 

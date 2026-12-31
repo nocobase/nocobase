@@ -14,10 +14,11 @@ import { findFlowTemplateOpenViewStep } from '../flow-surfaces/template-service-
 import FlowModelRepository from '../repository';
 import { isSqlScriptOwner } from './script-owner';
 
-type SavedSql = { uid: string; sql: string; dataSourceKey?: string; needsBinding?: boolean };
+export type SavedSql = { uid: string; sql: string; dataSourceKey?: string; missingOwner?: string };
 type View = { uid: string };
 type Location = {
   checkLegacyBinding?: boolean;
+  recovery?: { code: string; version: string; flowSettingsEnabled: boolean; preview: boolean };
   modelUid: string;
   layout?: string;
   views?: View[];
@@ -211,7 +212,9 @@ async function resolvePage(
   const owner = nodes.get(location.modelUid);
   if (!owner || owner.sqlUid !== uid || !owner.sql?.trim()) fail(ctx, 404);
   const saved = { uid, sql: owner.sql, dataSourceKey: owner.source };
-  if (!matchesBinding(owner.options, owner.uid, saved)) fail(ctx, 404);
+  if (location.recovery) {
+    if (!isSqlScriptOwner(owner.options, location.recovery)) fail(ctx, 404);
+  } else if (!matchesBinding(owner.options, owner.uid, saved)) fail(ctx, 404);
 
   const views = [...(location.views || [])];
   const references = [...(location.references || [])];
@@ -283,7 +286,7 @@ async function resolvePage(
       fail(ctx, 404);
     }
   }
-  return { ...saved, needsBinding: !!owner.needsBinding };
+  return owner.needsBinding ? { ...saved, missingOwner: owner.uid } : saved;
 }
 
 export function isSqlDesigner(ctx: Context, action: 'run' | 'save') {
@@ -296,7 +299,7 @@ export function isSqlDesigner(ctx: Context, action: 'run' | 'save') {
   );
 }
 
-export function canRecoverSqlBinding(ctx: Context) {
+function canRecoverSqlBinding(ctx: Context) {
   const roles: string[] = ctx.state.currentRoles || [];
   return (
     roles.includes('root') ||
@@ -321,7 +324,22 @@ export async function authorizeSql(
     return { uid, sql: row.sql, dataSourceKey: row.dataSourceKey };
   }
   const location = input === undefined ? { modelUid: uid } : parseLocation(ctx, input);
-  const checkLegacy = metadata && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx);
+  const { recovery } = location;
+  if (recovery !== undefined) {
+    if (!canRecoverSqlBinding(ctx)) ctx.throw(403);
+    if (
+      metadata ||
+      uid === location.modelUid ||
+      !isPlainObject(recovery) ||
+      recovery.flowSettingsEnabled !== true ||
+      recovery.preview !== false ||
+      typeof recovery.code !== 'string' ||
+      typeof recovery.version !== 'string'
+    )
+      fail(ctx, 400);
+  }
+  const checkLegacy =
+    recovery !== undefined || (metadata && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx));
   const paths = await loadPaths(ctx, uid, location, roles, checkLegacy, transaction);
   return resolvePage(ctx, paths, location, uid, transaction);
 }

@@ -120,31 +120,20 @@ async function prepareSavedSql(
   if (!pendingRecoveries.has(scope)) pendingRecoveries.set(scope, new Map());
   const pending = pendingRecoveries.get(scope);
   const key = JSON.stringify([uid, sqlContext, ctx.user?.id, ctx.role, script]);
-  const recover = async () => {
-    const metadata = await getBind({ uid, sqlContext: JSON.stringify({ ...sqlContext, checkLegacyBinding: true }) });
-    if (metadata?.needsBinding !== true) return metadata;
-    const current = recoveryScript(ctx, uid);
-    if (current?.code === script.code && current.version === script.version) {
-      await ctx.api.request({
-        method: 'POST',
-        url: 'flowSql:bind',
-        data: {
-          uid,
-          modelUid: sqlContext.modelUid,
-          sqlContext,
-          automatic: { flowSettingsEnabled: true, preview: false, ...script },
-        },
-      });
-    }
-    return metadata;
-  };
   if (!pending.has(key)) {
+    const params = { uid, sqlContext: JSON.stringify({ ...sqlContext, checkLegacyBinding: true }) };
     pending.set(
       key,
-      recover().finally(() => pending.delete(key)),
+      getBind(params).finally(() => pending.delete(key)),
     );
   }
-  return { sqlContext, metadata: await pending.get(key) };
+  const metadata = await pending.get(key);
+  if (metadata?.needsBinding !== true) return { sqlContext, metadata };
+  const current = recoveryScript(ctx, uid);
+  if (current?.code !== script.code || current.version !== script.version) return { sqlContext, metadata };
+  // Only the execution request carries the saved revision. Reading metadata must never create an association.
+  const recovery = { flowSettingsEnabled: true, preview: false, ...script };
+  return { sqlContext: { ...sqlContext, recovery }, metadata };
 }
 
 export class FlowSQLRepository {
