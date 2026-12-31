@@ -810,6 +810,35 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'shared-custom', { sqlContext })).status).toBe(404);
   });
 
+  it('authorizes a popup button event through its enclosing popup and its content through both openers', async () => {
+    const uid = 'event-opener';
+    const child = 'event-content';
+    const code = 'await ctx.sql.runById(ctx.model.uid);';
+    const button = {
+      ...popup(uid, jsBlock(child, code)),
+      flowRegistry: {
+        report: {
+          on: { eventName: 'click', phase: 'afterAllFlows' },
+          steps: { read: { use: 'runjs', defaultParams: { code } } },
+        },
+      },
+    };
+    await mount('dashboard-grid', popup('event-outer', button));
+    const parents = [{ uid: 'dashboard' }, { uid: 'event-outer' }];
+    const opened = [...parents, { uid }];
+    for (const [modelUid, views, wrong] of [
+      [uid, parents, opened],
+      [child, opened, parents],
+    ] as const) {
+      await save(modelUid, 'select 17 as n');
+      const sqlContext = { modelUid, views };
+      expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
+      expect((await run(member, modelUid, { sqlContext })).body.data).toEqual([{ n: 17 }]);
+      expect((await getBind(member, modelUid, { modelUid, views: wrong })).status).toBe(404);
+      expect((await run(restricted, modelUid, { sqlContext })).status).toBe(404);
+    }
+  });
+
   it('checks the opener path independently of SQL collection and composite record keys', async () => {
     const uid = 'nested-column';
     const sql = 'select cast({{ctx.record.id}} as integer) as line, cast({{ctx.popup.record.id}} as integer) as parent';

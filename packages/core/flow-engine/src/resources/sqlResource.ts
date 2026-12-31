@@ -51,6 +51,9 @@ function savedSqlContext(ctx: FlowContext) {
   const references: string[] = [];
   const visited = new Set<string>();
   let modelUid = scriptModelUid(ctx);
+  // openView installs its pending view before later click steps run. The button
+  // itself still belongs to the parent view, unlike the content it just opened.
+  if (args?.viewUid === modelUid && views.at(-1)?.uid === modelUid) views.pop();
   for (let current = model; current && !visited.has(current.uid); current = current.parent) {
     visited.add(current.uid);
     // A field template mounts its root directly under the host form. Its reference
@@ -304,7 +307,9 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   }
 
   async runById() {
-    const { uid } = this.request.data;
+    // The same resource can switch queries while the metadata request is pending.
+    const options = _.cloneDeep(this.getRefreshRequestOptions());
+    const { uid } = options.data;
     const sqlContext = savedSqlContext(this.context);
     const { data } = await this.runAction<Record<string, unknown>, unknown>('getBind', {
       method: 'get',
@@ -313,11 +318,10 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
     const { bind, liquidContext } = await this.context.resolveJsonTemplate(data);
     this.setBind(bind);
     this.setLiquidContext(liquidContext);
-    const options = this.getRefreshRequestOptions();
     return await this.runAction<TData, Record<string, unknown>>('runById', {
       method: 'post',
       ...options,
-      data: { ...options.data, uid, sqlContext },
+      data: { ...options.data, bind, liquidContext, sqlContext },
     });
   }
 
