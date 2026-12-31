@@ -102,7 +102,7 @@ const runtime = await resolveAppRuntime(
   defineAppRuntime({
     packageName: 'mail-responsive-browser-fixture',
     createAppConfig: createAppClientConfig,
-    plugins: defineClientPlugins([mail()]),
+    plugins: defineClientPlugins([mail({ workspaceRoutes: false })]),
     routes: defineAppRoutes([
       {
         name: 'workspace',
