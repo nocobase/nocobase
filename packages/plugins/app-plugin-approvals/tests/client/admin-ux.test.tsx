@@ -202,11 +202,15 @@ describe('admin UX fixes', () => {
           return grants(['view']);
         if (call.path === 'approvalFlows')
           return {
-            data: [{ ...pendingFlow, enabled: true }],
+            data: [
+              { ...pendingFlow, enabled: true },
+              { ...pendingFlow, key: 'disabled', name: 'Expense report' },
+            ],
             meta: {
               importFailures: [
                 { key: 'leave', reason: 'Missing role' },
                 { key: 'purchase', reason: 'Missing collection' },
+                { key: 'disabled', reason: 'Missing supplier' },
               ],
             },
           };
@@ -218,6 +222,8 @@ describe('admin UX fixes', () => {
     );
     expect(screen.getByText(/Could not import.*purchase/)).toBeTruthy();
     expect(screen.getByText('Missing collection')).toBeTruthy();
+    expect(screen.getByText(/Could not import.*Expense report/)).toBeTruthy();
+    expect(screen.getByText('Missing supplier')).toBeTruthy();
   });
 
   it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {

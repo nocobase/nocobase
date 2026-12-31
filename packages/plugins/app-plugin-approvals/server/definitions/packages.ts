@@ -13,7 +13,7 @@ import { APPROVAL_KEY_PATTERN } from '../../shared/names.js';
 import { ApprovalFlowsError } from '../errors.js';
 import type { ApprovalPackage } from './check.js';
 import { findApprovalDirectories, readApprovalPackage } from './directory.js';
-import { definitionHash, versionFiles } from './env.js';
+import { definitionHash, isMissingReference, versionFiles } from './env.js';
 import { indexApprovals, packageHash, readBuildManifest } from './manifest.js';
 import type { ApprovalManagement } from './management.js';
 import type {
@@ -73,10 +73,44 @@ function safePath(name: string): string[] | undefined {
 
 export class ApprovalPackages {
   // Scoped to this application's directory scan, including keys with no flow row yet.
-  private readonly failures = new Map<string, string>();
+  private readonly failures = new Map<
+    string,
+    { reason: string; checkpoint?: bigint | Date }
+  >();
 
-  public importFailures(): { key: string; reason: string }[] {
-    return Array.from(this.failures, ([key, reason]) => ({ key, reason }));
+  private async rememberFailure(key: string, reason: string): Promise<void> {
+    // A failed lookup must not interrupt startup when the database itself is unavailable.
+    const failedAt = new Date();
+    const checkpoint = await this.options.definitions
+      .latestSuccessfulDeliveries([key])
+      .then((rows) => rows.get(key)?.id ?? 0n)
+      .catch(() => failedAt);
+    this.failures.set(key, { reason, checkpoint });
+  }
+
+  public async importFailures(): Promise<{ key: string; reason: string }[]> {
+    const snapshot = [...this.failures];
+    const keys = snapshot
+      .filter(([, failure]) => failure.checkpoint !== undefined)
+      .map(([key]) => key);
+    if (keys.length) {
+      const latest =
+        await this.options.definitions.latestSuccessfulDeliveries(keys);
+      for (const [key, failure] of snapshot) {
+        const success = latest.get(key);
+        const { checkpoint } = failure;
+        if (
+          success &&
+          checkpoint !== undefined &&
+          (typeof checkpoint === 'bigint'
+            ? success.id > checkpoint
+            : success.at > checkpoint) &&
+          this.failures.get(key) === failure
+        )
+          this.failures.delete(key);
+      }
+    }
+    return Array.from(this.failures, ([key, { reason }]) => ({ key, reason }));
   }
 
   public constructor(private readonly options: ApprovalPackagesOptions) {}
@@ -197,10 +231,10 @@ export class ApprovalPackages {
     const manifest = await readBuildManifest(this.options.dir).catch(
       (error: unknown) => {
         if (rest.startup)
-          this.failures.set(
-            'manifest.json',
-            'Cannot read the approval manifest. Rebuild the application.',
-          );
+          this.failures.set('manifest.json', {
+            reason:
+              'Cannot read the approval manifest. Rebuild the application.',
+          });
         throw error;
       },
     );
@@ -212,17 +246,17 @@ export class ApprovalPackages {
     const directories = await findApprovalDirectories(this.options.dir).catch(
       (error: unknown) => {
         if (rest.startup)
-          this.failures.set(
-            'approvals/',
-            'Cannot read the approvals directory. Check the server log.',
-          );
+          this.failures.set('approvals/', {
+            reason:
+              'Cannot read the approvals directory. Check the server log.',
+          });
         throw error;
       },
     );
     this.failures.delete('approvals/');
-    const report = (key: string, error: unknown) => {
+    const report = async (key: string, error: unknown) => {
       if (rest.startup)
-        this.failures.set(
+        await this.rememberFailure(
           key,
           error instanceof ApprovalFlowsError
             ? error.message
@@ -263,9 +297,9 @@ export class ApprovalPackages {
         if (result.status !== 'invalid') this.failures.delete(key);
         else if (rest.startup) {
           const problem = result.problems.find(
-            (item) => item.level === 'error',
+            (item) => item.level === 'error' && !isMissingReference(item),
           );
-          this.failures.set(
+          await this.rememberFailure(
             key,
             problem
               ? `${problem.file} · ${problem.code} · ${problem.message}`
@@ -273,7 +307,7 @@ export class ApprovalPackages {
           );
         }
       } catch (error) {
-        report(key, error);
+        await report(key, error);
       }
     }
     for (const key of expected?.keys() ?? []) {
@@ -282,7 +316,7 @@ export class ApprovalPackages {
         'Approval listed in manifest.json is missing from the directory.',
         { key },
       );
-      report(key, error);
+      await report(key, error);
     }
     return results;
   }

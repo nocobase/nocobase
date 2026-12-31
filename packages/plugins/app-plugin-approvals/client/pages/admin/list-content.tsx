@@ -1131,17 +1131,17 @@ export default function ApprovalAdminListPage(): ReactElement {
       />
       <AdminSections value='flows' count={list.data ? flows.length : null} />
       {list.data?.importFailures?.map(({ key, reason }) => {
-        const active = flows.find((flow) => flow.key === key && flow.enabled);
+        const flow = flows.find((item) => item.key === key);
         return (
           <Alert key={key} variant='destructive' className='wrap-anywhere'>
             <AlertTitle>
-              {t('admin.list.importFailed', { name: active?.name ?? key })}
+              {t('admin.list.importFailed', { name: flow?.name ?? key })}
             </AlertTitle>
             <AlertDescription>
               {reason}
-              {active
+              {flow?.enabled
                 ? ' ' +
-                  t('admin.list.stillActive', { no: active.currentVersion.no })
+                  t('admin.list.stillActive', { no: flow.currentVersion.no })
                 : null}
             </AlertDescription>
           </Alert>

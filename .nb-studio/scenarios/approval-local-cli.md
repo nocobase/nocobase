@@ -7,7 +7,7 @@ function: Local approval management
   {
     "key": "approvals.directory-import-failure",
     "title": "An approval manager checks why a deployment did not update an approval",
-    "expected": "The flow list identifies the failed approval and the reason even for a first import, shows which version remains active when applicable, and clears the warning after a successful import."
+    "expected": "The flow list shows the approval name (or key on first import), the blocking error, and the version still in use if enabled. The warning disappears after a successful directory, CLI, or ZIP import."
   },
   {
     "key": "approvals.local-import",

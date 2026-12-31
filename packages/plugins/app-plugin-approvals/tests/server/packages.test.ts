@@ -16,6 +16,7 @@ import * as sandbox from '../../server/code/sandbox.js';
 import { checkApprovalPackageFully } from '../../server/code/check.js';
 import { compiledHooks } from '../../server/code/hooks.js';
 import { packageHash } from '../../server/definitions/manifest.js';
+import { writeZip } from '../../server/definitions/zip.js';
 import * as directory from '../../server/definitions/directory.js';
 import { contentHash } from '../../server/definitions/env.js';
 import {
@@ -210,12 +211,22 @@ test('import.skip import.auto env.import.file: the directory is imported once on
     },
     data: [{ key: KEY, enabled: true, currentVersion: { no: 1 } }],
   });
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  const retry = async () =>
+    definitions.importPackage(
+      await directory.readApprovalPackage(path.join(root, KEY)),
+      { source: 'import', origin: { cli: 'import' } },
+    );
+  expect((await retry()).status).toBe('invalid');
+  expect(await packages.importFailures()).toHaveLength(1);
   writeApproval(KEY, files);
+  expect((await retry()).status).toBe('skipped');
+  expect(await packages.importFailures()).toEqual([]);
   // import.skip: the same content again, the environment file included, makes nothing.
   expect(
     await packages.importDirectory({ keys: [KEY], startup: true }),
   ).toMatchObject([{ key: 'travel', status: 'skipped' }]);
-  expect(packages.importFailures()).toEqual([]);
+  expect(await packages.importFailures()).toEqual([]);
 
   // env.import.file: a new deployment names someone else; the people set here are kept.
   writeApproval('travel', {
@@ -248,6 +259,88 @@ test('import.skip import.auto env.import.file: the directory is imported once on
   expect(
     await data(await get(admin, '/approvalFlows/travel/versions/2')),
   ).toMatchObject({ current: true });
+});
+
+test('management clears only resolved failures after CLI and ZIP imports', async ({
+  app,
+  testApp,
+}) => {
+  const { admin } = await setUp(app, testApp, 'retryRequests');
+  const packages = app.container.resolve(approvalPackagesToken);
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  const keys = ['purchase', 'travel'];
+  const files = {
+    'approval.json': { name: 'Request' },
+    'model.json': { fields: [{ name: 'amount', type: 'integer' }] },
+    'flow.json': {
+      start: { allUsers: true },
+      nodes: [
+        {
+          key: 'fin',
+          name: 'Finance',
+          type: 'approve',
+          assignee: { type: 'role', params: { roles: ['finance'] } },
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: { amount: { start: 'req', resubmit: 'edit', fin: 'read' } },
+    },
+  };
+  const failures = async () =>
+    (await (await get(admin, '/approvalFlows')).json()).meta.importFailures ??
+    [];
+  const read = (key: string) =>
+    directory.readApprovalPackage(path.join(root, key));
+  for (const key of keys)
+    writeApproval(key, {
+      ...files,
+      'env.json': {
+        nodes: {
+          fin: { assignee: [{ type: 'role', params: { roles: ['missing'] } }] },
+        },
+      },
+      'model.json': {
+        fields: [
+          ...files['model.json'].fields,
+          {
+            name: 'supplier',
+            type: 'belongsTo',
+            target: 'suppliers',
+            targetKey: 'id',
+          },
+        ],
+      },
+    });
+  const results = await packages.importDirectory({ keys, startup: true });
+  expect(results[0]?.problems).toContainEqual(
+    expect.objectContaining({ code: 'REFERENCE_NOT_FOUND' }),
+  );
+  expect(await failures()).toEqual(
+    keys.map((key) => ({ key, reason: expect.stringContaining('suppliers') })),
+  );
+  const cli = async () =>
+    definitions.importPackage(await read('purchase'), {
+      source: 'import',
+      origin: { cli: 'import' },
+    });
+  expect((await cli()).status).toBe('invalid');
+  expect(await failures()).toHaveLength(2);
+  for (const key of keys) writeApproval(key, files);
+  expect((await cli()).status).toBe('created');
+  expect(await failures()).toEqual([
+    { key: 'travel', reason: expect.stringContaining('suppliers') },
+  ]);
+  const archive = writeZip(
+    [...(await read('travel')).files].map(([file, text]) => ({
+      name: 'travel/' + file,
+      data: Buffer.from(text),
+    })),
+  );
+  expect(await packages.importArchive(archive)).toMatchObject([
+    { status: 'created' },
+  ]);
+  expect(await failures()).toEqual([]);
 });
 
 test('startup continues after read and import failures, while explicit imports reject', async ({
@@ -406,7 +499,7 @@ test('startup trusts only matching builds, retains environment checks and retrie
     expect(await run()).toMatchObject([{ status: 'created' }]);
     expect(load).toHaveBeenCalledTimes(4);
     expect(probe.mock.calls.length).toBeGreaterThan(1);
-    expect(packages.importFailures()).toEqual([]);
+    expect(await packages.importFailures()).toEqual([]);
     const build = async () => {
       const built = await directory.readApprovalPackage(path.join(root, key));
       expect(

@@ -89,7 +89,7 @@ const approvalFlowsListFlows: AppApiRouteContribution<AppPluginApplication> =
           });
         const importFailures = c.get('approvalScopedKey')
           ? []
-          : container.resolve(approvalPackagesToken).importFailures();
+          : await container.resolve(approvalPackagesToken).importFailures();
         return c.json({
           data,
           meta: {
