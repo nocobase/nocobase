@@ -10,6 +10,7 @@
 import { observable } from '@formily/reactive';
 import _ from 'lodash';
 import { FlowContext, FlowEngineContext } from '../flowContext';
+import { getAnchoredViewStackIndex } from '../views/createViewMeta';
 import { BaseRecordResource } from './baseRecordResource';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils/client';
 
@@ -25,6 +26,126 @@ type SQLSaveOptions = {
   sql: string;
   dataSourceKey?: string;
 };
+
+function scriptModelUid(ctx: FlowContext): string | undefined {
+  return ctx.sqlScriptModelUid ?? ctx.variableContractModelUid ?? ctx.model?.uid;
+}
+
+// Send only model and record locators. The server follows the persisted edges and resolves values.
+function savedSqlContext(ctx: FlowContext) {
+  const model = ctx.model;
+  if (!model?.uid) return;
+  const view = ctx.view;
+  const args = view?.inputArgs;
+  const stack = view?.navigation?.viewStack;
+  const views: { uid: string; filterByTk?: unknown; sourceId?: unknown }[] = [];
+  if (stack?.length) {
+    const last = getAnchoredViewStackIndex(view);
+    for (const item of stack.slice(0, last + 1)) {
+      views.push({ uid: item.viewUid, filterByTk: item.filterByTk, sourceId: item.sourceId });
+    }
+  } else if (Array.isArray(args?.openerUids)) {
+    for (const uid of args.openerUids) views.push({ uid });
+  }
+  if (args?.viewUid) {
+    if (views.at(-1)?.uid !== args.viewUid) views.push({ uid: args.viewUid });
+    const current = views.at(-1);
+    current.filterByTk = args.filterByTk ?? current.filterByTk;
+    current.sourceId = args.sourceId ?? current.sourceId;
+  }
+  const references: string[] = [];
+  const visited = new Set<string>();
+  // ReferenceBlockModel sets the runtime parent of the rendered target, including in scoped engines.
+  for (let parent = model.parent; parent && !visited.has(parent.uid); parent = parent.parent) {
+    visited.add(parent.uid);
+    let targetUid = parent.getStepParams?.('referenceSettings', 'target')?.targetUid;
+    if (!targetUid) continue;
+    // Nested references render the last target directly under the outer reference.
+    const chain = [parent.uid];
+    while (targetUid !== model.uid && !visited.has(targetUid)) {
+      const next = ctx.engine.getModel(targetUid, true)?.getStepParams('referenceSettings', 'target')?.targetUid;
+      if (!next) break;
+      visited.add(targetUid);
+      chain.push(targetUid);
+      targetUid = next;
+    }
+    references.unshift(...chain);
+  }
+  return { modelUid: scriptModelUid(ctx), layout: ctx.layout?.uid, views, references };
+}
+
+// Preview scripts often call save() themselves. Keep such templates within this invocation
+// and use the existing, permission-checked debug action without changing a saved SQL or its links.
+const previewStatements = new WeakMap<object, Map<string, SQLSaveOptions>>();
+function previewScope(ctx: FlowContext) {
+  return ctx.inputArgs?.preview != null ? ctx.inputArgs : undefined;
+}
+
+function currentScript(ctx: FlowContext) {
+  // The fallback covers resources created directly on a JS model before RunJS starts.
+  return (
+    ctx.runjsSource ??
+    ctx.model?.getStepParams?.('jsSettings', 'runJs') ??
+    ctx.model?.getStepParams?.('clickSettings', 'runJs')
+  );
+}
+
+function recoveryScript(ctx: FlowContext, uid: string) {
+  if (!ctx.model?.uid || scriptModelUid(ctx) === uid || ctx.flowSettingsEnabled !== true || previewScope(ctx)) return;
+  const role = ctx.role;
+  const roles = Array.isArray(role) ? role : [role];
+  if (!roles.includes('root') && !roles.includes('admin')) return;
+  const script = currentScript(ctx);
+  if (typeof script?.code === 'string' && script.code.trim())
+    return { code: script.code, version: script.version ?? 'v1' };
+}
+
+type SavedSqlMetadata = { needsBinding?: boolean };
+// Entering the UI editor can start the same saved script twice. Share only the pending
+// ownership check, never the execution or its results.
+const pendingRecoveries = new WeakMap<object, Map<string, Promise<void>>>();
+
+async function prepareSavedSql(
+  ctx: FlowContext,
+  uid: string,
+  getBind: (params: { uid: string; sqlContext?: string }) => Promise<SavedSqlMetadata>,
+) {
+  const sqlContext = savedSqlContext(ctx);
+  const script = recoveryScript(ctx, uid);
+  if (!script) {
+    await getBind({ uid, sqlContext: JSON.stringify(sqlContext) });
+    return sqlContext;
+  }
+
+  const scope = ctx.engine ?? ctx.model;
+  if (!pendingRecoveries.has(scope)) pendingRecoveries.set(scope, new Map());
+  const pending = pendingRecoveries.get(scope);
+  const key = JSON.stringify([uid, sqlContext, ctx.user?.id, ctx.role, script]);
+  const recover = async () => {
+    const metadata = await getBind({ uid, sqlContext: JSON.stringify({ ...sqlContext, checkLegacyBinding: true }) });
+    if (metadata?.needsBinding !== true) return;
+    const current = recoveryScript(ctx, uid);
+    if (current?.code === script.code && current.version === script.version) {
+      await ctx.api.request({
+        method: 'POST',
+        url: 'flowSql:bind',
+        data: {
+          uid,
+          modelUid: sqlContext.modelUid,
+          sqlContext,
+          automatic: { flowSettingsEnabled: true, preview: false, ...script },
+        },
+      });
+    }
+  };
+  if (!pending.has(key))
+    pending.set(
+      key,
+      recover().finally(() => pending.delete(key)),
+    );
+  await pending.get(key);
+  return sqlContext;
+}
 
 export class FlowSQLRepository {
   protected ctx: FlowContext;
@@ -61,42 +182,49 @@ export class FlowSQLRepository {
     return data?.data;
   }
 
-  async save(data: SQLSaveOptions) {
+  async save({ uid, sql, dataSourceKey }: SQLSaveOptions) {
+    const model = this.ctx.model;
+    const scope = previewScope(this.ctx);
+    if (scope) {
+      if (!previewStatements.has(scope)) previewStatements.set(scope, new Map());
+      previewStatements.get(scope).set(uid, { uid, sql, dataSourceKey });
+      return;
+    }
     await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:save',
       data: {
-        ...data,
+        uid,
+        sql,
+        dataSourceKey,
+        ...(model?.uid && (model.use === 'JSBlockModel' || currentScript(this.ctx))
+          ? { modelUid: scriptModelUid(this.ctx) }
+          : {}),
       },
     });
   }
 
   async runById(uid: string, options?: SQLRunOptions) {
-    const response = await this.ctx.api.request({
-      method: 'GET',
-      url: 'flowSql:getBind',
-      params: {
-        uid,
-      },
+    const preview = previewStatements.get(previewScope(this.ctx))?.get(uid);
+    if (preview) return this.run(preview.sql, { ...options, dataSourceKey: preview.dataSourceKey || 'main' });
+    const sqlContext = await prepareSavedSql(this.ctx, uid, async (params) => {
+      const { data } = await this.ctx.api.request({ method: 'GET', url: 'flowSql:getBind', params });
+      return data?.data;
     });
-    const { bind, liquidContext } = await this.ctx.resolveJsonTemplate(response.data.data || {});
     const { data } = await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:runById',
-      data: {
-        uid,
-        ...options,
-        bind: {
-          ...bind,
-          ...options?.bind,
-        },
-        liquidContext,
-      },
+      data: { uid, sqlContext, type: options?.type, filter: options?.filter },
     });
     return data?.data;
   }
 
   async destroy(uid: string) {
+    const scope = previewScope(this.ctx);
+    if (scope) {
+      previewStatements.get(scope)?.delete(uid);
+      return;
+    }
     await this.ctx.api.request({
       url: 'flowSql:destroy',
       params: {
@@ -145,6 +273,13 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
       },
       cache: false,
     });
+  }
+
+  copyPreviewState(live: SQLResource<TData>) {
+    this.request = _.cloneDeep(live.request);
+    this._sql = live._sql;
+    this._debugEnabled = live._debugEnabled;
+    this.setData(live.getData()).setMeta(live.getMeta());
   }
 
   protected buildURL(action?: string): string {
@@ -233,31 +368,35 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   }
 
   async runBySQL() {
-    const sql = this._sql;
+    return this.runDebugSql(this._sql);
+  }
+
+  private async runDebugSql(sql: string, dataSourceKey?: string) {
     const { sql: transformedSQL, bind, liquidContext } = await transformSQL(sql);
     const resolved = await this.context.resolveJsonTemplate({ bind, liquidContext });
     const options = _.cloneDeep({
       method: 'post',
       ...this.getRefreshRequestOptions(),
     });
+    if (dataSourceKey) options.data.dataSourceKey = dataSourceKey;
     options.data.sql = await parseLiquidContext(transformedSQL, resolved.liquidContext);
     options.data.bind = resolved.bind;
     return await this.runAction<TData, any>('run', options);
   }
 
   async runById() {
-    const { data } = await this.runAction<TData, any>('getBind', {
-      method: 'get',
-      params: {
-        uid: this.request.data.uid,
-      },
+    const { uid } = this.request.data;
+    const preview = previewStatements.get(previewScope(this.context))?.get(uid);
+    if (preview) return this.runDebugSql(preview.sql, preview.dataSourceKey || 'main');
+    const sqlContext = await prepareSavedSql(this.context, uid, async (params) => {
+      const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
+      return result.data;
     });
-    const { bind, liquidContext } = await this.context.resolveJsonTemplate(data);
-    this.setBind(bind);
-    this.setLiquidContext(liquidContext);
-    return await this.runAction<TData, any>('runById', {
+    const options = this.getRefreshRequestOptions();
+    return await this.runAction<TData, Record<string, unknown>>('runById', {
+      ...options,
       method: 'post',
-      ...this.getRefreshRequestOptions(),
+      data: { ..._.omit(options.data, ['bind', 'liquidContext', 'dataSourceKey']), uid, sqlContext },
     });
   }
 

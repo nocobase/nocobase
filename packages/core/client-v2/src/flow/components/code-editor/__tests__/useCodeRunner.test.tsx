@@ -233,6 +233,34 @@ return currentUsername;
     expect(result.current.logs.some((l) => l.level === 'log' && l.msg.includes('alice'))).toBe(true);
   });
 
+  it('keeps direct event-flow and linkage previews from saving or binding SQL', async () => {
+    const engine = new FlowEngine();
+    const requests: string[] = [];
+    engine.context.defineProperty('api', {
+      value: {
+        request: async ({ url }: { url: string }) => {
+          requests.push(url);
+          return { data: { data: { needsBinding: true } } };
+        },
+      },
+    });
+    engine.context.defineProperty('role', { value: 'root' });
+    await engine.flowSettings.enable();
+    const host = engine.createModel({ use: 'FlowModel', uid: 'linkage-preview' });
+    const { result } = renderHook(() => useCodeRunner(host.context, 'v1'));
+    await act(async () => {
+      const output = await result.current.run(`
+        await ctx.sql.save({uid:'draft',sql:'select 88'});
+        await ctx.sql.runById('draft');
+        const query = ctx.makeResource('SQLResource');
+        query.setFilterByTk('other');
+        await query.refresh();
+      `);
+      expect(output?.success).toBe(true);
+    });
+    expect(requests).toEqual(['flowSql:run', 'flowSql:getBind', 'flowSql:runById']);
+  });
+
   it('runs direct event-flow previews against the popup-bound model context when the settings view has no popup', async () => {
     const engine = new FlowEngine();
     engine.registerModels({ DummyJsAutoModel });

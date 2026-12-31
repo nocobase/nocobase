@@ -2034,6 +2034,12 @@ export class RuleEngine {
     } catch {
       // ignore
     }
+    // Assignment scripts can run against a row field while their settings live on the form grid.
+    if (contractModelUid) {
+      const grid = this.options.getEngineModel(contractModelUid);
+      const onGrid = grid?.getStepParams?.('formModelSettings', 'assignRules') !== undefined;
+      ctx.defineProperty('sqlScriptModelUid', { value: onGrid ? contractModelUid : this.options.getBlockModelUid() });
+    }
     const baseOptions = baseCtx?.getPropertyOptions?.('formValues');
     if (baseOptions && typeof baseOptions === 'object') {
       ctx.defineProperty('formValues', {

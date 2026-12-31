@@ -2606,6 +2606,10 @@ export const fieldLinkageRules = defineAction({
       return;
     }
 
+    const grid = ctx.model?.subModels?.grid;
+    const gridOwnsRules =
+      ctx.flowKey === 'eventSettings' && grid?.getStepParams?.('eventSettings', 'linkageRules') !== undefined;
+    const scriptOwner = gridOwnsRules ? grid.uid : ctx.variableContractModelUid ?? ctx.model.uid;
     const rootLinkageScopeDepth = 0;
     const defineSharedRuntimeMeta = (targetCtx: any) => {
       if (!targetCtx || typeof targetCtx.defineProperty !== 'function') return;
@@ -2617,6 +2621,7 @@ export const fieldLinkageRules = defineAction({
           },
         });
       }
+      targetCtx.defineProperty('sqlScriptModelUid', { value: scriptOwner });
       targetCtx.defineProperty('linkageScopeDepth', {
         value: rootLinkageScopeDepth,
       });
@@ -3016,6 +3021,7 @@ export const subFormFieldLinkageRules = defineAction({
 
     const createScopedFlowContext = (model: FlowModel) => {
       const flowContext = new FlowRuntimeContext(model, ctx.flowKey);
+      flowContext.defineProperty('sqlScriptModelUid', { value: ctx.variableContractModelUid ?? ctx.model.uid });
       const inputArgs = (ctx as any)?.inputArgs;
       if (inputArgs && typeof inputArgs === 'object') {
         flowContext.defineProperty('inputArgs', {

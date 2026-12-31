@@ -8,7 +8,8 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { blockLinkageRules } from '../linkageRules';
+import { FlowEngine, FlowRuntimeContext } from '@nocobase/flow-engine';
+import { blockLinkageRules, fieldLinkageRules } from '../linkageRules';
 
 function fakeResolveJsonTemplate(input: any): any {
   if (typeof input === 'string') {
@@ -28,6 +29,39 @@ function fakeResolveJsonTemplate(input: any): any {
 }
 
 describe('linkageRules: RunJS script templates resolved at execution time', () => {
+  it('sends the persisted form grid as the SQL owner for a field linkage action', async () => {
+    const engine = new FlowEngine();
+    const model = engine.createModel({
+      uid: 'form',
+      use: 'FlowModel',
+      subModels: {
+        grid: { uid: 'form-grid', use: 'FlowModel', stepParams: { eventSettings: { linkageRules: { value: [] } } } },
+      },
+    });
+    const ctx = new FlowRuntimeContext(model, 'eventSettings');
+    const request = vi.fn(async () => ({ data: { data: {} } }));
+    ctx.defineProperty('api', { value: { request } });
+    ctx.defineMethod('getAction', () => ({
+      handler: async (context: FlowRuntimeContext) => context.runjs("await ctx.sql.runById('query');"),
+    }));
+    await fieldLinkageRules.handler(ctx, {
+      value: [
+        {
+          key: 'r1',
+          enable: true,
+          condition: { logic: '$and', items: [] },
+          actions: [{ name: 'linkageRunjs', params: { value: { script: 'saved' } } }],
+        },
+      ],
+    });
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'flowSql:runById',
+        data: expect.objectContaining({ sqlContext: expect.objectContaining({ modelUid: 'form-grid' }) }),
+      }),
+    );
+  });
+
   it('resolves non-script templates but preserves linkageRunjs script as raw', async () => {
     const linkageRunjsHandler = vi.fn();
 

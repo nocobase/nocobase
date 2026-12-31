@@ -1837,6 +1837,29 @@ chart.on('click', 'series', function(params) {
     expect(String(chartNicknameField.label || '')).toContain('Revenue by status / ');
   });
 
+  it('loads the persisted SQL chart on a member page using the authenticated user', async () => {
+    const page = await createPage(rootAgent, { title: 'Member report', tabTitle: 'Summary' });
+    const uid = await addBlock(rootAgent, page.gridUid, 'chart');
+    const configured = await rootAgent.resource('flowSurfaces').configure({
+      values: {
+        target: { uid },
+        changes: {
+          query: { mode: 'sql', sql: 'select {{ ctx.user.id }} as viewer', sqlDatasource: 'main' },
+        },
+      },
+    });
+    expect(configured.status).toBe(200);
+    const user = await db.getRepository('users').create({ values: { roles: ['member'] } });
+    const member = await app.agent().login(user, 'member');
+    const sqlContext = { modelUid: uid, views: [{ uid: page.pageSchemaUid }] };
+    const metadata = await member.get('/flowSql:getBind').query({ uid, sqlContext: JSON.stringify(sqlContext) });
+    expect(metadata.status).toBe(200);
+    const result = await member.post('/flowSql:runById').send({ uid, sqlContext, type: 'selectRows' });
+    expect(result.status).toBe(200);
+    expect(result.body.data).toHaveLength(1);
+    expect(String(result.body.data[0].viewer)).toBe(String(user.id));
+  });
+
   it('should persist sql chart bindings, cleanup stale flowSql and resync filter targets when chart mode changes', async () => {
     const employeesTable = getFixtureTableName(db, 'employees');
     const page = await createPage(rootAgent, {

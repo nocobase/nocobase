@@ -10,7 +10,8 @@
 import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
-import { parseLiquidContext, transformSQL } from '@nocobase/utils';
+import { registerSqlBindingCleanup, writeSqlBinding } from './flow-sql/bindings';
+import { handleSavedSql } from './flow-sql/runtime';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
 import { JSONValue } from './template/resolver';
@@ -83,6 +84,17 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.registerRecordSlotResolvers();
     registerFlowSurfacesResource(this);
     this.app.auditManager.registerAction('flowSql:save');
+    this.app.auditManager.registerAction('flowSql:bind');
+    this.app.auditManager.registerAction('flowSql:unbind');
+    registerSqlBindingCleanup(this.db);
+    // Only the checked flowSql actions may write bindings, even for roles with general collection permissions.
+    this.app.acl.use(
+      async (ctx, next) => {
+        if (ctx.permission.resourceName === 'flowSqlBindings') ctx.throw(403);
+        await next();
+      },
+      { before: 'core' },
+    );
     this.app.auditManager.registerAction('flowModels:save');
     this.app.auditManager.registerAction('flowModels:duplicate');
     this.app.acl.allow('flowSql', 'runById', 'loggedIn');
@@ -211,40 +223,25 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     // 兼容：保留部分动作通过 name:action 注册（如 flowSql）
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
-        const { uid, type, filter, bind, liquidContext, dataSourceKey = 'main' } = ctx.action.params.values;
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
-        const result = await transformSQL(record.sql);
-        const sql = await parseLiquidContext(result.sql, liquidContext);
-        ctx.body = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
-          type,
-          filter,
-          bind,
-        });
+        ctx.body = await handleSavedSql(ctx, 'runById');
         await next();
       },
       'flowSql:getBind': async (ctx, next) => {
-        const { uid } = ctx.action.params;
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
-        const { bind, liquidContext } = await transformSQL(record.sql);
-        ctx.body = {
-          bind,
-          liquidContext,
-        };
+        ctx.body = await handleSavedSql(ctx, 'getBind');
         await next();
       },
       'flowSql:save': async (ctx, next) => {
-        const { uid, sql, dataSourceKey } = ctx.action.params.values;
-        const r = this.db.getRepository('flowSql');
-        await r.updateOrCreate({
-          filterKeys: ['uid'],
-          values: { uid, sql, dataSourceKey },
-        });
+        await writeSqlBinding(ctx, 'save');
+        ctx.body = 'ok';
+        await next();
+      },
+      'flowSql:bind': async (ctx, next) => {
+        await writeSqlBinding(ctx, 'bind');
+        ctx.body = 'ok';
+        await next();
+      },
+      'flowSql:unbind': async (ctx, next) => {
+        await writeSqlBinding(ctx, 'unbind');
         ctx.body = 'ok';
         await next();
       },

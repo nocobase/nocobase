@@ -65,19 +65,20 @@ describe('flow sql data source proxy', () => {
   });
 });
 
-describe.skipIf(() => {
-  return process.env.DB_DIALECT !== 'sqlite';
-})('flow sql', async () => {
+describe.runIf(['sqlite', 'postgres'].includes(process.env.DB_DIALECT))('flow sql', () => {
   let app: MockServer;
   let db: MockDatabase;
-  let agent: any;
+  let agent: ReturnType<MockServer['agent']>;
 
   beforeEach(async () => {
     app = await createFlowEngineMockServer({
-      plugins: ['flow-engine'],
+      acl: true,
+      plugins: ['error-handler', 'users', 'auth', 'acl', 'data-source-manager', 'field-sort', 'flow-engine'],
     });
     db = app.db;
-    agent = app.agent();
+    const users = db.getRepository('users');
+    await users.update({ filterByTk: 1, values: { nickname: 'Alice' } });
+    agent = await app.agent().login(await users.findOne({ filterByTk: 1 }), 'root');
 
     // Create test table test
     const Test = db.collection({
@@ -103,14 +104,14 @@ describe.skipIf(() => {
   });
 
   afterEach(async () => {
-    await db.clean({ drop: true });
+    await app.destroy();
   });
 
-  it('run by id with template', async () => {
+  it('runs a saved template with the server session, ignoring caller-supplied values', async () => {
     const sql = `
 select * from test
-{% if ctx.user.name %}
-  where name = {{ctx.user.name}}
+{% if ctx.user.nickname %}
+  where name = {{ctx.user.nickname}}
 {% endif %}
 `;
     const res1 = await agent.resource('flowSql').save({
@@ -125,22 +126,22 @@ select * from test
     });
     expect(res2.status).toBe(200);
     expect(res2.body.data.bind).toMatchObject({
-      __var1: '{{ctx.user.name}}',
+      __var1: '{{ctx.user.nickname}}',
     });
     expect(res2.body.data.liquidContext).toMatchObject({
       user: {
-        name: '{{ctx.user.name}}',
+        nickname: '{{ctx.user.nickname}}',
       },
     });
     const res3 = await agent.resource('flowSql').runById({
       values: {
         uid: 'test-sql',
         bind: {
-          __var1: 'Alice',
+          __var1: 'Bob',
         },
         liquidContext: {
           user: {
-            name: 'Alice',
+            nickname: 'Bob',
           },
         },
       },
@@ -154,7 +155,7 @@ select * from test
       values: {
         uid: 'test-sql',
         bind: {
-          __var1: 'Alice',
+          __var1: 'Bob',
         },
         liquidContext: {
           user: {},
@@ -162,7 +163,7 @@ select * from test
       },
     });
     expect(res4.status).toBe(200);
-    expect(res4.body.data).toHaveLength(3);
+    expect(res4.body.data).toEqual(res3.body.data);
   });
 
   it('runs SQL through non-database data source proxy', async () => {
@@ -173,6 +174,7 @@ select * from test
     }));
 
     app.dataSourceManager.dataSources.set('external', {
+      close: vi.fn(),
       collectionManager: {
         db: {
           runSQL,
@@ -197,21 +199,8 @@ select * from test
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.data).toEqual({
-      rows: [{ count: 1 }],
-      sql: 'select count(*) as count from orders',
-      options: {
-        type: 'selectRows',
-        filter: {
-          count: {
-            $gt: 0,
-          },
-        },
-        bind: {
-          count: 0,
-        },
-      },
-    });
+    // The response middleware unwraps a proxy result with a rows property.
+    expect(response.body.data).toEqual([{ count: 1 }]);
     expect(runSQL).toHaveBeenCalledWith('select count(*) as count from orders', {
       type: 'selectRows',
       filter: {

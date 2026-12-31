@@ -31,7 +31,7 @@ import { FlowI18n } from './flowI18n';
 import { JSRunner, JSRunnerOptions, shouldPreprocessRunJSTemplates } from './JSRunner';
 import type { FlowModel } from './models/flowModel';
 import type { ForkFlowModel } from './models/forkFlowModel';
-import { FlowResource, FlowSQLRepository } from './resources';
+import { FlowResource, FlowSQLRepository, SQLResource } from './resources';
 import type { ActionDefinition, EventDefinition, ResourceType } from './types';
 import {
   escapeT,
@@ -3044,7 +3044,7 @@ class BaseFlowEngineContext extends FlowContext {
   declare isDarkTheme: boolean;
   declare requireAsync: (url: string) => Promise<any>;
   declare importAsync: (url: string) => Promise<any>;
-  declare createJSRunner: (options?: JSRunnerOptions) => Promise<JSRunner>;
+  declare createJSRunner: (options?: JSRunnerOptions, source?: string) => Promise<JSRunner>;
   declare pageInfo: { version?: 'v1' | 'v2' };
   /**
    * @deprecated use `resolveJsonTemplate` instead
@@ -3097,10 +3097,13 @@ class BaseFlowEngineContext extends FlowContext {
       async function (code: string, variables?: Record<string, any>, options?: JSRunnerOptions) {
         const { preprocessTemplates, ...runnerOptions } = options || {};
         const mergedGlobals = { ...(runnerOptions?.globals || {}), ...(variables || {}) };
-        const runner = await this.createJSRunner({
-          ...(runnerOptions || {}),
-          globals: mergedGlobals,
-        });
+        const runner = await this.createJSRunner(
+          {
+            ...(runnerOptions || {}),
+            globals: mergedGlobals,
+          },
+          String(code ?? ''),
+        );
         const shouldPreprocessTemplates = shouldPreprocessRunJSTemplates({
           version: runnerOptions?.version,
           preprocessTemplates,
@@ -3612,7 +3615,7 @@ export class FlowEngineContext extends BaseFlowEngineContext {
 
       return await runjsImportModule(this, url, { importer: runjsImportAsync });
     });
-    this.defineMethod('createJSRunner', async function (options?: JSRunnerOptions) {
+    this.defineMethod('createJSRunner', async function (options?: JSRunnerOptions, source?: string) {
       try {
         const mod: any = await import('./runjs-context/setup');
         if (typeof mod?.setupRunJSContexts === 'function') await mod.setupRunJSContexts();
@@ -3622,7 +3625,15 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       const version = options?.version || 'v1';
       const modelClass = getModelClassName(this);
       const Ctor: new (delegate: any) => any = RunJSContextRegistry.resolve(version, modelClass) || FlowRunJSContext;
-      const runCtx = new Ctor(this);
+      let delegate = this;
+      if (options?.preview) {
+        delegate = new FlowContext();
+        delegate.addDelegate(this);
+        delegate.defineProperty('inputArgs', { value: { ...this.inputArgs, preview: { code: source } } });
+      }
+      const runCtx = new Ctor(delegate);
+      // Keep the original script on this invocation, before any template or JSX preprocessing.
+      if (typeof source === 'string') runCtx.defineProperty('runjsSource', { value: { code: source, version } });
       runCtx.defineMethod('t', (key: string, options?: any) => {
         return this.t(key, { ns: 'runjs', ...options });
       });
@@ -3958,16 +3969,21 @@ export class FlowRuntimeContext<
     this.defineMethod('getStepResults', (stepKey: string) => {
       return _.get(this.steps, [stepKey, 'result']);
     });
+    const runtime = this;
     this.defineMethod(
       'initResource',
-      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
+      function (
+        this: FlowRuntimeContext,
+        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
+      ) {
         if (model.context.has('resource')) {
           console.log(`[FlowRuntimeContext] useResource - resource already defined in context: ${className}`);
           return;
         }
         model.context.defineProperty('resource', {
           get: () => {
-            return this.makeResource(className);
+            // Keep the RunJS caller for delayed SQL refreshes.
+            return (className === 'SQLResource' ? this : runtime).makeResource(className);
           },
         });
         if (!model['resource']) {
@@ -3978,7 +3994,10 @@ export class FlowRuntimeContext<
     // @deprecated use `initResource` instead
     this.defineMethod(
       'useResource',
-      (className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource') => {
+      function (
+        this: FlowRuntimeContext,
+        className: 'APIResource' | 'SingleRecordResource' | 'MultiRecordResource' | 'SQLResource',
+      ) {
         return this.initResource(className);
       },
     );
@@ -4660,6 +4679,25 @@ export class FlowRunJSContext extends FlowContext {
   constructor(delegate: FlowContext) {
     super();
     this.addDelegate(delegate);
+    if (delegate.inputArgs?.preview != null) {
+      // A draft must not reuse or replace a live SQL resource, even after a delayed refresh.
+      let previewSql: SQLResource;
+      const getSql = () => {
+        if (!previewSql) {
+          previewSql = this.makeResource('SQLResource');
+          const live = delegate.resource;
+          if (live instanceof SQLResource) previewSql.copyPreviewState(live);
+        }
+        return previewSql;
+      };
+      for (const name of ['initResource', 'useResource']) {
+        this.defineMethod(name, (type: string) => (type === 'SQLResource' ? getSql() : delegate[name](type)));
+      }
+      this.defineProperty('resource', {
+        cache: false,
+        get: () => previewSql || (delegate.resource instanceof SQLResource ? getSql() : delegate.resource),
+      });
+    }
     const submit = delegate.blockModel?.submitFromRunJs?.bind(delegate.blockModel);
     if (delegate.form && submit) {
       this.defineProperty('form', { value: { ...delegate.form, submit } });

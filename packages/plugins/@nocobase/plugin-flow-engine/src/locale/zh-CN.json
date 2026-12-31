@@ -1,0 +1,5 @@
+{
+  "Invalid saved SQL request": "已保存 SQL 的请求参数无效",
+  "Saved SQL is unavailable": "已保存的 SQL 不可用",
+  "Cannot resolve saved SQL configuration or variables": "无法解析已保存 SQL 的配置或变量"
+}

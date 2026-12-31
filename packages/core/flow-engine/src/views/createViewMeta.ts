@@ -42,7 +42,7 @@ function getViewStack(view?: FlowView): any[] {
   return Array.isArray(stack) ? stack : [];
 }
 
-function getAnchoredViewStackIndex(view?: FlowView, stack = getViewStack(view)): number {
+export function getAnchoredViewStackIndex(view?: FlowView, stack = getViewStack(view)): number {
   if (!stack.length) return -1;
 
   const args = view?.inputArgs || {};
