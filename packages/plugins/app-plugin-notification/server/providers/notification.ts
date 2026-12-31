@@ -211,14 +211,15 @@ export class NotificationProvider<
       options: { every: 3600000 },
       payload: {},
       execute: async ({ signal }) => {
-        const { retentionDays = 90, pruneBatchSize = 100 } =
+        const { retentionDays = 90, pruneBatchSize } =
           this.app.config.get<NotificationConfig>('notification')?.logs ?? {};
-        if (
-          !Number.isInteger(pruneBatchSize) ||
-          pruneBatchSize < 1 ||
-          pruneBatchSize > 500
-        )
-          return;
+        const batchSize =
+          pruneBatchSize !== undefined &&
+          Number.isInteger(pruneBatchSize) &&
+          pruneBatchSize >= 1 &&
+          pruneBatchSize <= 500
+            ? pruneBatchSize
+            : 100;
         if (!Number.isInteger(retentionDays) || retentionDays <= 0) return;
         const before = new Date(
           Date.now() - retentionDays * 86400000,
@@ -227,9 +228,9 @@ export class NotificationProvider<
         while (!signal.aborted) {
           const { deletedDispatches } = await logs.prune({
             before,
-            batchSize: pruneBatchSize,
+            batchSize,
           });
-          if (deletedDispatches < pruneBatchSize) break;
+          if (deletedDispatches < batchSize) break;
         }
       },
     });

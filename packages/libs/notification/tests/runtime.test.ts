@@ -367,3 +367,84 @@ it('propagates direct cancellation and logs only a safe failure for mixed result
     await app.close();
   }
 });
+
+it('drains pending dispatch lookups and writes before closing log sinks', async () => {
+  const app = createTestNotificationRuntime({ preset: 'default' });
+  class DelayedStore extends MemoryNotificationDeliveryStore {
+    async getDispatchKind(id: string) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return (await this.getLog(id))?.kind;
+    }
+  }
+  app.useDeliveryStore(new DelayedStore());
+  app.templates.register(definition);
+  const events: unknown[] = [];
+  app.logs.addSink({
+    name: 'slow',
+    async write(event) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      events.push(event);
+    },
+    close() {
+      events.push('closed');
+    },
+  });
+  try {
+    await app.send({
+      to: { channel: 'email', recipients: ['a@example.test'] },
+      template: definition.id,
+      data: { name: 'Alice' },
+    });
+  } finally {
+    await app.close();
+  }
+  expect(events).toEqual([
+    expect.objectContaining({
+      mode: 'reliable',
+      status: 'accepted',
+      template: definition.id,
+    }),
+    'closed',
+  ]);
+});
+
+it('reports the unknown submission error ahead of an earlier failure', async () => {
+  const fake = createFakeChannel({ type: 'chat' });
+  let calls = 0;
+  class Chat extends fake.ChannelClass {
+    override async send() {
+      if (++calls === 1)
+        return {
+          status: 'failed',
+          disposition: 'never',
+          error: { category: 'recipient', message: 'private' },
+        } as const;
+      return {
+        status: 'submission_unknown',
+        error: { category: 'network', message: 'private' },
+      } as const;
+    }
+  }
+  const app = createTestNotificationRuntime({
+    channels: { chat: { type: 'chat' } },
+    channelTypes: [Chat],
+  });
+  const write = vi.fn();
+  app.logs.addSink({ name: 'events', write });
+  try {
+    await app.sendDirect({
+      to: { channel: 'chat' },
+      message: { recipients: [{}, {}] },
+    });
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'direct',
+        status: 'unknown',
+        error: expect.objectContaining({ category: 'network' }),
+      }),
+    );
+    expect(JSON.stringify(write.mock.calls)).not.toContain('private');
+  } finally {
+    await app.close();
+  }
+});

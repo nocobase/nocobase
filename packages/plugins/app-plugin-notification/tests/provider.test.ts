@@ -479,7 +479,10 @@ it('uses one stable jobs schedule across nodes and reads retention on each firin
     logs.retentionDays = 0;
     await fire({ signal: new AbortController().signal });
     const calls = providers.flatMap(({ prune }) => prune.mock.calls);
-    expect(calls).toEqual([[{ before: expect.any(String), batchSize: 5 }]]);
+    expect(calls).toEqual([
+      [{ before: expect.any(String), batchSize: 5 }],
+      [{ before: expect.any(String), batchSize: 100 }],
+    ]);
   } finally {
     for (const { provider } of providers) await provider.shutdown();
   }

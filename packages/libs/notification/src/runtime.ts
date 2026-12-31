@@ -322,7 +322,9 @@ export class NotificationServiceFacade implements NotificationService {
       message,
       ...(input.signal && { signal: input.signal }),
     });
-    const failure = results.find((r) => r.status !== 'accepted');
+    const failure =
+      results.find((r) => r.status === 'submission_unknown') ??
+      results.find((r) => r.status === 'failed');
     this.logs.emit({
       mode: 'direct',
       channel,
@@ -330,11 +332,12 @@ export class NotificationServiceFacade implements NotificationService {
       ...('template' in input && { template: input.template }),
       recipientCount: results.length,
       ...(failure && { error: sanitizeError(failure.error) }),
-      status: results.some((r) => r.status === 'submission_unknown')
-        ? 'unknown'
-        : results.every((r) => r.status === 'accepted')
-          ? 'accepted'
-          : 'failed',
+      status:
+        failure?.status === 'submission_unknown'
+          ? 'unknown'
+          : failure
+            ? 'failed'
+            : 'accepted',
       durationMs: Date.now() - started,
       occurredAt: new Date().toISOString(),
     });
