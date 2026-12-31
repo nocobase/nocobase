@@ -173,7 +173,7 @@ function allowed(field: UserSyncField, value: unknown): boolean {
   );
 }
 
-function leafPaths(values: Values, prefix = ''): string[] {
+export function leafPaths(values: Values, prefix = ''): string[] {
   return Object.entries(values).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
     return isGroup(value) && Object.keys(value).length

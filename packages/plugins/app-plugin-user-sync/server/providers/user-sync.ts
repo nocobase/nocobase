@@ -104,19 +104,31 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
 
   public override async ready(): Promise<void> {
     const { config, container } = this.app;
-    try {
-      await migrateSourceSettings(
-        config,
-        container.resolve(userSyncSourceTypesToken),
-      );
-    } catch {
+    const warn = (code: string) => {
       if (container.has(loggingToken))
         container
           .resolve(loggingToken)
           .getLogger('user-sync')
           .warn(
+            { code },
             'Could not reclassify sync source settings. Will retry at next startup.',
           );
+    };
+    try {
+      await migrateSourceSettings(
+        config,
+        container.resolve(userSyncSourceTypesToken),
+        warn,
+      );
+    } catch (error) {
+      warn(
+        error instanceof Error &&
+          'code' in error &&
+          typeof error.code === 'string' &&
+          /^CONFIG_[A-Z_]+$/u.test(error.code)
+          ? error.code
+          : 'UNKNOWN',
+      );
     }
   }
 

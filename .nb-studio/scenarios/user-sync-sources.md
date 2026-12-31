@@ -36,7 +36,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.server-changed",
     "title": "An administrator changes the server address of a source",
-    "expected": "Saving and testing both ask for the password again beside its field, nothing is saved, and the new server is not contacted until it is entered. Removing one of several servers asks for nothing."
+    "expected": "Saving and testing both ask for the password again beside its field, nothing is saved, and the new server is not contacted until it is entered. After entering the new password and saving, the new address persists across restarts even if the deployment file contains an old address. Removing one of several servers asks for nothing."
   },
   {
     "key": "user-sync-sources.identity-locked",

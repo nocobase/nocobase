@@ -4,8 +4,10 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   namedEntryConfig,
   type AppConfigAccessor,
+  type AppConfigLayers,
   type NamedEntryChangePlan,
 } from '@nocobase/app-server/config';
+import type { ConfigStoreValue } from '@nocobase/config';
 import type { DatabaseConnection } from '@nocobase/db';
 import {
   createServiceToken,
@@ -74,6 +76,7 @@ import {
   secretsToEnterAgain,
   userSettings,
   visibleSettings,
+  leafPaths,
   readSource,
   storeSource,
   type CheckedSettings,
@@ -651,7 +654,12 @@ export function createSourceService(
       await save(text, actor, async () => ({
         change: entries.planCreate(
           id,
-          storeSource(await checked(text, input), types.get(input.sourceType)),
+          storedSettings(
+            id,
+            await checked(text, input),
+            types,
+            config.layers?.({ redacted: false }),
+          ),
         ),
         result: undefined,
       }));
@@ -680,7 +688,12 @@ export function createSourceService(
         return {
           change: entries.planCreate(
             id,
-            storeSource(next, types.get(next.sourceType)),
+            storedSettings(
+              id,
+              next,
+              types,
+              config.layers?.({ redacted: false }),
+            ),
           ),
           result: undefined,
         };
@@ -949,10 +962,37 @@ function isApiError(error: unknown): boolean {
   return error instanceof Error && error.name === 'ApiError';
 }
 
-/** Run after all providers have registered their fields. Never copy file or environment overrides into the store. */
+/** Keep overrides on the same paths as the deployment so AppConfig resolves each layer in order. */
+function storedSettings(
+  id: string,
+  entry: SourceEntry,
+  types: UserSyncSourceTypeRegistry,
+  layers?: AppConfigLayers,
+): StoredSource {
+  const path = `${SOURCES_PATH}.${id}`;
+  if (
+    !layers ||
+    [
+      layers.defaults,
+      layers.overrides,
+      layers.file,
+      layers.env,
+      ...(layers.deployment ?? []).map((layer) => layer.values),
+    ].some(
+      (values) =>
+        valueAt(values, path + '.connection') !== undefined ||
+        valueAt(values, path + '.options') !== undefined,
+    )
+  )
+    return entry;
+  return storeSource(entry, types.get(entry.sourceType));
+}
+
+/** Run after all providers have registered their fields. Only move readable leaves: replacing the whole source would delete any credentials the current keys cannot open. */
 export async function migrateSourceSettings(
   config: AppConfigAccessor,
   types: UserSyncSourceTypeRegistry,
+  warn?: (code: string) => void,
 ): Promise<void> {
   if (
     !config.update ||
@@ -963,23 +1003,40 @@ export async function migrateSourceSettings(
       .some(({ path, writable }) => path === SOURCES_PATH && writable)
   )
     return;
-  const expectedRevision = config.revisions().store;
-  const stored = valueAt(
-    config.layers({ redacted: false }).store,
-    SOURCES_PATH,
-  );
+  let expectedRevision = config.revisions().store;
+  const layers = config.layers({ redacted: false });
+  const stored = valueAt(layers.store, SOURCES_PATH);
   if (!isGroup(stored)) return;
-  const changes = [];
   for (const [id, raw] of Object.entries(stored)) {
     if (!isGroup(raw) || !/^[a-z0-9]{1,32}$/u.test(id)) continue;
     const entry = readSource(raw as unknown as StoredSource);
-    const next = storeSource(entry, types.get(entry.sourceType));
-    if (!isDeepStrictEqual(raw, next))
-      changes.push({
-        op: 'set' as const,
-        path: SOURCES_PATH + '.' + id,
-        value: next,
-      });
+    const next = storedSettings(id, entry, types, layers);
+    const changes = [];
+    const paths = new Set([...leafPaths(raw), ...leafPaths({ ...next })]);
+    for (const field of paths) {
+      const value = valueAt(next, field);
+      if (isDeepStrictEqual(value, valueAt(raw, field))) continue;
+      const path = `${SOURCES_PATH}.${id}.${field}`;
+      if (value === undefined) changes.push({ op: 'unset' as const, path });
+      else
+        changes.push({
+          op: 'set' as const,
+          path,
+          value: value as ConfigStoreValue,
+        });
+    }
+    if (!changes.length) continue;
+    try {
+      const result = await config.update(changes, { expectedRevision });
+      expectedRevision = result.revision;
+    } catch (error) {
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'CONFIG_PATH_NOT_WRITABLE'
+      ))
+        throw error;
+      warn?.(error.code);
+    }
   }
-  if (changes.length) await config.update(changes, { expectedRevision });
 }

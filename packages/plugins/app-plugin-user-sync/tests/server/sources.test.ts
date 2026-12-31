@@ -20,6 +20,7 @@ import {
   userSyncSourceTypesToken,
   type UserSyncSourceTypeRegistry,
 } from '../../server/index.js';
+import { SourceCatalog } from '../../server/sources/catalog.js';
 import { migrateSourceSettings } from '../../server/sources/service.js';
 import { directory, hr, memoryStore, received, userSyncServer } from './app.js';
 
@@ -273,6 +274,155 @@ describe('access', () => {
 });
 
 describe('adding and changing a source', () => {
+  it('keeps a page override of a file connection together through migration', async () => {
+    const deployed = await createTestApp({
+      createServer: userSyncServer(memoryStore()),
+      config: {
+        app: { publicOrigin: 'http://localhost' },
+        auth: { secret: randomUUID() },
+        userSync: {
+          sources: {
+            filehr: hrSource({
+              connection: {
+                baseUrl: 'https://old.example.com',
+                apiKey: 'old-key',
+              },
+            }),
+          },
+        },
+      },
+    });
+    const outer = [testApp, admin] as const;
+    try {
+      [testApp, admin] = [
+        deployed,
+        await signIn(deployed, DEFAULT_ADMIN_CREDENTIALS),
+      ];
+      const registry = deployed.application.container.resolve(
+        userSyncSourceTypesToken,
+      );
+      registry.register(hr);
+      const connection = {
+        baseUrl: 'https://new.example.com',
+        apiKey: 'right-key',
+      };
+      const result = await change(await read('filehr'), { connection });
+      expect(result.status).toBe(200);
+      const catalog = new SourceCatalog(
+        deployed.application.config,
+        registry,
+        () => undefined,
+      );
+      const actual = () =>
+        catalog.open('filehr', catalog.configured().get('filehr')!).connection;
+      expect(actual()).toEqual(connection);
+      await migrateSourceSettings(deployed.application.config, registry);
+      expect(actual()).toEqual(connection);
+      // A previous split write may already have put the override on the wrong path.
+      await configure([
+        { op: 'unset', path: 'userSync.sources.filehr.connection.baseUrl' },
+        {
+          op: 'set',
+          path: 'userSync.sources.filehr.ordinaryConnection.baseUrl',
+          value: connection.baseUrl,
+        },
+      ]);
+      await migrateSourceSettings(deployed.application.config, registry);
+      expect(actual()).toEqual(connection);
+      expect((await read('filehr')).connection).toEqual({
+        baseUrl: connection.baseUrl,
+        apiKey: { set: true },
+      });
+      expect(
+        deployed.application.config.get(
+          'userSync.sources.filehr.ordinaryConnection',
+        ),
+      ).toBeUndefined();
+    } finally {
+      [testApp, admin] = outer;
+      await deployed.close();
+    }
+  });
+
+  it('leaves an unreadable credential in place when moving its neighboring address', async () => {
+    const source = await add(hrSource());
+    const path = 'userSync.sources.' + source.id;
+    const key = path + '.connection.apiKey';
+    await configure([
+      { op: 'unset', path: path + '.ordinaryConnection.baseUrl' },
+      {
+        op: 'set',
+        path: path + '.connection.baseUrl',
+        value: 'https://hr.example.com',
+      },
+    ]);
+    const { config } = testApp.application;
+    const original = store.read.bind(store);
+    const mock = vi.spyOn(store, 'read').mockImplementation(async () => {
+      const snapshot = await original();
+      const entries = { ...snapshot.entries };
+      delete entries[key];
+      return {
+        ...snapshot,
+        entries,
+        unsealable: [{ path: key, reason: 'keyMismatch' as const }],
+      };
+    });
+    try {
+      await config.reload();
+      expect(config.get(key)).toBeUndefined();
+      await migrateSourceSettings(config, types);
+      expect(config.get(path + '.ordinaryConnection.baseUrl')).toBe(
+        'https://hr.example.com',
+      );
+    } finally {
+      mock.mockRestore();
+      await config.reload();
+    }
+    expect((await store.read()).entries[key]).toBe('right-key');
+  });
+
+  it('moves writable settings even if another source is locked', async () => {
+    const shared = memoryStore();
+    await shared.write(
+      ['locked', 'free'].flatMap((id) =>
+        Object.entries({
+          sourceType: 'hr',
+          name: id,
+          connectionMode: 'standalone',
+          'connection.baseUrl': 'https://' + id + '.example.com',
+        }).map(([field, value]) => ({
+          op: 'set' as const,
+          path: 'userSync.sources.' + id + '.' + field,
+          value,
+        })),
+      ),
+      { expectedRevision: '1' },
+    );
+    const isolated = await createTestApp({
+      createServer: userSyncServer(shared),
+      config: {
+        app: { publicOrigin: 'http://localhost' },
+        auth: { secret: randomUUID() },
+        config: { locked: ['userSync.sources.locked'] },
+      },
+    });
+    try {
+      const { config } = isolated.application;
+      const warn = vi.fn();
+      await migrateSourceSettings(config, types, warn);
+      expect(warn).toHaveBeenCalledWith('CONFIG_PATH_NOT_WRITABLE');
+      expect(config.get('userSync.sources.locked.connection.baseUrl')).toBe(
+        'https://locked.example.com',
+      );
+      expect(
+        config.get('userSync.sources.free.ordinaryConnection.baseUrl'),
+      ).toBe('https://free.example.com');
+    } finally {
+      await isolated.close();
+    }
+  });
+
   it('keeps a shared search base visible after loading and resaving legacy settings', async () => {
     const { config } = testApp.application;
     const source = await add(adSource({ options: { baseDn: 'dc=corp' } }));
