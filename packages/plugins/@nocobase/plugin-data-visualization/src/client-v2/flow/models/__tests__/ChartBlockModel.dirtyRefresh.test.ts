@@ -229,21 +229,25 @@ describe('ChartBlockModel onActive dirty refresh', () => {
 });
 
 describe('ChartBlockModel chart events binding', () => {
-  it('isolates SQL in a chart options preview and rebinds the same event script when leaving preview', async () => {
+  it('marks preview scripts without rebinding unchanged chart events on preview or save', async () => {
     const query = { mode: 'builder' as const, collectionPath: ['main', 'orders'] };
     const { model } = setupModel(query);
     const snapshot = model._previousStepParams;
     const runjs = vi.spyOn(model.context, 'runjs').mockResolvedValue({ success: true, value: {} });
     const chart = {} as Parameters<typeof model.applyEvents>[1];
     const raw = 'await ctx.sql.runById(uid)';
+    await model.applyEvents(raw, chart);
     await model.onPreview({ query, chart: {} }, false);
     await model.applyChartOptions({ mode: 'custom', raw });
     await model.applyEvents(raw, chart);
-    expect(runjs).toHaveBeenNthCalledWith(1, raw, undefined, { preview: true });
-    expect(runjs).toHaveBeenNthCalledWith(2, raw, { chart }, { preview: true });
+    expect(runjs).toHaveBeenNthCalledWith(1, raw, { chart });
+    expect(runjs).toHaveBeenNthCalledWith(2, raw, undefined, { preview: true });
+    const edited = 'await ctx.sql.runById(other)';
+    await model.applyEvents(edited, chart);
+    expect(runjs).toHaveBeenNthCalledWith(3, edited, { chart }, { preview: true });
     model._previousStepParams = snapshot;
-    await model.applyEvents(raw, chart);
-    expect(runjs).toHaveBeenNthCalledWith(3, raw, { chart });
+    await model.applyEvents(edited, chart);
+    expect(runjs).toHaveBeenCalledTimes(3);
   });
 
   it('runs chart events once for the same chart instance and raw events, then reruns for a new chart instance', async () => {

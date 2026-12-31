@@ -97,7 +97,6 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
   private __onResourceRefresh = () => this.renderChart();
   private __eventsBoundChart?: EChartsType;
   private __eventsBoundRaw?: string;
-  private __eventsPreview = false;
   private chartEventsCleanup?: ChartEventCleanup;
   private __eventsApplyToken = 0;
   private lastRefreshSnapshot: ChartDirtyRefreshSnapshot | null = null;
@@ -204,17 +203,12 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
   }
 
   private shouldSkipApplyEvents(raw: string, chart: EChartsType) {
-    return (
-      this.__eventsBoundChart === chart &&
-      this.__eventsBoundRaw === raw &&
-      this.__eventsPreview === (this._previousStepParams !== NO_PREVIEW_SNAPSHOT)
-    );
+    return this.__eventsBoundChart === chart && this.__eventsBoundRaw === raw;
   }
 
   private markEventsBound(raw: string, chart: EChartsType) {
     this.__eventsBoundChart = chart;
     this.__eventsBoundRaw = raw;
-    this.__eventsPreview = this._previousStepParams !== NO_PREVIEW_SNAPSHOT;
   }
 
   private clearEventsBound(raw: string, chart: EChartsType) {
@@ -594,9 +588,10 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
     const cleanups: ChartEventCleanup[] = [];
 
     try {
-      const { success, value, error, timeout } = this.__eventsPreview
-        ? await this.context.runjs(raw, { chart }, { preview: true })
-        : await this.context.runjs(raw, { chart });
+      const { success, value, error, timeout } =
+        this._previousStepParams !== NO_PREVIEW_SNAPSHOT
+          ? await this.context.runjs(raw, { chart }, { preview: true })
+          : await this.context.runjs(raw, { chart });
       if (success) {
         if (typeof value === 'function') {
           cleanups.push(value);
