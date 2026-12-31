@@ -10,8 +10,12 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, expect, vi } from 'vitest';
+import { afterAll, afterEach, expect, vi } from 'vitest';
 
+import * as sandbox from '../../server/code/sandbox.js';
+import { checkApprovalPackageFully } from '../../server/code/check.js';
+import { compiledHooks } from '../../server/code/hooks.js';
+import { packageHash } from '../../server/definitions/manifest.js';
 import * as directory from '../../server/definitions/directory.js';
 import { contentHash } from '../../server/definitions/env.js';
 import {
@@ -27,6 +31,10 @@ if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
 else vi.setConfig({ testTimeout: 60_000 });
 
 const root = mkdtempSync(path.join(tmpdir(), 'approval-packages-'));
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root);
+});
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const test = createAppTest({
@@ -177,10 +185,37 @@ test('import.skip import.auto env.import.file: the directory is imported once on
     await data(await get(admin, '/approvalFlows/travel/overview')),
   ).toMatchObject({ enabled: true, currentVersion: { no: 1, state: 'ready' } });
 
+  writeApproval(KEY, {
+    ...files,
+    'model.json': {
+      fields: [
+        ...files['model.json'].fields,
+        {
+          name: 'supplier',
+          type: 'belongsTo',
+          target: 'suppliers',
+          targetKey: 'id',
+        },
+      ],
+    },
+  });
+  expect(
+    await packages.importDirectory({ keys: [KEY], startup: true }),
+  ).toMatchObject([{ status: 'invalid' }]);
+  expect(await (await get(admin, '/approvalFlows')).json()).toMatchObject({
+    meta: {
+      importFailures: [
+        { key: KEY, reason: expect.stringContaining('MODEL_INVALID') },
+      ],
+    },
+    data: [{ key: KEY, enabled: true, currentVersion: { no: 1 } }],
+  });
+  writeApproval(KEY, files);
   // import.skip: the same content again, the environment file included, makes nothing.
   expect(
     await packages.importDirectory({ keys: [KEY], startup: true }),
   ).toMatchObject([{ key: 'travel', status: 'skipped' }]);
+  expect(packages.importFailures()).toEqual([]);
 
   // env.import.file: a new deployment names someone else; the people set here are kept.
   writeApproval('travel', {
@@ -305,5 +340,212 @@ test('startup continues after read and import failures, while explicit imports r
     importer.mockRestore();
     for (const key of keys)
       rmSync(path.join(root, key), { recursive: true, force: true });
+  }
+});
+
+test('startup trusts only matching builds, retains environment checks and retries fresh sandboxes', async ({
+  app,
+  testApp,
+}) => {
+  const { admin } = await setUp(app, testApp, 'probeRequests');
+  const key = 'probe-order';
+  const packages = app.container.resolve(approvalPackagesToken);
+  const run = () => packages.importDirectory({ keys: [key], startup: true });
+  const manifest = path.join(root, 'manifest.json');
+  const files = {
+    'approval.json': { name: 'Purchase' },
+    'flow.json': {
+      start: { allUsers: true },
+      nodes: [
+        {
+          key: 'fin',
+          name: 'Finance',
+          type: 'approve',
+          assignee: { type: 'role', params: { roles: ['finance'] } },
+        },
+      ],
+    },
+    'model.json': { fields: [{ name: 'amount', type: 'integer' }] },
+    'permissions.json': {
+      fields: { amount: { start: 'req', resubmit: 'edit', fin: 'read' } },
+    },
+    'hooks/beforeStart.ts': `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
+ import type {Values} from '../approval-env';
+ export default defineHook<Values,'beforeStart'>({id:'probe',title:'Probe',description:'Check purchase',kind:'custom',run(){return {set:{}};}});`,
+  };
+  writeApproval(key, files);
+  const pkg = await directory.readApprovalPackage(path.join(root, key));
+  const load = vi.spyOn(sandbox, 'evaluateInSandbox');
+  const probe = vi.spyOn(sandbox, 'executeHook');
+  const timeout = new sandbox.SandboxError(
+    'timeout',
+    'Load CPU timeout after 51 ms',
+  );
+  try {
+    rmSync(manifest, { force: true });
+    load.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout);
+    expect(await run()).toMatchObject([
+      {
+        status: 'invalid',
+        problems: expect.arrayContaining([
+          expect.objectContaining({ code: 'HOOKS_LOAD_TIMEOUT' }),
+        ]),
+      },
+    ]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await (await get(admin, '/approvalFlows')).json()).toMatchObject({
+      meta: {
+        importFailures: [{ key, reason: expect.stringContaining('51 ms') }],
+      },
+      data: [],
+    });
+    load.mockRejectedValueOnce(timeout);
+    probe.mockRejectedValueOnce(
+      new sandbox.SandboxError('timeout', 'Wall time timeout after 3200 ms'),
+    );
+    expect(await run()).toMatchObject([{ status: 'created' }]);
+    expect(load).toHaveBeenCalledTimes(4);
+    expect(probe.mock.calls.length).toBeGreaterThan(1);
+    expect(packages.importFailures()).toEqual([]);
+    const build = async () => {
+      const built = await directory.readApprovalPackage(path.join(root, key));
+      expect(
+        (await checkApprovalPackageFully(built)).filter(
+          (p) => p.level === 'error',
+        ),
+      ).toEqual([]);
+      return {
+        key,
+        hash: packageHash(built),
+        compiledHooks: compiledHooks(built.files),
+      };
+    };
+    const entry = await build();
+    expect(entry.compiledHooks).toBeTruthy();
+    const publish = (item: unknown) =>
+      writeFileSync(manifest, json({ approvals: [item] }));
+    publish(entry);
+    probe
+      .mockClear()
+      .mockRejectedValue(
+        new sandbox.SandboxError('timeout', 'Wall time timeout after 3200 ms'),
+      );
+    load.mockClear().mockRejectedValueOnce(timeout);
+    expect(await run()).toMatchObject([{ status: 'skipped' }]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(probe).not.toHaveBeenCalled();
+    publish({ key, hash: packageHash(pkg) });
+    expect(await run()).toMatchObject([
+      {
+        status: 'invalid',
+        problems: expect.arrayContaining([
+          expect.objectContaining({
+            code: 'HOOKS_EMPTY_RUN_TIMEOUT',
+            message: expect.stringContaining('3200 ms'),
+          }),
+        ]),
+      },
+    ]);
+    // Same hook source, but a different generated Values type requires probing again.
+    writeApproval(key, {
+      ...files,
+      'model.json': { fields: [{ name: 'amount', type: 'string' }] },
+    });
+    publish({
+      ...entry,
+      hash: packageHash(
+        await directory.readApprovalPackage(path.join(root, key)),
+      ),
+    });
+    probe.mockClear();
+    expect(await run()).toMatchObject([{ status: 'invalid' }]);
+    expect(probe).toHaveBeenCalled();
+    probe.mockReset();
+    // A changed definition can land despite a probe stall, but activation must still probe.
+    writeApproval(key, {
+      ...files,
+      'approval.json': { name: 'Updated purchase' },
+    });
+    publish(await build());
+    probe
+      .mockClear()
+      .mockRejectedValue(
+        new sandbox.SandboxError('timeout', 'Wall time timeout after 3200 ms'),
+      );
+    const [candidate] = await run();
+    expect(candidate).toMatchObject({ status: 'created', versionNo: 2 });
+    expect(probe).not.toHaveBeenCalled();
+    const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+    await expect(
+      definitions.activate(key, candidate!.versionId!),
+    ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+    expect(probe).toHaveBeenCalled();
+    // Simulate definitions that passed their build but fail when checked on this host.
+    for (const body of [
+      'throw new Error("broken");',
+      'while(true){}',
+      'await new Promise<void>(()=>{});',
+    ]) {
+      writeApproval(key, {
+        ...files,
+        'hooks/beforeStart.ts': files['hooks/beforeStart.ts'].replace(
+          'run(){return {set:{}};}',
+          `async run(){${body}}`,
+        ),
+      });
+      probe.mockResolvedValue({ failures: [] });
+      publish(await build());
+      probe.mockReset();
+      const [imported] = await run();
+      expect(imported?.status).toBe('created');
+      expect(probe).not.toHaveBeenCalled();
+      await expect(
+        definitions.activate(key, imported!.versionId!),
+      ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+      expect(probe).toHaveBeenCalled();
+    }
+    probe.mockReset();
+    writeApproval(key, {
+      ...files,
+      'flow.json': {
+        ...files['flow.json'],
+        start: {
+          initiators: [{ type: 'role', params: { roles: ['missing-role'] } }],
+        },
+      },
+
+      'model.json': {
+        fields: [
+          { name: 'amount', type: 'integer' },
+          {
+            name: 'supplier',
+            type: 'belongsTo',
+            target: 'suppliers',
+            targetKey: 'id',
+          },
+        ],
+      },
+    });
+    publish(await build());
+    probe.mockClear();
+    expect(await run()).toMatchObject([
+      {
+        status: 'invalid',
+        problems: expect.arrayContaining([
+          expect.objectContaining({
+            message: expect.stringContaining('suppliers'),
+          }),
+          expect.objectContaining({
+            code: 'ROLE_UNKNOWN',
+          }),
+        ]),
+      },
+    ]);
+    expect(probe).not.toHaveBeenCalled();
+  } finally {
+    load.mockRestore();
+    probe.mockRestore();
+    rmSync(manifest, { force: true });
+    rmSync(path.join(root, key), { recursive: true, force: true });
   }
 });

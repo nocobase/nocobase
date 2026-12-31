@@ -321,6 +321,9 @@ describe('executeHook', () => {
           const error = await execution;
           expect(error).toBeInstanceOf(SandboxError);
           expect((error as SandboxError).kind).toBe('timeout');
+          expect((error as SandboxError).message).toContain(
+            'Wall time timeout after 35.0 ms',
+          );
         } finally {
           vi.useRealTimers();
         }

@@ -116,6 +116,26 @@ const exists = (file: string) =>
   );
 
 describe('approval-flows build', () => {
+  it.each([
+    ['throw new Error("bad input")', 'HOOKS_EMPTY_RUN'],
+    ['while(true){}', 'HOOKS_EMPTY_RUN_TIMEOUT'],
+    ['await new Promise<void>(()=>{});', 'HOOKS_EMPTY_RUN'],
+  ])('rejects a broken interceptor during build: %s', async (body, code) => {
+    const { ApprovalFunctions } =
+      await import('../../server/code/functions.js');
+    await writePackage('purchase', {
+      'hooks/beforeStart.ts': `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
+    import type {Values} from '../approval-env';
+    export default defineHook<Values,'beforeStart'>({id:'limit',title:'Limit',description:'Check limit',kind:'custom',async run(){${body}}});`,
+    });
+    const result = await runAppCommand(bindBuild(new ApprovalFunctions()), [
+      '--json',
+    ]);
+    expect(JSON.stringify(result.json())).toContain(JSON.stringify(code));
+    if (code === 'HOOKS_EMPTY_RUN_TIMEOUT')
+      expect(JSON.stringify(result.json())).toContain('CPU timeout after');
+  });
+
   it('checks ctx.fn against registered signatures and verifies the compiled script', async () => {
     const { ApprovalFunctions } =
       await import('../../server/code/functions.js');

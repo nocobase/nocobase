@@ -191,6 +191,35 @@ describe('approval management entry', () => {
 });
 
 describe('admin UX fixes', () => {
+  it('shows failed first imports and identifies the version still in use', async () => {
+    setupApp(
+      <PageBreadcrumbProvider>
+        <ApprovalFlowsListPage />
+      </PageBreadcrumbProvider>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('auth:me') || call.path.includes('permissions'))
+          return grants(['view']);
+        if (call.path === 'approvalFlows')
+          return {
+            data: [{ ...pendingFlow, enabled: true }],
+            meta: {
+              importFailures: [
+                { key: 'leave', reason: 'Missing role' },
+                { key: 'purchase', reason: 'Missing collection' },
+              ],
+            },
+          };
+        return { data: {} };
+      },
+    );
+    expect((await screen.findByText(/Missing role/)).textContent).toContain(
+      'Version 1 is still active',
+    );
+    expect(screen.getByText(/Could not import.*purchase/)).toBeTruthy();
+    expect(screen.getByText('Missing collection')).toBeTruthy();
+  });
+
   it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {
     const calls: ApiCall[] = [];
     let activated = false;

@@ -5,11 +5,6 @@ function: Community approval management
 ```json
 [
   {
-    "key": "approvals.directory-import-failure",
-    "title": "An approval manager checks why a deployment did not update an approval",
-    "expected": "The flow list identifies the failed approval and the reason even for a first import, shows which version remains active when applicable, and clears the warning after a successful import."
-  },
-  {
     "key": "approvals.terminate-skip-hooks",
     "title": "An approval manager terminates a request after a hook fails",
     "expected": "After termination fails, only a manager can choose to skip hooks and sees a warning that their business logic will not run. The request ends, pending tasks close, the applicant receives a notification, and the timeline and audit log show the manager, reason, and skipped hooks.",
