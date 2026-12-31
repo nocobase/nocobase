@@ -968,6 +968,8 @@ const admin = {
     invalid: 'Review {{file}} in the code view.',
     missingTranslation:
       'No {{language}} translation yet. Recipients who read {{language}} get the {{source}} text shown here; edit it to translate.',
+    missingTranslationReadOnly:
+      'No {{language}} translation yet. Recipients who read {{language}} get the {{source}} text shown here.',
     inheritedFile: 'Approval-wide defaults inherit the application templates.',
     recipients: {
       todo: 'Assignee',
@@ -998,6 +1000,8 @@ const admin = {
     channelNotConfigured: 'Not configured',
     defaultChannelsHint:
       'Application defaults (read-only; copies exclude email by default). Switch to “Specify channels for this approval” to change.',
+    defaultChannelsReadOnlyHint:
+      'Follows the application default channels and global templates; copies exclude email by default. To change the default text, go to “Manage global templates”.',
     customChannelsLastHint:
       'Keep at least one channel, or choose “Turn off all notifications”.',
     customChannelsHint:
@@ -1006,8 +1010,12 @@ const admin = {
       'All notifications are turned off for this approval. Assignees and applicants must check the approval center directly.',
     muteSavedRulesHint:
       'Existing custom rules ({{count}}) are preserved and will take effect again when notifications are re-enabled.',
+    muteSavedRulesReadOnlyHint:
+      'Existing custom rules ({{count}}) are kept but not in effect.',
     activeEventsHint:
       'Active events (click any event to preview the default template or add a custom rule)',
+    activeEventsReadOnlyHint:
+      'Active events (click any event to preview the global default text)',
     nodeRuleCount: '(+{{count}} nodes)',
     customRulesSection: 'Custom rules',
     addCustomRule: 'Add custom rule',
@@ -1028,6 +1036,7 @@ const admin = {
     redundantBadge: 'Matches default policy',
     redundantHint:
       'Both channels and text follow defaults. Click the row to customize or',
+    redundantReadOnlyHint: 'Both channels and text follow defaults.',
     removeRule: 'Remove rule',
     ruleRemoved: 'Removed custom rule and restored defaults.',
     ruleEnabledToast: 'Enabled notifications for {{name}} ({{scope}}).',
@@ -1036,11 +1045,14 @@ const admin = {
       'Enabled {{name}}. It now matches default settings; click the row to customize or remove this rule.',
     previewBanner:
       'Not customized yet. Uses the channels above ({{channels}}) and the application global template.',
+    previewReadOnlyBanner:
+      'Sent through {{channels}}, with the application global template.',
     previewDefaultHeading: 'Current default text preview',
     editGlobalDefault: 'Edit global default',
     addRuleForEvent: 'Add custom rule for this event',
     addRuleTitle: 'Add custom rule',
     editRuleTitle: 'Edit custom rule',
+    viewRuleTitle: 'Custom rule',
     ruleDrawerDesc:
       'Configure delivery channels and message text independently; unchanged parts continue to inherit defaults.',
     scopeTaken: ' (already has rule)',

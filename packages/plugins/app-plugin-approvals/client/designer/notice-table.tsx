@@ -415,6 +415,9 @@ export interface NoticeTableProps {
  * 1) Delivery channels policy card (default / custom / mute + consistent channel bar + active events pill strip)
  * 2) Custom rules flat overview table (event x scope, decoupled channels & copy, inline enable switch)
  * 3) Right-hand Sheet drawer for quick default preview or decoupled custom rule editing with dynamic channel tabs.
+ *
+ * Without `editor` nothing can be changed and no text says how to. Without `rules` either, as on the community version
+ * page, only the application's default channels and the events are shown, without a form control.
  */
 export function NoticeTable(props: NoticeTableProps): ReactElement {
   // Drawers, rows kept after switching on and remembered channels belong to one version of one approval.
@@ -446,6 +449,8 @@ function NoticeTableView({
   editor,
 }: NoticeTableProps): ReactElement {
   const canDesign = Boolean(editor);
+  // Without rules of its own, as in the community engine, a version only follows the application's defaults.
+  const defaultsOnly = !rules && !editor;
   const options = optionsQuery?.data;
   const resolveRule = rules ?? defaultRule;
   const api = useApiClient();
@@ -1311,6 +1316,16 @@ function NoticeTableView({
 
   // ==================== RENDER ====================
   const appDefaultChannelsForBar = defaultNoticeChannels('todo');
+  const isChannelReady = (ch: string) =>
+    readyChannelTypes.length === 0 || readyChannelTypes.includes(ch);
+  // Read-only pages state what applies; only the designer says how to change it.
+  const channelsHint = !isCustomChannels
+    ? canDesign
+      ? t('admin.notice.defaultChannelsHint')
+      : t('admin.notice.defaultChannelsReadOnlyHint')
+    : canDesign && currentCustomChannels.length === 1
+      ? t('admin.notice.customChannelsLastHint')
+      : t('admin.notice.customChannelsHint');
 
   return (
     <div data-slot='approval-notifications' className='grid min-w-0 gap-6'>
@@ -1356,82 +1371,112 @@ function NoticeTableView({
 
         <div className='overflow-hidden rounded-lg border bg-card'>
           <div className='grid gap-3 p-4'>
-            {/* 3-choice radio cards */}
-            <RadioGroup
-              aria-label={t('admin.notice.policySection')}
-              value={mode}
-              disabled={!canDesign}
-              onValueChange={(value) =>
-                handleModeChange(value as ApprovalChannelMode)
-              }
-              className='grid-cols-1 sm:grid-cols-3'
-            >
-              {(
-                [
-                  {
-                    value: 'default' as const,
-                    title: t('admin.notice.modeDefaultTitle'),
-                    desc: t('admin.notice.modeDefaultDesc'),
-                    danger: false,
-                  },
-                  {
-                    value: 'custom' as const,
-                    title: t('admin.notice.modeCustomTitle'),
-                    desc: t('admin.notice.modeCustomDesc'),
-                    danger: false,
-                  },
-                  {
-                    value: 'mute' as const,
-                    title: t('admin.notice.modeMuteTitle'),
-                    desc: t('admin.notice.modeMuteDesc'),
-                    danger: true,
-                  },
-                ] as const
-              ).map((option) => {
-                const checked = mode === option.value;
-                return (
-                  <label
-                    key={option.value}
-                    data-ch-mode={option.value}
-                    data-checked={String(checked)}
-                    className={cn(
-                      'flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
-                      canDesign
-                        ? 'cursor-pointer hover:bg-muted/50'
-                        : 'cursor-default opacity-80',
-                      checked &&
-                        !option.danger &&
-                        'border-primary bg-primary/5',
-                      checked &&
-                        option.danger &&
-                        'border-(--status-warning)/60 bg-(--status-warning-background)',
-                    )}
-                  >
-                    <RadioGroupItem value={option.value} className='mt-0.5' />
-                    <span className='grid gap-0.5'>
-                      <span className='text-sm leading-5 font-semibold text-foreground'>
-                        {option.title}
+            {/* 3-choice radio cards, which only a version with rules can choose between */}
+            {!defaultsOnly ? (
+              <RadioGroup
+                aria-label={t('admin.notice.policySection')}
+                value={mode}
+                disabled={!canDesign}
+                onValueChange={(value) =>
+                  handleModeChange(value as ApprovalChannelMode)
+                }
+                className='grid-cols-1 sm:grid-cols-3'
+              >
+                {(
+                  [
+                    {
+                      value: 'default' as const,
+                      title: t('admin.notice.modeDefaultTitle'),
+                      desc: t('admin.notice.modeDefaultDesc'),
+                      danger: false,
+                    },
+                    {
+                      value: 'custom' as const,
+                      title: t('admin.notice.modeCustomTitle'),
+                      desc: t('admin.notice.modeCustomDesc'),
+                      danger: false,
+                    },
+                    {
+                      value: 'mute' as const,
+                      title: t('admin.notice.modeMuteTitle'),
+                      desc: t('admin.notice.modeMuteDesc'),
+                      danger: true,
+                    },
+                  ] as const
+                ).map((option) => {
+                  const checked = mode === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      data-ch-mode={option.value}
+                      data-checked={String(checked)}
+                      className={cn(
+                        'flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
+                        canDesign
+                          ? 'cursor-pointer hover:bg-muted/50'
+                          : 'cursor-default opacity-80',
+                        checked &&
+                          !option.danger &&
+                          'border-primary bg-primary/5',
+                        checked &&
+                          option.danger &&
+                          'border-(--status-warning)/60 bg-(--status-warning-background)',
+                      )}
+                    >
+                      <RadioGroupItem value={option.value} className='mt-0.5' />
+                      <span className='grid gap-0.5'>
+                        <span className='text-sm leading-5 font-semibold text-foreground'>
+                          {option.title}
+                        </span>
+                        {canDesign ? (
+                          <span className='text-xs leading-4 text-muted-foreground'>
+                            {option.desc}
+                          </span>
+                        ) : null}
                       </span>
-                      <span className='text-xs leading-4 text-muted-foreground'>
-                        {option.desc}
-                      </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </RadioGroup>
+                    </label>
+                  );
+                })}
+              </RadioGroup>
+            ) : null}
 
-            {/* Layer 2: Consistent Channel Checkbox Bar or Mute Banner */}
-            {!isMuted ? (
+            {/* Layer 2: Channel tags, Consistent Channel Checkbox Bar or Mute Banner */}
+            {defaultsOnly ? (
+              <div className='grid gap-2.5'>
+                <ul
+                  aria-label={t('admin.notice.channels')}
+                  className='flex flex-wrap items-center gap-1.5'
+                >
+                  {appDefaultChannelsForBar.map((ch) => (
+                    <li key={ch} className='inline-flex'>
+                      <Badge
+                        variant='secondary'
+                        className={cn(
+                          'gap-1',
+                          !isChannelReady(ch) &&
+                            'font-normal text-muted-foreground',
+                        )}
+                      >
+                        {channelLabel(ch)}
+                        {!isChannelReady(ch) ? (
+                          <span>
+                            ({t('admin.notice.channelNotConfigured')})
+                          </span>
+                        ) : null}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+                <p className='text-xs text-muted-foreground'>{channelsHint}</p>
+              </div>
+            ) : !isMuted ? (
               <div className='grid gap-2 rounded-lg bg-muted/60 px-3.5 py-2.5'>
                 <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
                   {allChannelTypes.map((ch) => {
                     const checked = isCustomChannels
                       ? currentCustomChannels.includes(ch)
                       : appDefaultChannelsForBar.includes(ch);
-                    const isReady =
-                      readyChannelTypes.length === 0 ||
-                      readyChannelTypes.includes(ch);
+                    const isReady = isChannelReady(ch);
                     const lockLast =
                       isCustomChannels &&
                       checked &&
@@ -1471,13 +1516,7 @@ function NoticeTableView({
                     );
                   })}
                 </div>
-                <p className='text-xs text-muted-foreground'>
-                  {!isCustomChannels
-                    ? t('admin.notice.defaultChannelsHint')
-                    : currentCustomChannels.length === 1
-                      ? t('admin.notice.customChannelsLastHint')
-                      : t('admin.notice.customChannelsHint')}
-                </p>
+                <p className='text-xs text-muted-foreground'>{channelsHint}</p>
               </div>
             ) : (
               <div
@@ -1492,9 +1531,12 @@ function NoticeTableView({
                   <span>{t('admin.notice.muteBanner')}</span>
                   {persistedRows.length > 0 ? (
                     <span className='text-xs opacity-85'>
-                      {t('admin.notice.muteSavedRulesHint', {
-                        count: persistedRows.length,
-                      })}
+                      {t(
+                        canDesign
+                          ? 'admin.notice.muteSavedRulesHint'
+                          : 'admin.notice.muteSavedRulesReadOnlyHint',
+                        { count: persistedRows.length },
+                      )}
                     </span>
                   ) : null}
                 </div>
@@ -1506,7 +1548,9 @@ function NoticeTableView({
           {!isMuted ? (
             <div className='grid gap-2 border-t px-4 py-3'>
               <p className='text-xs text-muted-foreground'>
-                {t('admin.notice.activeEventsHint')}
+                {canDesign
+                  ? t('admin.notice.activeEventsHint')
+                  : t('admin.notice.activeEventsReadOnlyHint')}
               </p>
               <div className='flex flex-wrap items-center gap-1.5'>
                 {events.map((ev) => {
@@ -1559,8 +1603,8 @@ function NoticeTableView({
         </div>
       </section>
 
-      {/* SECTION 2: Custom Rules (hidden when muted) */}
-      {!isMuted ? (
+      {/* SECTION 2: Custom Rules (hidden when muted, and where a version cannot have any) */}
+      {!isMuted && !defaultsOnly ? (
         <section
           aria-labelledby='approval-notice-rules-heading'
           className='grid min-w-0 gap-2.5'
@@ -1684,7 +1728,9 @@ function NoticeTableView({
                                   {t('admin.notice.redundantBadge')}
                                 </Badge>
                                 <span className='text-muted-foreground'>
-                                  {t('admin.notice.redundantHint')}
+                                  {canDesign
+                                    ? t('admin.notice.redundantHint')
+                                    : t('admin.notice.redundantReadOnlyHint')}
                                 </span>
                                 {canDesign ? (
                                   <Button
@@ -1860,9 +1906,12 @@ function NoticeTableView({
                     </SheetHeader>
                     <div className='flex-1 space-y-4 overflow-y-auto p-4 sm:p-5'>
                       <div className='rounded-lg border bg-muted/50 px-3 py-2.5 text-xs leading-5 text-foreground'>
-                        {t('admin.notice.previewBanner', {
-                          channels: formatChannels(chs),
-                        })}
+                        {t(
+                          canDesign
+                            ? 'admin.notice.previewBanner'
+                            : 'admin.notice.previewReadOnlyBanner',
+                          { channels: formatChannels(chs) },
+                        )}
                       </div>
                       <div className='space-y-3'>
                         <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -2188,7 +2237,6 @@ function NoticeTableView({
                   ) => (
                     <DropdownMenu>
                       <DropdownMenuTrigger
-                        disabled={!canDesign}
                         render={
                           <Button type='button' variant='outline' size='xs' />
                         }
@@ -2339,9 +2387,11 @@ function NoticeTableView({
                       <SheetHeader className='border-b pr-12'>
                         <SheetTitle className='flex flex-wrap items-center gap-2'>
                           <span>
-                            {dMode === 'add'
-                              ? t('admin.notice.addRuleTitle')
-                              : t('admin.notice.editRuleTitle')}
+                            {!canDesign
+                              ? t('admin.notice.viewRuleTitle')
+                              : dMode === 'add'
+                                ? t('admin.notice.addRuleTitle')
+                                : t('admin.notice.editRuleTitle')}
                           </span>
                           {dMode === 'edit' ? (
                             <span
@@ -2357,7 +2407,9 @@ function NoticeTableView({
                           ) : null}
                         </SheetTitle>
                         <SheetDescription>
-                          {t('admin.notice.ruleDrawerDesc')}
+                          {canDesign
+                            ? t('admin.notice.ruleDrawerDesc')
+                            : eventLabel(draft.event, 'trigger')}
                         </SheetDescription>
                         <Button
                           type='button'
@@ -2594,9 +2646,7 @@ function NoticeTableView({
                                   const checked = draft.channels.includes(ch);
                                   const lockLast =
                                     checked && draft.channels.length === 1;
-                                  const isReady =
-                                    readyChannelTypes.length === 0 ||
-                                    readyChannelTypes.includes(ch);
+                                  const isReady = isChannelReady(ch);
                                   return (
                                     <div
                                       key={ch}
@@ -2689,13 +2739,19 @@ function NoticeTableView({
                                     {t('admin.notice.customCopyToggle')}
                                   </span>
                                 </label>
-                                <span className='text-xs font-normal text-muted-foreground'>
-                                  (
-                                  {isNodeScope
-                                    ? t('admin.notice.customCopyFollowApproval')
-                                    : t('admin.notice.customCopyFollowGlobal')}
-                                  )
-                                </span>
+                                {canDesign ? (
+                                  <span className='text-xs font-normal text-muted-foreground'>
+                                    (
+                                    {isNodeScope
+                                      ? t(
+                                          'admin.notice.customCopyFollowApproval',
+                                        )
+                                      : t(
+                                          'admin.notice.customCopyFollowGlobal',
+                                        )}
+                                    )
+                                  </span>
+                                ) : null}
                               </div>
                               <Select
                                 value={language}
@@ -2830,9 +2886,15 @@ function NoticeTableView({
                                   DEFAULT_TEMPLATE_CHANNEL ? (
                                     <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
                                       <span>
-                                        {t('admin.notice.channelCopyHint', {
-                                          channel: channelLabel(activeCopyTab),
-                                        })}
+                                        {t(
+                                          canDesign
+                                            ? 'admin.notice.channelCopyHint'
+                                            : 'admin.notice.channelCopyPreviewNote',
+                                          {
+                                            channel:
+                                              channelLabel(activeCopyTab),
+                                          },
+                                        )}
                                       </span>
                                       {canDesign ? (
                                         <Button
@@ -2865,10 +2927,12 @@ function NoticeTableView({
                                       <Label htmlFor='rule-copy-title'>
                                         {t('admin.notice.title')}
                                       </Label>
-                                      {renderVariableMenu(
-                                        'title',
-                                        currentSlotParts.title ?? '',
-                                      )}
+                                      {canDesign
+                                        ? renderVariableMenu(
+                                            'title',
+                                            currentSlotParts.title ?? '',
+                                          )
+                                        : null}
                                     </div>
                                     <Input
                                       id='rule-copy-title'
@@ -2901,10 +2965,12 @@ function NoticeTableView({
                                       <Label htmlFor='rule-copy-body'>
                                         {t('admin.notice.body')}
                                       </Label>
-                                      {renderVariableMenu(
-                                        'body',
-                                        currentSlotParts.body ?? '',
-                                      )}
+                                      {canDesign
+                                        ? renderVariableMenu(
+                                            'body',
+                                            currentSlotParts.body ?? '',
+                                          )
+                                        : null}
                                     </div>
                                     <Textarea
                                       id='rule-copy-body'
@@ -2930,16 +2996,21 @@ function NoticeTableView({
                                   {missingCurrentLocale &&
                                   otherLocaleWithText ? (
                                     <div className='rounded-lg border border-(--status-warning)/40 bg-(--status-warning-background) px-3 py-2 text-xs text-(--status-warning)'>
-                                      {t('admin.notice.missingTranslation', {
-                                        language: getLocaleDisplayName(
-                                          language,
-                                          language0,
-                                        ),
-                                        source: getLocaleDisplayName(
-                                          otherLocaleWithText,
-                                          language0,
-                                        ),
-                                      })}
+                                      {t(
+                                        canDesign
+                                          ? 'admin.notice.missingTranslation'
+                                          : 'admin.notice.missingTranslationReadOnly',
+                                        {
+                                          language: getLocaleDisplayName(
+                                            language,
+                                            language0,
+                                          ),
+                                          source: getLocaleDisplayName(
+                                            otherLocaleWithText,
+                                            language0,
+                                          ),
+                                        },
+                                      )}
                                     </div>
                                   ) : null}
 
@@ -3010,9 +3081,11 @@ function NoticeTableView({
                                 className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
                               />
                               <span>
-                                {dMode === 'edit'
-                                  ? t('admin.notice.noOpEditWarning')
-                                  : t('admin.notice.noOpAddWarning')}
+                                {!canDesign
+                                  ? t('admin.notice.redundantReadOnlyHint')
+                                  : dMode === 'edit'
+                                    ? t('admin.notice.noOpEditWarning')
+                                    : t('admin.notice.noOpAddWarning')}
                               </span>
                             </div>
                             {dMode === 'edit' && canDesign ? (
@@ -3048,7 +3121,9 @@ function NoticeTableView({
                             variant='outline'
                             onClick={() => leaveDrawer(closeDrawer)}
                           >
-                            {t('admin.notice.cancel')}
+                            {canDesign
+                              ? t('admin.notice.cancel')
+                              : t('admin.notice.closeDrawer')}
                           </Button>
                           {canDesign ? (
                             <Button

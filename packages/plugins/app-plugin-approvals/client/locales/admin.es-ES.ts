@@ -659,6 +659,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     invalid: 'Revisa {{file}} en la vista de código.',
     missingTranslation:
       'Aún no hay traducción para {{language}}. Quienes usan {{language}} reciben el texto en {{source}} que se muestra aquí; edítalo para traducirlo.',
+    missingTranslationReadOnly:
+      'Aún no hay traducción para {{language}}. Quienes usan {{language}} reciben el texto en {{source}} que se muestra aquí.',
     inheritedFile:
       'Los valores predeterminados de la aprobación heredan las plantillas de la aplicación.',
     recipients: {
@@ -690,6 +692,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     channelNotConfigured: 'No configurado',
     defaultChannelsHint:
       'Valores predeterminados de la aplicación (solo lectura; las copias excluyen el correo por defecto). Cambie a «Especificar canales para esta aprobación» para modificarlos.',
+    defaultChannelsReadOnlyHint:
+      'Usa los canales predeterminados de la aplicación y las plantillas globales; las copias excluyen el correo por defecto. Para cambiar el texto predeterminado, vaya a «Administrar plantillas globales».',
     customChannelsLastHint:
       'Mantenga al menos un canal o elija «Desactivar todas las notificaciones».',
     customChannelsHint:
@@ -698,8 +702,12 @@ const adminEsES: LocaleResource<typeof admin> = {
       'Todas las notificaciones están desactivadas para esta aprobación. Los responsables y solicitantes deben revisar el centro de aprobaciones directamente.',
     muteSavedRulesHint:
       'Las reglas personalizadas existentes ({{count}}) se conservan y volverán a aplicarse al reactivar las notificaciones.',
+    muteSavedRulesReadOnlyHint:
+      'Las reglas personalizadas existentes ({{count}}) se conservan, pero no se aplican.',
     activeEventsHint:
       'Eventos activos (haga clic en cualquier evento para previsualizar la plantilla predeterminada o añadir una regla personalizada)',
+    activeEventsReadOnlyHint:
+      'Eventos activos (haga clic en cualquier evento para previsualizar el texto global predeterminado)',
     nodeRuleCount: '(+{{count}} nodos)',
     customRulesSection: 'Reglas personalizadas',
     addCustomRule: 'Añadir regla personalizada',
@@ -720,6 +728,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     redundantBadge: 'Coincide con la política predeterminada',
     redundantHint:
       'Tanto los canales como el texto siguen los valores predeterminados. Haga clic en la fila para personalizar o',
+    redundantReadOnlyHint:
+      'Tanto los canales como el texto siguen los valores predeterminados.',
     removeRule: 'Eliminar regla',
     ruleRemoved:
       'Regla personalizada eliminada y valores predeterminados restaurados.',
@@ -729,11 +739,14 @@ const adminEsES: LocaleResource<typeof admin> = {
       'Se activó {{name}}. Ahora coincide con los valores predeterminados; haga clic en la fila para personalizar o eliminar esta regla.',
     previewBanner:
       'Aún sin personalizar. Usa los canales anteriores ({{channels}}) y la plantilla global de la aplicación.',
+    previewReadOnlyBanner:
+      'Se envía por {{channels}}, con la plantilla global de la aplicación.',
     previewDefaultHeading: 'Vista previa del texto predeterminado actual',
     editGlobalDefault: 'Editar predeterminado global',
     addRuleForEvent: 'Añadir regla personalizada para este evento',
     addRuleTitle: 'Añadir regla personalizada',
     editRuleTitle: 'Editar regla personalizada',
+    viewRuleTitle: 'Regla personalizada',
     ruleDrawerDesc:
       'Configure los canales de entrega y el texto del mensaje de forma independiente; las partes sin cambios siguen heredando los valores predeterminados.',
     scopeTaken: ' (ya tiene regla)',

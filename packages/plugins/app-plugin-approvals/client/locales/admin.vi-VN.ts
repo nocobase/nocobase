@@ -630,6 +630,8 @@ const adminViVN: LocaleResource<typeof admin> = {
     invalid: 'Hãy xem {{file}} trong chế độ xem mã.',
     missingTranslation:
       'Chưa có bản dịch {{language}}. Người nhận đọc {{language}} sẽ nhận nội dung {{source}} hiển thị ở đây; chỉnh sửa để dịch.',
+    missingTranslationReadOnly:
+      'Chưa có bản dịch {{language}}. Người nhận đọc {{language}} sẽ nhận nội dung {{source}} hiển thị ở đây.',
     inheritedFile: 'Mặc định của phê duyệt kế thừa các mẫu của ứng dụng.',
     recipients: {
       todo: 'Người xử lý',
@@ -660,6 +662,8 @@ const adminViVN: LocaleResource<typeof admin> = {
     channelNotConfigured: 'Chưa cấu hình',
     defaultChannelsHint:
       'Mặc định của ứng dụng (chỉ đọc; bản sao mặc định không gửi email). Chuyển sang “Chỉ định kênh cho phê duyệt này” để thay đổi.',
+    defaultChannelsReadOnlyHint:
+      'Dùng kênh mặc định của ứng dụng và mẫu chung; bản sao mặc định không gửi email. Để thay đổi nội dung mặc định, hãy mở “Quản lý mẫu chung”.',
     customChannelsLastHint:
       'Giữ lại ít nhất một kênh hoặc chọn “Tắt tất cả thông báo”.',
     customChannelsHint:
@@ -668,8 +672,12 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Tất cả thông báo đã bị tắt cho phê duyệt này. Người xử lý và người gửi đơn cần tự kiểm tra trung tâm phê duyệt.',
     muteSavedRulesHint:
       'Các quy tắc tùy chỉnh hiện có ({{count}}) vẫn được giữ lại và sẽ có hiệu lực khi bật lại thông báo.',
+    muteSavedRulesReadOnlyHint:
+      'Các quy tắc tùy chỉnh hiện có ({{count}}) vẫn được giữ lại nhưng không có hiệu lực.',
     activeEventsHint:
       'Sự kiện đang hoạt động (nhấn vào bất kỳ sự kiện nào để xem trước mẫu mặc định hoặc thêm quy tắc tùy chỉnh)',
+    activeEventsReadOnlyHint:
+      'Sự kiện đang hoạt động (nhấn vào bất kỳ sự kiện nào để xem trước nội dung mặc định chung)',
     nodeRuleCount: '(+{{count}} nút)',
     customRulesSection: 'Quy tắc tùy chỉnh',
     addCustomRule: 'Thêm quy tắc tùy chỉnh',
@@ -690,6 +698,7 @@ const adminViVN: LocaleResource<typeof admin> = {
     redundantBadge: 'Trùng với chính sách mặc định',
     redundantHint:
       'Cả kênh và nội dung đều theo mặc định. Nhấn vào dòng để tùy chỉnh hoặc',
+    redundantReadOnlyHint: 'Cả kênh và nội dung đều theo mặc định.',
     removeRule: 'Xóa quy tắc',
     ruleRemoved: 'Đã xóa quy tắc tùy chỉnh và khôi phục mặc định.',
     ruleEnabledToast: 'Đã bật thông báo cho {{name}} ({{scope}}).',
@@ -698,11 +707,13 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Đã bật {{name}}. Hiện trùng với thiết lập mặc định; nhấn vào dòng để tùy chỉnh hoặc xóa quy tắc này.',
     previewBanner:
       'Chưa tùy chỉnh. Đang dùng các kênh ở trên ({{channels}}) và mẫu chung của ứng dụng.',
+    previewReadOnlyBanner: 'Gửi qua {{channels}} với mẫu chung của ứng dụng.',
     previewDefaultHeading: 'Xem trước nội dung mặc định hiện tại',
     editGlobalDefault: 'Sửa mặc định chung',
     addRuleForEvent: 'Thêm quy tắc tùy chỉnh cho sự kiện này',
     addRuleTitle: 'Thêm quy tắc tùy chỉnh',
     editRuleTitle: 'Chỉnh sửa quy tắc tùy chỉnh',
+    viewRuleTitle: 'Quy tắc tùy chỉnh',
     ruleDrawerDesc:
       'Cấu hình độc lập kênh gửi và nội dung tin nhắn; phần không thay đổi vẫn kế thừa mặc định.',
     scopeTaken: ' (đã có quy tắc)',

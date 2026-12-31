@@ -633,6 +633,8 @@ const adminIdID: LocaleResource<typeof admin> = {
     invalid: 'Periksa {{file}} di tampilan kode.',
     missingTranslation:
       'Belum ada terjemahan {{language}}. Penerima yang membaca {{language}} menerima teks {{source}} yang ditampilkan di sini; ubah untuk menerjemahkannya.',
+    missingTranslationReadOnly:
+      'Belum ada terjemahan {{language}}. Penerima yang membaca {{language}} menerima teks {{source}} yang ditampilkan di sini.',
     inheritedFile: 'Bawaan persetujuan mewarisi templat aplikasi.',
     recipients: {
       todo: 'Penanggung jawab',
@@ -663,6 +665,8 @@ const adminIdID: LocaleResource<typeof admin> = {
     channelNotConfigured: 'Belum dikonfigurasi',
     defaultChannelsHint:
       'Bawaan aplikasi (hanya-baca; salinan mengecualikan email secara bawaan). Beralih ke “Tentukan saluran untuk persetujuan ini” untuk mengubah.',
+    defaultChannelsReadOnlyHint:
+      'Menggunakan saluran bawaan aplikasi dan templat global; salinan tidak dikirim lewat email secara bawaan. Untuk mengubah teks bawaan, buka “Kelola templat global”.',
     customChannelsLastHint:
       'Pertahankan setidaknya satu saluran, atau pilih “Matikan semua notifikasi”.',
     customChannelsHint:
@@ -671,8 +675,12 @@ const adminIdID: LocaleResource<typeof admin> = {
       'Semua notifikasi dimatikan untuk persetujuan ini. Penanggung jawab dan pemohon harus memeriksa pusat persetujuan secara langsung.',
     muteSavedRulesHint:
       'Aturan khusus yang ada ({{count}}) tetap disimpan dan akan berlaku lagi saat notifikasi diaktifkan kembali.',
+    muteSavedRulesReadOnlyHint:
+      'Aturan khusus yang ada ({{count}}) tetap disimpan, tetapi tidak berlaku.',
     activeEventsHint:
       'Peristiwa aktif (klik peristiwa mana saja untuk mempratinjau templat bawaan atau menambahkan aturan khusus)',
+    activeEventsReadOnlyHint:
+      'Peristiwa aktif (klik peristiwa mana saja untuk mempratinjau teks bawaan global)',
     nodeRuleCount: '(+{{count}} simpul)',
     customRulesSection: 'Aturan khusus',
     addCustomRule: 'Tambah aturan khusus',
@@ -693,6 +701,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     redundantBadge: 'Sesuai kebijakan bawaan',
     redundantHint:
       'Saluran dan teks mengikuti bawaan. Klik baris untuk menyesuaikan atau',
+    redundantReadOnlyHint: 'Saluran dan teks mengikuti bawaan.',
     removeRule: 'Hapus aturan',
     ruleRemoved: 'Aturan khusus dihapus dan bawaan dipulihkan.',
     ruleEnabledToast: 'Notifikasi untuk {{name}} ({{scope}}) diaktifkan.',
@@ -701,11 +710,14 @@ const adminIdID: LocaleResource<typeof admin> = {
       '{{name}} diaktifkan. Sekarang sesuai dengan pengaturan bawaan; klik baris untuk menyesuaikan atau menghapus aturan ini.',
     previewBanner:
       'Belum disesuaikan. Menggunakan saluran di atas ({{channels}}) dan templat global aplikasi.',
+    previewReadOnlyBanner:
+      'Dikirim melalui {{channels}} dengan templat global aplikasi.',
     previewDefaultHeading: 'Pratinjau teks bawaan saat ini',
     editGlobalDefault: 'Edit bawaan global',
     addRuleForEvent: 'Tambah aturan khusus untuk peristiwa ini',
     addRuleTitle: 'Tambah aturan khusus',
     editRuleTitle: 'Edit aturan khusus',
+    viewRuleTitle: 'Aturan khusus',
     ruleDrawerDesc:
       'Atur saluran pengiriman dan teks pesan secara terpisah; bagian yang tidak diubah tetap mewarisi bawaan.',
     scopeTaken: ' (sudah memiliki aturan)',

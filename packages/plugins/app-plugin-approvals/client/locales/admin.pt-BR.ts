@@ -655,6 +655,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
     invalid: 'Revise {{file}} na visualização de código.',
     missingTranslation:
       'Ainda não há tradução para {{language}}. Quem lê {{language}} recebe o texto em {{source}} mostrado aqui; edite-o para traduzir.',
+    missingTranslationReadOnly:
+      'Ainda não há tradução para {{language}}. Quem lê {{language}} recebe o texto em {{source}} mostrado aqui.',
     inheritedFile: 'Os padrões da aprovação herdam os modelos da aplicação.',
     recipients: {
       todo: 'Pessoa designada',
@@ -685,6 +687,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
     channelNotConfigured: 'Não configurado',
     defaultChannelsHint:
       'Padrões do aplicativo (somente leitura; cópias excluem e-mail por padrão). Mude para “Especificar canais para esta aprovação” para alterar.',
+    defaultChannelsReadOnlyHint:
+      'Usa os canais padrão do aplicativo e os modelos globais; cópias excluem e-mail por padrão. Para alterar o texto padrão, acesse “Gerenciar modelos globais”.',
     customChannelsLastHint:
       'Mantenha pelo menos um canal ou escolha “Desativar todas as notificações”.',
     customChannelsHint:
@@ -693,8 +697,12 @@ const adminPtBR: LocaleResource<typeof admin> = {
       'Todas as notificações estão desativadas para esta aprovação. Responsáveis e solicitantes devem consultar a central de aprovações diretamente.',
     muteSavedRulesHint:
       'As regras personalizadas existentes ({{count}}) são preservadas e voltarão a valer quando as notificações forem reativadas.',
+    muteSavedRulesReadOnlyHint:
+      'As regras personalizadas existentes ({{count}}) são preservadas, mas não estão em vigor.',
     activeEventsHint:
       'Eventos ativos (clique em qualquer evento para visualizar o modelo padrão ou adicionar uma regra personalizada)',
+    activeEventsReadOnlyHint:
+      'Eventos ativos (clique em qualquer evento para visualizar o texto global padrão)',
     nodeRuleCount: '(+{{count}} nós)',
     customRulesSection: 'Regras personalizadas',
     addCustomRule: 'Adicionar regra personalizada',
@@ -715,6 +723,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
     redundantBadge: 'Igual à política padrão',
     redundantHint:
       'Canais e texto seguem os padrões. Clique na linha para personalizar ou',
+    redundantReadOnlyHint: 'Canais e texto seguem os padrões.',
     removeRule: 'Remover regra',
     ruleRemoved: 'Regra personalizada removida e padrões restaurados.',
     ruleEnabledToast: 'Notificações ativadas para {{name}} ({{scope}}).',
@@ -723,11 +732,14 @@ const adminPtBR: LocaleResource<typeof admin> = {
       '{{name}} ativado. Agora corresponde aos padrões; clique na linha para personalizar ou remover esta regra.',
     previewBanner:
       'Ainda não personalizado. Usa os canais acima ({{channels}}) e o modelo global do aplicativo.',
+    previewReadOnlyBanner:
+      'Enviado por {{channels}}, com o modelo global do aplicativo.',
     previewDefaultHeading: 'Pré-visualização do texto padrão atual',
     editGlobalDefault: 'Editar padrão global',
     addRuleForEvent: 'Adicionar regra personalizada para este evento',
     addRuleTitle: 'Adicionar regra personalizada',
     editRuleTitle: 'Editar regra personalizada',
+    viewRuleTitle: 'Regra personalizada',
     ruleDrawerDesc:
       'Configure canais de entrega e texto da mensagem de forma independente; partes inalteradas continuam herdando os padrões.',
     scopeTaken: ' (já possui regra)',

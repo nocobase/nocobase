@@ -649,6 +649,8 @@ const adminDeDE: LocaleResource<typeof admin> = {
     invalid: 'Prüfen Sie {{file}} in der Codeansicht.',
     missingTranslation:
       'Noch keine Übersetzung für {{language}}. Empfänger, die {{language}} lesen, erhalten den hier angezeigten Text in {{source}}; bearbeiten Sie ihn, um ihn zu übersetzen.',
+    missingTranslationReadOnly:
+      'Noch keine Übersetzung für {{language}}. Empfänger, die {{language}} lesen, erhalten den hier angezeigten Text in {{source}}.',
     inheritedFile:
       'Die Standardwerte der Genehmigung übernehmen die Vorlagen der Anwendung.',
     recipients: {
@@ -680,6 +682,8 @@ const adminDeDE: LocaleResource<typeof admin> = {
     channelNotConfigured: 'Nicht konfiguriert',
     defaultChannelsHint:
       'Anwendungsstandards (schreibgeschützt; Kopien schließen E-Mail standardmäßig aus). Wechseln Sie zum Ändern zu „Kanäle für diese Genehmigung festlegen“.',
+    defaultChannelsReadOnlyHint:
+      'Verwendet die Standardkanäle der Anwendung und die globalen Vorlagen; Kopien werden standardmäßig nicht per E-Mail gesendet. Den Standardtext ändern Sie unter „Globale Vorlagen verwalten“.',
     customChannelsLastHint:
       'Behalten Sie mindestens einen Kanal bei oder wählen Sie „Alle Benachrichtigungen ausschalten“.',
     customChannelsHint:
@@ -688,8 +692,12 @@ const adminDeDE: LocaleResource<typeof admin> = {
       'Alle Benachrichtigungen sind für diese Genehmigung ausgeschaltet. Bearbeiter und Antragsteller müssen das Genehmigungszentrum direkt prüfen.',
     muteSavedRulesHint:
       'Vorhandene benutzerdefinierte Regeln ({{count}}) bleiben erhalten und werden beim erneuten Aktivieren wieder wirksam.',
+    muteSavedRulesReadOnlyHint:
+      'Vorhandene benutzerdefinierte Regeln ({{count}}) bleiben erhalten, sind aber nicht wirksam.',
     activeEventsHint:
       'Aktive Ereignisse (klicken Sie auf ein Ereignis, um die Standardvorlage anzuzeigen oder eine benutzerdefinierte Regel hinzuzufügen)',
+    activeEventsReadOnlyHint:
+      'Aktive Ereignisse (klicken Sie auf ein Ereignis, um den globalen Standardtext anzuzeigen)',
     nodeRuleCount: '(+{{count}} Knoten)',
     customRulesSection: 'Benutzerdefinierte Regeln',
     addCustomRule: 'Benutzerdefinierte Regel hinzufügen',
@@ -710,6 +718,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
     redundantBadge: 'Entspricht der Standardrichtlinie',
     redundantHint:
       'Sowohl Kanäle als auch Text folgen den Standards. Klicken Sie zum Anpassen auf die Zeile oder',
+    redundantReadOnlyHint: 'Sowohl Kanäle als auch Text folgen den Standards.',
     removeRule: 'Regel entfernen',
     ruleRemoved:
       'Benutzerdefinierte Regel entfernt und Standards wiederhergestellt.',
@@ -720,11 +729,14 @@ const adminDeDE: LocaleResource<typeof admin> = {
       '{{name}} aktiviert. Entspricht nun den Standardeinstellungen; klicken Sie auf die Zeile zum Anpassen oder Entfernen.',
     previewBanner:
       'Noch nicht angepasst. Verwendet die obigen Kanäle ({{channels}}) und die globale Anwendungsvorlage.',
+    previewReadOnlyBanner:
+      'Versand über {{channels}} mit der globalen Vorlage der Anwendung.',
     previewDefaultHeading: 'Vorschau des aktuellen Standardtexts',
     editGlobalDefault: 'Globalen Standard bearbeiten',
     addRuleForEvent: 'Benutzerdefinierte Regel für dieses Ereignis hinzufügen',
     addRuleTitle: 'Benutzerdefinierte Regel hinzufügen',
     editRuleTitle: 'Benutzerdefinierte Regel bearbeiten',
+    viewRuleTitle: 'Benutzerdefinierte Regel',
     ruleDrawerDesc:
       'Konfigurieren Sie Zustellkanäle und Nachrichtentext unabhängig voneinander; unveränderte Teile übernehmen weiterhin Standards.',
     scopeTaken: ' (hat bereits eine Regel)',

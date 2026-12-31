@@ -595,6 +595,8 @@ const adminZhCN: typeof admin = {
     invalid: '请在代码视图中查看 {{file}}。',
     missingTranslation:
       '还没有 {{language}} 译文。使用 {{language}} 的接收人会收到这里显示的 {{source}} 文案；修改即可补充译文。',
+    missingTranslationReadOnly:
+      '还没有 {{language}} 译文。使用 {{language}} 的接收人会收到这里显示的 {{source}} 文案。',
     inheritedFile: '审批级配置继承应用默认通知模板。',
     recipients: {
       todo: '处理人',
@@ -625,6 +627,8 @@ const adminZhCN: typeof admin = {
     channelNotConfigured: '未配置',
     defaultChannelsHint:
       '以上为应用默认渠道（不可直接修改，抄送默认不发邮件）；如需调整请切换为「指定本审批渠道」。',
+    defaultChannelsReadOnlyHint:
+      '沿用应用默认渠道与全局模板，抄送默认不发邮件；如需修改默认文案，可前往「管理全局模板」。',
     customChannelsLastHint:
       '至少保留一个渠道；如不需要任何提醒，请选择「关闭本审批全部通知」。',
     customChannelsHint:
@@ -632,8 +636,11 @@ const adminZhCN: typeof admin = {
     muteBanner: '本审批已关闭全部通知，处理人与申请人需自行到审批中心查看。',
     muteSavedRulesHint:
       '已有 {{count}} 条自定义规则已暂存，重新开启通知后自动恢复生效。',
+    muteSavedRulesReadOnlyHint:
+      '已有 {{count}} 条自定义规则已保留，当前不生效。',
     activeEventsHint:
       '生效事件（点击任意事件可预览全局默认文案或快速添加自定义规则）',
+    activeEventsReadOnlyHint: '生效事件（点击任意事件可预览全局默认文案）',
     nodeRuleCount: '(+{{count}}节点)',
     customRulesSection: '自定义规则',
     addCustomRule: '添加自定义规则',
@@ -653,6 +660,7 @@ const adminZhCN: typeof admin = {
       '本审批全部事件均沿用上方发送渠道与全局默认模板，无需额外配置。',
     redundantBadge: '与默认策略一致',
     redundantHint: '渠道与文案均沿用默认，可点行定制或',
+    redundantReadOnlyHint: '渠道与文案均沿用默认。',
     removeRule: '移除此规则',
     ruleRemoved: '已移除规则，恢复默认设置。',
     ruleEnabledToast: '已开启「{{name}}（{{scope}}）」通知。',
@@ -661,11 +669,13 @@ const adminZhCN: typeof admin = {
       '已开启「{{name}}」，当前与默认策略一致，可继续点行定制或移除此规则。',
     previewBanner:
       '当前未单独定制此事件，生效渠道沿用上方发送渠道（{{channels}}），文案沿用应用全局模板。',
+    previewReadOnlyBanner: '发送渠道为{{channels}}，文案使用应用全局模板。',
     previewDefaultHeading: '当前默认文案预览',
     editGlobalDefault: '去编辑全局默认',
     addRuleForEvent: '为此事件添加自定义规则',
     addRuleTitle: '添加自定义规则',
     editRuleTitle: '编辑自定义规则',
+    viewRuleTitle: '自定义规则',
     ruleDrawerDesc:
       '发送渠道与通知文案独立配置，未修改的维度继续继承默认策略。',
     scopeTaken: '（已有规则）',

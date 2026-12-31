@@ -1048,19 +1048,35 @@ describe('community version page', () => {
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
-    // Refactored read-only delivery channels policy card + active events pill strip.
+    // The channels are plain tags with their setup state; no form control and no custom rules are shown.
     const policySection = await screen.findByRole('region', {
       name: 'Delivery channels',
     });
+    const channels = within(policySection).getByRole('list', {
+      name: 'Delivery channels',
+    });
+    await waitFor(() =>
+      expect(
+        within(channels)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['In app', 'Email', 'Web push(Not configured)']),
+    );
+    for (const role of ['radio', 'checkbox', 'switch'])
+      expect(screen.queryByRole(role)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Custom rules' })).toBeNull();
     expect(
-      within(policySection).getByRole('radio', {
-        name: /Use application defaults/,
+      within(policySection).getByText(/Follows the application default/),
+    ).toBeVisible();
+    expect(
+      within(policySection).getByText(/preview the global default text/),
+    ).toBeVisible();
+    expect(policySection).not.toHaveTextContent(/custom rule|switch to/i);
+    expect(
+      within(policySection).getByRole('link', {
+        name: 'Manage global templates',
       }),
-    ).toBeChecked();
-    for (const radio of within(policySection).getAllByRole('radio'))
-      expect(radio).toHaveAttribute('aria-disabled', 'true');
-    for (const box of within(policySection).getAllByRole('checkbox'))
-      expect(box).toHaveAttribute('aria-disabled', 'true');
+    ).toHaveAttribute('href', '/settings/notifications?tab=kinds');
     expect(
       within(policySection).queryByRole('button', { name: 'Reminder' }),
     ).toBeNull();
@@ -1075,6 +1091,12 @@ describe('community version page', () => {
     const taskDrawer = within(await screen.findByRole('dialog'));
     expect(await taskDrawer.findByText('Channel preview')).toBeVisible();
     expect(taskDrawer.getByText('Task: Example request')).toBeVisible();
+    expect(
+      taskDrawer.getByRole('link', { name: 'Edit global default' }),
+    ).toHaveAttribute(
+      'href',
+      '/settings/notifications?tab=kinds&kindId=approvalFlows.todo',
+    );
     expect(
       taskDrawer.queryByRole('button', { name: /add custom rule|save/i }),
     ).toBeNull();
@@ -1117,7 +1139,13 @@ describe('community version page', () => {
     };
     const saveRule = vi.fn<NoticeTableEditor['saveRule']>();
 
-    function Rules(): ReactElement {
+    function Rules({
+      readOnly = false,
+      config,
+    }: {
+      readonly readOnly?: boolean;
+      readonly config?: object;
+    }): ReactElement {
       const [versionNo, setVersionNo] = useState(1);
       const navigate = useNavigate();
       return (
@@ -1128,8 +1156,16 @@ describe('community version page', () => {
           <NoticeTable
             approvalKey='trip'
             approvalName='Business trip'
-            editor={{ saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }}
-            files={files}
+            editor={
+              readOnly
+                ? undefined
+                : { saveRule, setPolicy: vi.fn(), deleteRule: vi.fn() }
+            }
+            files={
+              config
+                ? { ...files, 'notifications.json': JSON.stringify(config) }
+                : files
+            }
             flow={readFlow(files['flow.json'])}
             language='en-US'
             permissions={undefined}
@@ -1256,6 +1292,68 @@ describe('community version page', () => {
           drawer.getByRole('combobox', { name: 'Scope' }),
         ).toHaveTextContent('Entire approval'),
       );
+    });
+
+    it('explains how to change the channels and rules only where they can be changed', async () => {
+      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      expect(await screen.findByText(/Switch to “Specify/)).toBeVisible();
+      expect(screen.getByText(/or add a custom rule/)).toBeVisible();
+    });
+
+    it.each([
+      ['the application defaults', {}, /Follows the application default/],
+      [
+        'a single channel',
+        { channels: ['in-app'] },
+        /Applies to all events without a channel override/,
+      ],
+      ['no notifications', { enabled: false }, /kept but not in effect/],
+    ])(
+      'states %s of a locked version without saying how to change them',
+      async (_name, policy, hint) => {
+        await open(
+          '/',
+          { flows: ['view'], calls: [] },
+          <Rules
+            config={{ ...policy, events: { todo: { enabled: false } } }}
+            readOnly
+          />,
+        );
+        const section = await screen.findByRole('region', {
+          name: 'Delivery channels',
+        });
+        expect(within(section).getByText(hint)).toBeVisible();
+        for (const radio of within(section).getAllByRole('radio'))
+          expect(radio).toHaveAttribute('aria-disabled', 'true');
+        expect(section).not.toHaveTextContent(
+          /switch to|choose|keep at least|add a custom rule|re-enabled/i,
+        );
+        expect(
+          screen.queryByRole('button', { name: 'Add custom rule' }),
+        ).toBeNull();
+      },
+    );
+
+    it('shows a rule of a locked version without anything to edit', async () => {
+      await open(
+        '/',
+        { flows: ['view'], calls: [] },
+        <Rules
+          config={{ events: { todo: { default: { title: 'kept' } } } }}
+          readOnly
+        />,
+      );
+      fireEvent.click(await screen.findByText('Entire approval'));
+      const dialog = await screen.findByRole('dialog', {
+        name: /^Custom rule/,
+      });
+      const drawer = within(dialog);
+      expect(await drawer.findByLabelText('Title')).toBeDisabled();
+      expect(drawer.getByLabelText('Title')).toHaveValue('Saved title');
+      expect(
+        drawer.queryByRole('button', { name: /variable|save|delete|cancel/i }),
+      ).toBeNull();
+      expect(dialog).not.toHaveTextContent(/configure|unchecked|edit/i);
     });
 
     it('closes the drawer when another version is shown', async () => {

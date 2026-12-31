@@ -665,6 +665,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     invalid: 'Vérifiez {{file}} dans la vue du code.',
     missingTranslation:
       'Pas encore de traduction en {{language}}. Les destinataires dont la langue est {{language}} reçoivent le texte en {{source}} affiché ici ; modifiez-le pour le traduire.',
+    missingTranslationReadOnly:
+      'Pas encore de traduction en {{language}}. Les destinataires dont la langue est {{language}} reçoivent le texte en {{source}} affiché ici.',
     inheritedFile:
       'Les valeurs par défaut de l’approbation héritent des modèles de l’application.',
     recipients: {
@@ -696,6 +698,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     channelNotConfigured: 'Non configuré',
     defaultChannelsHint:
       'Paramètres par défaut de l’application (lecture seule ; les copies excluent l’e-mail par défaut). Passez à « Spécifier les canaux pour cette approbation » pour modifier.',
+    defaultChannelsReadOnlyHint:
+      'Utilise les canaux par défaut de l’application et les modèles globaux ; les copies excluent l’e-mail par défaut. Pour modifier le texte par défaut, ouvrez « Gérer les modèles globaux ».',
     customChannelsLastHint:
       'Conservez au moins un canal ou choisissez « Désactiver toutes les notifications ».',
     customChannelsHint:
@@ -704,8 +708,12 @@ const adminFrFR: LocaleResource<typeof admin> = {
       'Toutes les notifications sont désactivées pour cette approbation. Les destinataires et demandeurs doivent consulter directement le centre d’approbation.',
     muteSavedRulesHint:
       'Les règles personnalisées existantes ({{count}}) sont conservées et redeviendront actives lors de la réactivation.',
+    muteSavedRulesReadOnlyHint:
+      'Les règles personnalisées existantes ({{count}}) sont conservées mais ne s’appliquent pas.',
     activeEventsHint:
       'Événements actifs (cliquez sur un événement pour prévisualiser le modèle par défaut ou ajouter une règle personnalisée)',
+    activeEventsReadOnlyHint:
+      'Événements actifs (cliquez sur un événement pour prévisualiser le texte global par défaut)',
     nodeRuleCount: '(+{{count}} nœuds)',
     customRulesSection: 'Règles personnalisées',
     addCustomRule: 'Ajouter une règle personnalisée',
@@ -726,6 +734,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     redundantBadge: 'Identique à la politique par défaut',
     redundantHint:
       'Les canaux et le texte suivent les valeurs par défaut. Cliquez sur la ligne pour personnaliser ou',
+    redundantReadOnlyHint:
+      'Les canaux et le texte suivent les valeurs par défaut.',
     removeRule: 'Supprimer la règle',
     ruleRemoved:
       'Règle personnalisée supprimée et valeurs par défaut restaurées.',
@@ -735,11 +745,14 @@ const adminFrFR: LocaleResource<typeof admin> = {
       '{{name}} activé. Correspond désormais aux valeurs par défaut ; cliquez sur la ligne pour personnaliser ou supprimer cette règle.',
     previewBanner:
       'Non personnalisé pour le moment. Utilise les canaux ci-dessus ({{channels}}) et le modèle global de l’application.',
+    previewReadOnlyBanner:
+      'Envoi par {{channels}}, avec le modèle global de l’application.',
     previewDefaultHeading: 'Aperçu du texte par défaut actuel',
     editGlobalDefault: 'Modifier le modèle global',
     addRuleForEvent: 'Ajouter une règle personnalisée pour cet événement',
     addRuleTitle: 'Ajouter une règle personnalisée',
     editRuleTitle: 'Modifier la règle personnalisée',
+    viewRuleTitle: 'Règle personnalisée',
     ruleDrawerDesc:
       'Configurez indépendamment les canaux de diffusion et le texte du message ; les éléments inchangés continuent d’hériter des valeurs par défaut.',
     scopeTaken: ' (a déjà une règle)',

@@ -630,6 +630,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
     invalid: '코드 보기에서 {{file}} 파일을 확인하세요.',
     missingTranslation:
       '{{language}} 번역이 없습니다. {{language}} 사용자는 여기에 표시된 {{source}} 문구를 받습니다. 번역하려면 문구를 편집하세요.',
+    missingTranslationReadOnly:
+      '{{language}} 번역이 없습니다. {{language}} 사용자는 여기에 표시된 {{source}} 문구를 받습니다.',
     inheritedFile: '결재 프로세스의 기본값은 애플리케이션 템플릿을 상속합니다.',
     recipients: {
       todo: '담당자',
@@ -660,6 +662,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
     channelNotConfigured: '미구성',
     defaultChannelsHint:
       '애플리케이션 기본값(읽기 전용, 참조는 기본적으로 이메일 제외). 변경하려면 “이 결재의 채널 지정”으로 전환하세요.',
+    defaultChannelsReadOnlyHint:
+      '애플리케이션 기본 채널과 전역 템플릿을 사용하며, 참조는 기본적으로 이메일을 보내지 않습니다. 기본 문구를 변경하려면 “전역 템플릿 관리”로 이동하세요.',
     customChannelsLastHint:
       '최소 하나의 채널을 유지하거나 “모든 알림 끄기”를 선택하세요.',
     customChannelsHint:
@@ -668,8 +672,12 @@ const adminKoKR: LocaleResource<typeof admin> = {
       '이 결재의 모든 알림이 꺼져 있습니다. 담당자와 신청자가 결재 센터에서 직접 확인해야 합니다.',
     muteSavedRulesHint:
       '기존 사용자 지정 규칙({{count}}개)은 유지되며 알림을 다시 켜면 적용됩니다.',
+    muteSavedRulesReadOnlyHint:
+      '기존 사용자 지정 규칙({{count}}개)은 유지되지만 현재 적용되지 않습니다.',
     activeEventsHint:
       '활성 이벤트(이벤트를 클릭하여 기본 템플릿을 미리 보거나 사용자 지정 규칙 추가)',
+    activeEventsReadOnlyHint:
+      '활성 이벤트(이벤트를 클릭하여 전역 기본 문구 미리 보기)',
     nodeRuleCount: '(+{{count}}개 노드)',
     customRulesSection: '사용자 지정 규칙',
     addCustomRule: '사용자 지정 규칙 추가',
@@ -690,6 +698,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     redundantBadge: '기본 정책과 동일',
     redundantHint:
       '채널과 문구 모두 기본값을 따릅니다. 행을 클릭하여 사용자 지정하거나',
+    redundantReadOnlyHint: '채널과 문구 모두 기본값을 따릅니다.',
     removeRule: '규칙 삭제',
     ruleRemoved: '사용자 지정 규칙을 삭제하고 기본값으로 복원했습니다.',
     ruleEnabledToast: '{{name}}({{scope}}) 알림을 켰습니다.',
@@ -698,11 +707,14 @@ const adminKoKR: LocaleResource<typeof admin> = {
       '{{name}} 알림을 켰습니다. 현재 기본 설정과 동일합니다. 행을 클릭하여 사용자 지정하거나 이 규칙을 삭제할 수 있습니다.',
     previewBanner:
       '아직 사용자 지정되지 않았습니다. 위 채널({{channels}})과 애플리케이션 전역 템플릿을 사용합니다.',
+    previewReadOnlyBanner:
+      '발송 채널은 {{channels}}이며, 문구는 애플리케이션 전역 템플릿을 사용합니다.',
     previewDefaultHeading: '현재 기본 문구 미리보기',
     editGlobalDefault: '전역 기본값 편집',
     addRuleForEvent: '이 이벤트에 사용자 지정 규칙 추가',
     addRuleTitle: '사용자 지정 규칙 추가',
     editRuleTitle: '사용자 지정 규칙 편집',
+    viewRuleTitle: '사용자 지정 규칙',
     ruleDrawerDesc:
       '발송 채널과 메시지 문구를 독립적으로 설정합니다. 변경하지 않은 항목은 계속 기본값을 상속합니다.',
     scopeTaken: ' (규칙 있음)',

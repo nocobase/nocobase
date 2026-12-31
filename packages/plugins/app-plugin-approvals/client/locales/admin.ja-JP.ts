@@ -628,6 +628,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     invalid: 'コードビューで {{file}} を確認してください。',
     missingTranslation:
       '{{language}} の翻訳はまだありません。{{language}} を使う受信者には、ここに表示されている {{source}} の文面が届きます。編集すると翻訳を追加できます。',
+    missingTranslationReadOnly:
+      '{{language}} の翻訳はまだありません。{{language}} を使う受信者には、ここに表示されている {{source}} の文面が届きます。',
     inheritedFile:
       '承認フロー全体の既定値には、アプリケーションのテンプレートが使われます。',
     recipients: {
@@ -659,6 +661,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     channelNotConfigured: '未設定',
     defaultChannelsHint:
       'アプリの既定チャネルです（直接編集不可。CC は既定でメール送信しません）。変更する場合は「この承認のチャネルを指定」に切り替えてください。',
+    defaultChannelsReadOnlyHint:
+      'アプリの既定チャネルと共通テンプレートを使用します。CC は既定でメール送信しません。既定文面を変更する場合は「共通テンプレートを管理」を開いてください。',
     customChannelsLastHint:
       '少なくとも 1 つのチャネルを残すか、「この承認の通知をすべてオフ」を選択してください。',
     customChannelsHint:
@@ -667,8 +671,12 @@ const adminJaJP: LocaleResource<typeof admin> = {
       'この承認の通知はすべてオフになっています。担当者や申請者は承認センターで直接確認する必要があります。',
     muteSavedRulesHint:
       '既存のカスタムルール（{{count}} 件）は保持され、通知を再びオンにすると自動的に有効になります。',
+    muteSavedRulesReadOnlyHint:
+      '既存のカスタムルール（{{count}} 件）は保持されていますが、現在は無効です。',
     activeEventsHint:
       '有効なイベント（クリックして既定文面をプレビュー、またはカスタムルールを追加）',
+    activeEventsReadOnlyHint:
+      '有効なイベント（クリックして共通の既定文面をプレビュー）',
     nodeRuleCount: '(+{{count}}ステップ)',
     customRulesSection: 'カスタムルール',
     addCustomRule: 'カスタムルールを追加',
@@ -689,6 +697,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     redundantBadge: '既定方針と一致',
     redundantHint:
       'チャネルと文面のどちらも既定を継承しています。行をクリックしてカスタマイズするか、',
+    redundantReadOnlyHint: 'チャネルと文面のどちらも既定を継承しています。',
     removeRule: 'このルールを削除',
     ruleRemoved: 'ルールを削除し、既定設定に戻しました。',
     ruleEnabledToast: '「{{name}}（{{scope}}）」の通知をオンにしました。',
@@ -697,11 +706,14 @@ const adminJaJP: LocaleResource<typeof admin> = {
       '「{{name}}」をオンにしました。現在既定と一致しているため、行をクリックして編集するか削除できます。',
     previewBanner:
       '未カスタマイズです。上記の送信チャネル（{{channels}}）と共通テンプレートを使用します。',
+    previewReadOnlyBanner:
+      '送信チャネルは{{channels}}、文面はアプリの共通テンプレートを使用します。',
     previewDefaultHeading: '現在の既定文面プレビュー',
     editGlobalDefault: '共通既定を編集',
     addRuleForEvent: 'このイベントにカスタムルールを追加',
     addRuleTitle: 'カスタムルールを追加',
     editRuleTitle: 'カスタムルールを編集',
+    viewRuleTitle: 'カスタムルール',
     ruleDrawerDesc:
       '送信チャネルと通知文面を独立して設定できます。未変更の項目は既定を継承します。',
     scopeTaken: '（ルールあり）',
