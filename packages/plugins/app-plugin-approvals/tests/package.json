@@ -7,6 +7,7 @@
     "./client/center-fixtures": "./client/center-fixtures.ts",
     "./fixtures/approval-package": "./fixtures/approval-package.ts",
     "./fixtures/expense-package": "./fixtures/expense-package.ts",
+    "./helpers/check": "./helpers/check.ts",
     "./helpers/http": "./helpers/http.ts",
     "./support/archive": "./support/archive.ts",
     "./support/database": "./support/database.ts",

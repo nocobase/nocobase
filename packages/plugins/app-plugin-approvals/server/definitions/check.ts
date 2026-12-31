@@ -927,14 +927,8 @@ function checkSelection(
   const { type, params } = flowCondition(condition);
   const refuse = (message: string, at: string) =>
     problems.add('error', source.code, source.file, message, { path: at });
-  // Older flows listed the applicant among a step's people. An environment always holds a list, so it is no sign there.
-  if (
-    (source.code === 'SCHEMA' &&
-      type === 'applicant' &&
-      position === 'assignee' &&
-      /\/assignee\/\d+$/.test(path)) ||
-    type === 'subjectId'
-  )
+  // Older flows named the applicant this way.
+  if (type === 'subjectId')
     return refuse('Replace or remove the legacy applicant condition.', path);
   const resolver =
     context.extensions

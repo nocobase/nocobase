@@ -697,12 +697,41 @@ describe('check.semantic', () => {
         "error SCHEMA /start/initiators/0/type",
         "warning OPTIONAL_ASSIGNEE_FIELD 31 /nodes/0/assignee/0/params/field",
         "warning UNRESTRICTED_USER_FIELD 32 /nodes/0/assignee/0/params/field",
-        "error SCHEMA /nodes/0/assignee/1",
         "error FEATURE_UNAVAILABLE /nodes/0/assignee/2",
         "error SCHEMA /nodes/2/assignee/params/field",
         "warning ENV_UNUSED 24 /nodes/fin/users",
       ]
     `);
+  });
+
+  it('accepts the applicant among the people of a step, and still refuses its legacy form', () => {
+    const role = { type: 'role', params: { roles: ['gm'] } };
+    // The Users plugin registers the legacy type, so the package schema lets it through.
+    const context = {
+      ...proCheckContext,
+      userScopes: {
+        list: () => ['role', 'users', 'subjectId'].map((key) => ({ key })),
+        validate: () => [],
+      },
+    } as unknown as typeof proCheckContext;
+    const errors = (type: string, params?: object) =>
+      check(
+        {
+          'flow.json': changedFlow((f) => {
+            const person = { type, ...(params ? { params } : {}) };
+            f.nodes[0].assignee = [person];
+            f.nodes[2].assignee = [role, person];
+            f.nodes[3].assignee = [person, role];
+            f.nodes[4].to = [role, person];
+          }),
+        },
+        context,
+      )
+        .filter((problem) => problem.level === 'error')
+        .map(({ path }) => path);
+    expect(errors('applicant')).toEqual([]);
+    expect(errors('subjectId')).toHaveLength(4);
+    expect(errors('applicant', {})).toHaveLength(4);
   });
 
   it('10: the first assignee node cannot return to an earlier one', () => {
