@@ -97,7 +97,6 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
   private __onResourceRefresh = () => this.renderChart();
   private __eventsBoundChart?: EChartsType;
   private __eventsBoundRaw?: string;
-  private __eventsPreview?: { active: boolean };
   private chartEventsCleanup?: ChartEventCleanup;
   private __eventsApplyToken = 0;
   private lastRefreshSnapshot: ChartDirtyRefreshSnapshot | null = null;
@@ -589,10 +588,12 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
     const cleanups: ChartEventCleanup[] = [];
 
     try {
-      this.__eventsPreview = this._previousStepParams !== NO_PREVIEW_SNAPSHOT ? { active: true } : undefined;
-      const { success, value, error, timeout } = this.__eventsPreview
-        ? await this.context.runjs(raw, { chart }, { preview: this.__eventsPreview })
-        : await this.context.runjs(raw, { chart });
+      // An unchanged handler stays registered after save. Only the currently saved event may recover a link.
+      const preview = () => this._previousStepParams !== NO_PREVIEW_SNAPSHOT || this.getConfiguredEventsRaw() !== raw;
+      const { success, value, error, timeout } =
+        this._previousStepParams === NO_PREVIEW_SNAPSHOT
+          ? await this.context.runjs(raw, { chart })
+          : await this.context.runjs(raw, { chart }, { preview });
       if (success) {
         if (typeof value === 'function') {
           cleanups.push(value);
@@ -657,21 +658,12 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
     }
   }
 
-  finishPreview(savedEvents?: string) {
-    // Reuse the registered callbacks. Cancelled or replaced drafts must stay in preview.
-    if (this.__eventsPreview && savedEvents && savedEvents === this.__eventsBoundRaw) {
-      this.__eventsPreview.active = false;
-    }
-    this.__eventsPreview = undefined;
-    this._previousStepParams = NO_PREVIEW_SNAPSHOT;
-  }
-
   // 取消预览，回滚stepParams，并刷新图表
   async cancelPreview() {
     if (this._previousStepParams !== NO_PREVIEW_SNAPSHOT) {
       const previous = this._previousStepParams;
       this.setStepParams('chartSettings', { configure: previous });
-      this.finishPreview();
+      this._previousStepParams = NO_PREVIEW_SNAPSHOT;
 
       // 等待确保 stepParams 已更新
       await sleep(100);
@@ -771,7 +763,7 @@ ChartBlockModel.registerFlow({
         }
       },
       async afterParamsSave(ctx, params) {
-        ctx.model.finishPreview(params.chart?.events?.raw);
+        ctx.model._previousStepParams = NO_PREVIEW_SNAPSHOT;
       },
       defaultParams(ctx) {
         // 数据查询默认 builder 模式；图表配置默认 basic 模式

@@ -9,7 +9,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { diagnoseRunJS, previewRunJS, MAX_MESSAGE_CHARS, formatRunJSPreviewMessage } from '../runjsDiagnostics';
-import { FlowContext, JSRunner } from '@nocobase/flow-engine';
+import { FlowContext, FlowEngine, FlowModel, JSRunner } from '@nocobase/flow-engine';
 
 describe('runjsDiagnostics', () => {
   const createTestCtx = () => {
@@ -20,6 +20,55 @@ describe('runjsDiagnostics', () => {
     });
     return ctx;
   };
+
+  it('keeps SQL in the coding assistant preview out of recovery even outside UI configuration', async () => {
+    const engine = new FlowEngine();
+    class JSBlockModel extends FlowModel {}
+    engine.registerModels({ JSBlockModel });
+    const requests: {
+      url: string;
+      params?: { sqlContext?: string };
+      data?: { modelUid?: string; sqlContext?: object };
+    }[] = [];
+    engine.context.defineProperty('api', {
+      value: {
+        request: async (options: (typeof requests)[number]) => {
+          requests.push(options);
+          return { data: { data: { needsBinding: true } } };
+        },
+      },
+    });
+    engine.context.defineProperty('role', { value: 'admin' });
+    const block = engine.createModel({ use: 'JSBlockModel', uid: 'assistant-block' });
+    block.context.initResource('SQLResource');
+    const result = await previewRunJS(
+      `
+      await ctx.sql.runById('direct');
+      const resource = ctx.makeResource('SQLResource');
+      await resource.setFilterByTk('new').refresh();
+      await ctx.model.context.resource.setFilterByTk('shared').refresh();
+      await ctx.sql.save({ uid: 'draft', sql: 'select 1' });
+    `,
+      block.context,
+    );
+    expect(result.success, result.message).toBe(true);
+    expect(requests.map((r) => r.url)).toEqual([
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:getBind',
+      'flowSql:runById',
+      'flowSql:save',
+    ]);
+    for (const index of [0, 2, 4]) {
+      expect(JSON.parse(requests[index].params.sqlContext)).toMatchObject({ preview: true, modelUid: block.uid });
+      expect(requests[index + 1].data.sqlContext).not.toHaveProperty('recovery');
+    }
+    expect(requests[6].data).not.toHaveProperty('modelUid');
+    await block.context.resource.setFilterByTk('saved').refresh();
+    expect(requests[8].data.sqlContext).toMatchObject({ modelUid: block.uid, recovery: true });
+  });
 
   it('returns multiple syntax issues in one pass (Lezer error recovery)', async () => {
     const ctx = createTestCtx();

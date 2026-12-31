@@ -87,15 +87,22 @@ function previewScope(ctx: FlowContext): object | undefined {
   return ctx.sqlPreviewScope ?? (ctx.inputArgs?.preview != null ? ctx.inputArgs : activeSqlPreview(ctx.model));
 }
 
-function savedSqlRequest(ctx: FlowContext, uid: string, preview: object | undefined) {
+// A settings view can override its local flag while the engine is still in configuration mode.
+function configuring(ctx: FlowContext) {
+  return ctx.flowSettingsEnabled || ctx.engine?.flowSettings?.enabled;
+}
+
+function savedSqlRequest(ctx: FlowContext, uid: string, preview?: object, debug = false) {
   const location = previewSaves.get(preview)?.has(uid) ? undefined : savedSqlContext(ctx);
   const roles = Array.isArray(ctx.role) ? ctx.role : [ctx.role];
+  const readOnly = preview || debug || configuring(ctx);
+  const context = readOnly && location ? { ...location, preview: true } : location;
   const check =
-    !preview && location && location.modelUid !== uid && (roles.includes('admin') || roles.includes('root'));
+    !readOnly && location && location.modelUid !== uid && (roles.includes('admin') || roles.includes('root'));
   return {
-    params: { uid, sqlContext: JSON.stringify(check ? { ...location, checkLegacyBinding: true } : location) },
-    // The server checks the caller and menu again before writing a missing pair.
-    execution: (needsBinding: unknown) => (check && needsBinding === true ? { ...location, recovery: true } : location),
+    params: { uid, sqlContext: JSON.stringify(check ? { ...location, checkLegacyBinding: true } : context) },
+    execution: (needsBinding: unknown) =>
+      check && needsBinding === true && !configuring(ctx) ? { ...location, recovery: true } : context,
   };
 }
 
@@ -160,8 +167,8 @@ export class FlowSQLRepository {
       url: 'flowSql:getBind',
       params: request.params,
     });
-    const sqlContext = request.execution(response.data.data?.needsBinding);
     const { bind, liquidContext } = await this.ctx.resolveJsonTemplate(response.data.data || {});
+    const sqlContext = request.execution(response.data.data?.needsBinding);
     const { data } = await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:runById',
@@ -197,7 +204,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   private refreshWaiters: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
   private _debugEnabled = false;
   private _sql: string;
-  private preview: object | undefined;
+  private refreshPreview?: object;
 
   // 请求配置 - 与 APIClient 接口保持一致
   protected request = {
@@ -295,8 +302,6 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   setFilterByTk(filterByTk: any) {
     this.request.data.uid = filterByTk;
-    // refresh() is deferred and may run after the preview has returned.
-    this.preview = activeSqlPreview(this.context.model);
     return this;
   }
 
@@ -334,14 +339,15 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
 
   async runById() {
     const { uid } = this.request.data;
-    const preview = this.context.sqlPreviewScope ?? activeSqlPreview(this.context.model) ?? this.preview;
-    const request = savedSqlRequest(this.context, uid, preview);
+    const preview = this.refreshPreview ?? this.context.sqlPreviewScope ?? activeSqlPreview(this.context.model);
+    this.refreshPreview = undefined;
+    const request = savedSqlRequest(this.context, uid, preview, this._debugEnabled);
     const { data } = await this.runAction<Record<string, unknown>, unknown>('getBind', {
       method: 'get',
       params: request.params,
     });
-    const sqlContext = request.execution(data?.needsBinding);
     const { bind, liquidContext } = await this.context.resolveJsonTemplate(data);
+    const sqlContext = request.execution(data?.needsBinding);
     this.setBind(bind);
     this.setLiquidContext(liquidContext);
     const options = this.getRefreshRequestOptions();
@@ -362,6 +368,12 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
       clearTimeout(this.refreshTimer);
     }
 
+    // The caller's preview can end before the timer runs. Keep the marker on this refresh only.
+    const preview =
+      this.context.sqlPreviewScope ??
+      activeSqlPreview(this.context.model) ??
+      (configuring(this.context) ? this.context : undefined);
+
     // 设置新的定时器，在下一个事件循环执行
     return new Promise<void>((resolve, reject) => {
       this.refreshWaiters.push({ resolve, reject });
@@ -373,6 +385,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
           this.clearError();
           this.loading = true;
           this.emit('loading');
+          this.refreshPreview = this._debugEnabled ? undefined : preview;
           const { data, meta } = await this.run();
           this.setData(data).setMeta(meta);
           this.loading = false;

@@ -32,7 +32,7 @@ import { JSRunner, JSRunnerOptions, shouldPreprocessRunJSTemplates } from './JSR
 import type { FlowModel } from './models/flowModel';
 import type { ForkFlowModel } from './models/forkFlowModel';
 import { FlowResource, FlowSQLRepository } from './resources';
-import { trackRenderedSqlPreview, withSqlPreview } from './resources/sqlPreview';
+import { SqlPreviewRunner, trackRenderedSqlPreview } from './resources/sqlPreview';
 import type { ActionDefinition, EventDefinition, ResourceType } from './types';
 import {
   escapeT,
@@ -3097,9 +3097,6 @@ class BaseFlowEngineContext extends FlowContext {
       'runjs',
       async function (code: string, variables?: Record<string, any>, options?: JSRunnerOptions) {
         const { preprocessTemplates, ...runnerOptions } = options || {};
-        if (runnerOptions.preview === true || this.inputArgs?.preview != null) {
-          runnerOptions.preview = this.sqlPreviewScope ?? { active: true };
-        }
         const mergedGlobals = { ...(runnerOptions?.globals || {}), ...(variables || {}) };
         const runner = await this.createJSRunner({
           ...(runnerOptions || {}),
@@ -3110,11 +3107,6 @@ class BaseFlowEngineContext extends FlowContext {
           preprocessTemplates,
         });
         const jsCode = await prepareRunJsCode(String(code ?? ''), { preprocessTemplates: shouldPreprocessTemplates });
-        const preview = this.sqlPreviewScope ?? runnerOptions.preview;
-        if (this.flowKey === 'jsSettings' && this.model?.use === 'JSBlockModel') {
-          trackRenderedSqlPreview(this.model, preview);
-        }
-        if (preview && this.model) return withSqlPreview(this.model, preview, () => runner.run(jsCode));
         return runner.run(jsCode);
       },
       {
@@ -3632,9 +3624,14 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       const modelClass = getModelClassName(this);
       const Ctor: new (delegate: any) => any = RunJSContextRegistry.resolve(version, modelClass) || FlowRunJSContext;
       const runCtx = new Ctor(this);
-      if (options?.preview && !runCtx.sqlPreviewScope) {
-        const scope = options.preview === true ? { active: true } : options.preview;
-        runCtx.defineProperty('sqlPreviewScope', { get: () => (scope.active ? scope : undefined), cache: false });
+      const preview =
+        this.sqlPreviewScope ??
+        (options?.preview === true || this.inputArgs?.preview != null ? () => true : options?.preview);
+      if (preview) {
+        runCtx.defineProperty('sqlPreviewScope', { get: () => (preview() ? preview : undefined), cache: false });
+      }
+      if (this.flowKey === 'jsSettings' && this.model?.use === 'JSBlockModel' && !options?.preview) {
+        trackRenderedSqlPreview(this.model, preview);
       }
       runCtx.defineMethod('t', (key: string, options?: any) => {
         return this.t(key, { ns: 'runjs', ...options });
@@ -3661,6 +3658,7 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       }
       const globals: Record<string, any> = { ctx: deprecatedCtx, ...browserGlobals, ...(options?.globals || {}) };
       const { timeoutMs } = options || {};
+      if (preview && this.model) return new SqlPreviewRunner({ globals, timeoutMs }, this.model, preview);
       return new JSRunner({ globals, timeoutMs });
     });
     // Helper: build server contextParams for variables:resolve

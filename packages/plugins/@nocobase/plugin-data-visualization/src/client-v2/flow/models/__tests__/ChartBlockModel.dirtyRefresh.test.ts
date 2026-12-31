@@ -244,7 +244,7 @@ describe('ChartBlockModel chart events binding', () => {
     expect(runjs).toHaveBeenNthCalledWith(2, raw, undefined, { preview: true });
     const edited = 'await ctx.sql.runById(other)';
     await model.applyEvents(edited, chart);
-    expect(runjs).toHaveBeenNthCalledWith(3, edited, { chart }, { preview: { active: true } });
+    expect(runjs).toHaveBeenNthCalledWith(3, edited, { chart }, { preview: expect.any(Function) });
     model._previousStepParams = snapshot;
     await model.applyEvents(edited, chart);
     expect(runjs).toHaveBeenCalledTimes(3);
@@ -261,7 +261,9 @@ describe('ChartBlockModel chart events binding', () => {
     await engine.flowSettings.enable();
     const on = vi.fn();
     const chart = { on } as unknown as Parameters<typeof model.applyEvents>[1];
-    const raw = 'chart.on("click", () => ctx.sql.runById("event-report"));';
+    const raw = `const r = ctx.makeResource('SQLResource');
+      r.setFilterByTk('event-report');
+      chart.on('click', () => r.refresh());`;
     const params = { query, chart: { events: { raw } } };
     await model.onPreview(params, false);
     await model.applyEvents(raw, chart);
@@ -275,8 +277,13 @@ describe('ChartBlockModel chart events binding', () => {
     } else {
       const step = model.getFlow('chartSettings').steps.configure;
       const saved = action === 'save' ? params : { query, chart: { events: { raw: 'return 42;' } } };
+      model.setStepParams('chartSettings', 'configure', saved);
       await step.afterParamsSave(new FlowRuntimeContext(model, 'chartSettings', 'settings'), saved, {});
     }
+    await click();
+    expect(request.mock.calls[1][0]).not.toHaveProperty('data.sqlContext.recovery');
+    request.mockClear();
+    await engine.flowSettings.disable();
     if (action !== 'save') {
       await click();
       expect(request.mock.calls.map(([req]) => req.url)).toEqual(['flowSql:getBind', 'flowSql:runById']);

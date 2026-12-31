@@ -14,8 +14,8 @@ export interface JSRunnerOptions {
   timeoutMs?: number;
   globals?: Record<string, any>;
   version?: string;
-  /** A retained event callback can leave preview when its exact script is saved. */
-  preview?: boolean | { active: boolean };
+  /** A chart callback may outlive its preview. */
+  preview?: boolean | (() => boolean);
   /**
    * Enable RunJS template compatibility preprocessing for `{{ ... }}`.
    * When enabled (or falling back to version default),

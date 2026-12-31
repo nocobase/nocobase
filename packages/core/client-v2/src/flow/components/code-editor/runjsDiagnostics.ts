@@ -1036,6 +1036,7 @@ export async function diagnoseRunJS(
     const runner: JSRunner = await (ctx as any).createJSRunner({
       globals: baseGlobals,
       timeoutMs: PREVIEW_TIMEOUT_MS,
+      preview: true,
       version,
     });
     // Capture ctx.logger.* into preview logs (and make deprecation warnings visible).

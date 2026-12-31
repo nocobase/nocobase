@@ -59,7 +59,6 @@ describe('JSBlockModel', () => {
     }));
     engine.context.defineProperty('api', { value: { request } });
     engine.context.defineProperty('role', { value: 'root' });
-    await engine.flowSettings.enable();
     const code = `
       await ctx.sql.runById('old-report');
       ctx.initResource('SQLResource');
@@ -81,6 +80,7 @@ describe('JSBlockModel', () => {
       sqlContext: { modelUid: model.uid, recovery: true },
     });
     request.mockClear();
+    await engine.flowSettings.enable();
     const draft = `
       const uid='draft-report';
       await ctx.sql.save({uid,sql:'select 42 as n'});
@@ -104,6 +104,7 @@ describe('JSBlockModel', () => {
     expect(request.mock.calls[0][0].data).toEqual({ uid: 'draft-report', sql: 'select 42 as n' });
     for (const i of [2, 4]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
     request.mockClear();
+    await engine.flowSettings.disable();
     await model.applyFlow('jsSettings');
     await waitFor(() => expect(calls()).toEqual(expected), { timeout: 3000 });
     expect(request.mock.calls[3][0].data).toMatchObject({

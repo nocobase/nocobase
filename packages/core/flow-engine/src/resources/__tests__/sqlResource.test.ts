@@ -65,9 +65,11 @@ describe('saved SQL request context', () => {
   type SavedResponse = { needsBinding?: boolean; bind?: object; liquidContext?: object };
   function setup(view: object) {
     const engine = new FlowEngine();
-    const request = vi.fn(async (_options: { url?: string; data?: object; params?: { sqlContext?: string } }) => ({
-      data: { data: {} as SavedResponse },
-    }));
+    const request = vi.fn(
+      async (_options: { url?: string; data?: { sqlContext?: object }; params?: { sqlContext?: string } }) => ({
+        data: { data: {} as SavedResponse },
+      }),
+    );
     engine.context.defineProperty('api', { value: { request } });
     engine.context.defineProperty('layout', { value: { uid: 'admin-layout-model' } });
     engine.context.defineProperty('view', { value: view });
@@ -241,7 +243,7 @@ describe('saved SQL request context', () => {
       expect(request.mock.calls[offset + 1][0].data).toMatchObject({ uid, sqlContext });
     }
   });
-  async function jsCaller(role: string | string[], settings = true, code = 'await ctx.sql.runById(getId());') {
+  async function jsCaller(role: string | string[], settings = false, code = 'await ctx.sql.runById(getId());') {
     const { model: host, request } = setup({
       inputArgs: { viewUid: 'inner' },
       navigation: { viewStack: [{ viewUid: 'page' }, { viewUid: 'outer' }, { viewUid: 'inner' }] },
@@ -276,7 +278,7 @@ describe('saved SQL request context', () => {
   it.each(
     ['root', 'admin', ['member', 'admin']].flatMap((role) => [true, false].map((settings) => ({ role, settings }))),
   )(
-    'recovers missing SQL and model pairs through both APIs as $role with settings enabled = $settings',
+    'limits recovery to normal visits through both APIs as $role with settings enabled = $settings',
     async ({ role, settings }) => {
       const { block, context, request } = await jsCaller(role, settings);
       const ctx = context();
@@ -294,6 +296,11 @@ describe('saved SQL request context', () => {
         [0, 'first'],
         [2, 'second'],
       ] as const) {
+        if (settings) {
+          expect(JSON.parse(request.mock.calls[i][0].params.sqlContext)).toEqual({ ...sqlContext, preview: true });
+          expect(request.mock.calls[i + 1][0].data.sqlContext).toEqual({ ...sqlContext, preview: true });
+          continue;
+        }
         expect(request.mock.calls[i + 1][0]).toMatchObject({
           method: expect.stringMatching(/^post$/i),
           url: 'flowSql:runById',
@@ -311,6 +318,27 @@ describe('saved SQL request context', () => {
       expect(request).toHaveBeenCalledTimes(4);
     },
   );
+
+  it('rechecks settings before execution and reuses the same resource when the administrator leaves configuration', async () => {
+    const { block, context, request } = await jsCaller('admin');
+    const settings = block.context.engine.flowSettings;
+    const ctx = context();
+    const resource = ctx.makeResource('SQLResource').setFilterByTk('report');
+    request.mockImplementationOnce(async () => {
+      await settings.enable();
+      return { data: { data: { needsBinding: true } } };
+    });
+    await ctx.sql.runById('report');
+    expect(request.mock.calls[1][0].data.sqlContext).not.toHaveProperty('recovery');
+    await resource.refresh();
+    expect(request.mock.calls[3][0].data.sqlContext).not.toHaveProperty('recovery');
+    await settings.disable();
+    await resource.refresh();
+    expect(request.mock.calls[5][0].data.sqlContext).toMatchObject({ modelUid: block.uid, recovery: true });
+    resource.setDebug(true);
+    await resource.runById();
+    expect(request.mock.calls[7][0].data.sqlContext).not.toHaveProperty('recovery');
+  });
 
   it('uses only the owner for nested RunJS queries and keeps nested drafts out of recovery', async () => {
     const { block, request } = await jsCaller('admin');
@@ -486,7 +514,7 @@ describe('saved SQL request context', () => {
   });
 
   it('keeps existing, same-UID and chart SQL on the normal read path during configuration', async () => {
-    const { block, context, request } = await jsCaller('root');
+    const { block, context, request } = await jsCaller('root', true);
     request.mockImplementation(async () => ({ data: { data: {} } }));
     const ctx = context();
     await ctx.sql.runById('linked');
@@ -500,8 +528,7 @@ describe('saved SQL request context', () => {
       Array(3).fill(['flowSql:getBind', 'flowSql:runById']).flat(),
     );
     for (const i of [1, 3, 5]) expect(request.mock.calls[i][0].data).not.toHaveProperty('sqlContext.recovery');
-    expect(JSON.parse(request.mock.calls[0][0].params.sqlContext).checkLegacyBinding).toBe(true);
-    for (const i of [2, 4])
+    for (const i of [0, 2, 4])
       expect(JSON.parse(request.mock.calls[i][0].params.sqlContext).checkLegacyBinding).toBeUndefined();
   });
 
@@ -557,6 +584,47 @@ describe('saved SQL request context', () => {
     const saved = await new FlowRuntimeContext(block, 'jsSettings').runjs(code);
     await saved.value();
     for (const i of [5, 7]) expect(request.mock.calls[i][0].data).toHaveProperty('sqlContext.recovery', true);
+  });
+
+  it('excludes a deferred refresh started in a diagnostic without marking later visits as previews', async () => {
+    const { block, request } = await jsCaller('root');
+    block.context.initResource('SQLResource');
+    const resource = block.context.resource;
+    resource.setFilterByTk('deferred-query');
+    const result = await block.context.runjs('ctx.model.context.resource.refresh();', undefined, { preview: true });
+    expect(result.success).toBe(true);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(request.mock.calls[1][0].data.sqlContext).toMatchObject({ preview: true });
+    await resource.refresh();
+    expect(request.mock.calls[3][0].data.sqlContext).toMatchObject({ recovery: true });
+  });
+
+  it('keeps a chart event resource independent of an overlapping option preview on the same model', async () => {
+    const { block, request } = await jsCaller('root');
+    const model = block.flowEngine.createModel({ uid: 'chart-events', use: 'FlowModel' });
+    let finish!: () => void;
+    let started!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const options = model.context.runjs('started(); await pending;', { started, pending }, { preview: true });
+    await ready;
+    let preview = true;
+    const event = await model.context.runjs(
+      "const r=ctx.makeResource('SQLResource'); r.setFilterByTk('event'); return () => r.refresh();",
+      undefined,
+      { preview: () => preview },
+    );
+    finish();
+    await options;
+    await event.value();
+    expect(request.mock.calls[1][0].data.sqlContext).toMatchObject({ preview: true });
+    preview = false;
+    await event.value();
+    expect(request.mock.calls[3][0].data.sqlContext).toMatchObject({ recovery: true });
   });
 
   it('allows the first saved run to reuse a resource initialized by the preview', async () => {

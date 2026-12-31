@@ -409,6 +409,26 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     }
   });
 
+  it('keeps configuration and diagnostic reads side effect free until a normal administrator visit', async () => {
+    const uid = 'configuration-query';
+    const modelUid = 'configuration-block';
+    const location = { modelUid, views: [{ uid: 'dashboard' }] };
+    const preview = { ...location, preview: true };
+    await mount('dashboard-grid', jsBlock(modelUid, 'await ctx.sql.runById(reportId);'));
+    await save(uid, 'select 37 as n');
+    for (const actor of [admin, root]) {
+      expect((await getBind(actor, uid, preview)).status).toBe(404);
+      expect((await getBind(actor, uid, { ...preview, checkLegacyBinding: true })).status).toBe(404);
+      expect((await recover(actor, uid, preview)).status).toBe(400);
+      expect(await countBindings({ modelUid })).toBe(0);
+    }
+    expect((await recover(admin, uid, location)).body.data).toEqual([{ n: 37 }]);
+    expect((await getBind(admin, uid, preview)).status).toBe(200);
+    expect((await run(admin, uid, { sqlContext: preview })).body.data).toEqual([{ n: 37 }]);
+    expect((await run(member, uid, { sqlContext: location })).body.data).toEqual([{ n: 37 }]);
+    expect(await countBindings({ modelUid })).toBe(1);
+  });
+
   it('rejects recovery for previews, malformed requests, non-admins and invalid paths and leaves plain requests unlinked', async () => {
     const uid = 'preview-only';
     const modelUid = 'js-preview';
