@@ -630,6 +630,46 @@ describe('saved SQL request context', () => {
     for (const i of [5, 7]) expect(request.mock.calls[i][0].data).toHaveProperty('sqlContext.recovery', true);
   });
 
+  it.each(['setTimeout', 'setInterval'])(
+    'keeps a delayed %s refresh of a shared resource in preview',
+    async (timer) => {
+      const { block, request } = await jsCaller('admin');
+      block.context.initResource('SQLResource');
+      const resource = block.context.resource;
+      const code = `const r = ctx.resource;
+      const id = ${timer}(async (uid) => {
+        ${timer === 'setInterval' ? 'clearInterval' : 'clearTimeout'}(id);
+        await Promise.resolve();
+        await r.setFilterByTk(uid).refresh();
+      }, 10, 'delayed');`;
+      expect((await block.context.runjs(code, undefined, { preview: true })).success).toBe(true);
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      const metadata = request.mock.calls[0][0].params;
+      expect(metadata).toMatchObject({ uid: 'delayed' });
+      expect(JSON.parse(metadata.sqlContext)).toMatchObject({ preview: true });
+      expect(JSON.parse(metadata.sqlContext)).not.toHaveProperty('checkLegacyBinding');
+      expect(request.mock.calls[1][0].data.sqlContext).toMatchObject({ preview: true });
+      expect(block.context.resource).toBe(resource);
+      await resource.refresh();
+      expect(request.mock.calls[3][0].data.sqlContext).toMatchObject({ recovery: true });
+    },
+  );
+
+  it('respects a cancelled timer and a preview committed before its callback runs', async () => {
+    const { block, request } = await jsCaller('admin');
+    block.context.initResource('SQLResource');
+    let preview = true;
+    const code = `const r = ctx.resource;
+      const id = setTimeout(() => r.setFilterByTk('cancelled').refresh(), 0);
+      clearTimeout(id);
+      setTimeout(() => r.setFilterByTk('committed').refresh(), 10);`;
+    expect((await block.context.runjs(code, undefined, { preview: () => preview })).success).toBe(true);
+    preview = false;
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(request.mock.calls[0][0].params).toMatchObject({ uid: 'committed' });
+    expect(request.mock.calls[1][0].data.sqlContext).toMatchObject({ recovery: true });
+  });
+
   it('excludes a deferred refresh started in a diagnostic without marking later visits as previews', async () => {
     const { block, request } = await jsCaller('root');
     block.context.initResource('SQLResource');

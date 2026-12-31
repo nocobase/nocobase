@@ -13,7 +13,7 @@ import type { FlowModel } from '../models/flowModel';
 // A JS block can access a shared SQLResource via ctx.resource, ctx.model or
 // ctx.model.context. The resource still belongs to its original flow runtime.
 type SqlPreview = () => boolean;
-const previews = new WeakMap<FlowModel, Set<SqlPreview>>();
+const previews = new WeakMap<FlowModel, Set<{ scope: SqlPreview }>>();
 const rendered = new WeakMap<FlowModel, SqlPreview>();
 
 // Cancelling the editor can leave a draft's buttons mounted. Its callbacks
@@ -32,21 +32,45 @@ export class SqlPreviewRunner extends JSRunner {
     private preview: SqlPreview,
   ) {
     super(options);
+    // A timer may refresh a shared resource after run() has returned. Only
+    // enter preview while its callback runs, never while waiting for the timer.
+    const host = typeof window !== 'undefined' ? window : globalThis;
+    for (const name of ['setTimeout', 'setInterval'] as const) {
+      if (name in (options.globals ?? {})) continue;
+      const schedule = host[name].bind(host);
+      const withPreview = this.withPreview.bind(this);
+      this.register(name, (callback: TimerHandler, delay?: number, ...args: unknown[]) => {
+        if (typeof callback !== 'function') return schedule(callback, delay, ...args);
+        return schedule(
+          function (this: unknown, ...params: unknown[]) {
+            return withPreview(() => callback.apply(this, params));
+          },
+          delay,
+          ...args,
+        );
+      });
+    }
   }
 
-  async run(code: string) {
-    const active = previews.get(this.model) ?? new Set<SqlPreview>();
-    if (active.has(this.preview)) return super.run(code);
-    active.add(this.preview);
+  run(code: string) {
+    return this.withPreview(() => super.run(code));
+  }
+
+  private async withPreview<T>(invoke: () => T | Promise<T>): Promise<T> {
+    if (!this.preview()) return invoke();
+    // Overlapping callbacks must each release only their own entry.
+    const entry = { scope: this.preview };
+    const active = previews.get(this.model) ?? new Set<typeof entry>();
+    active.add(entry);
     previews.set(this.model, active);
     try {
-      return await super.run(code);
+      return await invoke();
     } finally {
-      active.delete(this.preview);
+      active.delete(entry);
     }
   }
 }
 
 export function activeSqlPreview(model: FlowModel): SqlPreview | undefined {
-  return previews.get(model)?.values().next().value ?? rendered.get(model);
+  return previews.get(model)?.values().next().value?.scope ?? rendered.get(model);
 }

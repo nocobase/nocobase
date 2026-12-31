@@ -586,6 +586,27 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     }
   });
 
+  it('keeps a shared query unlinked in a popup preview until the saved block runs normally', async () => {
+    const uid = 'preview-shared';
+    const modelUid = 'preview-child';
+    const code = "ctx.initResource('SQLResource'); await ctx.resource.setFilterByTk(getId()).refresh();";
+    await mount('dashboard-grid', jsBlock('preview-original', code));
+    await mount('dashboard-grid', popup('preview-outer', popup('preview-inner', jsBlock(modelUid, code))));
+    expect((await saveInBlock(designer, 'preview-original', uid, 'select 23 as n')).status).toBe(200);
+    const sqlContext = { modelUid, views: [{ uid: 'dashboard' }, { uid: 'preview-outer' }, { uid: 'preview-inner' }] };
+    const draft = { ...sqlContext, preview: true };
+    expect((await getBind(admin, uid, draft)).status).toBe(404);
+    expect((await run(admin, uid, { sqlContext: draft })).status).toBe(404);
+    expect((await recover(admin, uid, draft)).status).toBe(400);
+    expect(await countBindings({ sqlUid: uid })).toBe(1);
+    expect((await run(member, uid, { sqlContext })).status).toBe(404);
+
+    expect((await recover(admin, uid, sqlContext)).body.data).toEqual([{ n: 23 }]);
+    expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: 23 }]);
+    expect((await run(admin, uid, { sqlContext: draft })).body.data).toEqual([{ n: 23 }]);
+    expect(await countBindings({ sqlUid: uid })).toBe(2);
+  });
+
   it('recovers a shared query only for a saved and authorized second script, preserving both menu paths', async () => {
     const uid = 'shared-report';
     const original = 'first-account';
