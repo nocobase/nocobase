@@ -1837,7 +1837,7 @@ chart.on('click', 'series', function(params) {
     expect(String(chartNicknameField.label || '')).toContain('Revenue by status / ');
   });
 
-  it('loads the persisted SQL chart on a member page using the authenticated user', async () => {
+  it('loads the persisted SQL chart on a member page with a resolved user variable', async () => {
     const page = await createPage(rootAgent, { title: 'Member report', tabTitle: 'Summary' });
     const uid = await addBlock(rootAgent, page.gridUid, 'chart');
     const configured = await rootAgent.resource('flowSurfaces').configure({
@@ -1854,7 +1854,10 @@ chart.on('click', 'series', function(params) {
     const sqlContext = { modelUid: uid, views: [{ uid: page.pageSchemaUid }] };
     const metadata = await member.get('/flowSql:getBind').query({ uid, sqlContext: JSON.stringify(sqlContext) });
     expect(metadata.status).toBe(200);
-    const result = await member.post('/flowSql:runById').send({ uid, sqlContext, type: 'selectRows' });
+    expect(metadata.body.data.bind).toEqual({ __var1: '{{ctx.user.id}}' });
+    const result = await member
+      .post('/flowSql:runById')
+      .send({ uid, sqlContext, type: 'selectRows', bind: { __var1: user.id } });
     expect(result.status).toBe(200);
     expect(result.body.data).toHaveLength(1);
     expect(String(result.body.data[0].viewer)).toBe(String(user.id));

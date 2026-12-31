@@ -124,16 +124,18 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(restricted, 'report')).status).toBe(404);
   });
 
-  it('uses the current account on an authorized hidden tab and defaults to the main data source', async () => {
+  it('returns the original template metadata on an authorized tab and accepts resolved variables', async () => {
     const sqlContext = { modelUid: 'report', views: [{ uid: 'dashboard' }] };
     const info = await getBind(member, 'report', sqlContext);
     expect(info.status).toBe(200);
-    expect(info.body.data).toMatchObject({ bind: {}, liquidContext: {} });
+    expect(info.body.data).toEqual({
+      bind: { __var1: '{{ctx.user.id}}' },
+      liquidContext: { user: { id: '{{ctx.user.id}}' } },
+    });
     const result = await run(member, 'report', {
       sqlContext,
-      bind: { __var1: 1 },
-      liquidContext: { user: { id: null } },
-      dataSourceKey: 'unconfigured',
+      bind: { __var1: memberId },
+      liquidContext: { user: { id: memberId } },
     });
     expect(result.status).toBe(200);
     expect(result.body.data).toEqual([{ n: Number(memberId), label: 'yes' }]);
@@ -156,8 +158,6 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'stale')).status).toBe(404);
     await mount('dashboard-grid', chart('stale', sql, 'another'));
     expect((await getBind(member, 'stale')).status).toBe(404);
-    await save('unavailable', sql, 'removed');
-    expect((await run(root, 'unavailable', { dataSourceKey: 'main' })).status).toBe(422);
   });
 
   it('does not reuse an earlier menu decision after revocation', async () => {
@@ -173,34 +173,50 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'report', { sqlContext: { modelUid: 'report', layout: 'other' } })).status).toBe(404);
   });
 
-  it('filters only the result, preserving bind values and significant whitespace', async () => {
-    const sql = "select 1 as n, 'a  b' as label union all select 2, 'c';";
+  it('keeps database filter semantics for saved queries and column aliases', async () => {
+    const sql = `select 1 as n, 'Alice' as label, 12 as "销售额（元）" union all select 2, '50%_off', 8;`;
     await save('filterable', sql);
     await mount('dashboard-grid', chart('filterable', sql));
-    const response = await run(member, 'filterable', { filter: { $and: [{ n: { $in: [1] } }, { label: 'a  b' }] } });
-    expect(response.body.data).toEqual([{ n: 1, label: 'a  b' }]);
-    expect((await run(member, 'report', { bind: { __var1: 1 }, filter: { n: 1 } })).body.data).toEqual([]);
-    expect((await run(member, 'filterable', { filter: { n: { $unknown: 1 } } })).status).toBe(400);
-    expect((await run(member, 'filterable', { type: 'other' })).status).toBe(400);
-    expect((await run(member, 'filterable', { filter: { unknown: 1 } })).status).toBe(400);
-    expect((await run(member, 'filterable', { type: 'selectRow', filter: { n: 2 } })).body.data).toEqual({
+    const filters = [
+      { label: { $includes: 'al' } },
+      { label: { $includes: '_' } },
+      { label: { $includes: '%' } },
+      { label: { $includes: ['Alice', 'Bob'] } },
+      { label: { $notStartsWith: 'A' } },
+      { '销售额（元）': { $gte: 10 } },
+      { $and: [{ n: { $in: [1] } }, { label: 'Alice' }] },
+    ];
+    for (const filter of filters) {
+      const result = await run(member, 'filterable', { filter });
+      expect(result.status).toBe(200);
+      expect(result.body.data).toEqual(await app.db.runSQL(sql, { type: 'selectRows', filter }));
+    }
+    expect((await run(member, 'filterable', { type: 'selectRow', filter: { n: 2 } })).body.data).toMatchObject({
       n: 2,
-      label: 'c',
+      label: '50%_off',
     });
   });
 
-  it('resolves both binds and Liquid only from saved dependencies and the session', async () => {
-    const sql = "select '{% if ctx.user.id %}ok{% else %}bad{% endif %}' as result";
-    await save('liquid', sql);
-    await mount('dashboard-grid', chart('liquid', sql));
-    expect((await run(member, 'liquid', { liquidContext: { user: {} } })).body.data).toEqual([{ result: 'ok' }]);
-    for (const [uid, sql] of [
-      ['missing-flag', "select '{% if ctx.flag %}yes{% endif %}'"],
-      ['unset', 'select {{ $id }}'],
-    ]) {
-      await save(uid, sql);
-      await mount('dashboard-grid', chart(uid, sql));
-      expect((await run(member, uid, { bind: { __var1: 1 }, liquidContext: { flag: true } })).status).toBe(422);
+  it('keeps the saved data source and the original fallback for queries without a source', async () => {
+    const runSQL = vi.fn(async () => [{ n: 73 }]);
+    const sources = app.dataSourceManager.dataSources;
+    const key = 'sql-test-proxy';
+    sources.set(key, { collectionManager: { db: { runSQL } } } as unknown as ReturnType<
+      typeof app.dataSourceManager.get
+    >);
+    try {
+      for (const source of [undefined, key, 'main']) {
+        const uid = 'source-' + (source || 'fallback');
+        const sql = 'select 1 as n';
+        await save(uid, sql, source);
+        await mount('dashboard-grid', chart(uid, sql, source));
+        const result = await run(member, uid, { dataSourceKey: source === key ? 'main' : key });
+        expect(result.status).toBe(200);
+        expect(result.body.data).toEqual([{ n: source === 'main' ? 1 : 73 }]);
+      }
+      expect(runSQL).toHaveBeenCalledTimes(2);
+    } finally {
+      sources.delete(key);
     }
   });
 
@@ -226,8 +242,8 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     );
 
     // Clients predating sqlContext only sent the SQL UID and their resolved parameters.
-    expect((await getBind(member, uid)).body.data).toEqual({ bind: {}, liquidContext: {} });
-    const response = await run(member, uid, { bind: { __var1: -1 }, dataSourceKey: 'other' });
+    expect((await getBind(member, uid)).body.data).toEqual({ bind: { __var1: '{{ctx.user.id}}' }, liquidContext: {} });
+    const response = await run(member, uid, { bind: { __var1: memberId } });
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual([{ n: Number(memberId) }]);
     expect((await getBind(restricted, uid)).status).toBe(404);
@@ -288,10 +304,12 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       expect((await run(member, uid, { sqlContext })).status).toBe(404);
       expect((await autoBind(actor, uid, sqlContext, code)).status).toBe(200);
       expect((await getBind(actor, uid, sqlContext)).status).toBe(200);
-      expect((await run(actor, uid, { sqlContext })).status).toBe(200);
+      expect((await run(actor, uid, { sqlContext, bind: { __var1: 1 } })).status).toBe(200);
       expect((await autoBind(actor, uid, sqlContext, code)).status).toBe(200);
       expect((await getBind(member, uid, sqlContext)).status).toBe(200);
-      expect((await run(member, uid, { sqlContext })).body.data).toEqual([{ n: Number(memberId) }]);
+      expect((await run(member, uid, { sqlContext, bind: { __var1: memberId } })).body.data).toEqual([
+        { n: Number(memberId) },
+      ]);
       expect((await run(restricted, uid, { sqlContext })).status).toBe(404);
     }
     expect(await countBindings({ modelUid })).toBe(2);
@@ -627,8 +645,7 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     for (const id of [modelUid, other]) {
       const result = await run(member, uid, {
         sqlContext: { modelUid: id },
-        bind: { __var1: -1 },
-        dataSourceKey: 'other',
+        bind: { __var1: memberId },
       });
       expect(result.body.data).toEqual([{ n: Number(memberId) }]);
     }
@@ -636,7 +653,9 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
       .getRepository('rolesDesktopRoutes')
       .destroy({ filter: { roleName: 'member', desktopRouteId: route.id } });
     expect((await run(member, uid, { sqlContext: { modelUid: other } })).status).toBe(404);
-    expect((await run(member, uid, { sqlContext })).status).toBe(200);
+    expect((await run(member, uid, { sqlContext, bind: { __var1: memberId } })).body.data).toEqual([
+      { n: Number(memberId) },
+    ]);
     expect((await link(designer, 'unbind', modelUid, uid)).status).toBe(200);
     expect((await run(member, uid, { sqlContext })).status).toBe(404);
     expect((await getBind(member, uid, sqlContext)).status).toBe(404);
@@ -749,30 +768,25 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect(await countBindings({ modelUid })).toBe(0);
   });
 
-  it('distinguishes a custom template UID from a manual bind', async () => {
-    const custom = 'report-with-bind';
+  it('accepts manual bind parameters and Liquid for both same-UID and custom-UID scripts', async () => {
     const modelUid = 'js-status';
     const sqlContext = { modelUid, views: [{ uid: 'dashboard' }] };
-    const sql = 'select cast($status as text) as status';
-    const bind = { status: 'active' };
-    await save(modelUid, sql);
-    await mount(
-      'dashboard-grid',
-      jsBlock(
-        modelUid,
-        "await ctx.sql.runById('report-with-bind', { bind: { status: 'active' }, type: 'selectRows' });",
-      ),
-    );
-    expect((await saveInBlock(designer, modelUid, custom, sql)).status).toBe(200);
-    expect((await getBind(member, custom, sqlContext)).status).toBe(200);
-    expect((await run(member, custom, { sqlContext, bind })).status).toBe(422);
-    expect((await getBind(member, modelUid, sqlContext)).status).toBe(200);
-    const preview = await designer.post('/flowSql:run').send({ sql, bind, type: 'selectRow' });
-    expect(preview.body.data).toEqual({ status: 'active' });
-    for (const input of [{ sqlContext }, { sqlContext, bind }]) {
-      const response = await run(member, modelUid, input);
-      expect(response.status).toBe(422);
-      expect(JSON.stringify(response.body)).not.toContain('$status');
+    const sql = "select cast($status as text) as status, '{% if ctx.showCount %}yes{% else %}no{% endif %}' as label";
+    await mount('dashboard-grid', jsBlock(modelUid, "await ctx.sql.runById(uid, { bind: { status: 'active' } });"));
+    for (const uid of [modelUid, 'report-with-bind']) {
+      expect((await saveInBlock(designer, modelUid, uid, sql)).status).toBe(200);
+      expect((await getBind(member, uid, sqlContext)).body.data.liquidContext).toEqual({
+        showCount: '{{ctx.showCount}}',
+      });
+      for (const showCount of [true, false]) {
+        const response = await run(member, uid, {
+          sqlContext,
+          bind: { status: 'active' },
+          liquidContext: { showCount },
+        });
+        expect(response.body.data).toEqual([{ status: 'active', label: showCount ? 'yes' : 'no' }]);
+      }
+      expect((await run(restricted, uid, { sqlContext, bind: { status: 'active' } })).status).toBe(404);
     }
   });
 
@@ -949,81 +963,30 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     expect((await run(member, 'shared-custom', { sqlContext })).status).toBe(404);
   });
 
-  it('derives $id and parent variables from ACL-filtered popup records', async () => {
-    const orders = app.db.collection({
-      name: 'sqlOrders',
-      fields: [
-        { type: 'integer', name: 'ownerId' },
-        { type: 'string', name: 'title' },
-      ],
-    });
-    await orders.sync();
-    const own = await orders.repository.create({ values: { ownerId: memberId, title: 'Own' } });
-    const other = await orders.repository.create({ values: { ownerId: 1, title: 'Other' } });
-    const hidden = await orders.repository.create({ values: { ownerId: memberId, title: 'Hidden' } });
-    app.acl.getRole('member').grantAction('sqlOrders:view', {
-      fields: ['id', 'title'],
-      filter: { ownerId: '{{ ctx.state.currentUser.id }}' },
-    });
-    const sql = 'select cast({{ $id }} as integer) as n, {{ ctx.popup.parent.record.title }} as title';
-    await save('details', sql);
-    const resource = { collectionName: 'sqlOrders', filterByTk: '{{ ctx.record.id }}' };
-    await mount('dashboard-grid', {
-      uid: 'order-list',
-      use: 'TableBlockModel',
-      stepParams: {
-        resourceSettings: { init: { collectionName: 'sqlOrders' } },
-        tableSettings: {
-          dataScope: { filter: { logic: '$and', items: [{ path: 'title', operator: '$eq', value: 'Own' }] } },
-        },
-      },
-      subModels: { actions: [popup('orders', popup('item', chart('details', sql), resource), resource)] },
-    });
-    const context = (id: number) => ({
-      modelUid: 'details',
-      views: [{ uid: 'dashboard' }, { uid: 'orders', filterByTk: own.id }, { uid: 'item', filterByTk: id }],
-    });
-    const result = await run(member, 'details', { sqlContext: context(own.id), bind: { __var1: other.id } });
-    expect(result.status).toBe(200);
-    expect(result.body.data).toEqual([{ n: Number(own.id), title: 'Own' }]);
-    expect((await run(member, 'details', { sqlContext: context(other.id) })).status).toBe(404);
-    expect((await getBind(member, 'details', context(other.id))).status).toBe(404);
-    expect((await run(member, 'details')).status).toBe(404);
-    const outside = context(own.id);
-    outside.views[1].filterByTk = hidden.id;
-    expect((await getBind(member, 'details', outside)).status).toBe(404);
-    const privateSql = 'select {{ ctx.popup.record.ownerId }} as owner';
-    await save('private-field', privateSql);
-    await mount('item-grid', chart('private-field', privateSql));
-    expect(
-      (await run(member, 'private-field', { sqlContext: { ...context(own.id), modelUid: 'private-field' } })).status,
-    ).toBe(404);
-  });
-
-  it('binds $id on a details page to the configured visible record', async () => {
-    const records = app.db.collection({ name: 'sqlDetails', fields: [{ name: 'name', type: 'string' }] });
-    await records.sync();
-    const record = await records.repository.create({ values: { name: 'current' } });
-    app.acl.getRole('member').grantAction('sqlDetails:view', { fields: ['id'] });
-    const sql = 'select cast({{ $id }} as integer) as n';
-    await save('current-key', sql);
-    await mount('dashboard-grid', {
-      uid: 'current-details',
-      use: 'DetailsBlockModel',
-      stepParams: { resourceSettings: { init: { collectionName: 'sqlDetails', filterByTk: record.id } } },
-      subModels: { items: [chart('current-key', sql)] },
-    });
-    const sqlContext = { modelUid: 'current-key', views: [{ uid: 'dashboard' }] };
-    const response = await run(member, 'current-key', { sqlContext, bind: { __var1: -1 } });
-    expect(response.body.data).toEqual([{ n: Number(record.id) }]);
-    expect(
-      (
-        await getBind(member, 'current-key', {
-          ...sqlContext,
-          views: [{ uid: 'dashboard', filterByTk: -1 }],
-        })
-      ).status,
-    ).toBe(404);
+  it('checks the opener path independently of SQL collection and composite record keys', async () => {
+    const uid = 'nested-column';
+    const sql = 'select cast({{ctx.record.id}} as integer) as line, cast({{ctx.popup.record.id}} as integer) as parent';
+    await save(uid, sql);
+    const column = { ...jsBlock(uid, 'await ctx.sql.runById(ctx.model.uid);'), use: 'JSColumnModel' };
+    await mount('dashboard-grid', popup('order-view', popup('line-view', column, { collectionName: 'sqlLines' })));
+    for (const filterByTk of [{ id: 7 }, { tenant: 'ac', id: 7 }]) {
+      const sqlContext = {
+        modelUid: uid,
+        views: [{ uid: 'dashboard' }, { uid: 'order-view', filterByTk }, { uid: 'line-view', sourceId: filterByTk }],
+      };
+      const metadata = await getBind(member, uid, sqlContext);
+      expect(metadata.status).toBe(200);
+      expect(metadata.body.data.bind).toEqual({ __var1: '{{ctx.record.id}}', __var2: '{{ctx.popup.record.id}}' });
+      for (const line of [41, 42]) {
+        const result = await run(member, uid, { sqlContext, bind: { __var1: line, __var2: 7 } });
+        expect(result.status).toBe(200);
+        expect(result.body.data).toEqual([{ line, parent: 7 }]);
+      }
+      expect((await getBind(restricted, uid, sqlContext)).status).toBe(404);
+      expect((await run(member, uid, { sqlContext: { ...sqlContext, views: [{ uid: 'other-view' }] } })).status).toBe(
+        404,
+      );
+    }
   });
 
   it('requires the actual tab and every menu ancestor for the active role', async () => {
@@ -1043,42 +1006,5 @@ describe.runIf(['postgres', 'sqlite'].includes(process.env.DB_DIALECT))('saved S
     const user = await app.db.getRepository('users').create({ values: { roles: ['designer', 'restricted'] } });
     const limited = await app.agent(server).login(user, 'restricted');
     expect((await run(limited, 'standalone')).status).toBe(404);
-  });
-
-  it('checks the association between a popup record and its source even when both rows are visible', async () => {
-    const parents = app.db.collection({
-      name: 'sqlParents',
-      fields: [
-        { type: 'string', name: 'name' },
-        { type: 'hasMany', name: 'lines', target: 'sqlLines', foreignKey: 'parentId' },
-      ],
-    });
-    const lines = app.db.collection({
-      name: 'sqlLines',
-      fields: [
-        { type: 'string', name: 'name' },
-        { type: 'bigInt', name: 'parentId' },
-      ],
-    });
-    await parents.sync();
-    await lines.sync();
-    const a = await parents.repository.create({ values: { name: 'A' } });
-    const b = await parents.repository.create({ values: { name: 'B' } });
-    const line = await lines.repository.create({ values: { name: 'line', parentId: a.id } });
-    app.acl.getRole('member').grantAction('sqlParents:view', { fields: ['id', 'name', 'lines'] });
-    app.acl.getRole('member').grantAction('sqlLines:view', { fields: ['id', 'name'] });
-    const sql = 'select {{ctx.popup.sourceRecord.name}} as parent, {{ctx.popup.record.name}} as line';
-    await save('linked', sql);
-    const open = { collectionName: 'sqlLines', associationName: 'sqlParents.lines', filterByTk: '{{ctx.record.id}}' };
-    await mount('dashboard-grid', popup('link', chart('linked', sql), open));
-    const options = (sourceId: number) => ({
-      sqlContext: { modelUid: 'linked', views: [{ uid: 'dashboard' }, { uid: 'link', sourceId, filterByTk: line.id }] },
-    });
-    const rows = await run(member, 'linked', options(a.id));
-    expect(rows.status).toBe(200);
-    expect(rows.body.data).toEqual([{ parent: 'A', line: 'line' }]);
-    expect((await run(member, 'linked', options(b.id))).status).toBe(404);
-    app.acl.getRole('member').grantAction('sqlParents:view', { fields: ['id', 'name'] });
-    expect((await run(member, 'linked', options(a.id))).status).toBe(404);
   });
 });

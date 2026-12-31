@@ -10,8 +10,9 @@
 import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
+import { parseLiquidContext, transformSQL } from '@nocobase/utils';
 import { registerSqlBindingCleanup, writeSqlBinding } from './flow-sql/bindings';
-import { handleSavedSql } from './flow-sql/runtime';
+import { authorizeSql } from './flow-sql/access';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
 import { JSONValue } from './template/resolver';
@@ -223,11 +224,34 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     // 兼容：保留部分动作通过 name:action 注册（如 flowSql）
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
-        ctx.body = await handleSavedSql(ctx, 'runById');
+        const {
+          uid,
+          sqlContext,
+          type,
+          filter,
+          bind,
+          liquidContext,
+          dataSourceKey = 'main',
+        } = ctx.action.params.values || {};
+        const record = await authorizeSql(ctx, uid, sqlContext);
+        const result = await transformSQL(record.sql);
+        const sql = await parseLiquidContext(result.sql, liquidContext);
+        ctx.body = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
+          type,
+          filter,
+          bind,
+        });
         await next();
       },
       'flowSql:getBind': async (ctx, next) => {
-        ctx.body = await handleSavedSql(ctx, 'getBind');
+        const { uid, sqlContext } = ctx.action.params;
+        const record = await authorizeSql(ctx, uid, sqlContext, { metadata: true });
+        const { bind, liquidContext } = await transformSQL(record.sql);
+        ctx.body = {
+          bind,
+          liquidContext,
+          ...(record.needsBinding && { needsBinding: true }),
+        };
         await next();
       },
       'flowSql:save': async (ctx, next) => {

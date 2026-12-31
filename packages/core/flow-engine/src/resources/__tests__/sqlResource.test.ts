@@ -62,7 +62,7 @@ describe('SQLResource - refresh', () => {
 });
 
 describe('saved SQL request context', () => {
-  type SavedResponse = { needsBinding?: boolean };
+  type SavedResponse = { needsBinding?: boolean; bind?: object; liquidContext?: object };
   function setup(view: object) {
     const engine = new FlowEngine();
     const request = vi.fn(async (_options: { url?: string; data?: object; params?: { sqlContext?: string } }) => ({
@@ -77,7 +77,7 @@ describe('saved SQL request context', () => {
 
   it('sends the same model, reference and active view path for metadata and execution', async () => {
     const { model, request } = setup({
-      inputArgs: { viewUid: 'inner', filterByTk: 42 },
+      inputArgs: { viewUid: 'inner', filterByTk: { id: 42, tenant: 'ac' }, sourceId: { id: 21 } },
       navigation: {
         viewStack: [
           { viewUid: 'page' },
@@ -98,6 +98,11 @@ describe('saved SQL request context', () => {
       stepParams: { referenceSettings: { target: { targetUid: 'intermediate' } } },
     });
     model.setParent(reference);
+    request.mockResolvedValueOnce({
+      data: { data: { bind: { __var1: '{{ctx.queryId}}' }, liquidContext: { flag: '{{ctx.flag}}' } } },
+    });
+    model.context.defineProperty('queryId', { value: 42 });
+    model.context.defineProperty('flag', { value: true });
     const resource = model.context.createResource(SQLResource);
     resource.setFilterByTk(model.uid).setBind({ __var1: 1 }).setLiquidContext({ flag: true }).setDataSourceKey('other');
     await resource.runById();
@@ -105,21 +110,66 @@ describe('saved SQL request context', () => {
       modelUid: 'chart',
       layout: 'admin-layout-model',
       references: ['ref', 'intermediate'],
-      views: [{ uid: 'page' }, { uid: 'outer', filterByTk: 21 }, { uid: 'inner', filterByTk: 42 }],
+      views: [{ uid: 'page' }, { uid: 'outer' }, { uid: 'inner' }],
     };
     expect(JSON.parse(request.mock.calls[0][0].params.sqlContext)).toEqual(sqlContext);
-    expect(request.mock.calls[1][0].data).toEqual({ uid: 'chart', sqlContext });
+    expect(request.mock.calls[1][0].data).toEqual({
+      uid: 'chart',
+      sqlContext,
+      bind: { __var1: 42 },
+      liquidContext: { flag: true },
+      dataSourceKey: 'other',
+    });
   });
 
   it('preserves the JS caller and deduplicates the current opener without a navigation stack', async () => {
     const { model, request } = setup({
       inputArgs: { openerUids: ['first', 'last'], viewUid: 'last', filterByTk: 0 },
     });
-    await model.context.sql.runById(model.uid, { type: 'selectRow', bind: { __var1: 5 } });
+    request.mockResolvedValueOnce({ data: { data: { bind: { __var1: '{{ctx.localId}}' }, liquidContext: {} } } });
+    model.context.defineProperty('localId', { value: 22 });
+    await model.context.sql.runById(model.uid, {
+      type: 'selectRow',
+      bind: { status: 'active' },
+      filter: { name: { $includes: 'al' } },
+      dataSourceKey: 'reports',
+    });
     const context = JSON.parse(request.mock.calls[0][0].params.sqlContext);
-    expect(context).toMatchObject({ modelUid: 'chart', views: [{ uid: 'first' }, { uid: 'last', filterByTk: 0 }] });
-    expect(request.mock.calls[1][0].data).toEqual({ uid: model.uid, sqlContext: context, type: 'selectRow' });
+    expect(context).toMatchObject({ modelUid: 'chart', views: [{ uid: 'first' }, { uid: 'last' }] });
+    expect(request.mock.calls[1][0].data).toEqual({
+      uid: model.uid,
+      sqlContext: context,
+      type: 'selectRow',
+      bind: { __var1: 22, status: 'active' },
+      liquidContext: {},
+      filter: { name: { $includes: 'al' } },
+      dataSourceKey: 'reports',
+    });
   });
+
+  it.each([false, true])(
+    'keeps row variables distinct from the enclosing view in both APIs (popup: %s)',
+    async (popup) => {
+      const { model, request } = setup({
+        inputArgs: popup ? { viewUid: 'details', filterByTk: { id: 7 } } : { viewUid: 'page' },
+      });
+      request.mockImplementation(async ({ url }) => ({
+        data: { data: url === 'flowSql:getBind' ? { bind: { __var1: '{{ctx.record.id}}' }, liquidContext: {} } : {} },
+      }));
+      for (const id of [41, 42]) {
+        const fork = model.createFork({}, String(id));
+        fork.context.defineProperty('record', { value: { id } });
+        const ctx = new FlowRunJSContext(new FlowRuntimeContext(fork, 'jsSettings'));
+        await ctx.sql.runById('line');
+        const resource = ctx.makeResource('SQLResource');
+        await resource.setFilterByTk('line').refresh();
+      }
+      const runs = request.mock.calls.filter(([options]) => options.url === 'flowSql:runById');
+      expect(runs.map(([options]) => options.data)).toMatchObject(
+        [41, 41, 42, 42].map((id) => ({ uid: 'line', bind: { __var1: id } })),
+      );
+    },
+  );
 
   it('supplies the JS model UID on a block save and leaves chart saves unchanged', async () => {
     const { model, request } = setup({});
@@ -268,13 +318,44 @@ describe('saved SQL request context', () => {
     },
   );
 
+  it('keeps the model resource on the flow runtime when a RunJS caller shadows a template variable', async () => {
+    const { block, request } = await jsCaller('admin');
+    request.mockImplementation(async ({ url }) => ({
+      data: { data: url === 'flowSql:getBind' ? { bind: { name: '{{ctx.label}}' } } : {} },
+    }));
+    const code = `ctx.defineProperty('label', { value: 'script' });
+      ctx.initResource('SQLResource');
+      ctx.resource.setFilterByTk(ctx.model.uid);
+      await ctx.resource.refresh();
+      await ctx.sql.runById(ctx.model.uid);`;
+    for (const label of ['first', 'second']) {
+      block.context.defineProperty('label', { value: label });
+      const ctx = new FlowRuntimeContext(block, 'jsSettings');
+      expect((await ctx.runjs(code, undefined, { version: 'v2' })).success).toBe(true);
+    }
+    const runs = request.mock.calls.filter(([options]) => options.url === 'flowSql:runById');
+    expect(runs.map(([options]) => options.data)).toMatchObject(
+      ['first', 'script', 'second', 'script'].map((name) => ({ bind: { name } })),
+    );
+  });
+
   it('shares a pending recovery across two script runs but authorizes both executions and checks again later', async () => {
-    const { context, request } = await jsCaller('admin');
-    const other = context();
+    const { block, context, request } = await jsCaller('admin');
+    request.mockResolvedValueOnce({
+      data: { data: { needsBinding: true, bind: { __var1: '{{ctx.record.id}}' }, liquidContext: {} } },
+    });
+    const first = context();
+    first.defineProperty('record', { value: { id: 41 } });
+    const runtime = new FlowRuntimeContext(block, 'jsSettings');
+    runtime.defineProperty('record', { value: { id: 42 } });
+    const other = new FlowRunJSContext(runtime);
     other.useResource('SQLResource');
     other.resource.setFilterByTk('legacy');
     const actions = () => request.mock.calls.map(([options]) => options.url);
-    await Promise.all([context().sql.runById('legacy'), other.resource.runById()]);
+    await Promise.all([first.sql.runById('legacy'), other.resource.runById()]);
+    expect(request.mock.calls.slice(2).map(([options]) => options.data)).toEqual(
+      expect.arrayContaining([41, 42].map((id) => expect.objectContaining({ bind: { __var1: id } }))),
+    );
     expect(actions()).toEqual(['flowSql:getBind', 'flowSql:bind', 'flowSql:runById', 'flowSql:runById']);
 
     request.mockClear().mockImplementation(async () => ({ data: { data: {} } }));

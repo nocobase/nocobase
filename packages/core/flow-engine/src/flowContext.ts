@@ -3981,13 +3981,13 @@ export class FlowRuntimeContext<
           return;
         }
         model.context.defineProperty('resource', {
-          get: () => {
-            // Keep the RunJS caller for delayed SQL refreshes.
-            return (className === 'SQLResource' ? this : runtime).makeResource(className);
-          },
+          get: () => runtime.makeResource(className),
         });
         if (!model['resource']) {
           model['resource'] = model.context.resource;
+        }
+        if (className === 'SQLResource' && model.context.resource instanceof SQLResource) {
+          model.context.resource.setScriptOwner(this);
         }
       },
     );

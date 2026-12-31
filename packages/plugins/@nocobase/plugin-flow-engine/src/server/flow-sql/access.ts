@@ -9,14 +9,13 @@
 
 import type { Database, Transaction } from '@nocobase/database';
 import type { ResourcerActionContext as Context } from '@nocobase/resourcer';
-import type { FilterGroupType } from '@nocobase/utils';
-import { get, isPlainObject } from 'lodash';
+import { isPlainObject } from 'lodash';
 import { findFlowTemplateOpenViewStep } from '../flow-surfaces/template-service-utils';
 import FlowModelRepository from '../repository';
 import { isSqlScriptOwner } from './script-owner';
 
-type SavedSql = { uid: string; sql: string; dataSourceKey: string };
-type View = { uid: string; filterByTk?: string | number; sourceId?: string | number };
+type SavedSql = { uid: string; sql: string; dataSourceKey?: string; needsBinding?: boolean };
+type View = { uid: string };
 type Location = {
   checkLegacyBinding?: boolean;
   modelUid: string;
@@ -24,14 +23,6 @@ type Location = {
   views?: View[];
   references?: string[];
 };
-type Resource = {
-  collectionName?: string;
-  dataSourceKey?: string;
-  associationName?: string;
-  filterByTk?: unknown;
-  popupTemplateHasFilterByTk?: boolean;
-};
-export type Popup = { view: View; resource: Resource; use: string; scopes: FilterGroupType[] };
 type Node = {
   use: string;
   stepParams?: {
@@ -40,7 +31,6 @@ type Node = {
       target?: { targetUid?: string; templateUid?: string; mode?: string };
       useTemplate?: { templateUid?: string };
     };
-    resourceSettings?: { init?: Resource };
   };
 };
 type Row = {
@@ -58,12 +48,9 @@ type Row = {
   parentId?: string;
   allowed: boolean | number;
 };
-type Access = { saved: SavedSql; direct: boolean; popups: Popup[]; needsBinding?: boolean };
-
 const errors = {
   400: 'Invalid saved SQL request',
   404: 'Saved SQL is unavailable',
-  422: 'Cannot resolve saved SQL configuration or variables',
 };
 export function fail(ctx: Context, status: keyof typeof errors): never {
   ctx.throw(status, ctx.t(errors[status], { ns: '@nocobase/plugin-flow-engine' }));
@@ -87,9 +74,6 @@ function parseLocation(ctx: Context, input: unknown): Location {
   if (!Array.isArray(views) || !Array.isArray(references) || views.length + references.length > 64) fail(ctx, 400);
   for (const view of views) {
     if (!isPlainObject(view) || !isUid(view.uid)) fail(ctx, 400);
-    for (const key of [view.filterByTk, view.sourceId]) {
-      if (key != null && !isUid(key) && !Number.isSafeInteger(key)) fail(ctx, 400);
-    }
   }
   if (!references.every(isUid)) fail(ctx, 400);
   return location;
@@ -190,34 +174,6 @@ function checkMenu(ctx: Context, routes: Row[], views: View[]) {
   if (views.length > 1 || (views.length && views[0].uid !== routes[1].schemaUid)) fail(ctx, 404);
 }
 
-// An action can inherit its resource from the containing table or details block.
-// The model path already contains these nodes, including the block's saved data scope.
-function popupContext(host: Row, view: View, nodes: Map<string, Row>): Popup {
-  const open = findFlowTemplateOpenViewStep(host.options)?.openView;
-  const resource = { ...host.options.stepParams?.resourceSettings?.init, ...open };
-  let block = host.options.stepParams?.resourceSettings?.init?.collectionName ? host : nodes.get(host.parent);
-  const seen = new Set<string>();
-  while (block && block.options.use !== 'ChildPageModel' && !seen.has(block.uid)) {
-    seen.add(block.uid);
-    const init = block.options.stepParams?.resourceSettings?.init;
-    if (init?.collectionName) {
-      resource.collectionName ||= init.collectionName;
-      resource.dataSourceKey ||= init.dataSourceKey;
-      break;
-    }
-    block = nodes.get(block.parent);
-  }
-  const source = resource.associationName?.split('.')[0] || resource.collectionName;
-  const scopes: FilterGroupType[] = [];
-  if (source && block?.options.stepParams?.resourceSettings?.init?.collectionName === source) {
-    for (const group of Object.values(block.options.stepParams)) {
-      const scope: FilterGroupType = get(group, 'dataScope.filter');
-      if (scope?.items?.length) scopes.push(scope);
-    }
-  }
-  return { view, resource, use: host.options.use, scopes };
-}
-
 function matchesBinding(node: Node, owner: string, saved: SavedSql) {
   if (node.use !== 'ChartBlockModel' || owner !== saved.uid) return isSqlScriptOwner(node);
   const query = node.stepParams?.chartSettings?.configure?.query;
@@ -225,7 +181,7 @@ function matchesBinding(node: Node, owner: string, saved: SavedSql) {
     query?.mode === 'sql' &&
     typeof query.sql === 'string' &&
     query.sql.trim() === saved.sql.trim() &&
-    (query.sqlDatasource || 'main') === saved.dataSourceKey
+    (query.sqlDatasource || 'main') === (saved.dataSourceKey || 'main')
   );
 }
 
@@ -235,7 +191,7 @@ async function resolvePage(
   location: Location,
   uid: string,
   transaction?: Transaction,
-): Promise<Access> {
+): Promise<SavedSql> {
   const nodes = new Map<string, Row>();
   const menus = new Map<string, Row[]>();
   for (const row of rows) {
@@ -249,15 +205,13 @@ async function resolvePage(
   }
   const owner = nodes.get(location.modelUid);
   if (!owner || owner.sqlUid !== uid || !owner.sql?.trim()) fail(ctx, 404);
-  const saved = { uid, sql: owner.sql, dataSourceKey: owner.source || 'main' };
+  const saved = { uid, sql: owner.sql, dataSourceKey: owner.source };
   if (!matchesBinding(owner.options, owner.uid, saved)) fail(ctx, 404);
 
   const views = [...(location.views || [])];
   const references = [...(location.references || [])];
-  const popups: Popup[] = [];
   const templates: { uid: string; target: string; type: string }[] = [];
   const visited = new Set<string>();
-  let recordBlock: Row;
   let node = owner;
   while (node) {
     if (visited.has(node.uid)) fail(ctx, 404);
@@ -275,18 +229,9 @@ async function resolvePage(
     if (menus.has(node.uid)) {
       if (references.length) fail(ctx, 404);
       checkMenu(ctx, menus.get(node.uid), views);
-      if (recordBlock && !popups.length) {
-        popups.push(popupContext(recordBlock, views[0] || { uid: node.uid }, nodes));
-      }
       break;
     }
     if (node.options.use !== 'ChildPageModel') {
-      if (
-        ['DetailsBlockModel', 'EditFormModel'].includes(node.options.use) &&
-        node.options.stepParams?.resourceSettings?.init?.filterByTk != null
-      ) {
-        recordBlock ||= node;
-      }
       node = nodes.get(node.parent);
       continue;
     }
@@ -311,8 +256,7 @@ async function resolvePage(
       templates.push({ uid: config.popupTemplateUid, target: target.uid, type: 'popup' });
     }
     if (location.views?.length && current?.uid !== host.uid) fail(ctx, 404);
-    const view = current ? views.pop() : { uid: host.uid };
-    popups.push(popupContext(host, view, nodes));
+    views.pop();
     node = host;
   }
   if (!node) fail(ctx, 404);
@@ -334,7 +278,7 @@ async function resolvePage(
       fail(ctx, 404);
     }
   }
-  return { saved, popups, direct: false, needsBinding: !!owner.needsBinding };
+  return { ...saved, needsBinding: !!owner.needsBinding };
 }
 
 export function isSqlDesigner(ctx: Context, action: 'run' | 'save') {
@@ -362,14 +306,14 @@ export async function authorizeSql(
   uid: unknown,
   input: unknown,
   { transaction, metadata = false }: { transaction?: Transaction; metadata?: boolean } = {},
-): Promise<Access> {
+): Promise<SavedSql> {
   if (!isUid(uid)) fail(ctx, 400);
   const roles: string[] = ctx.state.currentRoles || [];
   if (!roles.length) fail(ctx, 404);
   if (input === undefined && isSqlDesigner(ctx, 'run')) {
     const row = await ctx.app.db.getRepository('flowSql').findOne({ filterByTk: uid });
     if (!row || row.uid !== uid || !row.sql?.trim()) fail(ctx, 404);
-    return { saved: { uid, sql: row.sql, dataSourceKey: row.dataSourceKey || 'main' }, direct: true, popups: [] };
+    return { uid, sql: row.sql, dataSourceKey: row.dataSourceKey };
   }
   const location = input === undefined ? { modelUid: uid } : parseLocation(ctx, input);
   const checkLegacy = metadata && location.checkLegacyBinding === true && canRecoverSqlBinding(ctx);

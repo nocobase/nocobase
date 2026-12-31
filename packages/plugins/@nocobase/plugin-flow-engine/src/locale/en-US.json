@@ -1,5 +1,4 @@
 {
   "Invalid saved SQL request": "Invalid saved SQL request",
-  "Saved SQL is unavailable": "Saved SQL is unavailable",
-  "Cannot resolve saved SQL configuration or variables": "Cannot resolve saved SQL configuration or variables"
+  "Saved SQL is unavailable": "Saved SQL is unavailable"
 }

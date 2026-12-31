@@ -31,28 +31,23 @@ function scriptModelUid(ctx: FlowContext): string | undefined {
   return ctx.sqlScriptModelUid ?? ctx.variableContractModelUid ?? ctx.model?.uid;
 }
 
-// Send only model and record locators. The server follows the persisted edges and resolves values.
+// Menu checks need the opener path, independent of record keys and SQL template variables.
 function savedSqlContext(ctx: FlowContext) {
   const model = ctx.model;
   if (!model?.uid) return;
   const view = ctx.view;
   const args = view?.inputArgs;
   const stack = view?.navigation?.viewStack;
-  const views: { uid: string; filterByTk?: unknown; sourceId?: unknown }[] = [];
+  const views: { uid: string }[] = [];
   if (stack?.length) {
     const last = getAnchoredViewStackIndex(view);
     for (const item of stack.slice(0, last + 1)) {
-      views.push({ uid: item.viewUid, filterByTk: item.filterByTk, sourceId: item.sourceId });
+      views.push({ uid: item.viewUid });
     }
   } else if (Array.isArray(args?.openerUids)) {
     for (const uid of args.openerUids) views.push({ uid });
   }
-  if (args?.viewUid) {
-    if (views.at(-1)?.uid !== args.viewUid) views.push({ uid: args.viewUid });
-    const current = views.at(-1);
-    current.filterByTk = args.filterByTk ?? current.filterByTk;
-    current.sourceId = args.sourceId ?? current.sourceId;
-  }
+  if (args?.viewUid && views.at(-1)?.uid !== args.viewUid) views.push({ uid: args.viewUid });
   const references: string[] = [];
   const visited = new Set<string>();
   // ReferenceBlockModel sets the runtime parent of the rendered target, including in scoped engines.
@@ -100,10 +95,14 @@ function recoveryScript(ctx: FlowContext, uid: string) {
     return { code: script.code, version: script.version ?? 'v1' };
 }
 
-type SavedSqlMetadata = { needsBinding?: boolean };
-// Entering the UI editor can start the same saved script twice. Share only the pending
-// ownership check, never the execution or its results.
-const pendingRecoveries = new WeakMap<object, Map<string, Promise<void>>>();
+type SavedSqlMetadata = {
+  bind?: Record<string, unknown>;
+  liquidContext?: Record<string, unknown>;
+  needsBinding?: boolean;
+};
+// Concurrent editor renders can share the pending check. Each invocation resolves its own
+// variables and executes independently, even when several rows use the same saved script.
+const pendingRecoveries = new WeakMap<object, Map<string, Promise<SavedSqlMetadata>>>();
 
 async function prepareSavedSql(
   ctx: FlowContext,
@@ -113,8 +112,8 @@ async function prepareSavedSql(
   const sqlContext = savedSqlContext(ctx);
   const script = recoveryScript(ctx, uid);
   if (!script) {
-    await getBind({ uid, sqlContext: JSON.stringify(sqlContext) });
-    return sqlContext;
+    const metadata = await getBind({ uid, sqlContext: JSON.stringify(sqlContext) });
+    return { sqlContext, metadata };
   }
 
   const scope = ctx.engine ?? ctx.model;
@@ -123,7 +122,7 @@ async function prepareSavedSql(
   const key = JSON.stringify([uid, sqlContext, ctx.user?.id, ctx.role, script]);
   const recover = async () => {
     const metadata = await getBind({ uid, sqlContext: JSON.stringify({ ...sqlContext, checkLegacyBinding: true }) });
-    if (metadata?.needsBinding !== true) return;
+    if (metadata?.needsBinding !== true) return metadata;
     const current = recoveryScript(ctx, uid);
     if (current?.code === script.code && current.version === script.version) {
       await ctx.api.request({
@@ -137,14 +136,15 @@ async function prepareSavedSql(
         },
       });
     }
+    return metadata;
   };
-  if (!pending.has(key))
+  if (!pending.has(key)) {
     pending.set(
       key,
       recover().finally(() => pending.delete(key)),
     );
-  await pending.get(key);
-  return sqlContext;
+  }
+  return { sqlContext, metadata: await pending.get(key) };
 }
 
 export class FlowSQLRepository {
@@ -207,14 +207,24 @@ export class FlowSQLRepository {
   async runById(uid: string, options?: SQLRunOptions) {
     const preview = previewStatements.get(previewScope(this.ctx))?.get(uid);
     if (preview) return this.run(preview.sql, { ...options, dataSourceKey: preview.dataSourceKey || 'main' });
-    const sqlContext = await prepareSavedSql(this.ctx, uid, async (params) => {
+    const { sqlContext, metadata } = await prepareSavedSql(this.ctx, uid, async (params) => {
       const { data } = await this.ctx.api.request({ method: 'GET', url: 'flowSql:getBind', params });
       return data?.data;
     });
+    const { bind, liquidContext } = await this.ctx.resolveJsonTemplate(metadata || {});
     const { data } = await this.ctx.api.request({
       method: 'POST',
       url: 'flowSql:runById',
-      data: { uid, sqlContext, type: options?.type, filter: options?.filter },
+      data: {
+        uid,
+        ...options,
+        sqlContext,
+        bind: {
+          ...bind,
+          ...options?.bind,
+        },
+        liquidContext,
+      },
     });
     return data?.data;
   }
@@ -241,6 +251,7 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
   private refreshWaiters: Array<{ resolve: () => void; reject: (error: any) => void }> = [];
   private _debugEnabled = false;
   private _sql: string;
+  private ownerContext?: FlowContext;
 
   // 请求配置 - 与 APIClient 接口保持一致
   protected request = {
@@ -273,6 +284,18 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
       },
       cache: false,
     });
+  }
+
+  /** @internal Keep only the script identity for authorization. Template values belong to the flow runtime. */
+  setScriptOwner(caller: FlowContext) {
+    const modelUid = caller.sqlScriptModelUid ?? caller.variableContractModelUid;
+    const source = caller.runjsSource;
+    if (!modelUid && !source) return;
+    const owner = new FlowContext();
+    owner.addDelegate(this.context);
+    if (modelUid) owner.defineProperty('sqlScriptModelUid', { value: modelUid });
+    if (source) owner.defineProperty('runjsSource', { value: source });
+    this.ownerContext = owner;
   }
 
   copyPreviewState(live: SQLResource<TData>) {
@@ -388,15 +411,18 @@ export class SQLResource<TData = any> extends BaseRecordResource<TData> {
     const { uid } = this.request.data;
     const preview = previewStatements.get(previewScope(this.context))?.get(uid);
     if (preview) return this.runDebugSql(preview.sql, preview.dataSourceKey || 'main');
-    const sqlContext = await prepareSavedSql(this.context, uid, async (params) => {
+    const { sqlContext, metadata } = await prepareSavedSql(this.ownerContext ?? this.context, uid, async (params) => {
       const result = await this.runAction<SavedSqlMetadata, unknown>('getBind', { method: 'get', params });
       return result.data;
     });
+    const { bind, liquidContext } = await this.context.resolveJsonTemplate(metadata);
+    this.setBind(bind);
+    this.setLiquidContext(liquidContext);
     const options = this.getRefreshRequestOptions();
     return await this.runAction<TData, Record<string, unknown>>('runById', {
-      ...options,
       method: 'post',
-      data: { ..._.omit(options.data, ['bind', 'liquidContext', 'dataSourceKey']), uid, sqlContext },
+      ...options,
+      data: { ...options.data, uid, sqlContext },
     });
   }
 
