@@ -78,6 +78,9 @@ export interface ManagementOptions extends Pick<
   import('../../engine/types.js').EngineOptions,
   'deleteAttachment' | 'logger'
 > {
+  readonly readNoticeTemplates?: (
+    events: readonly string[],
+  ) => Promise<NonNullable<ApprovalDesignerOptions['noticeTemplates']>>;
   readonly noticeDocumentUrl?: () => string | undefined;
   readonly noticeChannelDisplays?: () => ApprovalDesignerOptions['noticeChannelDisplays'];
   readonly functions?: import('../../code/functions.js').ApprovalFunctions;

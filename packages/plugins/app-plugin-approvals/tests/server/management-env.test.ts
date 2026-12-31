@@ -1,3 +1,4 @@
+import { notificationServiceToken } from '@nocobase/notification';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { randomUUID } from 'node:crypto';
 import {
@@ -398,21 +399,25 @@ test('env.edit env.readonly: reassign an imported candidate; only new submission
     expect.objectContaining({ key: 'staff', title: 'staff' }),
   );
   // It also shows the application's own templates, which notifications are sent with when a version sets none.
-  await connection.repository(COLLECTIONS.noticeTemplates).createOne({
-    values: {
-      event: 'todo',
-      channelType: 'in-app',
+  const templates = app.container.resolve(notificationServiceToken).templates;
+  for (const channelType of [undefined, 'in-app'])
+    await templates.save({
+      template: 'approvalFlows.todo',
       locale: 'en-US',
-      revision: 1,
+      expectedRevision: 0,
       title: 'Custom task',
-      body: null,
-    },
-  });
+      ...(channelType && { channelType }),
+    });
   expect(
     await data<Record<string, unknown>>(
       await get(envstaff.session, '/approvalFlows/noticeTemplates'),
     ),
-  ).toEqual({ todo: { 'in-app': { 'en-US': { title: 'Custom task' } } } });
+  ).toEqual({
+    todo: {
+      default: { 'en-US': { title: 'Custom task' } },
+      'in-app': { 'en-US': { title: 'Custom task' } },
+    },
+  });
   const outsider = account('envoutsider');
   await data(await admin.fetch('/users', request(outsider)), 201);
   const outsiderSession = await signIn(testApp, {
@@ -777,4 +782,20 @@ test('env.override version.copy: copy a frozen version, replace the people of ev
   expect(
     (await pending(applicant.session)).map((t) => t.document.id),
   ).toContain(own.id);
+});
+
+const it = createAppTest({
+  createServer: createApprovalFlowsTestServer(undefined, undefined, true)
+    .create,
+  config: testConfig,
+});
+it('starts without the notification host and reads empty application overrides', async ({
+  app,
+  testApp,
+}) => {
+  expect(app.container.has(notificationServiceToken)).toBe(false);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  expect(
+    await data(await get(admin, '/approvalFlows/noticeTemplates')),
+  ).toEqual({});
 });

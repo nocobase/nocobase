@@ -3,18 +3,20 @@ import {
   USER_LOCALE_PREFERENCE_KEY,
 } from '@nocobase/app-plugin-users/server';
 import {
+  type NotificationTemplateRegistry,
+  DEFAULT_TEMPLATE_CHANNEL as SHARED,
   notificationLocaleResolverToken,
   notificationServiceToken,
   resolveNotificationTargetUrl,
 } from '@nocobase/notification';
 import { activeUserIds } from '../engine/people.js';
 import { chunked } from '../batches.js';
-import { applicationTemplates } from './application-templates.js';
 
 import { databaseManagerToken } from '@nocobase/db';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   approvalNoticeKind,
+  DEFAULT_TEMPLATE_CHANNEL,
   isNodeEvent,
   noticeColumns,
   defaultNoticeRule,
@@ -372,7 +374,7 @@ export function createApprovalNotifier(
                   .resolve(userPreferencesServiceToken)
                   .getForUsers(recipients, USER_LOCALE_PREFERENCE_KEY)
               : undefined;
-          defaults = await applicationTemplates(db, [
+          defaults = await readNoticeTemplates(service.templates, [
             notice.extension?.event ?? notice.type,
           ]);
         } catch {
@@ -420,4 +422,31 @@ export function createApprovalNotifier(
       }
     },
   };
+}
+
+/** Translate the registry keys back to the versioned approval format. */
+export async function readNoticeTemplates(
+  registry: NotificationTemplateRegistry,
+  events: readonly string[],
+): Promise<ApplicationNoticeTemplates> {
+  const result: ApplicationNoticeTemplates = Object.create(
+    null,
+  ) as ApplicationNoticeTemplates;
+  const keys = new Map(
+    events.map((event) => [approvalNoticeKind(event), event]),
+  );
+  for (const row of await registry.listOverrides([...keys.keys()])) {
+    const event = keys.get(row.templateId);
+    if (!event) continue;
+    const channel =
+      row.channelType === SHARED ? DEFAULT_TEMPLATE_CHANNEL : row.channelType;
+    const channels = (result[event] ??= Object.create(null) as NonNullable<
+      ApplicationNoticeTemplates[string]
+    >);
+    (channels[channel] ??= {})[row.locale] = {
+      ...(row.title && { title: row.title }),
+      ...(row.body && { body: row.body }),
+    };
+  }
+  return result;
 }

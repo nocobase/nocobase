@@ -99,6 +99,13 @@ describe('DatabaseNotificationDeliveryStore', () => {
       { expectedRevision: 1, title: null, body: null },
     );
     await templates.save({ ...key, templateId: 'other' }, input);
+    expect(await templates.listMany([])).toEqual([]);
+    const all = await templates.listMany(['task', 'other']);
+    expect(all.map((row) => row.templateId).sort()).toEqual([
+      'other',
+      'task',
+      'task',
+    ]);
     const rows = await templates.list('task');
     expect(rows).toHaveLength(2);
     expect(rows).toEqual(

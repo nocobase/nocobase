@@ -76,8 +76,16 @@ it('shares one text across channels with optional overrides in the default store
       channelOverrides: true,
     });
     app.templates.register({ ...definition, id: 'order.plain' });
-    expect(await app.templates.templateSummary('order.plain')).toBeUndefined();
-    expect(await summary()).toEqual({ customized: false, channels: [] });
+    expect(await app.templates.templateSummary('order.plain')).toEqual({
+      customized: false,
+      customizedLocales: [],
+      channels: [],
+    });
+    expect(await summary()).toEqual({
+      customized: false,
+      customizedLocales: [],
+      channels: [],
+    });
     expect((await preview(email))?.content).toMatchObject({
       title: 'en-US Alice',
       body: 'Order',
@@ -85,7 +93,11 @@ it('shares one text across channels with optional overrides in the default store
 
     const shared = { title: 'Shared {{name}}', body: 'Shared body' };
     await app.templates.save({ ...key, ...shared, expectedRevision: 0 });
-    expect(await summary()).toEqual({ customized: true, channels: [] });
+    expect(await summary()).toEqual({
+      customized: true,
+      customizedLocales: ['en-US'],
+      channels: [],
+    });
     await app.templates.save({
       ...email,
       title: 'Email {{name}}',
@@ -121,6 +133,7 @@ it('shares one text across channels with optional overrides in the default store
     });
     expect(await summary()).toEqual({
       customized: true,
+      customizedLocales: ['en-US', 'zh-CN'],
       channels: ['email', 'in-app'],
     });
     // The missing body comes from the shared text, and only this locale's channels are reported.
@@ -160,7 +173,11 @@ it('shares one text across channels with optional overrides in the default store
       edition: { revision: 4, overrides: {}, customizedChannels: [] },
       content: { title: 'Shared Alice', body: 'Shared body' },
     });
-    expect(await summary()).toEqual({ customized: true, channels: ['in-app'] });
+    expect(await summary()).toEqual({
+      customized: true,
+      customizedLocales: ['en-US', 'zh-CN'],
+      channels: ['in-app'],
+    });
     await app.templates.reset({ ...key, expectedRevision: 1 });
     expect((await preview(email))?.content.title).toBe('en-US Alice');
   } finally {
@@ -193,6 +210,7 @@ it('requires list() of the store a channel override template uses', async () => 
     );
     expect(await app.templates.templateSummary('order.shared')).toEqual({
       customized: false,
+      customizedLocales: [],
       channels: [],
     });
   } finally {
@@ -603,6 +621,99 @@ it('reports the unknown submission error ahead of an earlier failure', async () 
       }),
     );
     expect(JSON.stringify(write.mock.calls)).not.toContain('private');
+  } finally {
+    await app.close();
+  }
+});
+
+it('validates editable sample text, appends inherited links once and sends pre-rendered content without reads', async () => {
+  const app = createTestNotificationRuntime({
+    preset: 'default',
+    users: { u: { email: 'u@example.test' } },
+  });
+  const store = new MemoryNotificationTemplateStore();
+  app.useTemplateStore(store);
+  const key = { template: definition.id, locale: 'en-US' };
+  try {
+    app.templates.register({
+      ...definition,
+      channelOverrides: true,
+      variables: [
+        ...definition.variables,
+        { name: 'document.url', description: 'URL', appendedTo: ['email'] },
+      ],
+      sampleText: (_, text) => text,
+      content: () => ({ title: 'Ready', body: 'Done' }),
+    });
+    for (const body of ['{{unknown}}', '   ']) {
+      await expect(
+        app.templates.save({ ...key, body, expectedRevision: 0 }),
+      ).rejects.toThrow(NotificationTemplateInvalidError);
+      await expect(
+        app.templates.preview({ ...key, draft: { body } }),
+      ).rejects.toThrow(NotificationTemplateInvalidError);
+    }
+    const email = { ...key, channelType: 'email' };
+    const linked = 'Text\n\n{{document.url}}';
+    await app.templates.save({ ...key, body: 'Text', expectedRevision: 0 });
+    expect((await app.templates.preview(email))?.edition?.defaults.body).toBe(
+      linked,
+    );
+    await app.templates.save({ ...key, body: linked, expectedRevision: 1 });
+    expect((await app.templates.preview(email))?.edition?.defaults.body).toBe(
+      linked,
+    );
+    await app.templates.save({
+      ...key,
+      body: '',
+      title: null,
+      expectedRevision: 2,
+    });
+    expect(await app.templates.listOverrides([key.template])).toEqual([]);
+    const get = vi.spyOn(store, 'get');
+    await app.templates.render({ ...key, channelType: 'disabled' });
+    await app.send({ template: key.template, to: { users: ['u'] }, data: {} });
+    expect(get).not.toHaveBeenCalled();
+    expect(app.sent[0]?.title).toBe('Ready');
+  } finally {
+    await app.close();
+  }
+});
+it('batches ordinary templates and tolerates a custom store without enumeration', async () => {
+  const app = createTestNotificationRuntime();
+  const store = new MemoryNotificationTemplateStore();
+  app.useTemplateStore(store);
+  try {
+    for (const id of ['one', 'two']) {
+      app.templates.register({ ...definition, id });
+      await app.templates.save({
+        template: id,
+        locale: 'en-US',
+        title: id,
+        expectedRevision: 0,
+        updatedBy: 'editor',
+      });
+    }
+    const list = vi.spyOn(store, 'listMany');
+    expect(await app.templates.listOverrides(['one', 'two'])).toHaveLength(2);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(
+      (await app.templates.preview({ template: 'one', locale: 'en-US' }))
+        ?.edition,
+    ).toMatchObject({ customizedLocales: ['en-US'], updatedById: 'editor' });
+    app.templates.register({
+      ...definition,
+      store: { get: store.get.bind(store), save: store.save.bind(store) },
+    });
+    expect(await app.templates.templateSummary(definition.id)).toBeUndefined();
+    expect(
+      (
+        await app.templates.preview({
+          template: definition.id,
+          locale: 'en-US',
+        })
+      )?.edition?.customizedLocales,
+    ).toBeUndefined();
   } finally {
     await app.close();
   }

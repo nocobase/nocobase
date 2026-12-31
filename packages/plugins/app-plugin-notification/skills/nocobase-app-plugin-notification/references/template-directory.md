@@ -37,7 +37,11 @@ Set `channelOverrides: true` on a template with a channel policy map or sender a
 
 A custom `store` must implement `list(templateId)`, which returns every saved row, and return the text a channel inherits as `defaults` from `store.get()`. Registration fails when the store in use has no `list`, and so does `useTemplateStore()` when a registered template already relies on the global store.
 
-The view exposes `channelOverrides: true` and `templateSummary` (`{ customized, channels }`), and each edition returns `customizedChannels` for its locale. Omit `channelType` to read, preview or save the shared text, and pass it for that channel's override. Resetting an override returns the channel to the shared text. Pass `previewChannelType` to the preview endpoint to render the shared text as one channel receives it, such as `email`; `sampleText` then gets `{ sharedDefault: true }` as its fourth argument.
+Editable templates whose stores support enumeration expose `templateSummary` with `customized`, `channels` and `customizedLocales`. Preview editions include `customizedLocales` and, for channel overrides, `customizedChannels` for the selected locale. A saved override can include `updatedById`, `updatedAt` and a display name (`updatedByName`) resolved by the preview endpoint. Reset removes these annotations.
+
+Use `templates.listOverrides(templateIds)` to read active overrides across templates. Stores can batch reads with `listMany(templateIds)`. When a template supplies both `sampleText` and `content`, delivery calls `content` directly with sender data. The sender handles any overrides. The editor validates placeholders for global storage and rejects whitespace-only text. An empty string or null clears a field. A channel inheriting a shared body gets missing variables marked for that channel in `appendedTo` appended once.
+
+For templates with `channelOverrides: true`, use the following channel selection rules. Omit `channelType` to read, preview or save the shared text, and pass it for that channel's override. Resetting an override returns the channel to the shared text. Pass `previewChannelType` to the preview endpoint to render the shared text as one channel receives it, such as `email`; `sampleText` then gets `{ sharedDefault: true }` as its fourth argument.
 
 When the contributor adds a variable, such as a record link, to the end of a channel's message because the shared body leaves it out, declare `appendedTo: ['email']` on that variable. The editor then explains the addition below the preview of a body without it.
 

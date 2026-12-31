@@ -38,6 +38,11 @@ export interface NotificationTemplateStore {
     input: NotificationTemplateSaveInput,
   ): Promise<'saved' | 'conflict'>;
 
+  listMany?(
+    templateIds: readonly string[],
+  ): Promise<
+    readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
+  >;
   list?(
     templateId: string,
   ): Promise<
@@ -99,11 +104,19 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
   ): Promise<
     readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
   > {
-    if (!(await this.ready())) return [];
+    return this.listMany([templateId]);
+  }
+  async listMany(
+    templateIds: readonly string[],
+  ): Promise<
+    readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
+  > {
+    if (!templateIds.length || !(await this.ready())) return [];
     const rows = await this.database
       .query()
       .selectFrom<TemplateRow>('notificationTemplates')
       .select([
+        'templateId',
         'channelType',
         'locale',
         'title',
@@ -112,10 +125,10 @@ export class DatabaseNotificationTemplateStore implements NotificationTemplateSt
         'updatedBy',
         'updatedAt',
       ])
-      .where('templateId', '=', templateId)
+      .where('templateId', 'in', [...templateIds])
       .execute<TemplateRow>();
     return rows.map((row) => ({
-      templateId,
+      templateId: row.templateId,
       channelType: row.channelType,
       locale: row.locale,
       ...templateOverride(row),

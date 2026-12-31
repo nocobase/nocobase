@@ -41,6 +41,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       '202612240001_approval_document_plugin_source',
       '202612290001_approval_flow_permissions',
       '202612300001_approval_document_numbering',
+      '202702020001_approvals_migrate_notice_templates',
     ]);
   });
 
@@ -425,5 +426,99 @@ describeMigration('202612300001_approval_document_numbering', {
     expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
       5,
     );
+  },
+});
+
+describeMigration('202702020001_approvals_migrate_notice_templates', {
+  sources: migrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('approvalFlowNoticeTemplates').not.toExist();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('approvalFlowNoticeTemplates').toExist();
+  },
+});
+describeMigration('202702020001_approvals_migrate_notice_templates', {
+  sources: [
+    ...migrations,
+    {
+      packageName: '@nocobase/app-plugin-notification',
+      directory: fileURLToPath(
+        new URL(
+          '../../../app-plugin-notification/database/migrations',
+          import.meta.url,
+        ),
+      ),
+    },
+  ],
+  before: async ({ connection: { query } }) => {
+    for (const channelType of ['default', 'email', 'in-app'])
+      await query
+        .insertInto('approvalFlowNoticeTemplates')
+        .values({
+          event: 'todo',
+          channelType,
+          locale: 'en-US',
+          revision: 4,
+          title: 'Old',
+          body: 'Body',
+        })
+        .execute();
+    await query
+      .insertInto('notificationTemplates')
+      .values({
+        id: 'existing',
+        templateId: 'approvalFlows.todo',
+        locale: 'en-US',
+        channelType: 'in-app',
+        revision: 7,
+        title: 'New',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+  },
+  up: async ({ connection: { query }, expectCollection }) => {
+    await expectCollection('approvalFlowNoticeTemplates').not.toExist();
+    const rows = await query
+      .selectFrom('notificationTemplates')
+      .select([
+        'templateId',
+        'channelType',
+        'locale',
+        'revision',
+        'title',
+        'body',
+        'updatedBy',
+        'createdAt',
+        'updatedAt',
+      ])
+      .execute();
+    expect(rows).toHaveLength(3);
+    for (const channelType of ['*', 'email'])
+      expect(rows.find((row) => row.channelType === channelType)).toMatchObject(
+        {
+          templateId: 'approvalFlows.todo',
+          locale: 'en-US',
+          revision: 4,
+          title: 'Old',
+          body: 'Body',
+          updatedBy: null,
+          createdAt: expect.anything(),
+          updatedAt: expect.anything(),
+        },
+      );
+    expect(rows.find((row) => row.channelType === 'in-app')).toMatchObject({
+      revision: 7,
+      title: 'New',
+    });
+  },
+  down: async ({ connection: { query } }) => {
+    expect(
+      await query
+        .selectFrom('approvalFlowNoticeTemplates')
+        .select(['channelType', 'event'])
+        .execute(),
+    ).toContainEqual({ channelType: 'default', event: 'todo' });
   },
 });

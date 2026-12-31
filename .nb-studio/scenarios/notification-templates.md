@@ -74,6 +74,16 @@ function: Notification message templates
     "expected": "A stale save for the same channel and language keeps the draft and reports the conflict in both a toast and an inline notice. The notice stays while the administrator types and Save stays off until they choose Discard my edits and load the latest, which shows the newer text."
   },
   {
+    "key": "notifications.modified-ordinary",
+    "title": "An administrator finds modified templates in an app without channel overrides",
+    "expected": "The modified-only filter shows edited templates with a Modified badge. The template text column and channel override filter are absent."
+  },
+  {
+    "key": "notifications.shared-approval-link",
+    "title": "An administrator previews shared approval text in email",
+    "expected": "The email preview shows the saved shared body followed by a single link to the approval document."
+  },
+  {
     "key": "notifications.email-manual-link",
     "title": "A recipient opens the record linked from a notification email",
     "expected": "A safe destination is available in the plain text and HTML email. Template text containing angle brackets appears as text.",
