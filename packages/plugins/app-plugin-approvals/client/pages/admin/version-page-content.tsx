@@ -1,7 +1,21 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  Cloud,
+  CloudAlert,
+  Ellipsis,
+  History,
+  Loader,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Navigate,
   useLocation,
@@ -62,7 +76,10 @@ import {
 } from '../../../shared/definition.js';
 import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
 import type { HookManifest } from '../../../shared/hook-manifest.js';
-import type { ApprovalVersionView } from '../../../shared/management-views.js';
+import type {
+  ApprovalVersionDetail,
+  ApprovalVersionView,
+} from '../../../shared/management-views.js';
 import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
@@ -180,9 +197,12 @@ function CommunityVersionViewer({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [search] = useSearchParams();
   const location = useLocation();
-  const [adjusting, setAdjusting] = useState(false);
-  // People being changed on the page; every way of leaving them asks first.
+  const [copying, setCopying] = useState(false);
+  // A change of people is unfinished or could not be saved.
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(0);
+  // Every way of leaving asks first; a save on its way may still fail, and only its step can try it again.
+  const unsaved = dirty || saving > 0;
   const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
 
@@ -218,7 +238,7 @@ function CommunityVersionViewer({
   const editedPath = location.pathname;
   const editedStep = search.get('node');
   const guard = useLeaveGuard(
-    dirty,
+    unsaved,
     // The other view of the flow keeps the same step beside it; the events have no step beside them.
     useCallback(
       (destination: { pathname?: string; search?: string }) => {
@@ -236,18 +256,40 @@ function CommunityVersionViewer({
   const editable = Boolean(
     version && access.configure && !version.frozen && (!live || access.publish),
   );
-  const revision = version?.revision ?? 0;
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
   const save = useCallback(
-    async (patch: EnvPatch): Promise<void> => {
-      if (targetNo === undefined) return;
-      try {
-        await api.patchEnv(flowKey, { revision, ...patch }, targetNo);
-      } finally {
-        // A refusal may mean that someone else changed or used the version meanwhile.
-        await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
-      }
+    (patch: EnvPatch): Promise<void> => {
+      const send = async (): Promise<void> => {
+        if (targetNo === undefined) return;
+        try {
+          const queryKey = ['approvalFlows', 'version', flowKey, targetNo];
+          const revision =
+            queryClient.getQueryData<ApprovalVersionDetail>(queryKey)
+              ?.revision ?? 0;
+          const saved = await api.patchEnv(
+            flowKey,
+            { revision, ...patch },
+            targetNo,
+          );
+          // The next change needs it even when the page shows another version by then and does not read this one again.
+          queryClient.setQueryData<ApprovalVersionDetail>(
+            queryKey,
+            (current) => current && { ...current, revision: saved.revision },
+          );
+        } finally {
+          // A refusal may mean that someone else changed or used the version meanwhile.
+          await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
+        }
+      };
+      setSaving((count) => count + 1);
+      // One change after another, each on the revision the one before left.
+      const result = lastSave.current
+        .then(send)
+        .finally(() => setSaving((count) => count - 1));
+      lastSave.current = result.catch(() => undefined);
+      return result;
     },
-    [api, flowKey, targetNo, revision, queryClient],
+    [api, flowKey, targetNo, queryClient],
   );
   const currentTab: Tab = TABS.includes(tabParam as Tab)
     ? (tabParam as Tab)
@@ -357,45 +399,56 @@ function CommunityVersionViewer({
     }
   }
 
-  /** Copies the version and opens the copy where the person was, ready to change the people there. */
-  const adjust = async (step?: string): Promise<void> => {
-    setAdjusting(true);
+  /** Asks to finish a change of people before a version takes new requests; false while there are any. */
+  const peopleFinished = (): boolean => {
+    if (unsaved)
+      toaster.show({
+        type: 'warning',
+        title: t('admin.environmentPeople.finishEditing'),
+      });
+    return !unsaved;
+  };
+
+  /** Copies the version and shows the copy where the person was. */
+  const copyVersion = async (): Promise<void> => {
+    setCopying(true);
     try {
       const copy = await api.copyVersion(flowKey, version.no);
       await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
       toaster.show({
         type: 'success',
-        title: t('admin.environmentPeople.adjusted', { no: copy.no }),
+        title: t('admin.environmentPeople.copied', { no: copy.no }),
       });
-      const tab = currentTab === 'basic' ? 'basic' : 'flow';
-      // People are changed beside a step, which the events do not show.
-      const params =
-        currentTab === 'flow' && !onEvents ? `?${search.toString()}` : '';
-      await navigate(designerPath(flowKey, copy.no, tab) + params, {
-        ...(step && access.configure
-          ? { state: { people: step, edit: true } satisfies PeopleLinkState }
-          : {}),
-      });
+      const step =
+        currentTab === 'basic'
+          ? 'start'
+          : currentTab === 'flow' && !onEvents
+            ? (search.get('node') ?? 'start')
+            : undefined;
+      await navigate(
+        {
+          pathname: designerPath(flowKey, copy.no, currentTab),
+          search: search.toString(),
+        },
+        step ? { state: { people: step } satisfies PeopleLinkState } : {},
+      );
     } catch (error) {
       toaster.show({ type: 'error', title: errorMessage(t, error) });
     } finally {
-      setAdjusting(false);
+      setCopying(false);
     }
   };
-  const adjustable =
-    version.frozen || (live && !access.publish && access.configure);
-  const onAdjust =
-    adjustable && access.view && (access.configure || access.manageFlows)
-      ? (step?: string) => void adjust(step)
-      : undefined;
+  // Whoever may publish changes the version in use directly, until a request has used it.
+  const copyFirst =
+    access.view &&
+    (version.frozen
+      ? access.configure || access.manageFlows
+      : live && !access.publish && access.configure);
   const editing: PeopleEditing = {
     version,
-    live,
     editable,
-    adjusting,
-    adjust: onAdjust,
     save,
-    dirty,
+    dirty: unsaved,
     setDirty,
   };
   const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
@@ -416,6 +469,8 @@ function CommunityVersionViewer({
     overview.inFlight > 0 ||
     Boolean(overview.currentVersion?.referenced) ||
     overview.otherVersions.some((item) => item.referenced);
+  const saveState = saving ? 'saving' : dirty ? 'unsaved' : 'autoSaved';
+  const SaveIcon = saving ? Loader : dirty ? CloudAlert : Cloud;
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
     access.publish && (!version.current || !overview.enabled);
@@ -440,7 +495,7 @@ function CommunityVersionViewer({
                 <Button
                   size='sm'
                   disabled={
-                    activating || flowSwitch.busy || dirty || unresolved
+                    activating || flowSwitch.busy || unsaved || unresolved
                   }
                   title={
                     dirty
@@ -480,6 +535,18 @@ function CommunityVersionViewer({
           }
           actions={
             <>
+              {editable ? (
+                <span
+                  aria-live='polite'
+                  className='mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground'
+                >
+                  <SaveIcon
+                    aria-hidden
+                    className={saving ? 'size-3.5 animate-spin' : 'size-3.5'}
+                  />
+                  {t(`admin.environmentPeople.${saveState}`)}
+                </span>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -504,13 +571,15 @@ function CommunityVersionViewer({
                   <DropdownMenuCheckboxItem
                     switchIndicator
                     checked={overview.enabled}
-                    disabled={!access.publish || flowSwitch.busy}
-                    onCheckedChange={(checked) =>
-                      void flowSwitch.change(checked)
-                    }
+                    disabled={!access.publish || flowSwitch.busy || saving > 0}
+                    onCheckedChange={(checked) => {
+                      if (!checked || peopleFinished())
+                        void flowSwitch.change(checked);
+                    }}
                     closeOnClick={
                       !overview.enabled &&
-                      overview.currentVersion?.state === 'pendingActivation'
+                      (dirty ||
+                        overview.currentVersion?.state === 'pendingActivation')
                     }
                   >
                     {t('admin.versionPage.flowSwitch')}
@@ -542,18 +611,8 @@ function CommunityVersionViewer({
           version={version}
           order={stepOrder}
           stepName={stepName}
-          adjusting={adjusting}
-          onAdjust={
-            onAdjust &&
-            (() =>
-              onAdjust(
-                currentTab === 'basic'
-                  ? 'start'
-                  : currentTab === 'flow' && !onEvents
-                    ? (search.get('node') ?? 'start')
-                    : undefined,
-              ))
-          }
+          copying={copying}
+          onCopy={copyFirst ? () => void copyVersion() : undefined}
           onStep={(key) =>
             void navigate(
               `${designerPath(flowKey, version.no, 'flow')}?node=${encodeURIComponent(key)}${currentTab === 'flow' && search.get('view') === 'list' ? '&view=list' : ''}`,
@@ -639,7 +698,10 @@ function CommunityVersionViewer({
           }
         }}
         onView={(no) => void navigate(versionPath(no))}
-        onActivate={confirmation.ask}
+        onActivate={(target) => {
+          if (target.no !== version.no || peopleFinished())
+            confirmation.ask(target);
+        }}
       />
       {access.remove ? (
         <DeleteDialog

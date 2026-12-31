@@ -69,6 +69,18 @@ const koKR: LocaleResource<typeof enUS> = {
     TOTP_ALREADY_ENABLED:
       '2단계 인증이 이미 설정되어 있습니다. 페이지를 새로 고치세요.',
   },
+  accountMail: {
+    category: '계정',
+    reset: '비밀번호 재설정',
+    verify: '이메일 인증',
+    request: '사용자가 비밀번호 재설정을 요청합니다.',
+    signup: '사용자가 가입하거나 인증 링크를 요청합니다.',
+    recipient: '계정 이메일 주소',
+    rule: '기본 발송 서비스가 활성화되면 직접 발송합니다.',
+    language: '요청 언어를 사용하며 번역이 없으면 영어를 사용합니다.',
+    app: '앱 이름',
+    url: '일회용 링크',
+  },
   settings: {
     title: '인증',
     navigationDescription:

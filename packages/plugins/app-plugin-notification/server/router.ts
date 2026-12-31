@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { notificationsListLogsRoute } from './routes/logs/list.js';
-import { notificationsGetLogRoute } from './routes/logs/get.js';
+import { notificationsListLogsRoute } from './route-kit/dispatches.js';
+import { notificationsGetLogRoute } from './route-kit/dispatches.js';
 import {
   requireLogAccess,
   type NotificationRouterOptions,

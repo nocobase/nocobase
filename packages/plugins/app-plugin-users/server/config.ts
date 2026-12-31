@@ -52,6 +52,14 @@ export function defineUsersConfig(
   definition: Partial<AppConfigDefinition<UsersConfig>> = {},
 ): AppConfigFactory<UsersConfig> {
   const validate: ConfigValidator<UsersConfig> = (config, context) => {
+    if (
+      config.invitations?.mailer !== undefined &&
+      config.invitations.emailChannel !== undefined
+    )
+      context.error(
+        'invitations.mailer',
+        'mailer and emailChannel are mutually exclusive.',
+      );
     if (config.invitations?.mailer !== undefined && context.get) {
       try {
         assertMailerReference(

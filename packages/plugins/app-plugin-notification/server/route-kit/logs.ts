@@ -2,7 +2,7 @@ import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { MiddlewareHandler } from 'hono';
 import { notificationAccess } from '../../shared/access.js';
-import type { NotificationLogs } from '../logs.js';
+import type { NotificationLogs } from '@nocobase/notification';
 
 /** Reusable tags for this plugin's API routes. */
 export const tags: string[] = ['Notification'];
@@ -35,10 +35,10 @@ export const requireLogAccess: MiddlewareHandler<NotificationLogsEnv> = async (
 /** Reusable notificationErrorHandler for this plugin's API routes. */
 export { notificationErrorHandler } from '../http-errors.js';
 
-/** Reusable NotificationLogDetailsSchema for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. NotificationLogDetailsSchema for this plugin's API routes. */
 export { NotificationLogDetailsSchema } from '../routes/schemas.js';
 
-/** Reusable NotificationLogListQuery for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. NotificationLogListQuery for this plugin's API routes. */
 export { NotificationLogListQuery } from '../routes/schemas.js';
 
 /** Reusable encodePageToken for this plugin's API routes. */
@@ -53,5 +53,5 @@ export { notificationRuntimeToken } from '../runtime.js';
 /** Reusable notificationApiError for this plugin's API routes. */
 export { notificationApiError } from '../http-errors.js';
 
-/** Reusable NotificationLogParams for this plugin's API routes. */
+/** @deprecated Retained for ejected routes. NotificationLogParams for this plugin's API routes. */
 export { NotificationLogParams } from '../routes/schemas.js';

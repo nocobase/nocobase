@@ -79,7 +79,7 @@ notification:
       service: aliyun          # or tencent
       signName: NocoBase
       templates:
-        notification:          # notify() and the test use it
+        notification:          # send() and the test use it
           templateId: SMS_000000
           params:              # provider variable: message variable
             title: title

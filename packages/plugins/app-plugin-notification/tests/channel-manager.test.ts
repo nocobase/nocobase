@@ -1,11 +1,11 @@
 import { createLogger } from '@nocobase/logging';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ChannelManager } from '../server/channel-manager.js';
+import { ChannelManager } from '@nocobase/notification';
 import {
   type NotificationDeliveryRecord,
   type NotificationLogRecord,
-} from '../server/store.js';
+} from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 
 describe('ChannelManager', () => {

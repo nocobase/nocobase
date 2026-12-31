@@ -246,7 +246,6 @@ const zhTW: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: '使用者',
-      category: '帳號',
       name: '使用者邀請',
       trigger: '管理員邀請成員或重新傳送邀請，並選擇以電子郵件傳送時。',
       recipients: '被邀請的人，傳送到為其填寫的電子郵件地址。',

@@ -9,12 +9,18 @@ const frFR: LocaleResource<typeof enUS> = {
     addHint:
       'Les modèles de notification s’ajoutent dans le code, par le plugin auquel appartient l’événement métier. Donnez ce prompt à un agent de développement pour en ajouter un.',
     agentPrompt:
-      'Ajoute un modèle de notification à cette application NocoBase. Lis d’abord la Skill {{skill}}, en particulier {{reference}}.\n\nDans le service provider serveur du plugin auquel appartient l’événement métier, résous {{registry}} depuis {{module}} dans {{boot}} et appelle {{register}} avec : un id stable comme {{id}} ; contributor (le nom du paquet) et contributorLabel ; category, name, trigger, recipients et businessRule ; locales et languagePolicy ; des variables avec leurs descriptions ; des politiques de canal comme {{policies}} ; un {{content}} pur ; et un exemple de données fictives (sample). Conserve le callback de désinscription que renvoie {{register}} et appelle-le dans {{shutdown}}.\n\nÉcris chaque texte destiné aux administrateurs sous la forme {{text}}, avec le texte anglais comme defaultValue, et ajoute les clés aux fichiers de langue client du plugin pour chaque langue qu’il fournit.\n\nEnvoie-le depuis le code métier via {{service}} : {{notify}}, en dérivant idempotencyKey de l’événement métier pour qu’un événement répété n’envoie qu’une fois.\n\nAjoute un test à côté des tests serveur existants du plugin qui enregistre le modèle et l’utilise pour envoyer une notification, exécute lint, typecheck et test du plugin, puis liste les fichiers modifiés et indique où apparaît le modèle : Paramètres système › Notifications › Modèles de notification.',
+      'Ajoute un modèle de notification à cette application NocoBase. Lis d’abord la Skill {{skill}}, en particulier {{reference}}.\n\nDans le service provider serveur du plugin auquel appartient l’événement métier, résous {{service}} depuis {{module}} dans {{boot}} et appelle {{register}} avec : un id stable comme {{id}} ; contributor (le nom du paquet) et contributorLabel ; category, name, trigger, recipients et businessRule ; languagePolicy ; des variables avec leurs descriptions ; des politiques de canal comme {{policies}} ; {{defaults}} avec le titre et le corps dans chaque langue ; et un exemple de données fictives (sample). Conserve le callback de désinscription que renvoie {{register}} et appelle-le dans {{shutdown}}.\n\nÉcris chaque texte destiné aux administrateurs sous la forme {{text}}, avec le texte anglais comme defaultValue, et ajoute les clés aux fichiers de langue client du plugin pour chaque langue qu’il fournit.\n\nEnvoie-le depuis le code métier via {{service}} : {{send}}, en dérivant idempotencyKey de l’événement métier pour qu’un événement répété n’envoie qu’une fois. Pour un lien ou un code à usage unique, déclare {{directOnly}} et envoie-le plutôt avec {{sendDirect}}, afin qu’il n’entre jamais dans le journal d’envoi.\n\nAjoute un test à côté des tests serveur existants du plugin qui enregistre le modèle et l’utilise pour envoyer une notification, exécute lint, typecheck et test du plugin, puis liste les fichiers modifiés et indique où apparaît le modèle : Paramètres système › Notifications › Modèles de notification.',
     messageTitle: 'Titre',
     messageBody: 'Corps',
     save: 'Enregistrer',
     invalidTemplate: 'Variable inconnue ou modèle non valide.',
-    templateChanged: 'Le modèle a changé. Rechargez-le avant d’enregistrer.',
+    directOnly: 'Envoi direct uniquement',
+    directOnlyHint:
+      'Envoyé uniquement en direct et de façon synchrone, jamais consigné dans le journal d’envoi.',
+    conflictTitle: 'Une autre personne a modifié ce texte',
+    conflictHint:
+      'Rien n’a été enregistré. Copiez les modifications à conserver, puis chargez le texte le plus récent.',
+    loadLatest: 'Abandonner mes modifications et charger la dernière version',
     title: 'Modèles de notification',
     filters: 'Filtrer les modèles',
     search: 'Rechercher des modèles de notification',
@@ -77,7 +83,6 @@ const frFR: LocaleResource<typeof enUS> = {
       'Aucun canal configuré. Ajoutez-en ou activez-en un dans l’onglet Canaux.',
     notEditable:
       'Le texte de ce modèle provient du code de son plugin et ne peut pas être modifié ici.',
-    reload: 'Recharger',
     restore: 'Rétablir le texte intégré',
     restoreDescription:
       'Le titre et le corps personnalisés en {{language}} sont supprimés et le texte intégré est rétabli.',
@@ -336,7 +341,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Envoie un message de test au groupe ou à l’adresse configurés pour ce canal. Il apparaît dans le journal d’envoi.',
     testSend: 'Envoyer le test',
     testSent:
-      'Test accepté · enregistrement {{id}}. Les compteurs des dernières 24 heures sont à jour.',
+      'Test accepté, enregistrement {{id}}. Les compteurs des dernières 24 heures sont à jour.',
     testFailed: 'Impossible d’envoyer le test.',
     attention: 'À vérifier',
     builtinBadge: 'Intégré',
@@ -454,6 +459,35 @@ const frFR: LocaleResource<typeof enUS> = {
       unknown: 'Résultat inconnu',
       pending: 'En attente',
       accepted: 'Accepté',
+      skipped: 'Ignoré',
+    },
+    skipped: {
+      search: 'ID de notification, nom ou ID de la source (exact)',
+      reasonsColumn: 'Motifs d’exclusion',
+      back: 'Retour aux détails de l’envoi',
+      deliveriesColumn: 'Envois',
+      view: 'Voir les destinataires ignorés',
+      title: 'Destinataires ignorés',
+      hint: 'Personnes à qui cette notification n’a pas été envoyée, et pourquoi.',
+      empty: 'Personne n’a été ignoré pour cette notification.',
+      limited: 'Affichage des {{shown}} premiers sur {{total}}.',
+      emptyTitle: 'Aucune notification ignorée',
+      noResults: 'Aucune notification ignorée ne correspond à ces filtres',
+      nobody:
+        'Personne n’a reçu cette notification : tous les destinataires ont été ignorés.',
+      reasons: {
+        preference: 'Désactivé par le destinataire',
+        no_channel: 'Aucun canal disponible',
+        no_recipient: 'Aucune adresse sur ce canal',
+      },
+      reasonHints: {
+        preference:
+          'La personne a désactivé ce canal dans ses paramètres de notification.',
+        no_channel:
+          'Aucun canal de ce type n’est configuré et activé. Ajoutez-en ou activez-en un dans l’onglet Canaux.',
+        no_recipient:
+          'Le compte de la personne n’a ni adresse ni appareil utilisable par ce canal.',
+      },
     },
     channel: 'Canal',
     kind: 'Modèle de notification',

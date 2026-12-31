@@ -787,6 +787,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Ouvrir l’onglet Notifications',
     nodeSummaryEdit: 'Modifier',
     nodeSummaryView: 'Afficher',
+    discardTitle: 'Abandonner vos modifications ?',
     discardHint:
       'Si vous quittez sans enregistrer, les modifications de cette règle seront perdues.',
     nodeSummaryChannels: 'Canaux : {{channels}}',

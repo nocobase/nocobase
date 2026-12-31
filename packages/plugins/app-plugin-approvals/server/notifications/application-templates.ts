@@ -4,7 +4,6 @@ import {
 } from '@nocobase/db';
 import { COLLECTIONS } from '../../shared/names.js';
 import {
-  DEFAULT_TEMPLATE_CHANNEL,
   type ApplicationNoticeTemplates,
   type TemplateParts,
 } from '../../shared/notifications/templates.js';
@@ -51,42 +50,22 @@ export async function applicationTemplates(
   return templates;
 }
 
-export async function templateSummary(
+/** Every saved edition of an event, restored ones included. */
+export async function templateEditions(
   db: DatabaseConnection,
   event: string,
-): Promise<{
-  readonly customized: boolean;
-  readonly channels: readonly string[];
-}> {
-  const rows = await db
+): Promise<
+  readonly {
+    readonly channelType: string;
+    readonly locale: string;
+    readonly revision: number;
+    readonly title: string | null;
+    readonly body: string | null;
+  }[]
+> {
+  return db
     .repository<TemplateRow>(COLLECTIONS.noticeTemplates)
     .findMany({ filter: { event } });
-  let customized = false;
-  const channels = new Set<string>();
-  for (const row of rows) {
-    if (!hasOverrides(row)) continue;
-    customized = true;
-    if (row.channelType !== DEFAULT_TEMPLATE_CHANNEL)
-      channels.add(row.channelType);
-  }
-  return { customized, channels: [...channels] };
-}
-
-export async function customizedTemplateChannels(
-  db: DatabaseConnection,
-  event: string,
-  locale: string,
-): Promise<readonly string[]> {
-  const rows = await db
-    .repository<TemplateRow>(COLLECTIONS.noticeTemplates)
-    .findMany({ filter: { event, locale } });
-  const channels = new Set<string>();
-  for (const row of rows) {
-    if (!hasOverrides(row)) continue;
-    if (row.channelType !== DEFAULT_TEMPLATE_CHANNEL)
-      channels.add(row.channelType);
-  }
-  return [...channels];
 }
 
 export async function templateEdition(

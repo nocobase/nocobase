@@ -1,4 +1,5 @@
 ---
+"@nocobase/notification": minor
 "@nocobase/app-plugin-notification": minor
 "@nocobase/app-plugin-approvals": minor
 ---

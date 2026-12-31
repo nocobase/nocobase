@@ -772,6 +772,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Tab Benachrichtigungen öffnen',
     nodeSummaryEdit: 'Bearbeiten',
     nodeSummaryView: 'Ansehen',
+    discardTitle: 'Änderungen verwerfen?',
     discardHint:
       'Wenn Sie ohne Speichern fortfahren, gehen die Änderungen an dieser Regel verloren.',
     nodeSummaryChannels: 'Kanäle: {{channels}}',

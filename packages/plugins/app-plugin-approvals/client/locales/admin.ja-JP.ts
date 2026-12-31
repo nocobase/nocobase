@@ -745,6 +745,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: '通知タブを開く',
     nodeSummaryEdit: '編集',
     nodeSummaryView: '表示',
+    discardTitle: '変更を破棄しますか？',
     discardHint: '保存せずに離れると、このルールへの変更は失われます。',
     nodeSummaryChannels: 'チャネル：{{channels}}',
     nodeSummaryCustomCopy: 'カスタム文面',

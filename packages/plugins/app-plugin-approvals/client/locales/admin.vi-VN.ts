@@ -747,6 +747,7 @@ const adminViVN: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Mở tab Thông báo',
     nodeSummaryEdit: 'Sửa',
     nodeSummaryView: 'Xem',
+    discardTitle: 'Bỏ các thay đổi?',
     discardHint:
       'Nếu rời đi mà không lưu, các thay đổi của quy tắc này sẽ mất.',
     nodeSummaryChannels: 'Kênh: {{channels}}',

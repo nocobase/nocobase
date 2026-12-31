@@ -179,24 +179,20 @@ const admin = {
   },
   environmentPeople: {
     modified: 'Modified in this environment',
-    edit: 'Change people',
-    save: 'Save',
+    saving: 'Saving…',
+    autoSaved: 'Saved automatically',
+    unsaved: 'Unsaved changes',
+    saveFailed: 'The change was not saved.',
     restore: 'Restore default',
     restored: '“{{step}}” uses its default people again',
     restoreTitle: 'Restore the default people of “{{step}}”?',
     restoreDescription:
       'The people set in this environment are removed, and these take part again:',
-    saved: 'People of “{{step}}” saved',
-    discardTitle: 'Discard your changes?',
-    keepEditing: 'Keep editing',
     discard: 'Discard',
-    liveHint:
-      'This version is in use. Changes apply to new requests as soon as you save.',
     everyoneLocked:
       'Only the flow definition can let everyone start this approval.',
     applicantNote: 'The person who submitted the request.',
     needPeople: 'Add at least one person, role or other selection.',
-    incomplete: 'Complete or remove the unfinished selections.',
     defaultsChanged:
       'The flow’s default people have changed. This environment still uses its own.',
     newDefault: 'New default',
@@ -205,19 +201,16 @@ const admin = {
     missingStep: 'Choose people before this version can be used.',
     unavailableStep:
       'A role, department or other item chosen here no longer exists. Choose people again.',
-    adjust: 'Adjust people',
-    adjusted: 'V{{no}} created. Change its people, then put it into use.',
+    copy: 'Copy as new version',
+    copied: 'V{{no}} created as a copy. It is not in use yet.',
     frozenNotice:
-      'This version has been used and can no longer change. Adjust people in a new version with the same flow. Requests in progress keep the people of their version.',
-    frozenStep:
-      'This version has been used. Adjust its people in a new version.',
+      'This version has been used, so its flow and people can no longer change. Only people can change in a new version, and they apply to new requests once it is in use.',
     activeNotice:
-      'This version is in use, and changing it directly needs permission to publish. Adjust people in a new version, then ask a publisher to use it.',
-    activeStep: 'This version is in use. Adjust its people in a new version.',
+      'This version is in use, and changing it directly needs permission to publish. Only people can change in a new version, and they apply to new requests once a publisher uses it.',
     missingNotice: 'Choose people for these steps before using this version.',
     defaultsNotice:
       'The default people of these steps have changed. This environment still uses its own.',
-    finishEditing: 'Save or cancel your people changes first.',
+    finishEditing: 'Finish your people changes first.',
     group_subject: 'Related to the applicant',
     group_fixed: 'Specific people',
     group_variables: 'From the form',
@@ -1092,6 +1085,7 @@ const admin = {
     nodeSummaryGoToPage: 'Open Notifications tab',
     nodeSummaryEdit: 'Edit',
     nodeSummaryView: 'View',
+    discardTitle: 'Discard your changes?',
     discardHint:
       'The changes to this rule are lost if you leave without saving.',
     nodeSummaryChannels: 'Channels: {{channels}}',

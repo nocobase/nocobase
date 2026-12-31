@@ -21,7 +21,6 @@ import { useNotificationText } from '../text.js';
 import {
   DELIVERY_OUTCOMES,
   type NotificationChannelView,
-  type NotificationDeliveryOutcome,
   type NotificationKindListItem,
 } from './api.js';
 import { useChannelTypeDisplay } from './channel-display.js';
@@ -32,7 +31,15 @@ import {
 } from './deliveries-query.js';
 
 /** The outcome groups in the order the log offers them: the ones that need someone first. */
-const OUTCOMES: readonly NotificationDeliveryOutcome[] = DELIVERY_OUTCOMES;
+const OUTCOMES: readonly NonNullable<DeliveriesFilter['status']>[] = [
+  ...DELIVERY_OUTCOMES,
+  'skipped',
+];
+/** The change choosing an outcome makes; the sends that left somebody out cannot be filtered by channel. */
+const outcomeChange = (
+  status: DeliveriesFilter['status'],
+): Partial<DeliveriesFilter> =>
+  status === 'skipped' ? { status, channel: undefined } : { status };
 /** The value of a filter's "All" choice. */
 const ALL = 'all';
 
@@ -78,9 +85,11 @@ function PhoneToolbar(props: DeliveriesToolbarProps): ReactElement {
         <MobileFilterField label={t('deliveries.outcome')}>
           <OutcomeSelect {...props} className='w-full' />
         </MobileFilterField>
-        <MobileFilterField label={t('deliveries.channel')}>
-          <ChannelSelect {...props} className='w-full' />
-        </MobileFilterField>
+        {props.filter.status === 'skipped' ? null : (
+          <MobileFilterField label={t('deliveries.channel')}>
+            <ChannelSelect {...props} className='w-full' />
+          </MobileFilterField>
+        )}
         <MobileFilterField label={t('deliveries.kind')}>
           <KindSelect {...props} className='w-full' />
         </MobileFilterField>
@@ -102,7 +111,9 @@ function WideToolbar(props: DeliveriesToolbarProps): ReactElement {
     >
       <OutcomeTabs {...props} />
       <div className='flex flex-wrap items-center gap-2'>
-        <ChannelSelect {...props} className='w-full sm:w-auto sm:min-w-44' />
+        {props.filter.status === 'skipped' ? null : (
+          <ChannelSelect {...props} className='w-full sm:w-auto sm:min-w-44' />
+        )}
         <KindSelect {...props} className='w-full sm:w-auto sm:min-w-40' />
         <RangeSelect {...props} className='w-full sm:w-auto' />
         <SearchField
@@ -130,6 +141,11 @@ function SearchField({
   className,
 }: FieldProps): ReactElement {
   const { t } = useNotificationText();
+  const label = t(
+    filter.status === 'skipped'
+      ? 'deliveries.skipped.search'
+      : 'deliveries.search',
+  );
   const apply = () => onChange({ q: search.trim() || undefined });
   return (
     <form
@@ -147,8 +163,8 @@ function SearchField({
       <Input
         ref={searchRef}
         className='pr-8 pl-8'
-        aria-label={t('deliveries.search')}
-        placeholder={t('deliveries.search')}
+        aria-label={label}
+        placeholder={label}
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
         onBlur={() => {
@@ -238,7 +254,7 @@ function OutcomeSelect({
       }))}
       className={className}
       onSelect={(status) =>
-        onChange({ status: status as NotificationDeliveryOutcome | undefined })
+        onChange(outcomeChange(status as DeliveriesFilter['status']))
       }
     />
   );
@@ -254,10 +270,11 @@ function OutcomeTabs({
       className='min-w-0'
       value={filter.status ?? ALL}
       onValueChange={(next) =>
-        onChange({
-          status:
-            next === ALL ? undefined : (next as NotificationDeliveryOutcome),
-        })
+        onChange(
+          outcomeChange(
+            next === ALL ? undefined : (next as DeliveriesFilter['status']),
+          ),
+        )
       }
     >
       <div className='max-w-full overflow-x-auto'>

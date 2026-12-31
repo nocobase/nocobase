@@ -1,6 +1,5 @@
 import {
   useApiClient,
-  useClientApplication,
   useNavigationGuard,
   useToaster,
 } from '@nocobase/app-client';
@@ -451,7 +450,6 @@ function NoticeTableView({
   const resolveRule = rules ?? defaultRule;
   const api = useApiClient();
   const runtime = useOptionalI18nRuntime();
-  const { services } = useClientApplication();
   const toaster = useToaster();
   const { t } = useApprovalFlowsTranslation();
   const [search, setSearch] = useSearchParams();
@@ -465,22 +463,9 @@ function NoticeTableView({
         }>({
           path: 'notifications/preferences',
         });
-        const displays: { type: string; title: NoticeLabel }[] = [];
-        if (
-          runtime?.registry.hasNamespace('@nocobase/app-plugin-notification')
-        ) {
-          const { notificationChannelTypesToken } =
-            await import('@nocobase/app-plugin-notification/client');
-          if (services.has(notificationChannelTypesToken)) {
-            for (const display of services
-              .resolve(notificationChannelTypesToken)
-              .list())
-              displays.push({ type: display.type, title: display.title });
-          }
-        }
-        return { types: data.channelTypes, displays };
+        return data.channelTypes;
       } catch (error) {
-        if (errorStatus(error) === 404) return { types: [], displays: [] };
+        if (errorStatus(error) === 404) return [];
         throw error;
       }
     },
@@ -604,10 +589,7 @@ function NoticeTableView({
     resolveRule,
   ]);
 
-  const readyChannelTypes = useMemo(
-    () => catalog.data?.types ?? [],
-    [catalog.data?.types],
-  );
+  const readyChannelTypes = useMemo(() => catalog.data ?? [], [catalog.data]);
   const allChannelTypes = useMemo(() => {
     const fromRules = allRows.flatMap((row) => [
       ...row.channels,
@@ -657,10 +639,6 @@ function NoticeTableView({
 
   const channelLabel = (type: string) => {
     const provider = options?.noticeChannelDisplays?.[type];
-    const title = catalog.data?.displays.find(
-      (display) => display.type === (provider?.type ?? type),
-    )?.title;
-    if (title) return label(title);
     const systemKey = 'channelTypes.' + type;
     const ns = '@nocobase/app-plugin-notification';
     return runtime?.i18n.exists(systemKey, { ns })
@@ -3100,7 +3078,7 @@ function NoticeTableView({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t('admin.environmentPeople.discardTitle')}
+              {t('admin.notice.discardTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t('admin.notice.discardHint')}
@@ -3108,7 +3086,7 @@ function NoticeTableView({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>
-              {t('admin.environmentPeople.keepEditing')}
+              {t('admin.fields.keepEditing')}
             </AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'

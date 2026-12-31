@@ -15,6 +15,9 @@ import {
   notificationTemplateRegistryToken,
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
+  type NotificationTemplateKey,
+  type NotificationTemplateOverride,
+  type NotificationTemplateStore,
 } from '../server/templates.js';
 import { Hono } from 'hono';
 import listKinds from '../server/routes/settings/kinds/list.js';
@@ -178,6 +181,16 @@ describe('source-owned template directory', () => {
         },
       }),
     );
+    await expect(
+      registry.saveTemplate(
+        'example.assigned',
+        'en-US',
+        {},
+        1,
+        undefined,
+        'email',
+      ),
+    ).rejects.toMatchObject({ name: 'NotificationTemplateChannelError' });
     expect(
       (await registry.preview('example.assigned', 'en-US'))?.content,
     ).toEqual({ title: 'Review Budget', body: 'Saved body' });
@@ -442,12 +455,40 @@ describe('kind routes own their permission boundary', () => {
 
   it('supports shared default templates with optional per-channel overrides and summary metadata', async () => {
     const { router, registry } = await fixture();
-    const store = new Map<
+    const rows = new Map<
       string,
-      { revision: number; title?: string; body?: string }
+      NotificationTemplateKey & NotificationTemplateOverride
     >();
-    const slotKey = (locale: string, channel?: string) =>
-      `${channel ?? 'default'}:${locale}`;
+    const slotKey = ({ channelType, locale }: NotificationTemplateKey) =>
+      channelType + ':' + locale;
+    const store: NotificationTemplateStore = {
+      async get(key) {
+        const row = rows.get(slotKey(key));
+        const shared = rows.get(slotKey({ ...key, channelType: '*' }));
+        const inherits = key.channelType !== '*';
+        return {
+          revision: row?.revision ?? 0,
+          title: row?.title ?? null,
+          body: row?.body ?? null,
+          defaults: {
+            title: (inherits && shared?.title) || 'Default title',
+            body: (inherits && shared?.body) || 'Default body',
+          },
+        };
+      },
+      async save(key, { title, body, expectedRevision }) {
+        if ((rows.get(slotKey(key))?.revision ?? 0) !== expectedRevision)
+          return 'conflict';
+        rows.set(slotKey(key), {
+          ...key,
+          title,
+          body,
+          revision: expectedRevision + 1,
+        });
+        return 'saved';
+      },
+      list: async () => [...rows.values()],
+    };
     registry.register({
       id: 'approvalFlows.todo',
       contributor: '@nocobase/app-plugin-approvals',
@@ -465,63 +506,16 @@ describe('kind routes own their permission boundary', () => {
       channelSelection: 'sender',
       channels: ['in-app', 'email', 'web-push'],
       content: () => ({ title: 'Built-in', body: 'Built-in body' }),
-      applicationTemplate: {
-        channelOverrides: true,
-        async read(locale, channelType) {
-          const row = store.get(slotKey(locale, channelType));
-          const shared = store.get(slotKey(locale));
-          return {
-            revision: row?.revision ?? 0,
-            defaults: {
-              title: (channelType && shared?.title) || 'Default title',
-              body: (channelType && shared?.body) || 'Default body',
-            },
-            overrides: {
-              ...(row?.title ? { title: row.title } : {}),
-              ...(row?.body ? { body: row.body } : {}),
-            },
-          };
-        },
-        async save(locale, overrides, revision, _actor, channelType) {
-          const key = slotKey(locale, channelType);
-          const current = store.get(key);
-          if ((current?.revision ?? 0) !== revision) return 'conflict';
-          store.set(key, {
-            revision: revision + 1,
-            ...(overrides.title ? { title: overrides.title } : {}),
-            ...(overrides.body ? { body: overrides.body } : {}),
-          });
-          return 'saved';
-        },
-        sample(_locale, source, channelType) {
-          return {
-            title: source.title,
-            body:
-              channelType === 'email' && !source.body.includes('https://')
-                ? `${source.body}\n\nhttps://app.example.test/1`
-                : source.body,
-          };
-        },
-        async summary() {
-          let customized = false;
-          const channels = new Set<string>();
-          for (const [k, row] of store) {
-            if (!row.title && !row.body) continue;
-            customized = true;
-            const ch = k.split(':')[0]!;
-            if (ch !== 'default') channels.add(ch);
-          }
-          return { customized, channels: [...channels] };
-        },
-        async customizedChannels(locale) {
-          const channels: string[] = [];
-          for (const [k, row] of store) {
-            if (!row.title && !row.body) continue;
-            const [ch, loc] = k.split(':');
-            if (loc === locale && ch && ch !== 'default') channels.push(ch);
-          }
-          return channels;
-        },
+      channelOverrides: true,
+      store,
+      sampleText(_locale, source, channelType) {
+        return {
+          title: source.title,
+          body:
+            channelType === 'email' && !source.body.includes('https://')
+              ? `${source.body}\n\nhttps://app.example.test/1`
+              : source.body,
+        };
       },
     });
 
@@ -591,6 +585,26 @@ describe('kind routes own their permission boundary', () => {
       defaults: { title: 'Shared custom title' },
       overrides: { title: 'Email only title' },
       customizedChannels: ['email'],
+    });
+
+    // Restoring keeps the row and its revision, but is no longer an override.
+    const restored = await router.request(
+      '/notifications/kinds/approvalFlows.todo/template',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          locale: 'en-US',
+          channelType: 'email',
+          revision: 1,
+          overrides: {},
+        }),
+      },
+    );
+    expect(restored.status).toBe(200);
+    expect(await registry.templateSummary('approvalFlows.todo')).toEqual({
+      customized: true,
+      channels: [],
     });
   });
 

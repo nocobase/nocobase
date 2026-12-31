@@ -186,6 +186,7 @@
     "react-router": "^7.0.0",
     "@nocobase/caching": "workspace:^",
     "@nocobase/i18n": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",

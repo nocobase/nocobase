@@ -3,12 +3,10 @@ import type { ApiClient } from '@nocobase/app-client';
 import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
-} from '../../shared/preferences.js';
-import type {
   NotificationTemplatePreview,
   NotificationTemplateText,
   NotificationTemplateView,
-} from '../../shared/templates.js';
+} from '@nocobase/notification/shared';
 import type {
   NotificationChannelConfigView,
   NotificationCreateChannelInput,
@@ -22,6 +20,7 @@ import type {
 import type {
   NotificationAttempt,
   NotificationDeliveryError,
+  NotificationLogDetails,
   NotificationRetryAudit,
   NotificationStatus,
 } from '../notification-client.js';
@@ -148,6 +147,35 @@ export interface NotificationDeliveryFilter {
   readonly to?: string;
 }
 
+/** A send as the log lists it, with how many times it left a recipient out, per reason. */
+export interface NotificationDispatchLogEntry extends NotificationLogDetails {
+  readonly skippedSummary?: Readonly<Record<string, number>>;
+}
+
+/** A recipient a send left out on one channel type. */
+export interface NotificationSkippedRecipient {
+  /** Masked when the id is an email address or a phone number. */
+  readonly userId: string;
+  readonly userName?: string;
+  readonly channelType: string;
+  /** `preference`, `no_channel`, `no_recipient`, or a reason a newer server adds. */
+  readonly reason: string;
+}
+
+export interface NotificationDispatchDetails extends NotificationDispatchLogEntry {
+  readonly skipped: readonly NotificationSkippedRecipient[];
+  readonly skippedSummary: Readonly<Record<string, number>>;
+}
+
+export interface NotificationDispatchPage {
+  readonly data: readonly NotificationDispatchLogEntry[];
+  readonly meta: {
+    readonly total?: number;
+    readonly page?: number;
+    readonly pageSize?: number;
+  };
+}
+
 export interface NotificationChannelTestResult {
   readonly notificationId: string;
   readonly status: string;
@@ -207,7 +235,7 @@ export interface NotificationSettingsApi {
     channelType?: string,
     previewChannelType?: string,
   ): Promise<NotificationTemplatePreview>;
-  /** Saves application defaults; empty `overrides` restores the built-in text. */
+  /** Saves application defaults; answers 409 when they changed since `revision`. */
   saveKindTemplate(
     id: string,
     input: {
@@ -215,6 +243,15 @@ export interface NotificationSettingsApi {
       readonly channelType?: string;
       readonly revision: number;
       readonly overrides: { readonly title?: string; readonly body?: string };
+    },
+  ): Promise<void>;
+  /** Restores the built-in text; answers 409 when the application defaults changed since `revision`. */
+  resetTemplate(
+    id: string,
+    input: {
+      readonly locale: string;
+      readonly channelType?: string;
+      readonly revision: number;
     },
   ): Promise<void>;
   /**
@@ -226,6 +263,13 @@ export interface NotificationSettingsApi {
     page?: string | { readonly page: number; readonly pageSize: number },
   ): Promise<NotificationDeliveryPage>;
   delivery(id: string): Promise<NotificationDeliveryLogDetails>;
+  /** One page of the sends that left at least one recipient out, newest first. */
+  skippedDispatches(
+    filter: Pick<NotificationDeliveryFilter, 'kind' | 'q' | 'from' | 'to'>,
+    page: { readonly page: number; readonly pageSize: number },
+  ): Promise<NotificationDispatchPage>;
+  /** One send with the recipients it left out. */
+  dispatch(id: string): Promise<NotificationDispatchDetails>;
   retryDelivery(
     id: string,
     reason: string,
@@ -268,15 +312,15 @@ export function notificationSettingsApi(
         path: `notifications/channels/${segment(name)}/test`,
         method: 'POST',
       }),
-    kinds: () => data({ path: 'notifications/kinds' }),
+    kinds: () => data({ path: 'notifications/templates' }),
     kind: (id, channelType) =>
       data({
         ...(channelType !== undefined && { query: { channelType } }),
-        path: `notifications/kinds/${segment(id)}`,
+        path: `notifications/templates/${segment(id)}`,
       }),
     previewKind: (id, locale, draft, channelType, previewChannelType) =>
       data({
-        path: `notifications/kinds/${segment(id)}/preview`,
+        path: `notifications/templates/${segment(id)}/preview`,
         method: 'POST',
         json: {
           locale,
@@ -287,8 +331,15 @@ export function notificationSettingsApi(
       }),
     async saveKindTemplate(id, input) {
       await api.request({
-        path: `notifications/kinds/${segment(id)}/template`,
+        path: `notifications/templates/${segment(id)}`,
         method: 'PUT',
+        json: input,
+      });
+    },
+    async resetTemplate(id, input) {
+      await api.request({
+        path: `notifications/templates/${segment(id)}`,
+        method: 'DELETE',
         json: input,
       });
     },
@@ -304,6 +355,20 @@ export function notificationSettingsApi(
       return api.request({ path: 'notifications/deliveries', query });
     },
     delivery: (id) => data({ path: `notifications/deliveries/${segment(id)}` }),
+    skippedDispatches: ({ kind, q, from, to }, { page, pageSize }) =>
+      api.request({
+        path: 'notifications/dispatches',
+        query: {
+          skipped: 'true',
+          ...(kind && { kind }),
+          ...(q && { q }),
+          ...(from && { from }),
+          ...(to && { to }),
+          page,
+          pageSize,
+        },
+      }),
+    dispatch: (id) => data({ path: `notifications/dispatches/${segment(id)}` }),
     retryDelivery: (id, reason) =>
       data({
         path: `notifications/deliveries/${segment(id)}/retry`,

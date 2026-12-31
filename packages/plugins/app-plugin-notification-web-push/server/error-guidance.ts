@@ -2,7 +2,7 @@ import type {
   ChannelErrorGuidance,
   ChannelErrorInput,
   NotificationI18nText,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 
 import enUS from './locales/en-US.js';
 import type { PushErrorCode } from './service.js';

@@ -746,6 +746,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: '알림 탭 열기',
     nodeSummaryEdit: '편집',
     nodeSummaryView: '보기',
+    discardTitle: '변경 사항을 취소할까요?',
     discardHint: '저장하지 않고 나가면 이 규칙의 변경 사항이 사라집니다.',
     nodeSummaryChannels: '채널: {{channels}}',
     nodeSummaryCustomCopy: '사용자 지정 문구',

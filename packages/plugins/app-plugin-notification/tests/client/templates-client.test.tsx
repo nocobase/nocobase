@@ -119,6 +119,8 @@ async function renderPage({
   saved = {},
   byChannel = false,
   previewReady,
+  revision,
+  detail,
 }: {
   list?: unknown;
   locale?: string;
@@ -127,6 +129,10 @@ async function renderPage({
   saved?: { title?: string; body?: string };
   byChannel?: boolean;
   previewReady?: Promise<void>;
+  /** The revision the server holds; a change from an older one answers 409. */
+  revision?: () => number;
+  /** What `task.assigned` answers besides its own fields. */
+  detail?: Partial<NotificationTemplateView>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -172,12 +178,23 @@ async function renderPage({
       if (method !== 'GET') bodies.push(json);
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
-      if (path === 'notifications/kinds') return list;
-      if (byChannel && path === 'notifications/kinds/approval.requested')
-        return { data: { ...editable, templateByChannel: true } };
-      if (path === 'notifications/kinds/approval.requested/template')
-        return { data: true };
-      if (path === 'notifications/kinds/approval.requested/preview') {
+      if (path === 'notifications/templates') return list;
+      if (path === 'notifications/templates/approval.requested') {
+        if (method === 'GET')
+          return {
+            data: byChannel
+              ? { ...editable, templateByChannel: true }
+              : editable,
+          };
+        return revision &&
+          revision() !== (json as { revision: number }).revision
+          ? Response.json(
+              { error: { status: 'ABORTED', reason: 'TEMPLATE_CHANGED' } },
+              { status: 409 },
+            )
+          : { data: true };
+      }
+      if (path === 'notifications/templates/approval.requested/preview') {
         if (previewReady) await previewReady;
         const { draft, channelType } = json as {
           draft?: { body?: string };
@@ -192,7 +209,9 @@ async function renderPage({
             edition:
               channelType === 'email'
                 ? { ...edition({ title: 'Email title' }), revision: 5 }
-                : edition(saved),
+                : revision && revision() !== 2
+                  ? { ...edition({ title: 'Theirs' }), revision: revision() }
+                  : edition(saved),
             definition: { title: 'Review {{title}}', body: 'Please review' },
             content: {
               title: 'Review Budget',
@@ -203,9 +222,11 @@ async function renderPage({
         };
       }
       for (const template of templates) {
-        if (path === `notifications/kinds/${template.id}`)
-          return { data: template };
-        if (path === `notifications/kinds/${template.id}/preview`)
+        if (path === `notifications/templates/${template.id}`)
+          return {
+            data: template === item ? { ...template, ...detail } : template,
+          };
+        if (path === `notifications/templates/${template.id}/preview`)
           return {
             data: {
               synthetic: true,
@@ -254,9 +275,9 @@ describe('notification template directory', () => {
     expect(within(drawer).getByText('task.assigned')).toBeVisible();
     expect(drawer.querySelector('img, iframe, script')).toBeNull();
     expect(calls.filter((call) => !call.includes('authorization'))).toEqual([
-      'GET notifications/kinds',
-      'GET notifications/kinds/task.assigned',
-      'POST notifications/kinds/task.assigned/preview en-US',
+      'GET notifications/templates',
+      'GET notifications/templates/task.assigned',
+      'POST notifications/templates/task.assigned/preview en-US',
     ]);
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -448,12 +469,70 @@ describe('notification template directory', () => {
       within(confirm).getByRole('button', { name: 'Restore built-in text' }),
     );
     await waitFor(() =>
+      expect(calls).toContain(
+        'DELETE notifications/templates/approval.requested',
+      ),
+    );
+    expect(calls.bodies).toContainEqual({ locale: 'en-US', revision: 2 });
+    expect(calls.some((call) => call.startsWith('PUT'))).toBe(false);
+  });
+
+  it('keeps the draft when somebody else saved first, until the latest text is loaded', async () => {
+    let current = 2;
+    const calls = await renderPage({
+      initial: 'approval.requested',
+      revision: () => current,
+    });
+    const drawer = within(await screen.findByRole('dialog'));
+    const title = await drawer.findByRole('textbox', { name: 'Title' });
+    fireEvent.change(title, { target: { value: 'Mine' } });
+    current = 3;
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    const notice = await drawer.findByRole('alert');
+    expect(notice).toHaveTextContent(enUS.templates.conflictTitle);
+    // Typing on neither hides the notice nor offers to save over the newer text.
+    fireEvent.change(title, { target: { value: 'Mine too' } });
+    expect(drawer.getByRole('alert')).toBeVisible();
+    expect(title).toHaveValue('Mine too');
+    expect(drawer.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(calls.filter((call) => call.startsWith('PUT'))).toHaveLength(1);
+    fireEvent.click(
+      drawer.getByRole('button', { name: enUS.templates.loadLatest }),
+    );
+    await waitFor(() => expect(title).toHaveValue('Theirs'));
+    expect(drawer.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(title).toHaveFocus());
+    fireEvent.change(title, { target: { value: 'Mine again' } });
+    fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
       expect(calls.bodies).toContainEqual({
         locale: 'en-US',
-        revision: 2,
-        overrides: {},
+        revision: 3,
+        overrides: { title: 'Mine again' },
       }),
     );
+  });
+
+  it('marks a direct-only template, without the policies and count that do not apply to it', async () => {
+    await renderPage({
+      list: {
+        data: [{ ...item, deliveryMode: 'direct-only', sentLast7Days: 0 }],
+      },
+      initial: item.id,
+      detail: { deliveryMode: 'direct-only' },
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      await within(drawer).findByText(enUS.templates.directOnlyHint),
+    ).toBeVisible();
+    expect(drawer).not.toHaveTextContent('People cannot change it');
+    const [, row] = await screen.findAllByRole('row', {
+      name: /Task assigned|Tasks/u,
+      hidden: true,
+    });
+    expect(row).toHaveTextContent(enUS.templates.directOnly);
+    expect(row).toHaveTextContent(/—$/u);
+    expect(row).not.toHaveTextContent('Always');
   });
 
   it('searches translated text', async () => {
@@ -490,7 +569,7 @@ describe('notification template directory', () => {
       await within(drawer).findByRole('combobox', { name: /语言/u }),
     ).toHaveTextContent('简体中文');
     expect(calls).toContain(
-      'POST notifications/kinds/task.assigned/preview zh-CN',
+      'POST notifications/templates/task.assigned/preview zh-CN',
     );
     expect(
       screen.getByRole('rowgroup', { name: '任务', hidden: true }),
@@ -595,13 +674,11 @@ describe('notification template directory', () => {
         calls.push({ path, method, json });
         if (path === 'authorization/permissions')
           return { data: { unrestricted: true, permissions: [] } };
-        if (path === 'notifications/kinds')
+        if (path === 'notifications/templates')
           return { data: [approvalKind, unmodifiedKind] };
-        if (path === `notifications/kinds/${approvalKind.id}`)
-          return { data: approvalKind };
-        if (path === `notifications/kinds/${approvalKind.id}/template`)
-          return { data: true };
-        if (path === `notifications/kinds/${approvalKind.id}/preview`) {
+        if (path === `notifications/templates/${approvalKind.id}`)
+          return { data: method === 'DELETE' ? true : approvalKind };
+        if (path === `notifications/templates/${approvalKind.id}/preview`) {
           const body = json as {
             locale: string;
             channelType?: string;
@@ -717,13 +794,12 @@ describe('notification template directory', () => {
     );
     await waitFor(() =>
       expect(calls).toContainEqual({
-        path: 'notifications/kinds/approvalFlows.todo/template',
-        method: 'PUT',
+        path: 'notifications/templates/approvalFlows.todo',
+        method: 'DELETE',
         json: {
           locale: 'en-US',
           channelType: 'email',
           revision: 3,
-          overrides: {},
         },
       }),
     );

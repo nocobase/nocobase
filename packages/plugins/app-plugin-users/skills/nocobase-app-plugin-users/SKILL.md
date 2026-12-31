@@ -245,7 +245,7 @@ New accounts register directly from the invitation link with a name and password
 
 Deletion uses `DELETE /api/users/:userId?confirm=true` and `users/delete` authorization. Obtain an explicit user deletion request before calling it. Application role scopes can guard deletion and clean dependent credentials transactionally. Historical user identities are retained but cannot sign in or appear in management lists.
 
-Invitation emails use `notificationService.sendTransient()` so credentials never enter notification message snapshots or job storage. This performs one bounded attempt without durable retries or deduplication. Failures retain safe status/category diagnostics without raw provider messages. The inviter can generate and privately deliver a new link if delivery fails. Historical notification snapshots are not rewritten.
+Invitations sent through a notification channel use `notificationService.sendDirect()` so credentials never enter notification message snapshots or job storage. This performs one bounded attempt without durable retries or deduplication. Failures retain safe status/category diagnostics without raw provider messages. The inviter can generate and privately deliver a new link if delivery fails. Historical notification snapshots are not rewritten.
 
 ## Creation defaults and existing applications
 
@@ -253,7 +253,7 @@ Apply an option scope’s `defaultValue` only when creating a new account. An ex
 
 ## Invitation email
 
-Prefer application `mailers`, optionally selected by `users.invitations.mailer`, a field of `defineUsersConfig()` that must name a declared mailer and that System settings can change without a restart. Selection is explicit mailer, explicit legacy emailChannel, mailers.default, then implicit system-email. The new path needs no Notification installation; legacy sendTransient retains no-record/no-retry behavior. Users stops new invitation work, closes its own sender and waits for sends in parallel; it waits through invitation bookkeeping before the database closes. A timed-out invitation retains its real in-flight slot and is never automatically resent. The outer application shutdown budget remains `APP_SHUTDOWN_TIMEOUT_MS`. Declare mailers with `defineMailersConfig` and explicit `mailerEnvironment` mappings from `@nocobase/app-server/mailers/config`; restart after changing senders. Existing invitation permissions, tokens, share links and manual resend remain unchanged.
+Prefer application `mailers`, optionally selected by `users.invitations.mailer`, a field of `defineUsersConfig()` that must name a declared mailer and that System settings can change without a restart. Selection is explicit mailer, explicit legacy emailChannel, mailers.default, then implicit system-email. Application mailers work without the notification plugin. The legacy email channel uses `sendDirect()` without recording or retrying the message. Users stops new invitation work, closes its own sender and waits for sends in parallel; it waits through invitation bookkeeping before the database closes. A timed-out invitation retains its real in-flight slot and is never automatically resent. The outer application shutdown budget remains `APP_SHUTDOWN_TIMEOUT_MS`. Declare mailers with `defineMailersConfig` and explicit `mailerEnvironment` mappings from `@nocobase/app-server/mailers/config`; restart after changing senders. Existing invitation permissions, tokens, share links and manual resend remain unchanged.
 
 ## User language preferences
 

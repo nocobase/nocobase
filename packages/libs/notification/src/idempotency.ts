@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { NotificationChannelMap, NotificationSendInput } from './types.js';
+import type { NotificationChannelMap, BatchInput } from './types.js';
 import type { NotificationSource } from './source.js';
 
 const IDEMPOTENCY_KEY_MAX_LENGTH = 191;
@@ -26,7 +26,7 @@ export function validateNotificationIdempotencyKey(value: string): void {
  */
 export function notificationRequestFingerprint<
   TChannels extends NotificationChannelMap,
->(input: NotificationSendInput<TChannels>): string {
+>(input: BatchInput<TChannels>): string {
   const dates: (readonly string[])[] = [];
   const body = normalizeValue(
     {

@@ -4,24 +4,20 @@ import type admin from './admin.en-US.js';
 
 const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   modified: 'Modificado neste ambiente',
-  edit: 'Alterar pessoas',
-  save: 'Salvar',
+  saving: 'Salvando…',
+  autoSaved: 'Salvo automaticamente',
+  unsaved: 'Alterações não salvas',
+  saveFailed: 'A alteração não foi salva.',
   restore: 'Restaurar padrão',
   restored: '“{{step}}” voltou a usar as pessoas padrão',
   restoreTitle: 'Restaurar as pessoas padrão de “{{step}}”?',
   restoreDescription:
     'As pessoas definidas neste ambiente serão removidas e voltam a participar:',
-  saved: 'Pessoas de “{{step}}” salvas',
-  discardTitle: 'Descartar suas alterações?',
-  keepEditing: 'Continuar editando',
   discard: 'Descartar',
-  liveHint:
-    'Esta versão está em uso. As alterações valem para novas solicitações assim que você salvar.',
   everyoneLocked:
     'Somente a definição do fluxo pode permitir que todos iniciem esta aprovação.',
   applicantNote: 'A pessoa que enviou a solicitação.',
   needPeople: 'Adicione pelo menos uma condição.',
-  incomplete: 'Complete ou remova as condições inacabadas.',
   defaultsChanged:
     'As pessoas padrão do fluxo mudaram. Este ambiente continua usando as próprias.',
   newDefault: 'Novo padrão',
@@ -30,18 +26,16 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
   missingStep: 'Escolha pessoas para poder usar esta versão.',
   unavailableStep:
     'Uma função, departamento ou outro item escolhido aqui não existe mais. Escolha as pessoas novamente.',
-  adjust: 'Ajustar pessoas',
-  adjusted: 'V{{no}} criada. Altere as pessoas e depois coloque-a em uso.',
+  copy: 'Copiar como nova versão',
+  copied: 'Copiada como V{{no}}. Ela ainda não está em uso.',
   frozenNotice:
-    'Esta versão já foi usada e não pode mais mudar. Ajuste as pessoas em uma nova versão com o mesmo fluxo. As solicitações em andamento mantêm as pessoas da versão delas.',
-  frozenStep: 'Esta versão já foi usada. Ajuste as pessoas em uma nova versão.',
+    'Esta versão já foi usada, por isso o fluxo e as pessoas não podem mais mudar. Em uma nova versão, só as pessoas podem mudar, e elas valem para novas solicitações quando a versão entrar em uso.',
   activeNotice:
-    'Esta versão está em uso, e alterá-la diretamente exige permissão para publicar. Ajuste as pessoas em uma nova versão e peça a alguém com essa permissão para usá-la.',
-  activeStep: 'Esta versão está em uso. Ajuste as pessoas em uma nova versão.',
+    'Esta versão está em uso, e alterá-la diretamente exige permissão para publicar. Em uma nova versão, só as pessoas podem mudar, e elas valem para novas solicitações quando alguém com essa permissão a colocar em uso.',
   missingNotice: 'Escolha pessoas para estas etapas antes de usar esta versão.',
   defaultsNotice:
     'As pessoas padrão destas etapas mudaram. Este ambiente continua usando as próprias.',
-  finishEditing: 'Salve ou cancele primeiro as alterações de pessoas.',
+  finishEditing: 'Conclua primeiro as alterações de pessoas.',
   group_subject: 'Relacionadas ao solicitante',
   group_fixed: 'Pessoas específicas',
   group_variables: 'Do formulário',

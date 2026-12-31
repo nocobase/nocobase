@@ -1,4 +1,4 @@
-import { isNotificationTarget } from '../shared/target.js';
+import { isNotificationTarget } from './shared-target.js';
 
 /** The longest source label: the label is stored and searched as an indexed string. */
 export const NOTIFICATION_SOURCE_LABEL_MAX_LENGTH = 191;

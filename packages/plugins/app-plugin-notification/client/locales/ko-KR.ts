@@ -9,13 +9,18 @@ const koKR: LocaleResource<typeof enUS> = {
     addHint:
       '알림 템플릿은 해당 업무 이벤트를 담당하는 플러그인이 코드에서 추가합니다. 추가하려면 이 프롬프트를 개발 에이전트에 전달하세요.',
     agentPrompt:
-      '이 NocoBase 애플리케이션에 알림 템플릿을 추가하세요. 먼저 {{skill}} Skill, 특히 {{reference}} 문서를 읽으세요.\n\n업무 이벤트를 담당하는 플러그인의 서버 service provider에서 {{boot}} 안에 {{module}}의 {{registry}} 서비스를 가져와 {{register}} 메서드를 다음 내용으로 호출하세요: {{id}} 같은 고정 id, contributor(패키지 이름)와 contributorLabel, category·name·trigger·recipients·businessRule, locales와 languagePolicy, 설명이 있는 variables, {{policies}} 같은 채널 정책, 순수 함수 {{content}}, 가상 데이터로 만든 sample. {{register}} 메서드가 반환하는 해제 콜백을 보관했다가 {{shutdown}}에서 호출하세요.\n\n관리자에게 보이는 모든 문구는 {{text}} 형태로 쓰고 defaultValue는 영어로 하며, 플러그인이 지원하는 모든 언어의 클라이언트 로캘 파일에 키를 추가하세요.\n\n업무 코드에서 {{service}} 서비스로 보내세요: {{notify}}. 같은 이벤트가 반복돼도 한 번만 보내도록 idempotencyKey는 업무 이벤트에서 만드세요.\n\n플러그인의 기존 서버 테스트 옆에 템플릿을 등록하고 알림을 보내는 테스트를 추가하고, 플러그인의 lint·typecheck·test를 실행한 뒤 변경한 파일과 템플릿이 표시되는 위치(시스템 설정 › 알림 › 알림 템플릿)를 알려 주세요.',
+      '이 NocoBase 애플리케이션에 알림 템플릿을 추가하세요. 먼저 {{skill}} Skill, 특히 {{reference}} 문서를 읽으세요.\n\n업무 이벤트를 담당하는 플러그인의 서버 service provider에서 {{boot}} 안에 {{module}}의 {{service}} 서비스를 가져와 {{register}} 메서드를 다음 내용으로 호출하세요: {{id}} 같은 고정 id, contributor(패키지 이름)와 contributorLabel, category, name, trigger, recipients, businessRule, languagePolicy, 설명이 있는 variables, {{policies}} 같은 채널 정책, 모든 언어의 제목과 본문을 담은 {{defaults}}, 가상 데이터로 만든 sample. {{register}} 메서드가 반환하는 해제 콜백을 보관했다가 {{shutdown}}에서 호출하세요.\n\n관리자에게 보이는 모든 문구는 {{text}} 형태로 쓰고 defaultValue는 영어로 하며, 플러그인이 지원하는 모든 언어의 클라이언트 로캘 파일에 키를 추가하세요.\n\n업무 코드에서 {{service}} 서비스로 보내세요: {{send}}. 같은 이벤트가 반복돼도 한 번만 보내도록 idempotencyKey는 업무 이벤트에서 만드세요. 일회용 링크나 코드는 {{directOnly}} 설정을 선언하고 대신 {{sendDirect}} 메서드로 보내세요. 그러면 전송 기록에 남지 않습니다.\n\n플러그인의 기존 서버 테스트 옆에 템플릿을 등록하고 알림을 보내는 테스트를 추가하고, 플러그인의 lint, typecheck, test를 실행한 뒤 변경한 파일과 템플릿이 표시되는 위치(시스템 설정 › 알림 › 알림 템플릿)를 알려 주세요.',
     messageTitle: '제목',
     messageBody: '본문',
     save: '저장',
     invalidTemplate:
       '알 수 없는 변수가 있거나 템플릿 형식이 올바르지 않습니다.',
-    templateChanged: '템플릿이 변경되었습니다. 다시 불러온 후 저장해 주세요.',
+    directOnly: '동기 직접 전송 전용',
+    directOnlyHint: '동기 방식으로 직접 전송하며 전송 기록에 남지 않습니다.',
+    conflictTitle: '다른 사용자가 이 문구를 변경했습니다',
+    conflictHint:
+      '저장되지 않았습니다. 유지할 변경 내용을 복사한 후 최신 문구를 불러오세요.',
+    loadLatest: '내 변경 내용을 버리고 최신 문구 불러오기',
     title: '알림 템플릿',
     filters: '템플릿 필터',
     search: '알림 템플릿 검색',
@@ -73,7 +78,6 @@ const koKR: LocaleResource<typeof enUS> = {
     noChannel: "설정된 채널이 없습니다. '채널' 탭에서 추가하거나 활성화하세요.",
     notEditable:
       '이 템플릿의 문구는 플러그인 코드에 정의되어 있어 여기에서 변경할 수 없습니다.',
-    reload: '다시 불러오기',
     restore: '기본 문구로 복원',
     restoreDescription:
       '사용자 지정 제목과 본문({{language}})을 삭제하고 기본 문구를 다시 사용합니다.',
@@ -313,7 +317,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 채널에 설정된 그룹이나 주소로 테스트 메시지 1건을 보냅니다. 결과는 전송 기록에 표시됩니다.',
     testSend: '테스트 보내기',
     testSent:
-      '테스트가 접수되었습니다 · 기록 {{id}}. 최근 24시간 집계에 반영되었습니다.',
+      '테스트가 접수되었습니다(기록 {{id}}). 최근 24시간 집계에 반영되었습니다.',
     testFailed: '테스트를 보내지 못했습니다.',
     attention: '확인 필요',
     builtinBadge: '기본 제공',
@@ -429,6 +433,33 @@ const koKR: LocaleResource<typeof enUS> = {
       unknown: '결과 알 수 없음',
       pending: '대기 중',
       accepted: '접수됨',
+      skipped: '건너뜀',
+    },
+    skipped: {
+      search: '알림 ID, 원본 이름 또는 ID(정확히 일치)',
+      reasonsColumn: '건너뛴 이유',
+      back: '전송 상세 정보로 돌아가기',
+      deliveriesColumn: '전송 수',
+      view: '건너뛴 수신자 보기',
+      title: '건너뛴 수신자',
+      hint: '이 알림이 전송되지 않은 사람과 그 이유입니다.',
+      empty: '이 알림에서 건너뛴 사람이 없습니다.',
+      limited: '전체 {{total}}건 중 처음 {{shown}}건을 표시합니다.',
+      emptyTitle: '건너뛴 알림이 없습니다',
+      noResults: '필터와 일치하는 건너뛴 알림이 없습니다',
+      nobody: '모든 수신자를 건너뛰어 이 알림을 받은 사람이 없습니다.',
+      reasons: {
+        preference: '수신자가 끔',
+        no_channel: '사용 가능한 채널 없음',
+        no_recipient: '채널에 주소 없음',
+      },
+      reasonHints: {
+        preference: '수신자가 개인 알림 설정에서 이 채널을 껐습니다.',
+        no_channel:
+          "이 유형의 활성화된 채널이 없습니다. '채널' 탭에서 추가하거나 활성화하세요.",
+        no_recipient:
+          '수신자의 계정에 이 채널로 보낼 수 있는 주소나 기기가 없습니다.',
+      },
     },
     channel: '채널',
     kind: '알림 템플릿',

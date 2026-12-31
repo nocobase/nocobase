@@ -273,7 +273,6 @@ const esES: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: 'Usuarios',
-      category: 'Cuentas',
       name: 'Invitación de usuario',
       trigger:
         'Un administrador invita a alguien, o reenvía una invitación, con el correo electrónico seleccionado.',

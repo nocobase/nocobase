@@ -775,6 +775,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Abrir aba Notificações',
     nodeSummaryEdit: 'Editar',
     nodeSummaryView: 'Ver',
+    discardTitle: 'Descartar suas alterações?',
     discardHint:
       'Se você sair sem salvar, as alterações desta regra serão perdidas.',
     nodeSummaryChannels: 'Canais: {{channels}}',

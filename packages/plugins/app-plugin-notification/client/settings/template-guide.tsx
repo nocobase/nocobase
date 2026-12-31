@@ -15,17 +15,19 @@ import { CopyCard } from './channels-tab.js';
 const NOTIFICATION_TEMPLATE_PROMPT_VALUES: Readonly<Record<string, string>> = {
   skill: 'nocobase-app-plugin-notification',
   reference: 'references/template-directory.md',
-  registry: 'notificationTemplateRegistryToken',
-  module: '@nocobase/app-plugin-notification/server',
+  module: '@nocobase/notification',
+  service: 'notificationServiceToken',
   boot: 'boot()',
-  register: 'register()',
+  register: 'templates.register()',
   id: '<plugin>.<event>',
-  policies: "{ 'in-app': 'required', email: 'on' }",
-  content: 'content({ locale, data, channelType, targetUrl })',
+  policies: "{ 'in-app': 'on', email: 'off' }",
+  defaults:
+    "defaults: { 'en-US': { title: 'Order {{number}}', body: 'Ready for pickup.' } }",
   shutdown: 'shutdown()',
   text: '{ ns, key, defaultValue }',
-  service: 'notificationServiceToken',
-  notify: "notify('<id>', { to: userIds, data, idempotencyKey })",
+  send: "send({ to: { users: userIds }, template: '<plugin>.<event>', data, idempotencyKey })",
+  directOnly: "deliveryMode: 'direct-only'",
+  sendDirect: 'sendDirect()',
 };
 
 /**

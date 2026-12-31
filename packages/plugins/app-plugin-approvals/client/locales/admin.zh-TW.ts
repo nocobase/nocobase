@@ -711,6 +711,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: '前往通知頁',
     nodeSummaryEdit: '編輯',
     nodeSummaryView: '檢視',
+    discardTitle: '捨棄修改？',
     discardHint: '若未儲存就離開，對此規則的變更將會遺失。',
     nodeSummaryChannels: '管道：{{channels}}',
     nodeSummaryCustomCopy: '自訂文案',

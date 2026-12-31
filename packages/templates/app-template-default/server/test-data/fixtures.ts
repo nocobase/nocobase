@@ -237,6 +237,25 @@ export class Fixtures {
       },
       declarations: [
         {
+          on: [
+            'GET /api/notifications/templates',
+            'GET /api/notifications/templates/{templateId}',
+            'POST /api/notifications/templates/{templateId}/preview',
+            'GET /api/notifications/dispatches',
+            'GET /api/notifications/dispatches/{dispatchId}',
+          ],
+          access: 'notification/read',
+          reason: 'Notification settings read grant.',
+        },
+        {
+          on: [
+            'PUT /api/notifications/templates/{templateId}',
+            'DELETE /api/notifications/templates/{templateId}',
+          ],
+          access: 'notification/manage',
+          reason: 'Notification settings manage grant.',
+        },
+        {
           on: ['GET /api/notificationInApp/messages'],
           access: 'own',
           reason: 'The inbox is scoped to the current session.',

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { settleShutdown } from './shutdown.js';
+import { AUTH_NUMBER_LIMITS } from './config.js';
 import {
   resolveMailSenderFactory,
   type MailSender,
@@ -25,6 +26,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   APIError,
   betterAuth,
+  BASE_ERROR_CODES,
   getBaseURL,
   getOrigin,
   type AuthContext,
@@ -519,8 +521,9 @@ export class Auth {
     const resetGate = createAuthMiddleware(async (context) =>
       this.resetPolicy.prepareRequest(context),
     );
-    const sessionGuard = createAuthMiddleware(async (context) => {
+    const requestGuard = createAuthMiddleware(async (context) => {
       guardSessionLookups(context);
+      applyPasswordLimits(context);
     });
     // Read through the hook's own adapter when there is one: it runs on the sign-in's transaction, which may hold
     // the only connection (SQLite).
@@ -606,7 +609,7 @@ export class Auth {
         before: Object.assign(
           async (...args: Parameters<typeof configuredBefore>) => {
             await resetGate(...args);
-            await sessionGuard(...args);
+            await requestGuard(...args);
             return configuredBefore(...args);
           },
           configuredBefore,
@@ -1462,4 +1465,46 @@ function apiKeyIdOf(context: {
     context.path === '/api-key/create' ? 'id' : 'keyId',
   );
   return typeof id === 'string' && id ? id : undefined;
+}
+
+// Better Auth uses one limit for both fields. Replace only the request's password
+// object so concurrent registrations and resets keep the configured policy.
+const existingPasswordPaths = new Set([
+  '/sign-in/email',
+  '/sign-in/username',
+  '/verify-password',
+  '/delete-user',
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/get-totp-uri',
+  '/two-factor/generate-backup-codes',
+]);
+
+function applyPasswordLimits({
+  path,
+  body,
+  context,
+}: {
+  path: string;
+  body?: { newPassword?: string; currentPassword?: string };
+  context: Pick<AuthContext, 'password'>;
+}): void {
+  const { password } = context;
+  const maxPasswordLength = AUTH_NUMBER_LIMITS.passwordLength.max;
+  if (path === '/change-password') {
+    if (
+      body?.newPassword &&
+      body.newPassword.length > password.config.maxPasswordLength
+    )
+      throw APIError.from('BAD_REQUEST', BASE_ERROR_CODES.PASSWORD_TOO_LONG);
+    if (
+      body?.currentPassword &&
+      body.currentPassword.length > maxPasswordLength
+    )
+      throw APIError.from('BAD_REQUEST', BASE_ERROR_CODES.INVALID_PASSWORD);
+  } else if (!existingPasswordPaths.has(path)) return;
+  context.password = {
+    ...password,
+    config: { ...password.config, maxPasswordLength },
+  };
 }

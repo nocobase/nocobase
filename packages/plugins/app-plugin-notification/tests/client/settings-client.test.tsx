@@ -15,6 +15,7 @@ import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import jaJP from '../../client/locales/ja-JP.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
@@ -282,7 +283,7 @@ function renderDeliveries(
             },
           },
         };
-      if (path === 'notifications/kinds') return { data: [] };
+      if (path === 'notifications/templates') return { data: [] };
       if (path === 'notifications/deliveries')
         return { data: [entry], meta: { statusCounts: { failed: 1 } } };
       if (path === 'notifications/deliveries/d1')
@@ -437,7 +438,7 @@ describe('delivery source', () => {
     expect(
       within(drawer).getByRole('link', { name: 'PO-000005' }),
     ).toBeVisible();
-    expect(within(drawer).getByText('purchaseOrder · order-5')).toBeVisible();
+    expect(within(drawer).getByText('purchaseOrder: order-5')).toBeVisible();
   });
 
   it('links the type and id to the record when the send gave a page but no name', async () => {
@@ -450,14 +451,14 @@ describe('delivery source', () => {
     const drawer = await screen.findByRole('dialog');
     // Both the list row behind the drawer and the drawer open the record.
     const links = await screen.findAllByRole('link', {
-      name: 'purchaseOrder · order-5',
+      name: 'purchaseOrder: order-5',
       hidden: true,
     });
     expect(links).toHaveLength(2);
     for (const link of links)
       expect(link).toHaveAttribute('href', '/orders/order-5');
     expect(
-      within(drawer).getByRole('link', { name: 'purchaseOrder · order-5' }),
+      within(drawer).getByRole('link', { name: 'purchaseOrder: order-5' }),
     ).toBeVisible();
   });
 
@@ -469,7 +470,7 @@ describe('delivery source', () => {
     });
     const drawer = await screen.findByRole('dialog');
     expect(
-      await within(drawer).findByText('purchaseOrder · order-5'),
+      await within(drawer).findByText('purchaseOrder: order-5'),
     ).toBeVisible();
     expect(screen.queryAllByRole('link', { hidden: true })).toEqual([]);
   });
@@ -656,6 +657,98 @@ describe('delivery log pages', () => {
       expect(query()).toMatchObject({ channel: 'mail' });
       expect(search).toHaveValue('');
     });
+  });
+
+  it('lists the sends that left people out, and says who and why, also from a delivery of the same send', async () => {
+    const calls: Call[] = [];
+    const log = {
+      id: 'n1',
+      kind: 'approval.requested',
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      status: 'completed',
+      createdAt: '2026-11-20T08:00:00.000Z',
+      updatedAt: '2026-11-20T08:00:00.000Z',
+    };
+    const skippedSummary = { preference: 100, no_channel: 1 };
+    const skipped = [
+      {
+        userId: 'u1',
+        userName: 'Alice',
+        channelType: 'email',
+        reason: 'no_channel',
+      },
+      ...Array.from({ length: 100 }, (_, index) => ({
+        userId: `user-${index}`,
+        channelType: 'email',
+        reason: 'preference',
+      })),
+    ];
+    let deliveries: readonly object[] = [];
+    await render(
+      <Log onChanged={() => {}} initial={{ channel: 'mail' }} />,
+      ({ path }) => {
+        if (path === 'notifications/dispatches')
+          return {
+            data: [{ log, deliveries: [], skippedSummary }],
+            meta: { total: 1, page: 1, pageSize: 20 },
+          };
+        if (path === 'notifications/dispatches/n1')
+          return { data: { log, deliveries, skipped, skippedSummary } };
+        if (path === 'notifications/deliveries')
+          return { data: [row('d1')], meta: { statusCounts: {}, total: 1 } };
+        if (path === 'notifications/deliveries/d1')
+          return { data: { ...row('d1'), attempts: [], retryAudits: [] } };
+        return permissions(['read']);
+      },
+      calls,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Skipped' }));
+    const cell = await screen.findByText('No channel available');
+    expect(
+      calls.findLast(({ path }) => path === 'notifications/dispatches')?.query,
+    ).toMatchObject({ skipped: 'true', page: '1', pageSize: '20' });
+    // A recipient left out has no delivery, so there is no channel to filter by.
+    expect(
+      calls.findLast(({ path }) => path === 'notifications/dispatches')?.query,
+    ).not.toHaveProperty('channel');
+    expect(
+      screen.queryByRole('combobox', { name: enUS.deliveries.channel }),
+    ).toBeNull();
+    fireEvent.click(cell);
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(
+      await drawer.findByText(enUS.deliveries.skipped.nobody),
+    ).toBeVisible();
+    expect(drawer.getByText('Alice')).toBeVisible();
+    expect(
+      drawer.getByText(enUS.deliveries.skipped.reasonHints.preference),
+    ).toBeVisible();
+    expect(drawer.getByText('Showing the first 100 of 101.')).toBeVisible();
+    expect(drawer.getByText('user-98')).toBeVisible();
+    expect(drawer.queryByText('user-99')).toBeNull();
+    expect(
+      drawer.queryByRole('button', { name: enUS.deliveries.skipped.back }),
+    ).toBeNull();
+    fireEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    deliveries = [{}];
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await screen.findByRole('columnheader', { name: 'Attempts' });
+    fireEvent.click(screen.getAllByRole('row')[1]!);
+    const delivery = within(await screen.findByRole('dialog'));
+    fireEvent.click(
+      await delivery.findByRole('button', {
+        name: enUS.deliveries.skipped.view,
+      }),
+    );
+    expect(await delivery.findByText('Alice')).toBeVisible();
+    expect(delivery.queryByText(enUS.deliveries.skipped.nobody)).toBeNull();
+    fireEvent.click(
+      delivery.getByRole('button', { name: enUS.deliveries.skipped.back }),
+    );
+    expect(await delivery.findByText(enUS.deliveries.deliveryId)).toBeVisible();
   });
 
   it('shows only the failure of a first read, and never the rows of other filters', async () => {
@@ -868,7 +961,7 @@ function renderSettings(
             ],
           },
         };
-      if (path === 'notifications/kinds') return { data: [] };
+      if (path === 'notifications/templates') return { data: [] };
       return new Response(null, { status: 404 });
     },
     calls,
@@ -1547,6 +1640,11 @@ describe('notification settings page', () => {
       'Add a notification template to this NocoBase application.',
     ],
     ['zh-CN', '复制', '请在这个 NocoBase 应用中添加一个通知模板。'],
+    [
+      'ja-JP',
+      'コピー',
+      'この NocoBase アプリケーションに通知テンプレートを追加してください。',
+    ],
   ])(
     'copies the prompt for a development agent in %s, with the code named as it is',
     async (locale, copyLabel, opening) => {
@@ -1562,6 +1660,7 @@ describe('notification settings page', () => {
           [NS]: {
             'en-US': () => Promise.resolve(enUS),
             'zh-CN': () => Promise.resolve(zhCN),
+            'ja-JP': () => Promise.resolve(jaJP),
           },
         },
       });
@@ -1572,15 +1671,21 @@ describe('notification settings page', () => {
       for (const name of [
         'nocobase-app-plugin-notification',
         'references/template-directory.md',
-        'notificationTemplateRegistryToken',
-        '@nocobase/app-plugin-notification/server',
-        'register()',
-        'content({ locale, data, channelType, targetUrl })',
+        '@nocobase/notification',
         'notificationServiceToken',
-        "notify('<id>', { to: userIds, data, idempotencyKey })",
+        'templates.register()',
+        "{ 'in-app': 'on', email: 'off' }",
+        "title: 'Order {{number}}'",
+        "send({ to: { users: userIds }, template: '<plugin>.<event>', data, idempotencyKey })",
+        "deliveryMode: 'direct-only'",
+        'sendDirect()',
       ])
         expect(copied).toContain(name);
-      expect(copied).not.toMatch(/\{\{/u);
+      // Every placeholder of the prompt is filled in; the one left belongs to the example template.
+      expect(copied.match(/\{\{\w+\}\}/gu)).toEqual(['{{number}}']);
+      expect(copied).not.toMatch(
+        /notify\(|app-plugin-notification\/server|[·・･]/u,
+      );
     },
   );
 
@@ -1999,7 +2104,7 @@ describe('notification settings page', () => {
               },
             },
           };
-        if (call.path === 'notifications/kinds') return { data: [] };
+        if (call.path === 'notifications/templates') return { data: [] };
         if (call.path === 'notifications/runtimeSettings') {
           if (call.method === 'PATCH') {
             saved = call.json;
@@ -2114,6 +2219,12 @@ describe('notification settings page', () => {
     expect(
       await screen.findByText('Enter a value from 1 to 20.'),
     ).toBeVisible();
+    // A negative number is out of range; a fraction is not a whole number.
+    fireEvent.change(attempts, { target: { value: '-1' } });
+    expect(screen.getByText('Enter a value from 1 to 20.')).toBeVisible();
+    fireEvent.change(attempts, { target: { value: '1.5' } });
+    expect(screen.getByText('Enter a whole number.')).toBeVisible();
+    expect(saved).toBeUndefined();
     fireEvent.change(attempts, { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Time between attempts'), {
       target: { value: '30' },

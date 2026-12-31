@@ -1,5 +1,11 @@
 # Notification upgrades
 
+Existing applications must add `@nocobase/notification` to their own `dependencies` using the compatible version from TARGET. Keep the notification plugin registered for storage, routes and settings. Run `pnpm install`, `pnpm nocobase db apply` and `pnpm nocobase skills sync`. Verify the new `notificationTemplates` table and preserve historical `kind` columns.
+
+Import `notificationServiceToken` from `@nocobase/notification` on the server. Resolve it from the application container, register each business template with `notifications.templates.register()` during provider boot, and call `notifications.send({ to: { users: userIds }, template, data })` after the business transaction commits. Use `@nocobase/notification/shared` for browser types and `@nocobase/notification/testing` for isolated tests.
+
+Review every in-app policy. The global lock is gone. Declare `'in-app': 'required'` where people must receive messages and `'in-app': 'on'` where they may opt out. Test both with a normal account.
+
 ## Decide which changes apply
 
 Use this reference when BASE → TARGET changes notification contracts consumed by the application or its plugins. The `@nocobase/app-plugin-notification` 2.0.0 prerelease line introduces class-based channel registration and removes the TestAdapter protocol. Check the actual resolved BASE and TARGET packages, declarations and release notes; a merged framework PR does not establish which version an application has installed. Apply only changes the application still needs.
@@ -42,7 +48,7 @@ For a custom extension being migrated, follow the target notification Skill's ch
 
 Preserve delivery identities during this change. Built-in classes retain historical `channelType` values such as `email` for SMTP/Resend and `im` for the webhook transports, alongside `providerType`; those stored fields are not extra registrations to remove. A custom legacy extension with a different message-family identity can keep its compatible factories. Moving it to a class requires draining pending/retryable work or an explicit history migration plan before changing that identity. Do not rename or replace a configured channel while its old deliveries still need retries.
 
-`send()` and `sendTransient()` inputs and outputs are unchanged. `send()` still takes `messages` keyed by configured channel name; this upgrade introduces neither an array input nor a `submit()` API. TestAdapter removal itself requires no database migration or deletion of notifications, deliveries, attempts, retry audits or inbox records, including historical test notifications. Review separate package migrations through the [database upgrade workflow](database-upgrades.md).
+Replace legacy user calls with template sends. For native messages pass one named channel and one message per call. Preserve existing grouped sends through the compatibility adapter until callers can handle separate dispatch IDs. Migrate transient mail to `sendDirect()` and check `results`. Move channel registration to `notifications.channels.registerChannelType()`.
 
 ## WeCom group bots
 

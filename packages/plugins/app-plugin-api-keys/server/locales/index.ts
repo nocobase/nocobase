@@ -1,6 +1,4 @@
-import type { LocaleLoaders } from '@nocobase/i18n';
-
-const locales: LocaleLoaders = {
+const locales: Record<string, () => Promise<typeof import('./en-US.js')>> = {
   'en-US': () => import('./en-US.js'),
   'zh-CN': () => import('./zh-CN.js'),
   'zh-TW': () => import('./zh-TW.js'),

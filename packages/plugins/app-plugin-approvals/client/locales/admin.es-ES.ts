@@ -781,6 +781,7 @@ const adminEsES: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Abrir pestaña Notificaciones',
     nodeSummaryEdit: 'Editar',
     nodeSummaryView: 'Ver',
+    discardTitle: '¿Descartar los cambios?',
     discardHint: 'Si sales sin guardar, se perderán los cambios de esta regla.',
     nodeSummaryChannels: 'Canales: {{channels}}',
     nodeSummaryCustomCopy: 'Texto personalizado',

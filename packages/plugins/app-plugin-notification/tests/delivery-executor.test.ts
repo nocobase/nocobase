@@ -10,12 +10,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type {
   ChannelInstance,
   ChannelPreparationInput,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import type {
   NotificationProviderSendInput,
   ProviderSendResult,
-} from '../server/types.js';
+} from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 
 let storagePath: string;

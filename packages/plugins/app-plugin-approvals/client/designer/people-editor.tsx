@@ -1,7 +1,7 @@
 /**
  * Who starts an approval or takes part in a step, on the community version page (ui.md 5.5, 5.10): the people in
- * effect, whether this environment changed them, and, for who may configure people, the picker that changes them in
- * place, going back to the defaults, and a new version for one that can no longer change.
+ * effect, whether this environment changed them, and, where they can be changed, the picker in their place, which
+ * saves each complete change, and going back to the defaults.
  */
 import { useToaster } from '@nocobase/app-client';
 import {
@@ -10,7 +10,7 @@ import {
   useUserScopeTypes,
   type UserScopePickerProps,
 } from '@nocobase/app-plugin-users/client';
-import { Loader, Pencil, RotateCcw, UserPen } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import {
   useContext,
   useEffect,
@@ -167,11 +167,11 @@ function StepPeopleView({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const toaster = useToaster();
-  const link = linkState(useLocation().state);
-  const linked = link?.people === stepKey;
-  const [open, setOpen] = useState(linked && link?.edit === true);
+  const linked = linkState(useLocation().state)?.people === stepKey;
   const [restoring, setRestoring] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Restoring the default drops a change that is still held.
+  const [restores, setRestores] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // On a phone the panel is under the flow, out of sight.
@@ -187,19 +187,22 @@ function StepPeopleView({
   const outdated =
     !frozen && (version?.defaultsUpdated.includes(stepKey) ?? false);
 
-  const apply = async (patch: EnvPatch, done: string): Promise<boolean> => {
+  const save = async (patch: EnvPatch): Promise<boolean> => {
     if (!editing) return false;
-    setBusy(true);
     try {
       await editing.save(patch);
-      toaster.show({ type: 'success', title: done });
       return true;
     } catch (error) {
       toaster.show({ type: 'error', title: errorMessage(t, error) });
       return false;
-    } finally {
-      setBusy(false);
     }
+  };
+  const apply = async (patch: EnvPatch, done: string): Promise<boolean> => {
+    setBusy(true);
+    const saved = await save(patch);
+    setBusy(false);
+    if (saved) toaster.show({ type: 'success', title: done });
+    return saved;
   };
   const words = { env, stepKey, roleTitle, fieldTitle };
 
@@ -207,122 +210,86 @@ function StepPeopleView({
   const content = (
     <>
       <div ref={box} className='grid gap-2.5' data-slot='approval-step-people'>
-        {open && editable && editing ? (
-          <PeopleForm
-            step={step}
-            files={editing.version.files}
-            live={editing.live}
-            busy={busy}
-            fieldTitle={fieldTitle}
-            onDirty={editing.setDirty}
-            onCancel={() => setOpen(false)}
-            onSave={async (value) => {
-              if (
-                await apply(
-                  savePatch(step, value),
-                  t('admin.environmentPeople.saved', { step: name }),
-                )
-              )
-                setOpen(false);
-            }}
-          />
+        {editable && editing ? (
+          <EnvironmentScopes>
+            <PeopleFields
+              key={restores}
+              step={step}
+              files={editing.version.files}
+              fieldTitle={fieldTitle}
+              onDirty={editing.setDirty}
+              onSave={(value) => save(savePatch(step, value))}
+            />
+          </EnvironmentScopes>
         ) : (
-          <>
-            <div className='rounded-lg border border-input bg-card px-3 py-2.5 text-sm'>
-              {step.everyone || step.current.length ? (
-                <Conditions
-                  {...words}
-                  conditions={step.everyone ? 'everyone' : step.current}
-                />
-              ) : (
-                <p className='text-(--status-warning)'>
-                  {t(
-                    stepKey === 'start'
-                      ? 'admin.basic.initiatorsEmpty'
-                      : 'admin.flowView.people.missing',
-                  )}
-                </p>
-              )}
-            </div>
-            {missing || unavailable ? (
-              <Hint tone='warning'>
+          <div className='rounded-lg border border-input bg-card px-3 py-2.5 text-sm'>
+            {step.everyone || step.current.length ? (
+              <Conditions
+                {...words}
+                conditions={step.everyone ? 'everyone' : step.current}
+              />
+            ) : (
+              <p className='text-(--status-warning)'>
                 {t(
-                  `admin.environmentPeople.${unavailable ? 'unavailableStep' : 'missingStep'}`,
+                  stepKey === 'start'
+                    ? 'admin.basic.initiatorsEmpty'
+                    : 'admin.flowView.people.missing',
                 )}
-              </Hint>
+              </p>
+            )}
+          </div>
+        )}
+        {missing || unavailable ? (
+          <Hint tone='warning'>
+            {t(
+              `admin.environmentPeople.${unavailable ? 'unavailableStep' : 'missingStep'}`,
+            )}
+          </Hint>
+        ) : null}
+        {outdated ? (
+          <div
+            role='status'
+            className='grid gap-2 rounded-lg bg-muted px-3 py-2.5 text-xs'
+          >
+            <p>{t('admin.environmentPeople.defaultsChanged')}</p>
+            <div className='grid gap-1'>
+              <p className='font-medium'>
+                {t('admin.environmentPeople.newDefault')}
+              </p>
+              <Conditions {...words} conditions={defaultsOf(step)} />
+            </div>
+          </div>
+        ) : null}
+        {editable && (step.restorable || outdated) ? (
+          <div className='flex flex-wrap items-center gap-2'>
+            {step.restorable ? (
+              <Button
+                size='sm'
+                variant='ghost'
+                disabled={busy}
+                onClick={() => setRestoring(true)}
+              >
+                <RotateCcw aria-hidden />
+                {t('admin.environmentPeople.restore')}
+              </Button>
             ) : null}
             {outdated ? (
-              <div
-                role='status'
-                className='grid gap-2 rounded-lg bg-muted px-3 py-2.5 text-xs'
+              <Button
+                size='sm'
+                variant='ghost'
+                disabled={busy}
+                onClick={() =>
+                  void apply(
+                    keepPatch(step),
+                    t('admin.environmentPeople.kept', { step: name }),
+                  )
+                }
               >
-                <p>{t('admin.environmentPeople.defaultsChanged')}</p>
-                <div className='grid gap-1'>
-                  <p className='font-medium'>
-                    {t('admin.environmentPeople.newDefault')}
-                  </p>
-                  <Conditions {...words} conditions={defaultsOf(step)} />
-                </div>
-              </div>
+                {t('admin.environmentPeople.keep')}
+              </Button>
             ) : null}
-            {editable ? (
-              <div className='flex flex-wrap items-center gap-2'>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  disabled={busy}
-                  onClick={() => setOpen(true)}
-                >
-                  <Pencil aria-hidden />
-                  {t('admin.environmentPeople.edit')}
-                </Button>
-                {step.restorable ? (
-                  <Button
-                    size='sm'
-                    variant='ghost'
-                    disabled={busy}
-                    onClick={() => setRestoring(true)}
-                  >
-                    <RotateCcw aria-hidden />
-                    {t('admin.environmentPeople.restore')}
-                  </Button>
-                ) : null}
-                {outdated ? (
-                  <Button
-                    size='sm'
-                    variant='ghost'
-                    disabled={busy}
-                    onClick={() =>
-                      void apply(
-                        keepPatch(step),
-                        t('admin.environmentPeople.kept', { step: name }),
-                      )
-                    }
-                  >
-                    {t('admin.environmentPeople.keep')}
-                  </Button>
-                ) : null}
-              </div>
-            ) : editing?.adjust ? (
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  disabled={editing.adjusting}
-                  onClick={() => editing.adjust?.(stepKey)}
-                >
-                  <UserPen aria-hidden />
-                  {t('admin.environmentPeople.adjust')}
-                </Button>
-                <p className='min-w-0 flex-1 basis-48 text-xs text-muted-foreground'>
-                  {t(
-                    `admin.environmentPeople.${frozen ? 'frozenStep' : 'activeStep'}`,
-                  )}
-                </p>
-              </div>
-            ) : null}
-          </>
-        )}
+          </div>
+        ) : null}
       </div>
       <AlertDialog open={restoring} onOpenChange={setRestoring}>
         <AlertDialogContent>
@@ -345,7 +312,10 @@ function StepPeopleView({
                 void apply(
                   restorePatch(step),
                   t('admin.environmentPeople.restored', { step: name }),
-                ).then(() => setRestoring(false))
+                ).then((restored) => {
+                  setRestoring(false);
+                  if (restored) setRestores((count) => count + 1);
+                })
               }
             >
               {t('admin.environmentPeople.restore')}
@@ -367,74 +337,80 @@ function StepPeopleView({
   );
 }
 
-/** Edits the people of one step; nothing changes until it is saved. */
-function PeopleForm(props: PeopleFormProps): ReactElement {
-  return (
-    <EnvironmentScopes>
-      <PeopleFields {...props} />
-    </EnvironmentScopes>
-  );
-}
+type PeopleValue = readonly UserScopeCondition[] | 'everyone';
 
-interface PeopleFormProps {
-  readonly step: StepPeople;
-  readonly files: Readonly<Record<string, string>>;
-  readonly live: boolean;
-  readonly busy: boolean;
-  readonly fieldTitle?: ((name: string) => string) | undefined;
-  readonly onDirty: (dirty: boolean) => void;
-  readonly onCancel: () => void;
-  readonly onSave: (
-    value: readonly UserScopeCondition[] | 'everyone',
-  ) => Promise<void>;
-}
-
+/**
+ * The people of one step as cards. A complete change is saved at once; one that would leave the step without people,
+ * or names nobody yet, stays here until it is finished, and so does one that could not be saved.
+ */
 function PeopleFields({
   step,
   files,
-  live,
-  busy,
   fieldTitle = (name) => name,
   onDirty,
-  onCancel,
   onSave,
-}: PeopleFormProps): ReactElement {
+}: {
+  readonly step: StepPeople;
+  readonly files: Readonly<Record<string, string>>;
+  readonly fieldTitle?: ((name: string) => string) | undefined;
+  readonly onDirty: (dirty: boolean) => void;
+  /** Resolves to whether the people were saved. */
+  readonly onSave: (value: PeopleValue) => Promise<boolean>;
+}): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const types = useUserScopeTypes();
   // The preview resolves through the Users API, which only someone who may view users can call.
   const canPreview = useUserPermission('view');
-  const [people, setPeople] = useState({
-    initial: step.current,
-    value: step.current,
-  });
-  const { initial, value } = people;
-  const [everyone, setEveryone] = useState(step.everyone);
-  const [discarding, setDiscarding] = useState(false);
-  const dirty =
-    everyone !== step.everyone ||
-    (!everyone && !sameConditions(value, initial));
-  useEffect(() => {
-    onDirty(dirty);
-    return () => onDirty(false);
-  }, [dirty, onDirty]);
+  // What the cards show until it is saved.
+  const [pending, setPending] = useState<PeopleValue>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef<PeopleValue>(undefined);
+  const sending = useRef(0);
+  const saved: PeopleValue = step.everyone ? 'everyone' : step.current;
+  const value = pending ?? saved;
+  const everyone = value === 'everyone';
 
-  const incomplete = value.some((entry) => {
-    const type = types.find((item) => item.key === entry.type);
-    return (
-      !type ||
-      (type.validate && !type.validate(entry.params)) ||
-      (type.isComplete && !type.isComplete(entry.params))
-    );
-  });
   // Nobody has to receive a copy where the flow leaves it to this environment.
   const mayBeEmpty = step.field === 'to' && step.placeholder;
-  const problem = everyone
-    ? undefined
-    : !value.length && !mayBeEmpty
-      ? t('admin.environmentPeople.needPeople')
-      : incomplete
-        ? t('admin.environmentPeople.incomplete')
-        : undefined;
+  const lacksPeople = !everyone && !value.length && !mayBeEmpty;
+  const isComplete = (entry: UserScopeCondition): boolean => {
+    const type = types.find((item) => item.key === entry.type);
+    return (
+      !!type &&
+      (!type.validate || type.validate(entry.params)) &&
+      (!type.isComplete || type.isComplete(entry.params))
+    );
+  };
+  const canSave = (next: PeopleValue): boolean =>
+    next === 'everyone' ||
+    ((next.length > 0 || mayBeEmpty) && next.every(isComplete));
+  const held = pending !== undefined && (failed || !canSave(pending));
+  useEffect(() => {
+    onDirty(held);
+    return () => onDirty(false);
+  }, [held, onDirty]);
+
+  const show = (next: PeopleValue | undefined): void => {
+    latest.current = next;
+    setPending(next);
+    setFailed(false);
+  };
+  const send = async (next: PeopleValue): Promise<void> => {
+    show(next);
+    sending.current += 1;
+    const done = await onSave(next);
+    sending.current -= 1;
+    // A later change takes care of itself.
+    if (latest.current !== next) return;
+    if (done) show(undefined);
+    else setFailed(true);
+  };
+  const change = (next: PeopleValue): void => {
+    if (samePeople(next, value)) return;
+    if (!sending.current && samePeople(next, saved)) show(undefined);
+    else if (canSave(next)) void send(next);
+    else show(next);
+  };
 
   const variables = step.key !== 'start';
   const scene: UserScopePickerProps['scene'] = {
@@ -467,8 +443,9 @@ function PeopleFields({
       {step.defaultEveryone ? (
         <RadioGroup
           value={everyone ? 'all' : 'selected'}
-          onValueChange={(next) => setEveryone(next === 'all')}
-          disabled={busy}
+          onValueChange={(next) =>
+            change(next === 'all' ? 'everyone' : step.current)
+          }
           aria-label={t('admin.start.who')}
           className='flex flex-wrap gap-x-5 gap-y-2'
         >
@@ -485,9 +462,8 @@ function PeopleFields({
       {everyone ? null : (
         <UserScopePicker
           value={value}
-          onChange={(next) => setPeople((held) => ({ ...held, value: next }))}
+          onChange={change}
           scene={scene}
-          disabled={busy}
           alwaysMultiple
           preview={canPreview}
           previewSubjectLabel={t('admin.environmentPeople.previewFor')}
@@ -496,46 +472,32 @@ function PeopleFields({
       {step.key === 'start' && !step.defaultEveryone ? (
         <Hint>{t('admin.environmentPeople.everyoneLocked')}</Hint>
       ) : null}
-      {live ? <Hint>{t('admin.environmentPeople.liveHint')}</Hint> : null}
-      {dirty && problem ? <Hint tone='warning'>{problem}</Hint> : null}
-      <div className='flex flex-wrap justify-end gap-2'>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={busy}
-          onClick={() => (dirty ? setDiscarding(true) : onCancel())}
-        >
-          {t('center.dialog.cancel')}
-        </Button>
-        <Button
-          size='sm'
-          disabled={busy || !dirty || Boolean(problem)}
-          onClick={() => void onSave(everyone ? 'everyone' : value)}
-        >
-          {busy ? <Loader aria-hidden className='animate-spin' /> : null}
-          {t('admin.environmentPeople.save')}
-        </Button>
-      </div>
-      <AlertDialog open={discarding} onOpenChange={setDiscarding}>
-        <AlertDialogContent size='sm'>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('admin.environmentPeople.discardTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('center.leave.description')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              {t('admin.environmentPeople.keepEditing')}
-            </AlertDialogCancel>
-            <Button variant='destructive' onClick={onCancel}>
-              {t('admin.environmentPeople.discard')}
+      {pending !== undefined && (failed || lacksPeople) ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          <Hint tone='warning'>
+            {t(
+              `admin.environmentPeople.${failed ? 'saveFailed' : 'needPeople'}`,
+            )}
+          </Hint>
+          {failed ? (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => void send(pending)}
+            >
+              {t('center.list.retry')}
             </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+          ) : null}
+          <Button size='sm' variant='ghost' onClick={() => show(undefined)}>
+            {t('admin.environmentPeople.discard')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
+
+const samePeople = (left: PeopleValue, right: PeopleValue): boolean =>
+  left === 'everyone' || right === 'everyone'
+    ? left === right
+    : sameConditions(left, right);

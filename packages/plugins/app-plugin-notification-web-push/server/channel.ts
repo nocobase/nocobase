@@ -14,7 +14,7 @@ import type {
   NotificationSettingField,
   NotificationSettingsGroup,
   ValidatedChannelMessage,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import { describePushError } from './error-guidance.js';
 import { webPushServiceToken } from './tokens.js';
 import type { WebPushMessage } from './service.js';

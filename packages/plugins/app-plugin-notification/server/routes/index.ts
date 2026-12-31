@@ -1,3 +1,10 @@
+import notificationsListDispatches from './dispatches/list.js';
+import notificationsGetDispatch from './dispatches/get.js';
+import notificationsUpdateTemplate from './templates/update.js';
+import notificationsResetTemplate from './templates/reset.js';
+import notificationsPreviewTemplate from './templates/preview.js';
+import notificationsGetTemplate from './templates/get.js';
+import notificationsListTemplates from './templates/list.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
@@ -24,6 +31,13 @@ import notificationsUpdatePreferences from './preferences/update.js';
 const routes: readonly AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 >[] = [
+  notificationsListTemplates,
+  notificationsGetTemplate,
+  notificationsPreviewTemplate,
+  notificationsResetTemplate,
+  notificationsUpdateTemplate,
+  notificationsGetDispatch,
+  notificationsListDispatches,
   notificationsListLogs,
   notificationsGetLog,
   notificationsListChannels,

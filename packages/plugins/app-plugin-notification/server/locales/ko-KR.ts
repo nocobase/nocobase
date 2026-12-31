@@ -46,7 +46,9 @@ const koKR: NotificationServerResource = {
     settingsRejected: '설정을 저장하지 못했습니다.',
   },
   audit: {
+    previewTemplate: '알림 템플릿 미리 보기',
     updateKindTemplate: '알림 템플릿 문구 변경',
+    resetTemplate: '알림 템플릿을 기본 문구로 복원',
   },
   test: {
     title: '테스트 알림',
@@ -76,6 +78,7 @@ const koKR: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: '전송',
+        logs: '전송 기록',
         rateLimits: '요청 한도',
       },
       maxAttempts: '전송당 시도 횟수',
@@ -83,6 +86,13 @@ const koKR: NotificationServerResource = {
       retryInterval: '시도 간격',
       secondsUnit: '초',
       jobs: '작업 큐',
+      retentionDays: '기록 보관 기간',
+      retentionDaysHint:
+        '이 기간이 지난 완료된 알림은 자동으로 삭제됩니다. 0을 입력하면 계속 보관합니다.',
+      daysUnit: '일',
+      pruneBatchSize: '한 번에 삭제하는 알림 수',
+      pruneBatchSizeHint:
+        '정리 작업으로 데이터베이스가 느려지면 값을 낮추세요.',
       rateLimits: {
         channelTest: '채널 테스트',
         deliveryRetry: '전송 재시도',

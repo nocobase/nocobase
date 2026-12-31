@@ -752,6 +752,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     nodeSummaryGoToPage: 'Buka tab Notifikasi',
     nodeSummaryEdit: 'Edit',
     nodeSummaryView: 'Lihat',
+    discardTitle: 'Buang perubahan Anda?',
     discardHint:
       'Jika Anda keluar tanpa menyimpan, perubahan pada aturan ini akan hilang.',
     nodeSummaryChannels: 'Saluran: {{channels}}',
