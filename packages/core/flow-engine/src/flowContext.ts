@@ -3626,9 +3626,11 @@ export class FlowEngineContext extends BaseFlowEngineContext {
       const modelClass = getModelClassName(this);
       const Ctor: new (delegate: any) => any = RunJSContextRegistry.resolve(version, modelClass) || FlowRunJSContext;
       const runCtx = new Ctor(this);
-      if (options?.preview && !runCtx.sqlPreviewScope) setupSqlPreview(runCtx, this);
-      // Keep the original script on this invocation, before any template or JSX preprocessing.
-      if (typeof source === 'string') runCtx.defineProperty('runjsSource', { value: { code: source, version } });
+      if (options?.preview && !runCtx.sqlPreviewScope) setupSqlPreview(runCtx, this, options.preview);
+      // Nested ctx.runjs() evaluates a fragment. Only the outer script and its version are saved on the model.
+      if (typeof source === 'string' && !runCtx.runjsSource) {
+        runCtx.defineProperty('runjsSource', { value: { code: source, version } });
+      }
       runCtx.defineMethod('t', (key: string, options?: any) => {
         return this.t(key, { ns: 'runjs', ...options });
       });
@@ -4622,8 +4624,9 @@ function __mergeRunJSDocMeta(base: any, patch: any): RunJSDocMeta {
 
 // Keep draft SQL resources local to this run, including delayed refreshes. Leave the
 // caller's inputArgs intact for scripts, template variables and non-SQL resources.
-function setupSqlPreview(ctx: FlowContext, delegate: FlowContext) {
-  ctx.defineProperty('sqlPreviewScope', { value: {} });
+function setupSqlPreview(ctx: FlowContext, delegate: FlowContext, preview: JSRunnerOptions['preview'] = true) {
+  const scope = typeof preview === 'object' ? preview : { active: true };
+  ctx.defineProperty('sqlPreviewScope', { get: () => (scope.active ? scope : undefined), cache: false });
   let previewSql: SQLResource;
   const getSql = () => {
     if (!previewSql) {
@@ -4693,7 +4696,7 @@ export class FlowRunJSContext extends FlowContext {
     super();
     this.addDelegate(delegate);
     if (delegate.inputArgs?.preview != null || delegate.sqlPreviewScope) {
-      setupSqlPreview(this, delegate);
+      setupSqlPreview(this, delegate, delegate.sqlPreviewScope);
     } else if (delegate instanceof FlowRuntimeContext) {
       // initResource is intentionally idempotent. A later script can also use the resource
       // directly without calling initResource a second time.
