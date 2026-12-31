@@ -2602,25 +2602,30 @@ describe('isolated application test data', () => {
     const {
       bindings,
       identities,
+      declarations,
       protected: records,
       missing,
     } = JSON.parse(readFileSync(manifest, 'utf8'));
     expect(bindings.paths['/settings/department/:page']).toEqual({
       page: 'members',
     });
+    const admin = identities.find(
+      (identity: { key: string }) => identity.key === 'admin',
+    );
     const resources = server.application.container
       .resolve(authorizationToken)
       .resources.list();
-    expect(
-      identities.find((identity: { key: string }) => identity.key === 'admin')
-        .grants,
-    ).toEqual(
+    expect(admin.grants).toEqual(
       resources
         .flatMap(({ id, actions }) =>
           Object.keys(actions).map((action) => id + '/' + action),
         )
         .sort(),
     );
+    for (const action of ['notification/read', 'notification/manage']) {
+      expect(declarations).toContainEqual(expect.objectContaining({ action }));
+      expect(admin.grants).toContain(action);
+    }
     for (const record of records) {
       for (const marker of record.markers) {
         expect(JSON.stringify(bindings)).not.toContain(marker);

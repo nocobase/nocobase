@@ -267,7 +267,7 @@ export class Fixtures {
             'GET /api/notifications/dispatches',
             'GET /api/notifications/dispatches/{dispatchId}',
           ],
-          access: 'notification/read',
+          action: 'notification/read',
           reason: 'Notification settings read grant.',
         },
         {
@@ -275,7 +275,7 @@ export class Fixtures {
             'PUT /api/notifications/templates/{templateId}',
             'DELETE /api/notifications/templates/{templateId}',
           ],
-          access: 'notification/manage',
+          action: 'notification/manage',
           reason: 'Notification settings manage grant.',
         },
         {
