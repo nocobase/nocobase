@@ -12,7 +12,7 @@
     "@nocobase/resourcer": "2.4.0-alpha.28",
     "@nocobase/utils": "2.4.0-alpha.28",
     "@types/jsonwebtoken": "^8.5.8",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.3"
   },
   "repository": {
     "type": "git",
