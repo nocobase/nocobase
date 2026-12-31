@@ -2137,6 +2137,15 @@ describe('notice.channels', () => {
             secure: false,
             from: 'team@example.test',
           },
+          // A group robot reaches nobody in particular, and a disabled channel nobody at all.
+          robot: {
+            type: 'feishu-webhook',
+            webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/test',
+          },
+          off: {
+            type: 'sms',
+            enabled: false,
+          },
         },
       },
     },
@@ -2178,6 +2187,15 @@ describe('notice.channels', () => {
         send.mock.calls[0]![0].idempotencyKey!,
       );
       expect(sent?.deliveries).toHaveLength(3);
+      // The page shows the channels a notification goes to, and none is recorded as skipped.
+      const to = send.mock.calls[0]![0].to as { channelTypes: string[] };
+      const shown = await data<{ channelTypes: string[] }>(
+        await get(admin, '/notifications/preferences'),
+      );
+      expect([...to.channelTypes].sort()).toEqual(
+        [...shown.channelTypes].sort(),
+      );
+      expect(await send.mock.results[0]!.value).toMatchObject({ skipped: [] });
       const [item] = await inbox(app, lead.id, 1);
       expect(item).toMatchObject({
         notificationId: sent!.notificationId,

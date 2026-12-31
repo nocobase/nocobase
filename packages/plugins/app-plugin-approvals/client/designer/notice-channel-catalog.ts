@@ -7,6 +7,8 @@ export function useNoticeChannelCatalog(): UseQueryResult<string[]> {
   const api = useApiClient();
   return useQuery({
     queryKey: ['approvalFlows', 'noticeChannelCatalog'],
+    // The page offers Retry, so a failure shows soon rather than after a long wait.
+    retry: 1,
     queryFn: async () => {
       try {
         const { data } = await api.request<{

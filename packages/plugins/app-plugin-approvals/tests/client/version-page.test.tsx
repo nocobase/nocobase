@@ -223,6 +223,8 @@ interface Server {
   failingSaves?: number;
   /** Saves of people wait for it, as on a slow network. */
   slowSaves?: Promise<void>;
+  /** What the application's enabled channels answer; without it, in-app and email. */
+  readonly noticeChannels?: () => unknown;
 }
 
 const defaultDetails = (): Record<number, ApprovalVersionDetail> => ({
@@ -404,7 +406,11 @@ const answer = (server: Server) => async (call: ApiCall) => {
     return { data: [], meta: { total: 0, page: 1, pageSize: 20, counts: {} } };
   if (path === 'approvalFlows/people') return { data: [ALICE, BOB, CAROL] };
   if (path === 'notifications/preferences')
-    return { data: { channelTypes: ['in-app', 'email'] } };
+    return (
+      server.noticeChannels?.() ?? {
+        data: { channelTypes: ['in-app', 'email'] },
+      }
+    );
   if (path === 'approvalFlows/noticeTemplates')
     // The application words the new task's in-app title itself; its body stays built in.
     return {
@@ -1048,7 +1054,7 @@ describe('community version page', () => {
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
-    // The channels are plain tags with their setup state; no form control and no custom rules are shown.
+    // The enabled channels are plain tags; no form control and no custom rules are shown.
     const policySection = await screen.findByRole('region', {
       name: 'Delivery channels',
     });
@@ -1123,6 +1129,49 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
+  it('tells loading and failed channels from having none', async () => {
+    let answer!: (value: unknown) => void;
+    const first = new Promise((resolve) => (answer = resolve));
+    const failure = () =>
+      Response.json({ error: { status: 500 } }, { status: 500 });
+    // The client asks once more by itself before it reports a failure.
+    const answers: unknown[] = [
+      first,
+      failure(),
+      { data: { channelTypes: [] } },
+    ];
+    const { container } = await open(
+      '/settings/approvals/flows/trip/1/notifications',
+      { flows: ['view'], calls: [], noticeChannels: () => answers.shift() },
+    );
+    await waitFor(() =>
+      expect(
+        container.ownerDocument.querySelector(
+          '[data-slot="approval-notifications-loading"]',
+        ),
+      ).not.toBeNull(),
+    );
+    expect(screen.queryByText('No available channels')).toBeNull();
+
+    answer(failure());
+    expect(
+      await screen.findByText('Notification settings could not be loaded.'),
+    ).toBeVisible();
+    expect(screen.queryByText('No available channels')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('No available channels')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('No available channels')).toBeVisible();
+    expect(drawer).not.toHaveTextContent(/Sent through|In app/);
+    expect(
+      await within(drawer).findByText(
+        /^“Example request” was copied to you at/,
+      ),
+    ).toBeVisible();
+  });
+
   describe('notification rules', () => {
     const files = {
       'flow.json': JSON.stringify({
@@ -1142,9 +1191,11 @@ describe('community version page', () => {
     function Rules({
       readOnly = false,
       config,
+      nodes,
     }: {
       readonly readOnly?: boolean;
       readonly config?: object;
+      readonly nodes?: readonly object[];
     }): ReactElement {
       const [versionNo, setVersionNo] = useState(1);
       const navigate = useNavigate();
@@ -1166,7 +1217,9 @@ describe('community version page', () => {
                 ? { ...files, 'notifications.json': JSON.stringify(config) }
                 : files
             }
-            flow={readFlow(files['flow.json'])}
+            flow={readFlow(
+              nodes ? JSON.stringify({ ...flow, nodes }) : files['flow.json'],
+            )}
             language='en-US'
             permissions={undefined}
             // The approval mutes the new task; its first step sends it again, in the app only.
@@ -1180,12 +1233,58 @@ describe('community version page', () => {
         </>
       );
     }
-    const show = async (scope: string | RegExp) => {
+    const show = async (
+      scope: string | RegExp,
+      channelTypes: readonly string[] = ['in-app', 'email'],
+    ) => {
       saveRule.mockClear();
-      await open('/', { flows: ['view'], calls: [] }, <Rules />);
+      await open(
+        '/',
+        {
+          flows: ['view'],
+          calls: [],
+          noticeChannels: () => ({ data: { channelTypes } }),
+        },
+        <Rules />,
+      );
       fireEvent.click(await screen.findByText(scope));
       return within(await screen.findByRole('dialog'));
     };
+
+    it('starts a rule with the enabled channels when it inherits none', async () => {
+      const drawer = await show('Entire approval', ['email']);
+      fireEvent.click(drawer.getByRole('radio', { name: /^Specify/ }));
+      expect(drawer.getByRole('checkbox', { name: 'Email' })).toBeChecked();
+      // The step's own rule still sends in the app, which is no longer enabled.
+      const inApp = drawer.getByRole('checkbox', { name: 'In app' });
+      expect(inApp).not.toBeChecked();
+      expect(drawer.getByText(/Not configured/)).toBeVisible();
+      fireEvent.click(drawer.getByRole('button', { name: 'Save rule' }));
+      expect(saveRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deliveryMode: 'custom',
+          channels: ['email'],
+        }),
+        { event: 'todo', scope: 'flow' },
+      );
+    });
+
+    it('cannot save a rule for specified channels when there are none', async () => {
+      saveRule.mockClear();
+      await open(
+        '/?event=approved&action=add',
+        {
+          flows: ['view'],
+          calls: [],
+          noticeChannels: () => ({ data: { channelTypes: [] } }),
+        },
+        <Rules config={{}} nodes={[{ key: 'copy', type: 'cc' }]} />,
+      );
+      const drawer = within(await screen.findByRole('dialog'));
+      fireEvent.click(drawer.getByRole('radio', { name: /^Specify/ }));
+      expect(drawer.getAllByText('No available channels').length).toBe(2);
+      expect(drawer.getByRole('button', { name: 'Save rule' })).toBeDisabled();
+    });
 
     it('hides the text of a rule that is not sent, and keeps only what was saved', async () => {
       const drawer = await show('Entire approval');

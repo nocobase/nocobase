@@ -76,7 +76,8 @@ export interface ChannelInstance<
    * This channel's recipients for application users, for `notify()`: an in-app inbox is the user, email the account
    * address, push the user's enabled devices. One call for every user of a send; a user with no recipient (no address,
    * no device) is left out of the map or maps to an empty list, and is skipped on this channel. A channel without it,
-   * such as a group webhook, takes no part in `notify()`.
+   * such as a group webhook, takes no part in `notify()`. Define it and `compose()` as methods of the class, not as
+   * instance properties: whether a type reaches users is read from the class before a channel starts.
    */
   resolveExternalRecipients?(
     addresses: readonly string[],

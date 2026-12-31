@@ -1,5 +1,6 @@
 ---
 '@nocobase/app-plugin-approvals': patch
+'@nocobase/notification': patch
 ---
 
-Derive default approval notification channels from the system's enabled user-reachable notification channels instead of a hardcoded list, and remove the default email exclusion on copy (`cc`) events so every event follows the same application defaults.
+Approval notifications follow the application's enabled notification channels that can reach individual people by default, instead of a fixed list, and copies follow the same defaults as every other event. Group robots are left out both on the Notifications tab and when sending, so they no longer leave skipped records. The Notifications tab tells loading, failed and missing channels apart. A registered channel type tells whether it reaches users with `reachesUsers`.
