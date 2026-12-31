@@ -42,6 +42,7 @@ function keys(data: Fixtures, n: number, mode: string) {
     },
     { id: assignment, userId: identityId, key },
   );
+  const systemName = mode === 'quality' ? 'Protected system API key' : systemId;
   const personalName =
     mode === 'quality' ? 'Protected personal API key' : keyId;
   if (mode === 'quality') {
@@ -54,7 +55,7 @@ function keys(data: Fixtures, n: number, mode: string) {
     data.protectPersonal(
       'api_key_system_keys',
       identityId,
-      name,
+      systemName,
       '/api/systemApiKeys/' + identityId,
     );
   }
@@ -67,7 +68,7 @@ function keys(data: Fixtures, n: number, mode: string) {
       'apikey',
       {
         id,
-        name: id === keyId ? personalName : id,
+        name: id === keyId ? personalName : systemName,
         key: 'invalid:' + id,
         enabled: 0,
         permissions:
