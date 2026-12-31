@@ -192,19 +192,51 @@ describe('models', () => {
     item.context.defineProperty('collectionField', {
       value: { type: 'belongsToMany', isAssociationField: () => true, getComponentProps: () => ({}) },
     });
-    const field = item.setSubModel('field', { use: RecordSelectFieldModel });
+    const field = item.setSubModel('field', {
+      use: RecordSelectFieldModel,
+      stepParams: { selectSettings: { quickCreate: { quickCreate: mode } } },
+    });
+    expect(field).toBeInstanceOf(RecordSelectFieldModel);
+    expect(field.use).toBe('RecordSelectFieldModel');
+    expect(field.serialize().use).toBe('RecordSelectFieldModel');
     const select = field.getFlow('selectSettings');
-    const popup = field.getFlow('popupSettings');
     expect(await shouldHideStepInSettings(field, select, select.steps.quickCreate)).toBe(true);
-    expect(await shouldHideStepInSettings(field, popup, popup.steps.openView)).toBe(true);
+    expect(field.getFlow('popupSettings').steps).toEqual({});
+    expect(field.getFlow('dropdownAdd').steps).toEqual({});
     expect(await shouldHideStepInSettings(field, select, select.steps.allowMultiple)).toBe(false);
     await select.steps.quickCreate.handler(new FlowRuntimeContext(field, select.key), { quickCreate: mode });
     expect(field.props.quickCreate).toBe('none');
 
     const ordinary = engine.createModel({ use: RecordSelectFieldModel });
-    expect(await shouldHideStepInSettings(ordinary, select, select.steps.quickCreate)).toBe(false);
-    await select.steps.quickCreate.handler(new FlowRuntimeContext(ordinary, select.key), { quickCreate: mode });
+    const nativeFlow = ordinary.getFlow('selectSettings');
+    expect(await shouldHideStepInSettings(ordinary, nativeFlow, nativeFlow.steps.quickCreate)).toBe(false);
+    expect(ordinary.getFlow('popupSettings').steps.openView).toBeDefined();
+    expect(ordinary.getFlow('dropdownAdd').steps.dropdownAdd).toBeDefined();
+    await nativeFlow.steps.quickCreate.handler(new FlowRuntimeContext(ordinary, nativeFlow.key), { quickCreate: mode });
     expect(ordinary.props.quickCreate).toBe(mode);
+  });
+
+  it('keeps the native field identifier and public settings when reloading a draft or switching back to a dropdown', () => {
+    const engine = new FlowEngine();
+    engine.registerModels({ RecordSelectFieldModel, PublicFormV2ItemModel });
+    const item = engine.createModel({
+      use: MODELS.item,
+      subModels: { field: { use: 'RecordSelectFieldModel' } },
+    });
+    const saved = item.serialize();
+    // Older drafts can also specify the component via fieldBinding.
+    saved.subModels.field.stepParams.fieldBinding = { use: 'RecordSelectFieldModel' };
+    engine.removeModelWithSubModels(item.uid);
+    const restored = engine.createModel<PublicFormV2ItemModel>({ ...saved, use: MODELS.item });
+    expect(restored.component).toBeInstanceOf(RecordSelectFieldModel);
+    expect(restored.component.getFlow('selectSettings').steps.quickCreate.hideInSettings).toBe(true);
+    expect(restored.serialize().subModels.field.use).toBe('RecordSelectFieldModel');
+
+    restored.setSubModel('field', { use: DisplayTitleFieldModel });
+    expect(restored.component).toBeInstanceOf(DisplayTitleFieldModel);
+    const dropdown = restored.setSubModel('field', { use: 'RecordSelectFieldModel' });
+    expect(dropdown.getFlow('selectSettings').steps.quickCreate.hideInSettings).toBe(true);
+    expect(engine.getModelClass('RecordSelectFieldModel')).toBe(RecordSelectFieldModel);
   });
 
   it('offer sub-forms and sub-tables only where related records can be created', () => {

@@ -10,6 +10,7 @@
 import { FormItemModel } from '@nocobase/client-v2';
 import {
   type CollectionField,
+  type CreateSubModelOptions,
   type FlowEngineContext,
   type FlowModel,
   type FlowModelContext,
@@ -18,6 +19,7 @@ import {
 import { MODELS } from '../../common/constants';
 import { fieldMenu } from './fieldMenu';
 import { allowedBindings, defaultBinding, fieldsOf, joinPath, restrictFieldActions } from './fieldPolicy';
+import { publicFieldOptions } from './PublicFormV2RecordSelectModel';
 import { publicSettings } from './publicSettings';
 
 /** The path of a field in a menu or in the settings of an item. It has a prefix inside of a sub-form. */
@@ -31,6 +33,10 @@ export class PublicFormV2ItemModel extends FormItemModel {
   onInit(options: Parameters<FormItemModel['onInit']>[0]) {
     super.onInit(options);
     restrictFieldActions(this);
+  }
+
+  setSubModel(key: string, options: CreateSubModelOptions) {
+    return super.setSubModel(key, publicFieldOptions(key, options));
   }
 
   static defineChildren(ctx: FlowModelContext) {

@@ -996,7 +996,7 @@ export function registerMenuExtensions() {
             sort: -6,
             group: 'common-actions',
           });
-        } else if (!model.context.disableSaveAsTemplate) {
+        } else {
           items.push({
             key: 'block-reference:convert-to-template',
             label: pluginT('Save as template'),
@@ -1081,7 +1081,7 @@ export function registerMenuExtensions() {
             },
           ];
         }
-        if (disablePopupTemplateMenu || model.context.disableSaveAsTemplate) {
+        if (disablePopupTemplateMenu) {
           return [];
         }
         return [

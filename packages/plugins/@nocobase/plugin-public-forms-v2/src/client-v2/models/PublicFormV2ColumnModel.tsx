@@ -10,6 +10,7 @@
 import { SubTableColumnModel, SubTableFieldModel } from '@nocobase/client-v2';
 import {
   type CollectionField,
+  type CreateSubModelOptions,
   type FlowEngineContext,
   type FlowModel,
   type FlowModelContext,
@@ -18,6 +19,7 @@ import {
 import { MODELS } from '../../common/constants';
 import { type FieldMenuItem, fieldMenu } from './fieldMenu';
 import { allowedBindings, defaultBinding, fieldsOf, joinPath, restrictFieldActions } from './fieldPolicy';
+import { publicFieldOptions } from './PublicFormV2RecordSelectModel';
 import { publicSettings } from './publicSettings';
 
 /** In the menu the model is the sub-table, in the settings of a column it is the column itself. */
@@ -31,6 +33,10 @@ export class PublicFormV2ColumnModel extends SubTableColumnModel {
   onInit(options: Parameters<SubTableColumnModel['onInit']>[0]) {
     super.onInit(options);
     restrictFieldActions(this);
+  }
+
+  setSubModel(key: string, options: CreateSubModelOptions) {
+    return super.setSubModel(key, publicFieldOptions(key, options));
   }
 
   static defineChildren(ctx: FlowModelContext) {

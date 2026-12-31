@@ -16,10 +16,9 @@ export const fieldsOf = (ctx: object) => (ctx as { publicFormsV2Fields?: Map<str
 
 export const joinPath = (prefix: string | undefined, name: string) => (prefix ? `${prefix}.${name}` : name);
 
-/** Public fields cannot open record details or create records from a dropdown. */
+/** Display fields in a public form cannot open record details. */
 export function restrictFieldActions(item: FlowModel) {
   item.context.defineProperty('disableFieldClickToOpen', { value: true });
-  item.context.defineProperty('disableFieldQuickCreate', { value: true });
   item.emitter.on('onSubModelAdded', (field: FlowModel) => {
     // A saved switch overrides the native default. The popup menu also checks the step directly.
     if (field.getFlow('displayFieldSettings')?.steps.clickToOpen) {

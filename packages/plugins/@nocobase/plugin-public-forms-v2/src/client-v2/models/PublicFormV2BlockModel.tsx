@@ -12,9 +12,14 @@ import type { FlowModel } from '@nocobase/flow-engine';
 import { MODELS } from '../../common/constants';
 import { layoutOf } from './PublicFormV2GridModel';
 
-/** The form block of NocoBase, with the same settings. What cannot be published is pointed out by the server. */
+/** The native form block with public form fields and settings. */
 export class PublicFormV2BlockModel extends CreateFormModel {
   customModelClasses = { FormItemModel: MODELS.item, FormGridModel: MODELS.grid };
+
+  static async getExtraMenuItems(...args: Parameters<typeof FlowModel.getExtraMenuItems>) {
+    const items = await super.getExtraMenuItems(...args);
+    return items.filter(({ key }) => key !== 'block-reference:convert-to-template');
+  }
 }
 
 PublicFormV2BlockModel.define({ hide: true });
