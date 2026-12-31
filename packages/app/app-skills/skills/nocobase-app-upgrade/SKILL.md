@@ -160,7 +160,7 @@ When the template changes list-return behavior, read [list navigation upgrades](
 
 When the template changes loading, empty, filtered or failed list feedback, follow [list feedback source upgrades](references/list-feedback-upgrade.md). Reconcile copied components, request owners, translations and business empty content together, and verify both new and upgraded applications with retained permissions and records.
 
-When TARGET introduces `@nocobase/app-plugin-department`, check which directory the existing application registers before merging the template. An application using the deprecated `@nocobase/app-plugin-organization` keeps its dependency and both registrations and omits the new Department dependency and registrations until a deliberate cutover. For an application adopting Department, verify the client and server registrations, apply the migrations, and follow the installed Department Skill. See [Organization legacy maintenance and cutover](references/organization-upgrade.md).
+Before merging the template, check both client and server registrations for the removed Organization plugins. If either is present, [plan the switch to Department](references/organization-upgrade.md) before adopting `@nocobase/app-plugin-department`. The two directories cannot run together, and template upgrades do not transfer directory data.
 
 When TARGET preinstalls `@nocobase/app-plugin-table-views`, follow [table settings upgrades](references/table-settings-upgrade.md): add it to `devDependencies` only, leave it unregistered and the application's DataTable copy as it is; its DataTable props are merged only when the customer turns table settings on.
 
