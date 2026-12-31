@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import {
   approvalManagementToken,
+  approvalPackagesToken,
   approvalViewsToken,
 } from '@nocobase/app-plugin-approvals/server/tokens';
 import {
@@ -52,7 +53,14 @@ const approvalFlowsListFlows: AppApiRouteContribution<AppPluginApplication> =
         responses: {
           200: listResponse(
             z.union([FlowCardSchema, FlowListItemSchema]),
-            TotalMeta,
+            z.intersection(
+              TotalMeta,
+              z.object({
+                importFailures: z
+                  .array(z.object({ key: z.string(), reason: z.string() }))
+                  .optional(),
+              }),
+            ),
           ),
           ...apiErrorResponses,
         },
@@ -79,7 +87,16 @@ const approvalFlowsListFlows: AppApiRouteContribution<AppPluginApplication> =
             ...(category ? { category } : {}),
             ...(q ? { q } : {}),
           });
-        return c.json({ data, meta: { total: data.length } });
+        const importFailures = c.get('approvalScopedKey')
+          ? []
+          : container.resolve(approvalPackagesToken).importFailures();
+        return c.json({
+          data,
+          meta: {
+            total: data.length,
+            ...(importFailures.length ? { importFailures } : {}),
+          },
+        });
       },
     );
     return new Hono().route('/', router);

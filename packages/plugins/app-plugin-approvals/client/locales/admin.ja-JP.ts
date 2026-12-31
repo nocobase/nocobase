@@ -23,6 +23,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
       '「承認フローを表示」または「すべての申請を表示」の権限を管理者に依頼してください。',
   },
   list: {
+    importFailed: '「{{name}}」の新しいバージョンをインポートできませんでした',
+    stillActive: 'バージョン {{no}} が引き続き有効です。',
     open: '開く',
     denied: '承認フローを表示する権限がありません',
     deniedHint: '「フロー」タブを開くには「承認フローを表示」権限が必要です。',

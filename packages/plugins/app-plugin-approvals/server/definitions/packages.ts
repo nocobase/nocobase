@@ -72,6 +72,13 @@ function safePath(name: string): string[] | undefined {
 }
 
 export class ApprovalPackages {
+  // Scoped to this application's directory scan, including keys with no flow row yet.
+  private readonly failures = new Map<string, string>();
+
+  public importFailures(): { key: string; reason: string }[] {
+    return Array.from(this.failures, ([key, reason]) => ({ key, reason }));
+  }
+
   public constructor(private readonly options: ApprovalPackagesOptions) {}
 
   /** A zip of version `version`, or of the draft, of approval `key`. */
@@ -187,12 +194,43 @@ export class ApprovalPackages {
         { problem: 'directoryMissing', directory: this.options.dir },
       );
     const wanted = keys ? new Set(keys) : undefined;
-    const manifest = await readBuildManifest(this.options.dir);
+    const manifest = await readBuildManifest(this.options.dir).catch(
+      (error: unknown) => {
+        if (rest.startup)
+          this.failures.set(
+            'manifest.json',
+            'Cannot read the approval manifest. Rebuild the application.',
+          );
+        throw error;
+      },
+    );
+    this.failures.delete('manifest.json');
     const { approvals, ...origin } = manifest ?? {};
     const expected =
       rest.startup && approvals ? indexApprovals(approvals) : undefined;
     const results: ImportResult[] = [];
-    const directories = await findApprovalDirectories(this.options.dir);
+    const directories = await findApprovalDirectories(this.options.dir).catch(
+      (error: unknown) => {
+        if (rest.startup)
+          this.failures.set(
+            'approvals/',
+            'Cannot read the approvals directory. Check the server log.',
+          );
+        throw error;
+      },
+    );
+    this.failures.delete('approvals/');
+    const report = (key: string, error: unknown) => {
+      if (rest.startup)
+        this.failures.set(
+          key,
+          error instanceof ApprovalFlowsError
+            ? error.message
+            : 'Import failed. Check the server log for details.',
+        );
+      if (!onError) throw error;
+      onError(key, error);
+    };
     for (const directory of directories) {
       const key = path.basename(directory);
       if (wanted && !wanted.has(key)) continue;
@@ -215,17 +253,27 @@ export class ApprovalPackages {
           directory,
           rest.authorId ?? null,
         );
-        results.push(
-          await this.options.definitions.importPackage(pkg, {
-            ...rest,
-            source: 'import',
-            verifiedBuild: Boolean(expected && restored),
-            ...(Object.keys(origin).length ? { origin } : {}),
-          }),
-        );
+        const result = await this.options.definitions.importPackage(pkg, {
+          ...rest,
+          source: 'import',
+          verifiedBuild: Boolean(expected && restored),
+          ...(Object.keys(origin).length ? { origin } : {}),
+        });
+        results.push(result);
+        if (result.status !== 'invalid') this.failures.delete(key);
+        else if (rest.startup) {
+          const problem = result.problems.find(
+            (item) => item.level === 'error',
+          );
+          this.failures.set(
+            key,
+            problem
+              ? `${problem.file} · ${problem.code} · ${problem.message}`
+              : 'Invalid approval definition.',
+          );
+        }
       } catch (error) {
-        if (!onError) throw error;
-        onError(key, error);
+        report(key, error);
       }
     }
     for (const key of expected?.keys() ?? []) {
@@ -234,8 +282,7 @@ export class ApprovalPackages {
         'Approval listed in manifest.json is missing from the directory.',
         { key },
       );
-      if (!onError) throw error;
-      onError(key, error);
+      report(key, error);
     }
     return results;
   }
