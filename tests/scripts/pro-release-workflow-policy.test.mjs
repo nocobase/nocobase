@@ -737,12 +737,12 @@ const proCheckLegs = [
     command: 'pnpm test:enterprise --part=main --shard=2/2',
   },
   {
-    part: 'smoke organization test',
+    part: 'smoke general test',
     group: 'organization',
     phase: 'test',
   },
   {
-    part: 'smoke organization lifecycle',
+    part: 'smoke general lifecycle',
     group: 'organization',
     phase: 'lifecycle',
   },

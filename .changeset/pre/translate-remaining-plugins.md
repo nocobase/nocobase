@@ -23,7 +23,6 @@
 "@nocobase/app-plugin-notification-in-app": patch
 "@nocobase/app-plugin-notification-providers": patch
 "@nocobase/app-plugin-notification-web-push": patch
-"@nocobase/app-plugin-organization": patch
 "@nocobase/app-plugin-scheduler": patch
 "@nocobase/app-plugin-table-views": patch
 "@nocobase/app-plugin-template-print": patch

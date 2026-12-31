@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-organization': patch
 '@nocobase/app-plugin-users': patch
 ---
 
