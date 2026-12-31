@@ -14,7 +14,7 @@
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/users",
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.9",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.3"
   },
   "peerDependencies": {
     "@nocobase/actions": "2.x",
