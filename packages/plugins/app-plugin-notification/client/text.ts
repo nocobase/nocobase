@@ -1,7 +1,7 @@
 import { ApiClientError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
-import type { NotificationTemplateText } from '../shared/templates.js';
+import type { NotificationTemplateText } from '@nocobase/notification/shared';
 
 export const NOTIFICATION_NAMESPACE = '@nocobase/app-plugin-notification';
 

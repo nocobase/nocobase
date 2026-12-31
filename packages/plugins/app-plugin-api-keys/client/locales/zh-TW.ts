@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'API 金鑰即將到期',
+    idle: '閒置 API 金鑰',
+    expiring: '金鑰即將到期。',
+    disabling: '閒置金鑰即將停用。',
+    owner: '金鑰擁有者。',
+    rule: '擁有者一律會收到站內提醒。',
+    language: '使用擁有者的偏好語言。',
+    name: '金鑰名稱',
+    date: '到期日期',
+    disable: '停用日期',
+  },
   navigation: {
     personal: '個人 API 金鑰',
     system: 'API 金鑰',
@@ -74,7 +86,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     revoke: '撤銷',
     open: '開啟',
     reminderSameAsMe:
-      '「{{name}}」的權限與您相同，一旦外洩，他人就能以您的身分操作，包括您的帳號。除非可信任的本機指令碼需要，否則請撤銷。',
+      '“{{name}}”：持有這把金鑰的人可以用你的所有權限呼叫 API，包括日後取得的權限，但不能用金鑰登入或管理你的帳號。若不再需要，請撤銷金鑰。',
     reminderIdle: '「{{name}}」已有 {{days}} 天未使用，若不再需要請撤銷。',
     revokeTitle: '要撤銷「{{name}}」嗎？',
     revokeDescription: '使用此金鑰的整合會立即停止運作。此操作無法復原。',
@@ -222,7 +234,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: '個人金鑰的權限',
       description:
-        '開啟後，成員可以建立「與我相同」的個人金鑰，持有這種金鑰的人可能得以用擁有者的身分登入。關閉後，新的個人金鑰都必須選擇權限。',
+        '開啟後，成員可以建立「與我相同」的個人金鑰。持有者可以用該成員的所有權限呼叫 API，但不能用金鑰登入或管理帳號。關閉後，新的個人金鑰都必須選擇權限。',
       allow: '允許成員建立擁有本人所有權限的金鑰',
     },
     maxDays: {
@@ -315,7 +327,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       '已停用，個人金鑰必須明確指定權限。如需啟用，請前往「系統設定 → API 金鑰 → 金鑰規則」，開啟「允許成員建立擁有本人所有權限的金鑰」。',
     goToKeyRules: '前往金鑰規則',
     sameAsMeWarning:
-      '權限與您相同的金鑰可以取得您的登入狀態：一旦外洩，帳號就會遭人接管，而且您日後獲得的權限也會一併納入。請只用於您自己電腦上可信任的指令碼。',
+      '持有這把金鑰的人可以用你的所有權限呼叫 API，包括日後取得的權限，但不能用金鑰登入或管理你的帳號。請只在自己裝置上可信任的指令碼中使用。',
     expiry: '有效期限',
     days_one: '{{count}} 天',
     days_other: '{{count}} 天',

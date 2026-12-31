@@ -1,3 +1,5 @@
+import type { AuthorizationContext } from '@nocobase/authorization/core';
+import type { DatabaseApi } from './database/api.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 export interface AuthorizationRecordOption {
@@ -26,6 +28,8 @@ export interface AuthorizationAdministration {
 }
 
 export interface CreateAuthorizationAdministrationOptions {
+  database: DatabaseApi;
+  context: AuthorizationContext;
   connection?: DatabaseConnection;
   resolveCollection(
     name: string,
@@ -45,6 +49,7 @@ export function createAuthorizationAdministration(
       { page, pageSize }: { readonly page: number; readonly pageSize: number },
     ): Promise<AuthorizationRecordPage | undefined> {
       const { connection } = options;
+      if (!options.database.collections.has(name)) return undefined;
       const collection = await options.resolveCollection(name);
       if (!collection) return undefined;
       const idField = collection.fields.includes('id')
@@ -53,12 +58,20 @@ export function createAuthorizationAdministration(
       if (!connection || !idField) return { items: [], total: 0 };
       // No API can tell which field a record is recognised by, so the first
       // field that reads like a name is the label.
+      const policy = await options.database.policyFor(name, options.context);
+      const allowed =
+        policy.read && policy.read !== true ? policy.read.fields : undefined;
+      const readable = (field: string) =>
+        allowed === undefined || (allowed !== false && allowed.includes(field));
+      if (!policy.read || !readable(idField)) return { items: [], total: 0 };
       const labelField =
-        ['title', 'name', 'orderNumber', 'username', 'email'].find((field) =>
-          collection.fields.includes(field),
+        ['title', 'name', 'orderNumber', 'username', 'email'].find(
+          (field) => collection.fields.includes(field) && readable(field),
         ) ?? idField;
       const fields = idField === labelField ? [idField] : [idField, labelField];
-      const repository = connection.repository(collection.name);
+      const repository = connection
+        .repository(collection.name)
+        .withPolicy(policy);
       const [rows, total] = await Promise.all([
         repository.findMany({
           select: (select) => select.fields(...fields),

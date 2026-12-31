@@ -28,6 +28,10 @@ const frFR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       "La réinitialisation du mot de passe en libre-service n'est pas activée. Contactez un administrateur pour réinitialiser votre mot de passe.",
     PASSWORD_TOO_LONG: 'Ce mot de passe est trop long.',
+    verificationEmailSent:
+      'Vérifiez votre adresse e-mail avant de vous connecter. Un e-mail de vérification a été envoyé ; consultez votre boîte de réception.',
+    verificationEmailResent:
+      'L’e-mail de vérification a été renvoyé. Consultez votre boîte de réception.',
     EMAIL_NOT_VERIFIED:
       'Vérifiez votre adresse e-mail avant de vous connecter.',
     INVALID_TOKEN: "Ce lien n'est pas valide ou a expiré.",
@@ -69,6 +73,18 @@ const frFR: LocaleResource<typeof enUS> = {
       'L’authentification à deux facteurs n’est pas configurée pour ce compte.',
     TOTP_ALREADY_ENABLED:
       'L’authentification à deux facteurs est déjà configurée. Rechargez la page.',
+  },
+  accountMail: {
+    category: 'Comptes',
+    reset: 'Réinitialisation du mot de passe',
+    verify: 'Vérification de l’adresse e-mail',
+    request: 'Un utilisateur demande à réinitialiser son mot de passe.',
+    signup: 'Un utilisateur s’inscrit ou demande un lien de vérification.',
+    recipient: 'Adresse e-mail du compte',
+    rule: 'Envoi direct si le service intégré est activé.',
+    language: 'Langue de la demande ou anglais à défaut.',
+    app: 'Nom de l’application',
+    url: 'Lien à usage unique',
   },
   settings: {
     title: 'Authentification',
@@ -297,6 +313,8 @@ const frFR: LocaleResource<typeof enUS> = {
       config: 'Configuré dans {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Ce lien de vérification est invalide ou a expiré. Connectez-vous avec votre mot de passe pour en recevoir un nouveau.',
       failed: 'Connexion impossible. Veuillez réessayer.',
       notLinked:
         'Ce compte n’est pas encore lié à un utilisateur. Connectez-vous autrement, puis liez-le dans Compte et sécurité.',

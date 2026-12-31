@@ -199,6 +199,7 @@ export async function startRelationOptions(
   return relationOptions(
     ctx.db(),
     model,
+    ctx.options.extensions?.reservedHookCollections,
     viewer.authorization,
     field,
     targetKey,

@@ -1,9 +1,10 @@
-import type { UsesScope } from '../../shared/user-scope.js';
+import type { EnvLists } from '../../shared/user-scope.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { ApprovalDelivery } from '../../shared/management-views.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import type { StoredEnv } from '../compiler/model.js';
-import { envHash, TEST_FILE, versionEnv } from './env.js';
+import { envHash, storedVersionEnv, TEST_FILE, versionEnv } from './env.js';
+import { canonical } from '../../shared/definition/canonical.js';
 import type { ImportOptions, ImportResult, VersionRow } from './service.js';
 import { fileHash } from './version-files.js';
 
@@ -51,30 +52,41 @@ function sections(
       }
     } else result.set(path, fileHash(text));
   }
-  if (env.start) result.set('env#start', fileHash(JSON.stringify(env.start)));
+  const people = (value: unknown) => fileHash(JSON.stringify(canonical(value)));
+  if (env.start) result.set('env#start', people(env.start));
   for (const [key, node] of Object.entries(env.nodes ?? {}))
-    result.set('env#nodes.' + key, fileHash(JSON.stringify(node)));
+    result.set('env#nodes.' + key, people(node));
   for (const [key, scope] of Object.entries(env.scopes ?? {}))
     result.set('env#scopes.' + key, fileHash(JSON.stringify(scope)));
   return result;
 }
+
+/** Deliveries recorded before `scopes` was retired list a step's conditions apart from its other people. */
+const currentPath = (path: string): string =>
+  path.startsWith('env#scopes.')
+    ? path === 'env#scopes.start'
+      ? 'env#start'
+      : 'env#nodes.' + path.slice('env#scopes.'.length)
+    : path;
 
 export function revertedPaths(
   base: DeliveryRow | undefined,
   current: VersionRow,
   files: Record<string, string>,
   env: StoredEnv,
-  usesScope: UsesScope,
+  envLists: EnvLists,
 ): string[] {
   const original = new Map<string, string>(
     JSON.parse(base?.sections ?? '[]') as [string, string][],
   );
-  const online = sections(current.files, versionEnv(current, usesScope));
+  const stored = sections(current.files, storedVersionEnv(current, envLists));
+  const online = sections(current.files, versionEnv(current, envLists));
   const incoming = sections(files, env);
-  return [...new Set([...original.keys(), ...online.keys()])].filter(
-    (path) =>
-      online.get(path) !== original.get(path) &&
-      online.get(path) !== incoming.get(path),
+  const edited = [...new Set([...original.keys(), ...stored.keys()])]
+    .filter((path) => stored.get(path) !== original.get(path))
+    .map(currentPath);
+  return [...new Set(edited)].filter(
+    (path) => online.get(path) !== incoming.get(path),
   );
 }
 
@@ -98,7 +110,7 @@ export async function recordDelivery(
   options: ImportOptions,
   result: ImportResult,
   now: Date,
-  usesScope: UsesScope,
+  envLists: EnvLists,
   created?: VersionRow,
   repeatedStartup = false,
 ): Promise<ImportResult> {
@@ -144,7 +156,7 @@ export async function recordDelivery(
   if (created)
     await deliveries.updateMany({
       filter: { id: record.id },
-      values: deliveryBaseline(created, usesScope),
+      values: deliveryBaseline(created, envLists),
     });
   return result;
 }
@@ -152,13 +164,13 @@ export async function recordDelivery(
 /** Activation accepts the candidate as reviewed, including edits and people added since import. */
 export function deliveryBaseline(
   version: VersionRow,
-  usesScope: UsesScope,
+  envLists: EnvLists,
 ): {
   hash: string;
   envHash: string;
   sections: string;
 } {
-  const env = versionEnv(version, usesScope);
+  const env = storedVersionEnv(version, envLists);
   return {
     hash: version.hash,
     envHash: envHash(env),

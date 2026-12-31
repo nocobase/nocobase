@@ -3,6 +3,7 @@
  * conversation hooks (fetching, sending, the actions), and the panel state `ChatProvider` keeps. The UI built on them is
  * the UI Library's agent-chat block, tested there.
  */
+import type { ChatContextInput } from '../../client/chat/context-model.js';
 import {
   appUIMessageText,
   type AppUIMessage,
@@ -91,7 +92,7 @@ const {
 } = await import('../../client/chat/message-model.js');
 const { panelStateFromSearch, withoutPanelParams, isChatShortcut } =
   await import('../../client/chat/panel-state.js');
-const { contextChips, buildPageContext, uiItemKey } =
+const { contextChips, buildPageContext, uiItemKey, withCarriedContext } =
   await import('../../client/chat/context-model.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
@@ -379,6 +380,40 @@ describe('online models', () => {
     expect(key({ ctrlKey: true })).toBe(true);
     expect(key({})).toBe(false);
     expect(key({ metaKey: true, shiftKey: true })).toBe(false);
+  });
+
+  it('adds what the page shows to the context a handover brought along', () => {
+    const none = {
+      route: '/orders',
+      pinned: [],
+      sources: [],
+      filter: null,
+      selection: null,
+      removed: new Set<string>(),
+    };
+    const item = (id: string) => ({ kind: 'order', id, label: id });
+    const carried = {
+      ...none,
+      route: '/chat',
+      pinned: [item('pinned')],
+      sources: [item('source'), item('dropped')],
+      selection: { text: 'Old words' },
+      removed: new Set(['order:dropped']),
+    };
+    const chips = (current: Partial<ChatContextInput>): string[] =>
+      contextChips(withCarriedContext(carried, { ...none, ...current })).map(
+        (chip) => (chip.kind === 'selection' ? chip.selection.text : chip.key),
+      );
+    expect(chips({})).toEqual(['order:pinned', 'order:source', 'Old words']);
+    // The page offers again what was removed, and what is carried already: neither shows twice.
+    expect(
+      chips({ sources: [item('dropped'), item('source'), item('new')] }),
+    ).toEqual(['order:pinned', 'order:source', 'order:new', 'Old words']);
+    // What the person chooses now wins over what was removed or carried.
+    expect(
+      chips({ pinned: [item('dropped')], selection: { text: 'New words' } }),
+    ).toEqual(['order:pinned', 'order:dropped', 'order:source', 'New words']);
+    expect(withCarriedContext(carried, none).route).toBe('/orders');
   });
 
   it('builds the page context from the chips, ids only and within the limits', () => {
@@ -1461,6 +1496,49 @@ describe('Personal settings › Agent', () => {
     );
     expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
     expect(screen.getByTestId('me-runtime')).toHaveTextContent('Laptop');
+  });
+
+  it('asks before closing personal runtime setup discards a changed concurrency', async () => {
+    resetApi(
+      routes({
+        'agents/chatPreferences': preferences,
+        'me/agents/runners': () => [runner('mine', { name: 'Laptop' })],
+        'me/agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
+      }),
+    );
+    const { AgentPreferenceSections } =
+      await import('../../client/pages/me/sections.js');
+    render(
+      <QueryClientProvider client={chatClient()}>
+        <MemoryRouter>
+          <AgentPreferenceSections />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('me-runtime');
+    fireEvent.click(screen.getByTestId('me-runtimes-add'));
+    const dialog = await screen.findByRole('dialog');
+    const slots = within(dialog).getByLabelText('connect.slots');
+    fireEvent.change(slots, { target: { value: '7' } });
+    const answer = async (name: string) => {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'actions.cancel' }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name,
+        }),
+      );
+    };
+    await answer('unsavedChanges.keepEditing');
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(slots).toHaveValue('7');
+    await answer('unsavedChanges.discard');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('tells that the runtimes could not be read from having none, and offers Add only once they are known', async () => {

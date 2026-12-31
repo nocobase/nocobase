@@ -40,7 +40,7 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
         tags,
         ...operation('approvalFlowsListTasks'),
         summary: 'List my tasks',
-        description: `${PARTICIPANTS} \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
+        description: `${PARTICIPANTS} Use a personal session or personal API key. Agents and scoped keys cannot list tasks. \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
         responses: {
           200: listResponse(TaskListItemSchema, TaskPageMeta),
           ...apiErrorResponses,

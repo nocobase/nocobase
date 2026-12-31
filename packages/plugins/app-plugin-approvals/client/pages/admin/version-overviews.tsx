@@ -5,7 +5,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
-import { Card, CardContent } from '#components/ui/card';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { useManagementApi } from '#hooks/use-management-api';
 import { NOTICE_TEMPLATES_KEY } from '#lib/management-api';
@@ -88,37 +87,24 @@ export function NotificationsOverview({
     select: (noticeTemplates) => ({ roles: [], noticeTemplates }),
   });
   return (
-    <section
-      aria-labelledby='approval-notifications-heading'
-      className='grid min-w-0 gap-3'
-    >
-      <h2
-        id='approval-notifications-heading'
-        className='text-lg font-semibold tracking-tight'
-      >
-        {t('admin.notice.heading')}
-      </h2>
+    <div className='grid min-w-0 gap-4'>
       {customizesNotifications(files, flow) ? (
-        <p className='rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground'>
+        <p className='rounded-lg border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground'>
           {t('admin.flowView.notifications.customized')}
         </p>
       ) : null}
-      <Card>
-        <CardContent>
-          <NoticeTable
-            approvalKey={approvalKey}
-            approvalName={approvalName}
-            versionNo={versionNo}
-            files={files}
-            flow={flow}
-            language={i18n.language}
-            text={text}
-            permissions={parseFile<FieldPermissions>(files[PERMISSIONS_FILE])}
-            events={EVENTS}
-            options={templates}
-          />
-        </CardContent>
-      </Card>
-    </section>
+      <NoticeTable
+        approvalKey={approvalKey}
+        approvalName={approvalName}
+        versionNo={versionNo}
+        files={files}
+        flow={flow}
+        language={i18n.language}
+        text={text}
+        permissions={parseFile<FieldPermissions>(files[PERMISSIONS_FILE])}
+        events={EVENTS}
+        options={templates}
+      />
+    </div>
   );
 }

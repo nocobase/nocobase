@@ -159,8 +159,9 @@ export function useNotificationSettings(): NotificationSettingsState {
     });
   const status = params.get('status');
   const filter: DeliveriesTabProps['filter'] = {
-    ...(DELIVERY_OUTCOMES.includes(status as NotificationDeliveryOutcome)
-      ? { status: status as NotificationDeliveryOutcome }
+    ...(status === 'skipped' ||
+    DELIVERY_OUTCOMES.includes(status as NotificationDeliveryOutcome)
+      ? { status: status as DeliveriesTabProps['filter']['status'] }
       : {}),
     ...Object.fromEntries(
       (['channel', 'kind', 'q', 'range', 'page', 'pageSize'] as const)

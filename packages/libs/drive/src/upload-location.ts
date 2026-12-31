@@ -1,7 +1,7 @@
 import { lstat, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { DriveDiskConfigError } from './validate.js';
+import { DriveDiskConfigError } from './disk-config.js';
 
 function invalidLocation(): never {
   throw new DriveDiskConfigError(

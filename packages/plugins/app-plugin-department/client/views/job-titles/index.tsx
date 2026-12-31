@@ -12,13 +12,11 @@ import {
 } from 'react-router';
 
 import { NoAccess } from '../../components/department-frame.js';
-import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
 import {
   DataTable,
   DataTableFilter,
   DataTableSearch,
 } from '../../components/data-table/index.js';
-import { RefreshButton } from '../../components/refresh-button.js';
 import { DirectoryLoading } from '../../components/directory-loading.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { Button } from '../../components/ui/button.js';
@@ -162,19 +160,6 @@ export function JobTitlesView(): ReactElement {
     () => ({ label: addLabel, variant: addVariant, onAdd: add }),
     [add, addLabel, addVariant],
   );
-  const refreshLabel = t('common.refresh');
-  const headerActions = useMemo(
-    () =>
-      access.read ? (
-        <RefreshButton
-          label={refreshLabel}
-          refreshing={list.loading}
-          onRefresh={reload}
-        />
-      ) : null,
-    [access.read, list.loading, refreshLabel, reload],
-  );
-  useDepartmentFrameActions(headerActions);
   if (!access.loading && !access.read) return <NoAccess />;
   const rows = list.data?.data ?? [];
   const outlet: JobTitlesOutletContext = { reload, rows };

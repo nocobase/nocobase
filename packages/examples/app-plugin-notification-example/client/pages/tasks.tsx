@@ -6,7 +6,7 @@ import {
   type ReactElement,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useApiClient, type ApiClient } from '@nocobase/app-client';
+import { useApiClient, useToaster, type ApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import { PageContainer } from '../components/page-container.js';
@@ -59,6 +59,7 @@ export default function TasksPage(): ReactElement {
     '@nocobase/app-plugin-notification-example',
   );
   const api = useApiClient();
+  const toast = useToaster();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<readonly Task[]>([]);
   const [users, setUsers] = useState<readonly User[]>([]);
@@ -120,6 +121,11 @@ export default function TasksPage(): ReactElement {
       task,
       ...current.filter((item) => item.id !== task.id),
     ]);
+    if (task.notificationFailed)
+      toast.show({
+        type: 'warning',
+        title: t('tasks.createdWithoutNotification'),
+      });
     setDrawerOpen(false);
     void navigate(`/notification-example/tasks/${task.id}`);
   }

@@ -1,4 +1,4 @@
-import type { ProviderSendResult } from '@nocobase/app-plugin-notification';
+import type { ProviderSendResult } from '@nocobase/notification';
 
 import { readProviderJson } from '../http.js';
 

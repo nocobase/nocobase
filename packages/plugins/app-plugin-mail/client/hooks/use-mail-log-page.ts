@@ -52,7 +52,8 @@ export function useReportLoading(
 /**
  * One page of a paged list, loaded whenever `load` (memoize it on its filters), the page or the page size changes, or
  * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads, and
- * none is shown once it fails.
+ * none is shown once it fails. When the list no longer reaches the page, as after its last rows were archived, the last
+ * page it still has is loaded instead.
  */
 export function useMailLogPage<T>(
   load: (page: number, pageSize: number) => Promise<MailOffsetPage<T>>,
@@ -77,6 +78,14 @@ export function useMailLogPage<T>(
     void request.load(request.page, request.pageSize).then(
       (result) => {
         if (!active) return;
+        const lastPage = Math.max(
+          1,
+          Math.ceil(result.total / request.pageSize),
+        );
+        if (result.items.length === 0 && request.page > lastPage) {
+          setPaging((value) => ({ ...value, page: lastPage }));
+          return;
+        }
         setSettled({ request, result });
         setShown(result);
       },

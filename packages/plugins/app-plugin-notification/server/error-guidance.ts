@@ -2,13 +2,13 @@ import type { Context } from 'hono';
 
 import { isNotificationTarget } from '../shared/target.js';
 import { resolveRequestText } from './http-errors.js';
-import { isServiceErrorCode, sanitizeError } from './redaction.js';
+import { isServiceErrorCode, sanitizeError } from '@nocobase/notification';
 import type { NotificationRuntime } from './runtime.js';
 import type {
   NotificationDeliveryStatus,
   NotificationErrorRecord,
-} from './store.js';
-import type { NotificationSendResult } from './types.js';
+} from '@nocobase/notification';
+import type { BatchResult as NotificationSendResult } from '@nocobase/notification';
 
 /** A stored error with what its channel type says about it, in the request's language. */
 export interface DescribedNotificationError extends NotificationErrorRecord {

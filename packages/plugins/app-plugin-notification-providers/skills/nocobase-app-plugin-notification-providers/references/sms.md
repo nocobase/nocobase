@@ -36,41 +36,44 @@ system-sms:
 - `provider` is the old alias of `type`, so the service is named `service`.
 - The service's settings live under its own name (`aliyun`, `tencent`, or the registered name).
 - Each `templates` entry is a purpose: `templateId` is the provider's template code, and `params` maps the provider's variable name to the message variable name (`{ <provider variable>: <message variable> }`). Without `params` the message variables pass through under their own names. Tencent Cloud fills variables by position, so list them in the template's order.
-- `code` is the purpose a verification code uses. `notification` is the purpose `notify()` uses, with the variables `title` (at most 60 characters) and `body` (at most 200).
+- `code` is the purpose a verification code uses. `notification` is the purpose `send()` uses, with the variables `title` (at most 60 characters) and `body` (at most 200).
 - Secrets come from the environment through `defineMailChannelsConfig`, which maps onto the channel named `system-sms`: `SMS_ALIYUN_ACCESS_KEY_ID`, `SMS_ALIYUN_ACCESS_KEY_SECRET`, `SMS_TENCENT_SECRET_ID`, `SMS_TENCENT_SECRET_KEY` (private) and `SMS_SIGN_NAME`. Name the channel `system-sms` to use them. They are never public configuration, and the settings page shows only whether each is set.
 - Startup validation rejects a channel without a `service`, `signName`, a template with a `templateId`, or a built-in service's required settings. Enabled channels are checked; `enabled: false` is skipped.
 
 ## Send
 
 ```ts
+import { notificationServiceToken } from '@nocobase/notification';
+
 const notification = app.container.resolve(notificationServiceToken);
 
-// An ordinary SMS: logged, retried, deduplicated.
+// An ordinary SMS is logged, retried and deduplicated.
 await notification.send({
   idempotencyKey: 'order-42-shipped',
-  messages: {
-    'system-sms': {
-      to: '+8613800138000', // E.164; one or up to 100 numbers
-      template: 'notification',
-      params: { title: 'Shipped', body: 'Order 42 is on its way.' },
-    },
+  to: { channel: 'system-sms' },
+  message: {
+    to: '+8613800138000',
+    template: 'notification',
+    params: { title: 'Shipped', body: 'Order 42 is on its way.' },
   },
 });
 
-// A one-time code: in memory only, never stored, queued, retried or logged.
-const [result] = await notification.sendTransient({
-  channel: 'system-sms',
+// Send a one-time code in memory only.
+const {
+  results: [result],
+} = await notification.sendDirect({
+  to: { channel: 'system-sms' },
   message: { to: phone, template: 'code', params: { code } },
 });
 ```
 
 A message needs numbers in E.164 form (`+` and the country code). A `template` the channel does not configure is refused before anything is sent.
 
-Never send a one-time code with `send()`: it would be stored in the delivery history. `sendTransient()` replaces the provider's text with a generic error and keeps only the category (`rate_limit`, `configuration`, `recipient`, `authentication`, `provider`), so a caller that needs the exact reason reads the test send or its own logs, never the code itself.
+Never send a one-time code with `send()`: it would be stored in the delivery history. `sendDirect()` replaces the provider's text with a generic error and keeps only the category (`rate_limit`, `configuration`, `recipient`, `authentication`, `provider`), so a caller that needs the exact reason reads the test send or its own logs, never the code itself.
 
 ## Notification rules
 
-A notification kind selects SMS in its `channels` (policies): `channels: { sms: 'on' }`. `notify(kind, { to: userIds })` then sends to each user's verified number, found through `userPhoneDirectoryToken` (`find(userIds)` returns `Map<userId, e164Phone>`; the verification plugin provides it). A user without a number, or an application without the directory, is skipped with `no_recipient`. The channel needs a `notification` template to reach users.
+A notification template selects SMS in its `channels` (policies): `channels: { sms: 'on' }`. `notification.send({ template, to: { users: userIds }, data })` then sends to each user's verified number, found through `userPhoneDirectoryToken` (`find(userIds)` returns `Map<userId, e164Phone>`; the verification plugin provides it). A user without a number, or an application without the directory, is skipped with `no_recipient`. The channel needs a `notification` template to reach users.
 
 ## Errors
 

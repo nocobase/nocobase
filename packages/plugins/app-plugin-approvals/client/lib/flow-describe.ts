@@ -17,7 +17,7 @@ import type {
 import type { ApprovalEnvView } from '../../shared/management-views.js';
 import {
   scopeValues,
-  userConditions as expandConditions,
+  userConditions,
   type UserScopeCondition,
 } from '../../shared/user-scope.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
@@ -32,19 +32,6 @@ const tr = (
   key: string,
   options?: Record<string, unknown>,
 ): string => t(key, { ...options, ns: PACKAGE_NAME });
-
-export function userConditions(
-  entries: readonly UserScopeCondition[],
-  userIds: readonly string[],
-  scope?: readonly UserScopeCondition[],
-): UserScopeCondition[] {
-  return expandConditions(
-    entries,
-    userIds,
-    scope,
-    (type) => type === 'envScope',
-  );
-}
 
 export const nodeUsers = (
   env: ApprovalEnvView | undefined,
@@ -75,17 +62,14 @@ export function scopeSummary(
   env: ApprovalEnvView | undefined,
   key: string,
   roleTitle: (role: string) => string,
-  entries?: readonly UserScopeCondition[],
+  entries: readonly UserScopeCondition[],
   describers: readonly FlowDescriber[] = [],
 ): string {
   const named = key === 'start' ? startUsers(env) : nodeUsers(env, key);
-  const scope = entries
-    ? userConditions(
-        entries,
-        named.map((p) => p.id),
-        env?.scopes?.[key],
-      )
-    : (env?.scopes?.[key] ?? []);
+  const scope = userConditions(
+    entries,
+    named.map((p) => p.id),
+  );
   return (
     [
       ...scopeValues(scope, 'role').map(roleTitle),

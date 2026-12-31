@@ -46,6 +46,29 @@ it('resolves users to their account email and composes one email to them', async
     { channelName: 'mail', container: services },
     { type: 'email' },
   );
+  const external = email.resolveExternalRecipients([
+    'Alice <a@example.test>',
+    'b@example.test',
+  ]);
+  expect(external.map((r) => email.recipientKey(r))).toEqual([
+    'a@example.test',
+    'b@example.test',
+  ]);
+  expect(() =>
+    email.resolveExternalRecipients(['a@example.test,b@example.test']),
+  ).toThrow();
+  const html = email.compose(
+    {
+      ...content,
+      title: '<script>',
+      body: '<img>&',
+      target: { type: 'url', url: 'https://example.test/a?a=1&b=2' },
+    },
+    external,
+  ).html;
+  expect(html).toContain('&lt;script&gt;');
+  expect(html).toContain('&lt;img&gt;&amp;');
+  expect(html).toContain('href="https://example.test/a?a=1&amp;b=2"');
   const found = await email.resolveUsers(['alice', 'bob', 'nobody']);
   expect(Object.fromEntries(found)).toEqual({
     alice: [{ address: 'alice@example.test' }],

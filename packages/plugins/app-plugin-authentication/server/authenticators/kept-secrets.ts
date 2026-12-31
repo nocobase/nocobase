@@ -11,10 +11,12 @@ export function secretsToEnterAgain({
   next,
   entered,
   known,
+  testing = false,
   secrets,
 }: {
   /** The entry as it would be in effect, the environment included. */
   readonly next: AuthenticatorEntry;
+  readonly testing?: boolean;
   /** What the request itself brings; an environment variable may still win over it. */
   readonly entered: Readonly<Record<string, unknown>>;
   /** The entry as it is saved, and as the deployment defines it. */
@@ -31,6 +33,11 @@ export function secretsToEnterAgain({
       (entry) =>
         entry &&
         valueAt(entry, path) === secret &&
+        // Saving a different discovery document would make its token origin trusted on the next test.
+        (testing ||
+          next.type !== 'oidc' ||
+          !next.discoveryUrl ||
+          next.discoveryUrl === entry.discoveryUrl) &&
         servers.every((server) => serversOf(entry, secrets).has(server)),
     );
   });
@@ -47,7 +54,16 @@ function serversOf(
     if (typeof value === 'string') {
       // Parsed as a request would, so a spelling such as `https:host` counts as well.
       const url = URL.canParse(value) ? new URL(value) : undefined;
-      if (url?.host) servers.add(`${url.protocol}//${url.host}`);
+      if (url?.host) {
+        const origin = `${url.protocol}//${url.host}`;
+        servers.add(origin);
+        // A label, scope or browser-facing URL cannot authorize a destination for the client secret.
+        if (
+          entry.type === 'oidc' &&
+          (path === 'tokenUrl' || path === 'discoveryUrl')
+        )
+          servers.add('oidc:' + origin);
+      }
     } else if (typeof value === 'object' && value !== null)
       for (const [key, child] of Object.entries(value))
         visit(child, path ? `${path}.${key}` : key);

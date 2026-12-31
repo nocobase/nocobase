@@ -34,6 +34,22 @@ function: Agent chat panel
     "key": "agent-chat-panel.history-back",
     "title": "A user on a phone goes back from the conversation list opened in the chat panel",
     "expected": "Back or a swipe to the right returns to the conversation, and only the next one closes the panel."
+  },
+  {
+    "key": "agent-chat-panel.unsent-message-switch",
+    "title": "A user moves a conversation between the side panel and full screen before sending a message",
+    "expected": "The text and the attached files that were not sent are still in the message box after each switch, each file once, and nothing is sent until the user sends it; after sending, the box stays empty across switches."
+  },
+  {
+    "key": "agent-chat-panel.unsent-message-phone",
+    "title": "A user on a phone leaves a conversation before sending a message and opens it again",
+    "expected": "After closing the panel with its Close button, Back or a swipe, or after going back to the conversation list, opening the same conversation shows the unsent text and files, and nothing was sent; another conversation or a new one starts with an empty message box."
+  },
+  {
+    "key": "agent-chat-panel.unsent-message-person",
+    "title": "Another person signs in after someone left a message unsent",
+    "expected": "The message box is empty: nothing the previous person wrote or attached shows.",
+    "permission": true
   }
 ]
 ```

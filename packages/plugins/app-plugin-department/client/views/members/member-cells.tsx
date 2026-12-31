@@ -1,8 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Fragment, type ComponentProps, type ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { DepartmentPath } from '../../components/department-path.js';
 import { RecordLink } from '../../components/record-link.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import type { Assignment, MemberRow } from '../../lib/api.js';
@@ -54,18 +55,31 @@ export function MemberName({
   );
 }
 
-/** Lets a department path wrap after each "/", so a deep one does not widen its column. */
-function breakable(path: string): ReactElement[] {
-  return path.split('/').map((name, position, names) => (
-    <Fragment key={names.slice(0, position + 1).join('/')}>
-      {position > 0 ? (
-        <>
-          /<wbr />
-        </>
-      ) : null}
+/** A job title, saying in brackets when it was disabled; a disabled account has a badge beside the person's name. */
+export function JobTitleName({
+  name,
+  enabled,
+}: {
+  readonly name: string;
+  readonly enabled: boolean | null;
+}): ReactElement {
+  const { t } = useTranslation(DEPARTMENT_NAMESPACE);
+  return (
+    <>
       {name}
-    </Fragment>
-  ));
+      {enabled ? null : (
+        <span className='ms-1 text-xs text-muted-foreground'>
+          ({t('jobTitle.disabledSuffix')})
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Marks a department the person works in besides their primary one. */
+export function ConcurrentBadge(): ReactElement {
+  const { t } = useTranslation(DEPARTMENT_NAMESPACE);
+  return <StatusBadge>{t('members.concurrentTag')}</StatusBadge>;
 }
 
 /**
@@ -108,8 +122,14 @@ export function AssignmentLines({
             position > 0 && 'text-muted-foreground',
           )}
         >
-          <span className='wrap-anywhere'>
-            {breakable(item.departmentPath)}
+          <span>
+            <DepartmentPath path={item.departmentPath} />
+            {item.isPrimary ? null : (
+              <>
+                {' '}
+                <ConcurrentBadge />
+              </>
+            )}
           </span>
           <span
             className={cn(
@@ -117,12 +137,14 @@ export function AssignmentLines({
               !item.jobTitleName && 'text-muted-foreground',
             )}
           >
-            {item.jobTitleName ?? '—'}
-            {item.jobTitleName && !item.jobTitleEnabled ? (
-              <span className='ms-1 text-xs text-muted-foreground'>
-                ({t('jobTitle.disabledSuffix')})
-              </span>
-            ) : null}
+            {item.jobTitleName ? (
+              <JobTitleName
+                name={item.jobTitleName}
+                enabled={item.jobTitleEnabled}
+              />
+            ) : (
+              '—'
+            )}
           </span>
         </li>
       ))}

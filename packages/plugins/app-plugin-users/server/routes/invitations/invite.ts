@@ -21,6 +21,7 @@ import {
   logUserSecurityEvent,
   requireSignIn,
   requireInvitationRoleAccess,
+  requireRoleDelegation,
   guardUsers,
   UserInvitationResultSchema,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -74,7 +75,10 @@ const usersInviteUsers: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('json', InviteUsersInput),
       async (context) => {
         const { emails, roleScopes, locale } = context.req.valid('json');
-        if (roleScopes) await requireInvitationRoleAccess(context);
+        if (roleScopes) {
+          await requireInvitationRoleAccess(context);
+          await requireRoleDelegation(container, context, roleScopes.app);
+        }
         const invitedBy = actorOf(context);
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);

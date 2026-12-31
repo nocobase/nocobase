@@ -26,6 +26,10 @@ const esES: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'El restablecimiento de contraseña por cuenta propia no está activado. Ponte en contacto con un administrador para restablecer tu contraseña.',
     PASSWORD_TOO_LONG: 'Esta contraseña es demasiado larga.',
+    verificationEmailSent:
+      'Verifica tu correo electrónico antes de iniciar sesión. Se ha enviado un correo de verificación; revisa tu bandeja de entrada.',
+    verificationEmailResent:
+      'El correo de verificación se ha enviado de nuevo. Revisa tu bandeja de entrada.',
     EMAIL_NOT_VERIFIED:
       'Verifica tu dirección de correo electrónico antes de iniciar sesión.',
     INVALID_TOKEN: 'Este enlace no es válido o ha caducado.',
@@ -67,6 +71,18 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta cuenta no tiene configurada la autenticación de dos factores.',
     TOTP_ALREADY_ENABLED:
       'La autenticación de dos factores ya está configurada. Recarga la página.',
+  },
+  accountMail: {
+    category: 'Cuentas',
+    reset: 'Restablecer contraseña',
+    verify: 'Verificar correo electrónico',
+    request: 'Un usuario solicita restablecer su contraseña.',
+    signup: 'Un usuario se registra o solicita un enlace de verificación.',
+    recipient: 'Correo de la cuenta',
+    rule: 'Envío directo si el servicio integrado está habilitado.',
+    language: 'Idioma de la solicitud o inglés si no hay traducción.',
+    app: 'Nombre de la aplicación',
+    url: 'Enlace de un solo uso',
   },
   settings: {
     title: 'Autenticación',
@@ -293,6 +309,8 @@ const esES: LocaleResource<typeof enUS> = {
       config: 'Configurado en {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Este enlace de verificación no es válido o ha caducado. Inicia sesión con tu contraseña para recibir uno nuevo.',
       failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
       notLinked:
         'Esta cuenta todavía no está vinculada a un usuario. Inicie sesión de otra forma y vincúlela en Cuenta y seguridad.',

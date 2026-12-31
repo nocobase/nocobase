@@ -30,14 +30,14 @@ export interface FlowAccess {
   readonly documents: boolean;
   /** `approvalFlows.documents/manage`: terminate, and every administrator action an extension adds. */
   readonly manage: boolean;
-  /** Deleting approvals, an extension's action (`accessKeys.remove`). */
+  /** `approvalFlows.flows/delete`: delete approvals and versions. */
   readonly remove: boolean;
   /** Handing tasks over, an extension's action (`accessKeys.handover`). */
   readonly handover: boolean;
 }
 
 /** The `FlowAccess` flags an extension answers with one of its own actions. */
-export type ExtensionAccessFlag = 'remove' | 'handover';
+export type ExtensionAccessFlag = 'handover';
 export type ExtensionAccessKeys = Readonly<
   Partial<Record<ExtensionAccessFlag, BusinessKey>>
 >;

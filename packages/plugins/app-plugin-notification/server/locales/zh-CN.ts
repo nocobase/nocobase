@@ -39,7 +39,9 @@ const zhCN: NotificationServerResource = {
     settingsRejected: '配置未能保存。',
   },
   audit: {
+    previewTemplate: '预览通知模板',
     updateKindTemplate: '修改通知模板文案',
+    resetTemplate: '恢复通知模板的内置文案',
   },
   test: {
     title: '测试通知',
@@ -65,6 +67,7 @@ const zhCN: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: '投递',
+        logs: '发送记录',
         rateLimits: '频率限制',
       },
       maxAttempts: '每条投递的尝试次数',
@@ -72,6 +75,12 @@ const zhCN: NotificationServerResource = {
       retryInterval: '重试间隔',
       secondsUnit: '秒',
       jobs: '任务队列',
+      retentionDays: '记录保留时间',
+      retentionDaysHint:
+        '系统会自动删除超过此时间的已完成通知。填 0 表示永久保留。',
+      daysUnit: '天',
+      pruneBatchSize: '每批删除的通知数',
+      pruneBatchSizeHint: '如果清理拖慢数据库，请调低此值。',
       rateLimits: {
         channelTest: '渠道测试',
         deliveryRetry: '投递重试',

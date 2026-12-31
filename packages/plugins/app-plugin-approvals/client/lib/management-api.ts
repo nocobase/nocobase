@@ -23,20 +23,29 @@ const flowPath = (key: string, rest = ''): string =>
   `approvalFlows/${encodeURIComponent(key)}${rest}`;
 
 export const ROLES_KEY: readonly string[] = ['approvalFlows', 'roles'];
+export const FUNCTIONS_KEY: readonly string[] = ['approvalFlows', 'functions'];
 export const NOTICE_TEMPLATES_KEY: readonly string[] = [
   'approvalFlows',
   'noticeTemplates',
 ];
 
+export interface ApprovalFunctionTitle {
+  readonly name: string;
+  readonly title: string;
+}
+
 /** Approval management's list. */
 export interface ApprovalFlowList {
   readonly flows: ApprovalFlowListItem[];
+  readonly importFailures?: { key: string; reason: string }[];
 }
 
 export interface ManagementApi {
   list(query?: { category?: string; q?: string }): Promise<ApprovalFlowList>;
   /** The roles flows can name, with their titles. */
   roles(): Promise<ApprovalRoleOption[]>;
+  /** The functions hooks can call, with their titles. */
+  functions(): Promise<readonly ApprovalFunctionTitle[]>;
   /** The application's templates of the built-in notifications. */
   noticeTemplates(): Promise<ApplicationNoticeTemplates>;
   overview(key: string): Promise<ApprovalFlowOverview>;
@@ -46,6 +55,8 @@ export interface ManagementApi {
     body: EnvPatch & { revision: number },
     no: number,
   ): Promise<ApprovalVersionEditor>;
+  /** Copies a version with its people as a candidate. */
+  copyVersion(key: string, no: number): Promise<ApprovalVersionView>;
   deleteVersion(key: string, no: number): Promise<unknown>;
   settings(key: string): Promise<ApprovalSettingsView>;
   patchSettings(
@@ -80,13 +91,20 @@ export function managementApi(client: ApiClient): ManagementApi {
     list: async (query = {}) => {
       const response = await client.request<{
         data: ApprovalFlowListItem[];
+        meta?: Pick<ApprovalFlowList, 'importFailures'>;
       }>({ path: 'approvalFlows', query });
-      return { flows: response.data };
+      return { flows: response.data, ...response.meta };
     },
     roles: () =>
       data(
         client.request<{ data: ApprovalRoleOption[] }>({
           path: 'approvalFlows/roles',
+        }),
+      ),
+    functions: () =>
+      data(
+        client.request<{ data: ApprovalFunctionTitle[] }>({
+          path: 'approvalFlows/functions',
         }),
       ),
     noticeTemplates: () =>
@@ -108,6 +126,13 @@ export function managementApi(client: ApiClient): ManagementApi {
           path: flowPath(key, `/versions/${no}/env`),
           method: 'PATCH',
           json: body,
+        }),
+      ),
+    copyVersion: (key, no) =>
+      data(
+        client.request<{ data: ApprovalVersionView }>({
+          path: flowPath(key, `/versions/${no}/copy`),
+          method: 'POST',
         }),
       ),
     deleteVersion: (key, no) =>

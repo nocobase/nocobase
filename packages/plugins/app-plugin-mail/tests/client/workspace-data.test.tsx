@@ -156,6 +156,53 @@ describe('workspace data invalidation', () => {
     expect(result.current.rows[0]?.message.id).toBe('second');
   });
 
+  it.each([
+    { name: 'goes back a page when the last one empties', left: 100, page: 2 },
+    { name: 'skips every emptied page', left: 50, page: 1 },
+    { name: 'stays while later rows fill the page', left: 101, page: 3 },
+    { name: 'shows an empty list once nothing is left', left: 0, page: 1 },
+  ])('$name', async ({ left, page }) => {
+    const { result, listConversations, options, rerender } = setup();
+    const query = { pageSize: 50, folderId: 'inbox', q: 'renewal' };
+    options.messageQuery = query;
+    let count = 120;
+    // Pages by keyset like the server: only the first page tells the total, and an emptied page answers no rows.
+    listConversations.mockImplementation(async (input) => {
+      const start = Number(input?.pageToken ?? 0);
+      const end = Math.min(start + (input?.pageSize ?? 50), count);
+      return {
+        items: Array.from({ length: Math.max(0, end - start) }, (_, at) =>
+          row(`m${start + at + 1}`),
+        ),
+        ...(end < count ? { nextCursor: String(end) } : {}),
+        ...(start === 0 ? { total: count } : {}),
+      };
+    });
+    rerender();
+    await waitFor(() => expect(result.current.total).toBe(120));
+    for (const index of [1, 2]) {
+      act(() => result.current.changeMessagePage(index));
+      await waitFor(() => expect(result.current.pageIndex).toBe(index));
+    }
+    const { listVersion } = result.current;
+
+    count = left;
+    listConversations.mockClear();
+    act(() => void result.current.refreshPage(true));
+    await waitFor(() => expect(result.current.total).toBe(left));
+    const start = (page - 1) * 50;
+    expect(result.current.pageIndex).toBe(page - 1);
+    expect(result.current.rows).toHaveLength(Math.min(50, left - start));
+    expect(result.current.rows[0]?.message.id).toBe(
+      left ? `m${start + 1}` : undefined,
+    );
+    expect(result.current.nextCursor).toBeUndefined();
+    // Another page starts without the checked rows and scroll position of the one before.
+    expect(result.current.listVersion).toBe(listVersion + (page === 3 ? 0 : 1));
+    for (const [input] of listConversations.mock.calls)
+      expect(input).toMatchObject({ folderId: 'inbox', q: 'renewal' });
+  });
+
   it('keeps explicitly unread messages unread through refresh and marks new replies only', async () => {
     const { result, getMessage, updateMessage } = setup();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));

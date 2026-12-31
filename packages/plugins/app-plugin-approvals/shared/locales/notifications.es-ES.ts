@@ -43,6 +43,7 @@ const notificationsEsES: LocaleResource<typeof notificationsEnUS> = {
       rollback: 'Revertir un flujo de aprobación',
       deleteFlow: 'Eliminar un flujo de aprobación',
       settings: 'Cambiar la configuración de un flujo de aprobación',
+      copyVersion: 'Copiar una versión de aprobación',
       versionEnv: 'Asignar las personas de una versión de aprobación',
       importPackages: 'Importar paquetes de aprobación',
       retryExternalSync: 'Reintentar una sincronización externa de aprobación',

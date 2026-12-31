@@ -28,11 +28,19 @@ export interface FileUsageDefinition {
   readonly title: FileUsageText;
   /** The package that owns the feature; omitted for the application's own. */
   readonly plugin?: string;
-  /** The file Collection, with the columns `FILE_COLUMNS` lists. */
+  /**
+   * The Collection holding one record per stored file. Its `disk` and `size` columns are counted for the file storage
+   * page; a Collection used through the file repository has every column `FILE_COLUMNS` lists.
+   */
   readonly collection: string;
   readonly connection?: string;
   readonly disk: FileUsageDisk;
   readonly download: FileUsageDownload;
+  /**
+   * Where a record keeps its object key, so the file storage page can read a few files before it saves changed disk
+   * settings. Defaults to the `key` column; `prefix` is put before the column's value.
+   */
+  readonly objectKey?: { readonly field: string; readonly prefix?: string };
 }
 
 export interface FileUsageConfig {

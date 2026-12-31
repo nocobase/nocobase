@@ -6,7 +6,7 @@
  * starts nothing takes `openModelScratch` instead, which needs no database.
  */
 import {
-  scopeLookup,
+  environmentLists,
   offlineUserParams,
   offlineRoleParams,
 } from '../engine/assignees.js';
@@ -43,7 +43,10 @@ import { compileVersion } from '../compiler/compile.js';
 import { FlowCompiler } from '../compiler/index.js';
 import type { FlowModel } from '../compiler/model.js';
 import { checkApprovalPackageFully } from '../code/check.js';
-import type { ApprovalPackage } from '../definitions/check.js';
+import type {
+  ApprovalCheckContext,
+  ApprovalPackage,
+} from '../definitions/check.js';
 import { missingEnv, storeEnv, versionFiles } from '../definitions/env.js';
 import {
   ApprovalDefinitionsService,
@@ -162,6 +165,7 @@ function fixtureDirectory(people: TestPeople) {
 
 export async function openScratch(options: {
   readonly pkg: ApprovalPackage;
+  readonly userScopes?: ApprovalCheckContext['userScopes'];
   readonly people: TestPeople;
   readonly records: RecordsFixture;
   readonly stubs: FunctionStubs;
@@ -272,7 +276,7 @@ export async function openScratch(options: {
     const definitions = new ApprovalDefinitionsService({
       database,
       compiler: new FlowCompiler(),
-      usesScope: scopeLookup(options.extensions),
+      envLists: environmentLists(options.extensions),
       nodeTypes: options.extensions?.[0]?.runtime.nodeTypes,
       lock: (_name, work) => work(),
       checkContext: () =>
@@ -287,6 +291,7 @@ export async function openScratch(options: {
 
           hookDatabase: database,
           functions: functions.list(),
+          ...(options.userScopes ? { userScopes: options.userScopes } : {}),
           ...(options.defaultLocale
             ? { defaultLocale: options.defaultLocale }
             : {}),
@@ -408,6 +413,7 @@ function testFiles(
  */
 export async function openModelScratch(options: {
   readonly pkg: ApprovalPackage;
+  readonly userScopes?: ApprovalCheckContext['userScopes'];
   readonly people: TestPeople;
   readonly clock: () => Date;
   /** The application's default language, which the locale keys are checked in; `en-US` when absent. */
@@ -421,6 +427,7 @@ export async function openModelScratch(options: {
     { key: options.pkg.key, files },
     {
       roles: new Set(roles.keys()),
+      ...(options.userScopes ? { userScopes: options.userScopes } : {}),
       ...(options.defaultLocale
         ? { defaultLocale: options.defaultLocale }
         : {}),
@@ -439,11 +446,11 @@ export async function openModelScratch(options: {
         ),
       ),
     );
-    const usesScope = scopeLookup(options.extensions);
+    const envLists = environmentLists(options.extensions);
     missing = missingEnv(
       JSON.parse(files.get('flow.json')!) as Flow,
       env,
-      usesScope,
+      envLists,
     );
     if (missing.length === 0)
       model = compileVersion(
@@ -455,7 +462,6 @@ export async function openModelScratch(options: {
           files: versionFiles(files),
           env,
         },
-        usesScope,
         options.extensions?.[0]?.runtime.nodeTypes,
       );
   }

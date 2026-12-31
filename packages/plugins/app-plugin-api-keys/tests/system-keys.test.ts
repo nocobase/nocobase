@@ -1852,6 +1852,23 @@ describe('system keys', () => {
     }
   });
 
+  it('searches both kinds of key by literal name', async () => {
+    const members = new MemberKeys({
+      connection: () => database.connection(),
+      keys,
+    });
+    for (const name of ['ci_deploy%key', 'ciXdeployYkey']) {
+      const input = { name, expiresInDays: 30, permissions: readOrders };
+      await keys.create(adminId, input, await keys.identityOf(adminId));
+      await systemKeys.create(adminId, input);
+    }
+    for (const service of [members, systemKeys])
+      for (const search of ['CI_DEPLOY%KEY', '_', '%'])
+        expect(
+          (await service.list({ search })).data.map((row) => row.name),
+        ).toEqual(['ci_deploy%key']);
+  });
+
   it('does not count an old request against a newly issued member key', async () => {
     const { key } = await keys.create(
       adminId,

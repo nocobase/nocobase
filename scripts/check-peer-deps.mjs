@@ -76,6 +76,10 @@ export const IDENTITY_SENSITIVE_PACKAGES = new Map([
     'types host-owned executors and shares Job and deployment-error class identities across adapters',
   ],
   [
+    '@nocobase/notification',
+    'shares notification service tokens and NotificationError identity between the host and plugins',
+  ],
+  [
     '@nocobase/lifecycle',
     'a LifecycleRuntime is shared between plugins through addGuard(), and EffectFailure and LifecycleError are recognised with instanceof, so a second copy neither registers into the runtime it is handed nor recognises the errors thrown by the other',
   ],

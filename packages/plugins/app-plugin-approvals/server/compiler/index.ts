@@ -1,6 +1,5 @@
 /** Compiles versions to flow models, caching them by content and environment hash (architecture.md section 3). */
 import type { ApprovalNodeTypes } from '../node-types.js';
-import type { UsesScope } from '../../shared/user-scope.js';
 import { compileVersion, type CompilableVersion } from './compile.js';
 import type { FlowModel } from './model.js';
 
@@ -17,7 +16,6 @@ export class FlowCompiler {
     {
       model: FlowModel;
       types: ApprovalNodeTypes | undefined;
-      usesScope: UsesScope | undefined;
     }
   >();
 
@@ -26,18 +24,17 @@ export class FlowCompiler {
   /** The model of `version`. Two versions with the same content and people share it, apart from their ids. */
   public compile(
     version: CompilableVersion,
-    usesScope?: UsesScope,
     types?: ApprovalNodeTypes,
   ): FlowModel {
     const cacheKey = `${version.key}\0${version.id}\0${version.revision ?? 0}\0${version.hash}\0${version.envHash}`;
     const cached = this.cache.get(cacheKey);
-    if (cached && cached.types === types && cached.usesScope === usesScope) {
+    if (cached && cached.types === types) {
       this.cache.delete(cacheKey);
       this.cache.set(cacheKey, cached);
       return cached.model;
     }
-    const model = compileVersion(version, usesScope, types);
-    this.cache.set(cacheKey, { model, usesScope, types });
+    const model = compileVersion(version, types);
+    this.cache.set(cacheKey, { model, types });
     if (this.cache.size > this.size)
       this.cache.delete(this.cache.keys().next().value as string);
     return model;

@@ -191,6 +191,33 @@ test('approval key "documents" coexists with the list while fixed route segments
   expect(
     await data(await get(admin, '/approvalFlows/documents/versions/1')),
   ).toMatchObject({ no: 1, current: true });
+  const url = '/approvalFlows/documents/versions/1';
+  const full = await data(await get(admin, url));
+  expect(full.filePaths).toEqual(Object.keys(full.files).sort());
+  expect(await data(await get(admin, url + '?namesOnly=true'))).toEqual({
+    ...full,
+    files: {},
+  });
+  expect(
+    await data(await get(admin, url + '?paths=model.json,flow.json')),
+  ).toEqual({
+    ...full,
+    files: {
+      'model.json': full.files['model.json'],
+      'flow.json': full.files['flow.json'],
+    },
+  });
+  await failure(
+    await get(admin, url + '?namesOnly=true&paths=model.json'),
+    400,
+    'INVALID_INPUT',
+  );
+  for (const query of [
+    'paths=../model.json',
+    'paths=missing.json',
+    'paths=constructor',
+  ])
+    await failure(await get(admin, url + '?' + query), 400, 'INVALID_ARGUMENT');
   const versions = await get(admin, '/approvalFlows/documents/versions');
   expect(versions.status).toBe(200);
   expect(
@@ -294,7 +321,7 @@ test('re-enabling a used flow skips built-in validation but checks for missing p
   }
 });
 
-test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({
+test('version.activate version.freeze settings: activate, rollback, enable switch and permission checks', async ({
   app,
   testApp,
 }) => {
@@ -358,10 +385,6 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     enabled: false,
   });
 
-  expect(
-    (await configurer.session.fetch(url + '/versions/1/copy', request({})))
-      .status,
-  ).toBe(404);
   const importedV2 = await definitions.importPackage(
     buildPackage('trip', 'Trip v2', {
       'flow.json': json({
@@ -1015,6 +1038,22 @@ test('an agent works with approvals by the actions it was given and its person h
   const remove = 'approvalFlows.flows/delete';
   const manage = 'approvalFlows.flows/manage';
   try {
+    expect(
+      (await agent(publisher.id, [view], '/approvalFlows/tasks?box=pending'))
+        .status,
+    ).toBe(403);
+    const uncheck = app.container
+      .resolve(authenticationToken)
+      .addScopedCredentialCheck(() => true);
+    try {
+      await failure(
+        await get(admin, '/approvalFlows/tasks?box=pending'),
+        403,
+        'SCOPED_KEY_FORBIDDEN',
+      );
+    } finally {
+      uncheck();
+    }
     // Reading alone, which is what an agent that follows its person keeps of these, never deletes.
     expect(
       (await agent(deleter.id, [view], '/approvalFlows/purchase/overview'))
@@ -1110,6 +1149,26 @@ test('the remote manifest offers confirmed publishing commands with publish perm
       const ids = manifest.commands
         .map(({ id }) => id)
         .filter((id) => id.startsWith('approvals:'));
+      expect(ids.includes('approvals:tasks:list')).toBe(!run);
+      for (const id of [
+        'functions:list',
+        'roles:list',
+        'list',
+        'get',
+        'versions:list',
+        'versions:get',
+        'versions:env:set',
+        'versions:enable',
+        'settings:update',
+        'people:list',
+        'documents:list',
+        'documents:get',
+      ]) {
+        const cmd = manifest.commands.find(
+          (command) => command.id === 'approvals:' + id,
+        );
+        expect(cmd?.examples?.[0]).toMatch(/^approvals /);
+      }
       for (const id of [
         'approvals:versions:enable',
         'approvals:settings:update',
@@ -1145,7 +1204,17 @@ test('management and designer queries stay constant as flows and roles grow', as
       activate: false,
     });
     if (i !== 1 && i !== 8) continue;
-    await management.designerOptions();
+    const options = await management.designerOptions();
+    const compact = await management.designerOptions(false, undefined, false);
+    for (const key of [
+      'noticeTemplates',
+      'noticeExtensions',
+      'noticeChannelDisplays',
+      'noticeDocumentUrl',
+    ]) {
+      expect(options).toHaveProperty(key);
+      expect(compact).not.toHaveProperty(key);
+    }
     await management.list('en-US');
     let n = 0;
     const count = () => {

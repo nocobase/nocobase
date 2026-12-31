@@ -64,6 +64,7 @@ export function classifyError(
   const value = (connectionCause(error) ?? {}) as {
     code?: unknown;
     originalCode?: unknown;
+    rejected?: unknown;
     responseCode?: unknown;
     responseText?: unknown;
     serverResponseCode?: unknown;
@@ -138,6 +139,16 @@ export function classifyError(
   const reason = connectionReason(error, providerCode, category, protocol);
   return {
     ...(reason ? { reasonCode: reason } : {}),
+    ...(providerCode === 'EENVELOPE' && Array.isArray(value.rejected)
+      ? {
+          recipients: {
+            accepted: [],
+            rejected: value.rejected.filter(
+              (address): address is string => typeof address === 'string',
+            ),
+          },
+        }
+      : {}),
     code: providerCode,
     message,
     category,

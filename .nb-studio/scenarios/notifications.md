@@ -5,6 +5,17 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-delivery-failure",
+    "title": "A user assigns a task from Notification examples when delivery is unavailable",
+    "expected": "The saved task opens and a warning confirms that the task was created but the notification could not be sent."
+  },
+  {
+    "key": "notifications.task-assignees",
+    "title": "A member chooses someone to receive a task notification",
+    "expected": "The task example offers active people as assignees and excludes service accounts.",
+    "permission": true
+  },
+  {
     "key": "notifications.inbox",
     "title": "A recipient opens the in-app inbox",
     "expected": "A notification sent to that recipient appears in their inbox with its title and body.",
@@ -135,9 +146,14 @@ function: Notification delivery and inbox
     "expected": "The second save is refused with a message that the settings changed meanwhile, the form loads the latest values while keeping the fields that administrator edited, and saving again succeeds."
   },
   {
+    "key": "notifications.runtime-failure",
+    "title": "An administrator corrects a rejected runtime change",
+    "expected": "A failed save shows an error toast and an inline explanation while the draft remains available for correction."
+  },
+  {
     "key": "notifications.runtime-save",
     "title": "An administrator changes the retry policy and rate limits",
-    "expected": "On Runtime settings a save bar appears only after a value changes; saving sends only the changed values and shows a restart notice, and leaving the page with unsaved changes asks first.",
+    "expected": "On Runtime settings a save bar appears only after a value changes; saved retry and rate limits apply without a restart, and leaving the page with unsaved changes asks first.",
     "permission": true
   },
   {

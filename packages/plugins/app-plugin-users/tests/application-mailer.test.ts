@@ -45,6 +45,7 @@ it('submits and accepts an invitation with the default mailer and no Notificatio
   const app = await createTestApp({
     createServer: createStandaloneServer,
     config: {
+      auth: { emailAndPassword: { enabled: true, maxPasswordLength: 16 } },
       mailers: {
         default: 'system',
         system: {
@@ -70,7 +71,7 @@ it('submits and accepts an invitation with the default mailer and no Notificatio
       body: JSON.stringify({
         name: 'Inviter',
         email: 'inviter@example.test',
-        password: 'synthetic-password',
+        password: 'a'.repeat(16),
       }),
     });
     expect(signedUp.status).toBe(200);
@@ -84,12 +85,25 @@ it('submits and accepts an invitation with the default mailer and no Notificatio
     expect(requests).toHaveLength(1);
     const token = requests[0].body.text.match(/\/main\/invite\/([\w-]+)/u)?.[1];
     expect(token).toBeTruthy();
-    const accepted = await users.acceptInvitation({
-      token: token!,
-      name: 'Invitee',
-      password: 'synthetic-invitee-password',
+    const submit = (path: string, body: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+        },
+        body: JSON.stringify(body),
+      });
+    const accept = (length: number) =>
+      submit('/users/invitations/accept', {
+        token,
+        name: 'Invitee',
+        password: 'b'.repeat(length),
+      });
+    expect(await (await accept(17)).text()).toContain('PASSWORD_TOO_LONG');
+    expect(await (await accept(16)).json()).toMatchObject({
+      data: { email: 'invitee@example.test' },
     });
-    expect(accepted.email).toBe('invitee@example.test');
     await expect(
       users.acceptInvitation({
         token: token!,
@@ -111,6 +125,19 @@ it('submits and accepts an invitation with the default mailer and no Notificatio
     expect(reset.status).toBe(200);
     await vi.waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1].body.text).toContain('/api/auth/reset-password/');
+    const resetToken = requests[1].body.text.match(
+      /\/api\/auth\/reset-password\/([\w-]+)/u,
+    )?.[1];
+    expect(resetToken).toBeTruthy();
+    const replace = (length: number) =>
+      submit('/auth/reset-password', {
+        token: resetToken,
+        newPassword: 'c'.repeat(length),
+      });
+    expect(await (await replace(17)).json()).toMatchObject({
+      code: 'PASSWORD_TOO_LONG',
+    });
+    expect((await replace(16)).status).toBe(200);
     // Another consumer creates its own sender from the same factory; it shares configuration, not transports.
     const sender = app.application.container
       .resolve(mailSenderFactoryToken)

@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-organization': minor
 '@nocobase/app-template-default': minor
 ---
 

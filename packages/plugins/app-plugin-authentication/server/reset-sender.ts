@@ -18,8 +18,8 @@ export interface PasswordResetSenderSelection {
 }
 
 /**
- * Pick and create the built-in reset sender at an assembly boundary. Precedence: `auth.passwordReset.mailer`, inline `auth.email`,
- * explicit `passwordReset.emailChannel`, `mailers.default`, then the implicit `system-email` channel. A custom
+ * Pick and create the built-in reset sender at an assembly boundary. Precedence: `auth.passwordReset.mailer`, explicit `passwordReset.emailChannel`,
+ * inline `auth.email`, `mailers.default`, then the implicit `system-email` channel. A custom
  * `sendResetPassword` still wins inside the policy; an invalid explicit reference throws even then. Creation is lazy
  * and allocates no transport until the first send. The caller owns and closes the returned sender.
  */
@@ -32,15 +32,17 @@ export function createPasswordResetSender(
   },
 ): PasswordResetSenderSelection {
   const { email, passwordReset, legacyChannels } = options;
+  if (
+    passwordReset?.mailer !== undefined &&
+    passwordReset.emailChannel !== undefined
+  )
+    throw new Error(
+      'auth.passwordReset.mailer and emailChannel are mutually exclusive.',
+    );
   assertAuthEmailConfig(email);
   if (passwordReset?.mailer !== undefined)
     return {
       sender: factory.create(passwordReset.mailer, 'auth.passwordReset.mailer'),
-      legacy: false,
-    };
-  if (email)
-    return {
-      sender: factory.createFromConfig(email),
       legacy: false,
     };
   if (passwordReset?.emailChannel !== undefined)
@@ -50,6 +52,11 @@ export function createPasswordResetSender(
         legacyChannels?.[passwordReset.emailChannel],
       ),
       legacy: true,
+    };
+  if (email)
+    return {
+      sender: factory.createFromConfig(email),
+      legacy: false,
     };
   if (factory.defaultMailer) return { sender: factory.create(), legacy: false };
   return {
@@ -244,12 +251,12 @@ function selectionKey(
   });
   if (passwordReset?.mailer !== undefined)
     return JSON.stringify(mailer(passwordReset.mailer));
-  if (email) return JSON.stringify({ email });
   if (passwordReset?.emailChannel !== undefined)
     return JSON.stringify({
       channel: legacyChannels?.[passwordReset.emailChannel] ?? null,
       default: legacyDefaultKey(factory),
     });
+  if (email) return JSON.stringify({ email });
   if (factory.defaultMailer) return JSON.stringify(mailer(undefined));
   return JSON.stringify({
     channel: legacyChannels?.['system-email'] ?? null,

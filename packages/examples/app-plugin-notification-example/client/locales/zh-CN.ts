@@ -69,6 +69,7 @@ const messages = {
     next: '下一页',
     page: '第 {{page}} 页',
     add: '新增任务',
+    createdWithoutNotification: '任务已创建，但通知发送失败。',
     drawerTitle: '新增任务',
     drawerDescription: '创建任务后，负责人会收到包含任务基本信息的站内通知。',
     create: '创建任务',

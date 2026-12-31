@@ -5,7 +5,7 @@ import type {
   NotificationPreferenceChannel,
   NotificationPreferenceKind,
   NotificationPreferencesView,
-} from '../../shared/preferences.js';
+} from '@nocobase/notification/shared';
 import { Switch } from '../components/ui/switch.js';
 import { type Translate, type ResolveText } from '../text.js';
 import {
@@ -60,7 +60,7 @@ function PreferenceCell({
   return (
     <span className='inline-flex items-center gap-1.5'>
       <Switch
-        aria-label={`${text(kind.name)} · ${column.title}`}
+        aria-label={`${text(kind.name)}, ${column.title}`}
         aria-busy={busy || undefined}
         checked={channel.enabled}
         disabled={busy}

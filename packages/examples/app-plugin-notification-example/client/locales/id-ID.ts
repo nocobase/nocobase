@@ -75,6 +75,8 @@ const idID: LocaleResource<typeof enUS> = {
     next: 'Berikutnya',
     page: 'Halaman {{page}}',
     add: 'Tugas baru',
+    createdWithoutNotification:
+      'Tugas dibuat, tetapi notifikasi gagal dikirim.',
     drawerTitle: 'Tugas baru',
     drawerDescription:
       'Membuat tugas mengirimkan informasi dasarnya kepada penerima tugas.',

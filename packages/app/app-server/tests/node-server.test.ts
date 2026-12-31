@@ -154,6 +154,34 @@ describe('Node app server', () => {
       await expect(
         upgradeStatus(`${url}/plugin/socket`, { ...headers, origin: url }),
       ).resolves.toBe(101);
+      for (const path of [
+        '//other.example/plugin/socket',
+        '/\\other.example/plugin/socket',
+      ]) {
+        const status = await upgradeStatus(
+          url,
+          {
+            ...headers,
+            origin: 'https://other.example',
+            'x-forwarded-proto': 'https',
+          },
+          path,
+        );
+        expect(status).toBe(404);
+      }
+      for (const [proto, origin] of [
+        ['https, http', url.replace('http:', 'https:')],
+        ['bad scheme', url],
+        ['ftp', url],
+      ]) {
+        await expect(
+          upgradeStatus(`${url}/plugin/socket`, {
+            ...headers,
+            origin,
+            'x-forwarded-proto': proto,
+          }),
+        ).resolves.toBe(101);
+      }
     } finally {
       const closed = [plugin, realtime].map(waitForWebSocketClose);
       plugin.close();
@@ -370,11 +398,13 @@ function normalizeListenAddress(info: AddressInfo): string {
 function upgradeStatus(
   url: string,
   headers: Record<string, string>,
+  path?: string,
 ): Promise<number | undefined> {
   return new Promise((resolve, reject) => {
     const request = httpRequest(
       url,
       {
+        ...(path ? { path } : {}),
         headers: {
           connection: 'Upgrade',
           upgrade: 'websocket',

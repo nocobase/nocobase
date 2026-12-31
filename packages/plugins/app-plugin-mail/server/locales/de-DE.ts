@@ -59,6 +59,9 @@ const deDE: LocaleResource<typeof enUS> = {
     reauthorizationRequired:
       'Dieses E-Mail-Konto muss erneut verbunden werden, bevor es verwendet werden kann.',
     syncRunNotFound: 'Der Mail-Synchronisierungslauf wurde nicht gefunden.',
+    forwardAttachmentUnavailable:
+      'Ein Anhang konnte nicht heruntergeladen werden. Prüfen Sie die ursprüngliche Nachricht und versuchen Sie es erneut.',
+    attachmentsTooLarge: 'Anhänge dürfen insgesamt höchstens 25 MB groß sein.',
     messageNotFound: 'E-Mail-Nachricht wurde nicht gefunden.',
     authorizationStateRequired: 'E-Mail-Autorisierungsstatus ist erforderlich.',
     settingsChanged:

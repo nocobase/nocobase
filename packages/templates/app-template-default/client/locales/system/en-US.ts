@@ -114,6 +114,7 @@ const systemEnUS = {
   'auth.signingIn': 'Signing in…',
   'auth.hidePassword': 'Hide password',
   'auth.showPassword': 'Show password',
+  'auth.resendVerification': 'Resend verification email',
   'auth.forgotLink': 'Forgot password?',
   'auth.noAccount': "Don't have an account?",
   'auth.signUp': 'Sign up',

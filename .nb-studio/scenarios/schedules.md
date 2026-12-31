@@ -27,6 +27,11 @@ function: Schedules
     "permission": true
   },
   {
+    "key": "schedules.detail-back",
+    "title": "An administrator returns from a task's details to the task list",
+    "expected": "The page header's breadcrumb names the open task, and the details show no back link above their title. On a desktop the Schedules level of the breadcrumb, and on a phone the back arrow in the page header, returns to the task list. A task that cannot be loaded says so and offers Back to tasks."
+  },
+  {
     "key": "schedules.switch-language",
     "title": "An administrator switches the interface language while viewing schedules",
     "expected": "Without a page reload, task names and descriptions in the task list, the open task, the run history and the open run appear in the new language, and the filters and the open task or run stay as they were."
@@ -120,6 +125,11 @@ function: Schedules
     "key": "schedules.load-failed",
     "title": "An administrator opens Schedules while tasks or runs cannot be loaded",
     "expected": "The page says the list could not be loaded and offers Retry instead of an empty table or a zero count. After Retry succeeds the list appears."
+  },
+  {
+    "key": "schedules.retention-refresh",
+    "title": "A manager keeps the Configuration tab open while another manager changes how long run history is kept",
+    "expected": "After Refresh, or after a save that is refused because the settings changed, the fields show the values the other manager saved and Save is unavailable until a field is edited again. An edit to a setting the other manager did not change stays in its field."
   }
 ]
 ```

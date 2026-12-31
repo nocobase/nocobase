@@ -28,16 +28,35 @@ export function sharedDocumentFields(
   );
 }
 
+/**
+ * Whether a title's `{{documentNo}}` is the document's number: only when the approval numbers its documents and has no
+ * field of that name.
+ */
+export const isDocumentNo = (
+  reference: string,
+  approval: ApprovalInfo,
+  hasField: (name: string) => boolean,
+): boolean =>
+  reference === 'documentNo' &&
+  approval.numbering !== undefined &&
+  !hasField(reference);
+
 /** A stored title or reference may be reused by any participant, including a returned applicant. */
 export function unsafeDocumentReferences(
   approval: ApprovalInfo,
   shared: ReadonlySet<string>,
+  hasField: (name: string) => boolean,
 ): Map<string, string> {
   const unsafe = new Map<string, string>();
   const check = (member: string, template?: string) => {
     for (const match of (template ?? '').matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)) {
       const field = match[1];
-      if (member !== 'refKey' && field === 'applicant.nickname') continue;
+      if (
+        member !== 'refKey' &&
+        (field === 'applicant.nickname' ||
+          isDocumentNo(field, approval, hasField))
+      )
+        continue;
       if (field.startsWith('applicant.') || !shared.has(field)) {
         unsafe.set(member, field);
         break;

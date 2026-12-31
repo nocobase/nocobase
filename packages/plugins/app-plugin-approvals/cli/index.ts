@@ -1,5 +1,6 @@
 import { defineCliPlugin, type AppCliPlugin } from '@nocobase/app-cli';
 
+import { List, Versions, Import, Enable, Disable } from './management.ts';
 import ApprovalFlowsBuild from './build.ts';
 import ApprovalFlowsVerify from './verify.ts';
 import ApprovalFlowsCheck from './check.ts';
@@ -9,7 +10,13 @@ const cliPlugin: AppCliPlugin = defineCliPlugin({
   packageName: '@nocobase/app-plugin-approvals',
   description: 'Commands contributed by @nocobase/app-plugin-approvals.',
   commands: { check: ApprovalFlowsCheck },
+  topics: { versions: 'Inspect approval versions.' },
   devCommands: {
+    list: List,
+    'versions:list': Versions,
+    import: Import,
+    enable: Enable,
+    disable: Disable,
     build: ApprovalFlowsBuild,
     verify: ApprovalFlowsVerify,
     test: ApprovalFlowsTest,

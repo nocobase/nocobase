@@ -88,6 +88,7 @@ import {
   uiItemKey as realUIItemKey,
   snapshotUIContext as realSnapshotUIContext,
 } from '../../../../client/chat/context-model.js';
+export { withCarriedContext } from '../../../../client/chat/context-model.js';
 import { clonePageUIContext } from '../../../../shared/page-ui-context.js';
 
 // The preview's stand-in for @nocobase/app-plugin-agents/client/chat, aliased in vite.config.ts and mocked with it in
@@ -926,6 +927,8 @@ export const pageComposer: { current: Chat.ChatPageComposer | null } = {
 };
 
 export function resetChatDemo(): void {
+  attachmentCalls.uploaded = [];
+  attachmentCalls.discarded = [];
   pageComposer.current = null;
   generation++;
   for (const stop of stopReplies.values()) stop();
@@ -1029,6 +1032,7 @@ function answer(conversationId: string, agentId: string): Response {
         createdAt,
         agentId,
         sourceUserMessageId,
+        executionId: `run-${id}`,
       },
       parts: [{ type: 'text', text: REPLY.slice(0, length), state: 'done' }],
     };
@@ -1065,6 +1069,7 @@ function answer(conversationId: string, agentId: string): Response {
             agentId,
             revision: 0,
             sourceUserMessageId,
+            executionId: `run-${id}`,
           },
         });
         output.enqueue({ type: 'text-start', id: 'text' });
@@ -2128,12 +2133,19 @@ export const useResendMessage: typeof Chat.useResendMessage = (
 
 let uploads = 0;
 
+/** What the composers asked the server for: the names of the files uploaded and the ids of the uploads discarded. */
+export const attachmentCalls: { uploaded: string[]; discarded: string[] } = {
+  uploaded: [],
+  discarded: [],
+};
+
 /** Uploads after a moment, the file's bytes kept in the page; a file named `fail…` fails, to show the error. */
 export const useChatAttachments: typeof Chat.useChatAttachments = () =>
   useMemo(
     () => ({
       upload: (file, signal) =>
         new Promise<MessageAttachment>((resolve, reject) => {
+          attachmentCalls.uploaded.push(file.name);
           const timer = setTimeout(() => {
             if (file.name.startsWith('fail')) {
               reject(new Error('The upload failed.'));
@@ -2154,7 +2166,9 @@ export const useChatAttachments: typeof Chat.useChatAttachments = () =>
           }, 400);
           signal?.addEventListener('abort', () => clearTimeout(timer));
         }),
-      discard: () => undefined,
+      discard: (file) => {
+        attachmentCalls.discarded.push(file.id);
+      },
     }),
     [],
   );
@@ -2322,6 +2336,8 @@ export {
   writePanelWidth,
 } from '../../../../client/chat/panel-state.js';
 
+export const sidePanelTarget: typeof Chat.sidePanelTarget = (returnTo) =>
+  returnTo ?? '/';
 export { AgentsOptionsContext } from '../../../../client/shell/options.js';
 export const CapturingPageDraftContext: typeof Chat.CapturingPageDraftContext =
   createContext<ContextType<typeof Chat.CapturingPageDraftContext>>(null);

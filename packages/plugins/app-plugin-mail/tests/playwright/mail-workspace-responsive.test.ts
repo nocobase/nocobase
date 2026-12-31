@@ -148,6 +148,7 @@ test('recipient fields reject invalid input and send parsed display names', asyn
   await expect(composer).toBeHidden();
   expect(bodies).toEqual([
     expect.objectContaining({
+      draftMessageId: 'fixture-draft',
       to: [{ name: 'Jane Doe', address: 'jane@example.com' }],
       cc: [{ name: 'Doe, Jane', address: 'copy@example.com' }],
     }),
@@ -774,13 +775,16 @@ test('wide three-column layout retains built-in compose, sync, links and applica
     .getByRole('button', { name: 'Sync all mailboxes', exact: true })
     .click();
   await expect
-    .poll(
-      () =>
-        mailApi.requests.filter((request) =>
-          /^mail\/accounts\/[^/]+\/sync$/.test(request.path),
-        ).length,
+    .poll(() =>
+      mailApi.requests
+        .filter(({ path }) => /^me\/mail\/accounts\/[^/]+\/sync$/.test(path))
+        .map(({ method, path }) => `${method} ${path}`)
+        .sort(),
     )
-    .toBe(2);
+    .toEqual([
+      'POST me/mail/accounts/alpha/sync',
+      'POST me/mail/accounts/beta/sync',
+    ]);
   await expect(
     page.getByRole('button', { name: 'Sync all mailboxes', exact: true }),
   ).toBeEnabled();
@@ -808,7 +812,7 @@ test('fixture APIs require explicit synthetic permission, not route metadata', a
   await page.goto('mailboxes');
   const denied = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/mail/accounts') &&
+      new URL(response.url()).pathname === '/main/api/me/mail/accounts' &&
       response.status() === 403,
   );
   await page.reload();

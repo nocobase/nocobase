@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+
+import { canonical } from '../../shared/definition/canonical.js';
+import type { EnvFields, UserScopeCondition } from '../../shared/user-scope.js';
 
 import type { StoredEnv } from '../compiler/model.js';
 
@@ -34,14 +38,14 @@ export function fileChanges(
   return changes;
 }
 
-type EnvFields = Readonly<Record<string, readonly string[] | undefined>>;
+type EnvValue = readonly string[] | readonly UserScopeCondition[];
 
-/** Each environment field as `<owner>\0<field>`, `start` or a node key as the owner; empty values left out. */
-function envEntries(env: StoredEnv | null | undefined): Map<string, string[]> {
-  const entries = new Map<string, string[]>();
+/** Each environment field as `<owner>\0<field>`, `start` or a node key as the owner. */
+function envEntries(env: StoredEnv | null | undefined): Map<string, EnvValue> {
+  const entries = new Map<string, EnvValue>();
   const add = (owner: string, fields: EnvFields | undefined): void => {
     for (const [field, value] of Object.entries(fields ?? {}))
-      if (value !== undefined) entries.set(`${owner}\0${field}`, [...value]);
+      if (value?.length) entries.set(`${owner}\0${field}`, value);
   };
   add('start', env?.start);
   for (const [key, node] of Object.entries(env?.nodes ?? {}))
@@ -49,75 +53,48 @@ function envEntries(env: StoredEnv | null | undefined): Map<string, string[]> {
   return entries;
 }
 
-function fromEntries(entries: ReadonlyMap<string, readonly string[]>): {
-  start?: Record<string, string[]>;
-  nodes?: Record<string, Record<string, string[]>>;
-} {
-  const env: {
-    start?: Record<string, string[]>;
-    nodes?: Record<string, Record<string, string[]>>;
-  } = {};
-  for (const [entry, value] of [...entries].sort(([a], [b]) =>
+/** Environment values without the empty ones, in a stable order: what a version stores. */
+export function normalizeEnv(env: StoredEnv | null | undefined): StoredEnv {
+  const start: Record<string, EnvValue> = {};
+  const nodes: Record<string, Record<string, EnvValue>> = {};
+  for (const [entry, value] of [...envEntries(env)].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
     const [owner = '', field = ''] = entry.split('\0');
-    if (owner === 'start') (env.start ??= {})[field] = [...value];
-    else ((env.nodes ??= {})[owner.slice(5)] ??= {})[field] = [...value];
+    if (owner === 'start') start[field] = [...value] as EnvValue;
+    else (nodes[owner.slice(5)] ??= {})[field] = [...value] as EnvValue;
   }
-  return env;
-}
-
-const sameList = (a: readonly string[] = [], b: readonly string[] = []) =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
-
-/** Environment values without the empty ones, in a stable order: what a version stores. */
-export function normalizeEnv(env: StoredEnv | null | undefined): StoredEnv {
-  const entries = envEntries(env);
-  for (const [entry, value] of entries)
-    if (value.length === 0) entries.delete(entry);
   return {
-    ...fromEntries(entries),
-    ...(env?.scopes && Object.keys(env.scopes).length
-      ? { scopes: env.scopes }
-      : {}),
+    ...(Object.keys(start).length ? { start } : {}),
+    ...(Object.keys(nodes).length ? { nodes } : {}),
   };
 }
+
+/** A user id as it is, a condition as canonical JSON, so both compare as text. */
+const valueText = (value: EnvValue | undefined): string[] =>
+  (value ?? []).map((item) =>
+    typeof item === 'string' ? item : JSON.stringify(canonical(item)),
+  );
 
 /** The environment fields that differ, for a diff: `{ node, field, before, after }`, `start` as the node. */
 export function envDifferences(
   before: StoredEnv | null | undefined,
   after: StoredEnv | null | undefined,
 ): { node: string; field: string; before: string[]; after: string[] }[] {
-  const a = envEntries(normalizeEnv(before));
-  const b = envEntries(normalizeEnv(after));
-  const differences: {
-    node: string;
-    field: string;
-    before: string[];
-    after: string[];
-  }[] = [];
-  for (const entry of [...new Set([...a.keys(), ...b.keys()])].sort()) {
-    if (sameList(a.get(entry), b.get(entry))) continue;
+  const a = envEntries(before);
+  const b = envEntries(after);
+  return [...new Set([...a.keys(), ...b.keys()])].sort().flatMap((entry) => {
+    const from = valueText(a.get(entry));
+    const to = valueText(b.get(entry));
+    if (isDeepStrictEqual(from, to)) return [];
     const [owner = '', field = ''] = entry.split('\0');
-    differences.push({
-      node: owner === 'start' ? 'start' : owner.slice(5),
-      field,
-      before: a.get(entry) ?? [],
-      after: b.get(entry) ?? [],
-    });
-  }
-  for (const node of new Set([
-    ...Object.keys(before?.scopes ?? {}),
-    ...Object.keys(after?.scopes ?? {}),
-  ])) {
-    const previous = (before?.scopes?.[node] ?? []).map((condition) =>
-      JSON.stringify(condition),
-    );
-    const next = (after?.scopes?.[node] ?? []).map((condition) =>
-      JSON.stringify(condition),
-    );
-    if (!sameList(previous, next))
-      differences.push({ node, field: 'scope', before: previous, after: next });
-  }
-  return differences;
+    return [
+      {
+        node: owner === 'start' ? 'start' : owner.slice(5),
+        field,
+        before: from,
+        after: to,
+      },
+    ];
+  });
 }

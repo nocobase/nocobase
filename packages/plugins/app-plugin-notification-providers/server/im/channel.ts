@@ -1,10 +1,10 @@
-import type { ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
+import type { NotificationChannelDefinition } from '../compatibility.js';
+import type { ValidatedChannelMessage } from '@nocobase/notification';
 import {
   validateNotificationTarget,
-  type NotificationChannelDefinition,
   type NotificationContent,
   type NotificationTarget,
-} from '@nocobase/app-plugin-notification';
+} from '@nocobase/notification';
 
 export interface ImRecipient {
   readonly webhook: true;
@@ -138,7 +138,7 @@ export function formatImMarkdown(message: ImMessage): string {
   return url ? `${message.text}\n\n[${url}](${url})` : message.text;
 }
 
-declare module '@nocobase/app-plugin-notification' {
+declare module '@nocobase/notification' {
   interface NotificationChannelSchemas {
     'feishu-webhook': {
       readonly recipient: ImRecipient;
@@ -146,11 +146,6 @@ declare module '@nocobase/app-plugin-notification' {
     };
     'dingtalk-webhook': NotificationChannelSchemas['feishu-webhook'];
     'wecom-webhook': NotificationChannelSchemas['feishu-webhook'];
-  }
-}
-
-declare module '@nocobase/app-plugin-notification' {
-  interface NotificationChannelSchemas {
     im: { readonly recipient: ImRecipient; readonly message: ImMessage };
   }
 }

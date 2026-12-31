@@ -175,6 +175,7 @@ export async function createEngineHarness(
     extensions?: import('../../server/spi.js').ApprovalExtensionRegistry;
     migrations?: typeof import('./database.js').migrationSources;
     clock?: () => Date;
+    timeZone?: string;
     notifier?: ApprovalNotifier;
     hookRuntime?: ApprovalHookRuntime;
   } = {},
@@ -182,6 +183,7 @@ export async function createEngineHarness(
   const holder: { engine?: ApprovalEngine } = {};
   const { testDatabase, runtime } = await createDatabaseHarness({
     migrations: options.migrations,
+    clock: options.clock,
     hooks: () => holder.engine?.hooks() ?? {},
   });
   const { builder } = testDatabase.connection;
@@ -229,6 +231,7 @@ export async function createEngineHarness(
     people,
     ...(options.notifier ? { notifier: () => options.notifier } : {}),
     ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
     ...(options.hookRuntime ? { hookRuntime: options.hookRuntime } : {}),
   });
   holder.engine = engine;

@@ -50,7 +50,10 @@ const deDE: NotificationServerResource = {
     settingsRejected: 'Die Einstellungen konnten nicht gespeichert werden.',
   },
   audit: {
+    previewTemplate: 'Vorschau einer Benachrichtigungsvorlage anzeigen',
     updateKindTemplate: 'Text einer Benachrichtigungsvorlage ändern',
+    resetTemplate:
+      'Integrierten Text einer Benachrichtigungsvorlage wiederherstellen',
   },
   test: {
     title: 'Testbenachrichtigung',
@@ -80,6 +83,7 @@ const deDE: NotificationServerResource = {
     runtime: {
       groups: {
         delivery: 'Zustellung',
+        logs: 'Zustellprotokoll',
         rateLimits: 'Ratenbegrenzungen',
       },
       maxAttempts: 'Versuche pro Zustellung',
@@ -87,6 +91,13 @@ const deDE: NotificationServerResource = {
       retryInterval: 'Zeit zwischen Versuchen',
       secondsUnit: 'Sekunden',
       jobs: 'Job-Warteschlange',
+      retentionDays: 'Einträge aufbewahren für',
+      retentionDaysHint:
+        'Ältere abgeschlossene Benachrichtigungen werden automatisch gelöscht. Mit 0 bleiben sie dauerhaft erhalten.',
+      daysUnit: 'Tage',
+      pruneBatchSize: 'Gelöschte Benachrichtigungen pro Durchgang',
+      pruneBatchSizeHint:
+        'Verringern Sie den Wert, wenn das Aufräumen die Datenbank verlangsamt.',
       rateLimits: {
         channelTest: 'Kanaltests',
         deliveryRetry: 'Erneute Zustellungen',

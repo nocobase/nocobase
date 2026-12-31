@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import type { NotificationTemplateText } from '../../shared/templates.js';
+import type { NotificationTemplateText } from '@nocobase/notification/shared';
 import { useNotificationChannelTypes } from '../extensions.js';
 import { useNotificationText } from '../text.js';
 
@@ -40,7 +40,7 @@ export interface ChannelTypeLike {
 /**
  * Names and icons of channel types and message families in the page's language. A type a plugin registered a client
  * display for uses it; a family's own type, such as `sms`, takes the family's name; an email service, such as `smtp`,
- * reads "Email · SMTP"; any other type takes the name the server gave it. A family this plugin has no name for takes the
+ * reads "Email, SMTP"; any other type takes the name the server gave it. A family this plugin has no name for takes the
  * one its plugin registered, on the client or, for one of `channels`, on the server.
  */
 export function useChannelTypeDisplay(
@@ -75,7 +75,7 @@ export function useChannelTypeDisplay(
         return familyName(channel.channelType, channel.typeLabel);
       const label = channel.typeLabel ? text(channel.typeLabel) : channel.type;
       return channel.channelType === 'email'
-        ? `${familyName('email')} · ${label}`
+        ? `${familyName('email')}, ${label}`
         : label;
     },
     icon: (channel) =>
