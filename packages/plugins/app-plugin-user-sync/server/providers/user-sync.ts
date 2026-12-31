@@ -3,6 +3,7 @@ import {
   authenticatorTypesToken,
 } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -58,6 +59,13 @@ export class UserSyncProvider extends ServiceProvider<AppPluginApplication> {
             .resolve(cachingToken)
             .getCounter({ namespace: 'user-sync-connection-tests' })
             .increment(userId, 1, 60_000),
+        exclusive: async (name, run) => {
+          if (!container.has(concurrencyServiceToken)) return run();
+          const manager = await container
+            .resolve(concurrencyServiceToken)
+            .getManager();
+          return (await manager.createSynchronous(name)).run(run);
+        },
         warn: log('warn'),
       }),
     );

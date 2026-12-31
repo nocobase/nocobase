@@ -69,13 +69,19 @@ function: User sync sources
   {
     "key": "user-sync-sources.create-department",
     "title": "An administrator saves a source that creates a department for its departments",
-    "expected": "Right after saving, before any sync, the department is under the chosen parent in Departments. Saving the source again, renaming the source or syncing it once or several times keeps using this department and creates no second one.",
+    "expected": "Right after saving, before any sync, the department is under the chosen parent in Departments. Saving the source again, renaming the source or syncing it once or several times keeps using this department and creates no second one. The same is true when only the letter case of the department name changes in the source: the department keeps the name it has.",
     "permission": true
   },
   {
     "key": "user-sync-sources.create-department-taken",
     "title": "An administrator saves a source that creates a department whose name is taken",
     "expected": "When the parent already has a department with this name, added by hand or by another source, the form stays open and says beside the department name to enter another one. No source and no department is added, an edited source keeps its earlier settings, and the existing department is unchanged. With another name the source can be saved.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.create-department-concurrent",
+    "title": "Two administrators change or delete the same source at the same time",
+    "expected": "When the source is changed or deleted while another administrator is saving it, that save fails with a message to reopen the settings. It creates no department, and the change or deletion made in the meantime stays.",
     "permission": true
   },
   {

@@ -96,6 +96,8 @@ export interface SourceServiceOptions {
   readonly departments: () => DepartmentDirectory | undefined;
   /** Counts a connection test and returns how many the person has run in the current minute. */
   readonly countTest: (userId: string) => Promise<number>;
+  /** Runs `run` while nothing else runs under this name, in any instance of the application. */
+  readonly exclusive: <T>(name: string, run: () => Promise<T>) => Promise<T>;
   readonly warn: (details: object, message: string) => void;
 }
 
@@ -586,11 +588,19 @@ export function createSourceService(
     });
 
   /**
+   * Whoever saves or removes a source holds this. The configuration cannot be read in the transaction that creates a
+   * department, so whoever creates one holds it too, and the source stays as it was read before.
+   */
+  const alone = <T>(id: string, run: () => Promise<T>): Promise<T> =>
+    options.exclusive(`user-sync:source:${id}`, run);
+
+  /**
    * Saves what `plan` makes of the newest configuration. The store compares the revision of the whole configuration, so
    * a save elsewhere makes it start over; `plan` then checks again and refuses when the source itself changed.
    */
   const save = async <T>(
     text: RequestText,
+    id: string,
     actor: string,
     plan: () => Promise<{ change: NamedEntryChangePlan; result: T }>,
   ): Promise<T> => {
@@ -605,7 +615,9 @@ export function createSourceService(
       const expectedRevision = config.revisions().store;
       const { change, result } = await plan();
       try {
-        await entries.commit(change, { expectedRevision, actor });
+        await alone(id, () =>
+          entries.commit(change, { expectedRevision, actor }),
+        );
         return result;
       } catch (error) {
         if (!isRevisionConflict(error)) throw error;
@@ -629,18 +641,25 @@ export function createSourceService(
     const directory = options.departments();
     const placement = placementOf(departmentSettings(next));
     if (!directory || !placement) return;
+    const changed = changedError(text);
     try {
       await checkpoint('change:saved');
-      const missing = await missingContainer(
-        options.connection(),
-        id,
-        placement,
-        () => directory.list(),
-      );
-      if (missing) await createContainer(directory, id, placement, actor);
+      await alone(id, async () => {
+        await config.reload();
+        // Somebody saved or removed the source since: these settings are neither to be applied nor to be taken back.
+        if (configured().get(id)?.version !== next.version) throw changed;
+        const missing = await missingContainer(
+          options.connection(),
+          id,
+          placement,
+          () => directory.list(),
+        );
+        if (missing) await createContainer(directory, id, placement, actor);
+      });
     } catch (error) {
+      if (error === changed) throw error;
       try {
-        await save(text, actor, () => {
+        await save(text, id, actor, () => {
           const current = requireEntry(text, id);
           // Somebody saved the source since; that is no longer ours to take back.
           if (current.version !== next.version) throw changedError(text);
@@ -732,7 +751,7 @@ export function createSourceService(
 
     async create(text, input, actor) {
       const id = randomBytes(8).toString('hex');
-      const created = await save(text, actor, async () => {
+      const created = await save(text, id, actor, async () => {
         const next = await checked(text, id, input);
         return { change: entries.planCreate(id, next), result: next };
       });
@@ -741,7 +760,7 @@ export function createSourceService(
     },
 
     async update(text, id, { version, ...change }, actor) {
-      const { next, before } = await save(text, actor, async () => {
+      const { next, before } = await save(text, id, actor, async () => {
         const saved = requireEntry(text, id);
         if ((saved.version ?? '') !== version) throw changedError(text);
         const type = requireType(text, saved.sourceType);
@@ -770,7 +789,7 @@ export function createSourceService(
 
     async remove(text, id, actor) {
       let version: string | undefined;
-      await save(text, actor, async () => {
+      await save(text, id, actor, async () => {
         const saved = requireEntry(text, id);
         if (version !== undefined && version !== (saved.version ?? ''))
           throw changedError(text);

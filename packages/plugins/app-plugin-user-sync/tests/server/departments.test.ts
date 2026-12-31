@@ -959,6 +959,131 @@ describe('where departments go', () => {
     expect(await select('userSyncDepartments')).toHaveLength(1);
   });
 
+  it('stays the same when only the case of its name changes in the settings', async () => {
+    const hq = await addUnit('HQ');
+    holds.AD = { units: { rd: ['R&D'] } };
+    const place = { parentId: hq, createDepartment: true };
+    const source = await addSource('AD', { ...place, departmentName: 'Plant' });
+    const { 'HQ/Plant': plant } = await units();
+    const container = { sourceId: source.id, kind: 'container' };
+    // As earlier versions recorded it.
+    await testApp.connection.query
+      .updateTable('userSyncDepartments')
+      .set({ externalId: `${hq}/Plant` })
+      .where('sourceId', '=', source.id)
+      .execute();
+    const recorded = await select('userSyncDepartments', container);
+
+    await placed(source.id, { ...place, departmentName: 'plant' });
+    expect(await units()).toEqual({ HQ: hq, 'HQ/Plant': plant });
+    await move(plant, hq, 'Factory');
+    await placed(source.id, { ...place, departmentName: 'PLANT' });
+    expect(await select('userSyncDepartments', container)).toEqual(recorded);
+    await sync(source);
+    expect(await units()).toEqual({
+      HQ: hq,
+      'HQ/Factory': plant,
+      'HQ/Factory/R&D': expect.any(String),
+    });
+    expect(await select('userSyncDepartments', container)).toMatchObject([
+      { departmentId: plant },
+    ]);
+
+    // A sync that creates it again replaces what was recorded.
+    await testApp.connection.query
+      .updateTable('departments')
+      .set({ deletedAt: new Date() })
+      .where('id', '!=', hq)
+      .execute();
+    await sync(source);
+    const { 'HQ/PLANT': again } = await units();
+    expect(again).toBeDefined();
+    expect(await select('userSyncDepartments', container)).toMatchObject([
+      { departmentId: again },
+    ]);
+  });
+
+  it('is not created when the source is changed or removed while it is saved', async () => {
+    const hq = await addUnit('HQ');
+    const place = { ...PLACE, parentId: hq, createDepartment: true };
+    const input = {
+      name: 'AD',
+      sourceType: 'directory',
+      connectionMode: 'authenticator',
+      authenticator: 'corp',
+      options: { baseDn: 'dc=AD' },
+      users: ON,
+      departments: { ...place, departmentName: 'Late' },
+    };
+    const changed = {
+      status: 409,
+      body: { error: { reason: 'USER_SYNC_SOURCE_CHANGED' } },
+    };
+    const sources = async () => (await send('GET', '/sources')).body.data;
+    const removeAll = async () => {
+      for (const { id } of await sources())
+        expect(await send('DELETE', `/sources/${id}`)).toMatchObject({
+          status: 204,
+        });
+    };
+
+    atCheckpoint('change:saved', removeAll);
+    expect(await send('POST', '/sources', input)).toMatchObject(changed);
+    expect(await sources()).toEqual([]);
+    expect(await units()).toEqual({ HQ: hq });
+
+    const source = await addSource('AD');
+    const save = async (departmentName: string) => {
+      const { version } = (await send('GET', `/sources/${source.id}`)).body
+        .data;
+      return send('PATCH', `/sources/${source.id}`, {
+        version,
+        departments: { ...place, departmentName },
+      });
+    };
+    atCheckpoint('change:saved', () =>
+      update(source.id, { name: 'Theirs', departments: PLACE }),
+    );
+    expect(await save('Late')).toMatchObject(changed);
+    expect(
+      (await send('GET', `/sources/${source.id}`)).body.data,
+    ).toMatchObject({ name: 'Theirs', departments: PLACE });
+    expect(await units()).toEqual({ HQ: hq });
+
+    atCheckpoint('change:saved', removeAll);
+    expect(await save('Late')).toMatchObject(changed);
+    expect(await sources()).toEqual([]);
+    expect(await units()).toEqual({ HQ: hq });
+    expect(await select('userSyncDepartments')).toEqual([]);
+  });
+
+  it('is finished before the source can be removed', async () => {
+    const hq = await addUnit('HQ');
+    let removal: Promise<Answer> | undefined;
+    let configured = false;
+    const { changeListeners } = testApp.application.container.resolve(
+      departmentExtensionsToken,
+    );
+    // While the department is being written.
+    const stop = changeListeners.add(async () => {
+      const path = Object.keys((await store.read()).entries).find((entry) =>
+        entry.startsWith('userSync.sources.'),
+      )!;
+      removal ??= send('DELETE', `/sources/${path.split('.')[2]}`);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      configured = path in (await store.read()).entries;
+    });
+    release.push(stop);
+    await addSource('AD', {
+      parentId: hq,
+      createDepartment: true,
+      departmentName: 'Plant',
+    });
+    expect(configured).toBe(true);
+    expect(await removal).toMatchObject({ status: 204 });
+    expect(await select('userSyncDepartments')).toEqual([]);
+  });
+
   it('is created again by the next sync once it was deleted, unless its name is taken', async () => {
     const hq = await addUnit('HQ');
     holds.AD = { units: { rd: ['R&D'] } };

@@ -317,18 +317,25 @@ async function recordDepartments(
       departmentId: ids.get(root)!,
       path: null,
     });
-  for (const kind of ['source', 'container'])
-    for (const batch of batches(rows.filter((row) => row.kind === kind)))
-      await db.query
-        .deleteFrom('userSyncDepartments')
-        .where('sourceId', '=', sourceId)
-        .where('kind', '=', kind)
-        .where(
-          'externalId',
-          'in',
-          batch.map(({ externalId }) => externalId),
-        )
-        .execute();
+  for (const batch of batches(rows.filter(({ kind }) => kind === 'source')))
+    await db.query
+      .deleteFrom('userSyncDepartments')
+      .where('sourceId', '=', sourceId)
+      .where('kind', '=', 'source')
+      .where(
+        'externalId',
+        'in',
+        batch.map(({ externalId }) => externalId),
+      )
+      .execute();
+  if (container && root)
+    // Not by the external ID, which an earlier row may have in another case.
+    for (const row of await departmentRows(db, [sourceId]))
+      if (row.kind === 'container' && row.externalId === container)
+        await db.query
+          .deleteFrom('userSyncDepartments')
+          .where('id', '=', row.id)
+          .execute();
   const lastSeenAt = new Date();
   await insertAll(
     db,

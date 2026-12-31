@@ -27,12 +27,14 @@ export interface DepartmentRow {
   readonly departmentId: string;
 }
 
-/** Names the department created for these settings. Others get another one. */
+/** Names the department created for these settings. Others get another one, unless only the case of the name differs. */
 export const containerId = ({
   parentId,
   containerName,
 }: DepartmentPlacement): string | null =>
-  containerName === null ? null : `${parentId ?? ''}/${containerName}`;
+  containerName === null
+    ? null
+    : `${parentId ?? ''}/${containerName}`.toLowerCase();
 
 export async function departmentRows(
   db: DatabaseConnection,
@@ -42,9 +44,15 @@ export async function departmentRows(
   const query = db.query
     .selectFrom('userSyncDepartments')
     .select(['id', 'sourceId', 'kind', 'externalId', 'departmentId']);
-  return (
+  const rows = await (
     sourceIds ? query.where('sourceId', 'in', [...sourceIds]) : query
   ).execute<DepartmentRow>();
+  // Earlier rows have the name as it was entered.
+  return rows.map((row) =>
+    row.kind === 'container'
+      ? { ...row, externalId: row.externalId.toLowerCase() }
+      : row,
+  );
 }
 
 /** The departments a sync is compared with. `others` are the sources that sync departments too, by ID, with their names. */
