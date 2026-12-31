@@ -71,17 +71,17 @@ export function UsersSection({
 }: SectionProps): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const linked = users.linkByUsername || users.linkByEmail;
-  // With both ways of linking off, nothing would be synced unless accounts are created.
-  const setLink = (change: Partial<typeof users>) => {
+  // While users are synced with both ways of linking off, nothing would be synced unless accounts are created.
+  const update = (change: Partial<typeof users>, path: string) => {
     const next = { ...users, ...change };
     onChange(
       {
         users:
-          next.linkByUsername || next.linkByEmail
+          !next.enabled || next.linkByUsername || next.linkByEmail
             ? next
             : { ...next, createAccounts: true },
       },
-      'users.createAccounts',
+      path,
     );
   };
   const problem = problems['users.enabled'];
@@ -94,9 +94,7 @@ export function UsersSection({
           aria-invalid={problem ? true : undefined}
           checked={users.enabled}
           disabled={disabled}
-          onCheckedChange={(enabled) =>
-            onChange({ users: { ...users, enabled } }, 'users.enabled')
-          }
+          onCheckedChange={(enabled) => update({ enabled }, 'users.enabled')}
         />
       }
     >
@@ -108,7 +106,9 @@ export function UsersSection({
             hint={t('form.linkByUsernameHint')}
             checked={users.linkByUsername}
             disabled={disabled}
-            onChange={(linkByUsername) => setLink({ linkByUsername })}
+            onChange={(linkByUsername) =>
+              update({ linkByUsername }, 'users.createAccounts')
+            }
           />
           <SwitchField
             id='source-link-email'
@@ -116,7 +116,9 @@ export function UsersSection({
             hint={t('form.linkByEmailHint')}
             checked={users.linkByEmail}
             disabled={disabled}
-            onChange={(linkByEmail) => setLink({ linkByEmail })}
+            onChange={(linkByEmail) =>
+              update({ linkByEmail }, 'users.createAccounts')
+            }
           />
           <SwitchField
             id='source-create-accounts'
@@ -128,10 +130,7 @@ export function UsersSection({
             checked={users.createAccounts}
             disabled={disabled || !linked}
             onChange={(createAccounts) =>
-              onChange(
-                { users: { ...users, createAccounts } },
-                'users.createAccounts',
-              )
+              update({ createAccounts }, 'users.createAccounts')
             }
           />
         </>

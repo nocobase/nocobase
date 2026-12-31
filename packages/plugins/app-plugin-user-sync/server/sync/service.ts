@@ -39,6 +39,7 @@ import type {
   AccountAssignment,
   Choice,
   DepartmentChoice,
+  DepartmentReview,
   DepartmentEntry,
   DirectoryBase,
   PlannedItem,
@@ -577,7 +578,11 @@ export function createRunService(options: RunServiceOptions): RunService {
             entry.department,
             entry,
             plan!.items[position],
-            entry.preset,
+            departmentPresetOf(
+              entry.decision,
+              plan!.items[position].review,
+              directory,
+            ),
           ),
         ),
         users: run.settings.syncUsers
@@ -620,7 +625,7 @@ export function createRunService(options: RunServiceOptions): RunService {
   ): Promise<{
     directory: DirectoryBase | null;
     entries: readonly (DepartmentEntry & {
-      readonly preset: DepartmentChoice | null;
+      readonly decision: DecisionRow | undefined;
     })[];
     assignments: ReadonlyMap<string, readonly AccountAssignment[]>;
   }> => {
@@ -661,10 +666,7 @@ export function createRunService(options: RunServiceOptions): RunService {
           ...entry,
           alwaysIgnored: isAlwaysIgnored(decision),
           choice: null,
-          preset:
-            decision?.action === 'rename'
-              ? { action: 'rename', newName: decision.newName }
-              : null,
+          decision,
         };
       }),
     };
@@ -1504,6 +1506,26 @@ const isWrite = (result: ItemRow['result']): boolean =>
 function presetOf(decision: DecisionRow | undefined): Choice | null {
   return decision?.action === 'link' || decision?.action === 'create'
     ? { action: decision.action, targetId: decision.targetId }
+    : null;
+}
+
+/**
+ * Only for the same conflict: once the existing department was renamed, or another one is in the way, the earlier
+ * choice says nothing about this one.
+ */
+function departmentPresetOf(
+  decision: DecisionRow | undefined,
+  review: DepartmentReview | null,
+  directory: DirectoryBase | null,
+): DepartmentChoice | null {
+  if (decision?.action !== 'rename' || !review) return null;
+  const { existingId } = review;
+  const existing = directory?.departments.find(({ id }) => id === existingId);
+  return existing &&
+    decision.matches.some(
+      ({ id, name }) => id === existingId && name === existing.name,
+    )
+    ? { action: 'rename', newName: decision.newName }
     : null;
 }
 

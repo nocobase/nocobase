@@ -264,7 +264,7 @@ const DepartmentAction = memo(function DepartmentAction({
         options={options}
         invalid={refused && !renames}
         disabled={disabled}
-        className='w-44'
+        className='md:w-44'
         onChoose={onChoose}
       />
       {renames ? (

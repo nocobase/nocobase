@@ -55,7 +55,7 @@ function Hint({
   readonly children?: ReactNode;
 }): ReactElement | null {
   return children ? (
-    <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
+    <p id={`${id}-hint`} className='text-sm text-muted-foreground'>
       {children}
     </p>
   ) : null;
@@ -142,6 +142,8 @@ export function SwitchField({
 export interface Choice {
   readonly value: string;
   readonly label: string;
+  /** Why this one cannot be chosen, shown below its label. */
+  readonly unavailable?: string;
 }
 
 export function ChoiceSelect({
@@ -171,14 +173,32 @@ export function ChoiceSelect({
         if (typeof next === 'string') onChange(next);
       }}
     >
-      <SelectTrigger {...trigger} className='w-full'>
+      <SelectTrigger
+        {...trigger}
+        // Without options the placeholder is the message, so it stays readable while dimmed.
+        className={
+          options.length ? 'w-full' : 'w-full data-placeholder:text-foreground'
+        }
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent align='start' alignItemWithTrigger={false}>
+      <SelectContent
+        align='start'
+        alignItemWithTrigger={false}
+        // Focused itself while no option can be.
+        className='outline-none'
+      >
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            <span className='whitespace-normal wrap-anywhere'>
-              {option.label}
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            disabled={option.unavailable !== undefined}
+          >
+            <span className='grid whitespace-normal wrap-anywhere'>
+              <span>{option.label}</span>
+              {option.unavailable ? (
+                <span className='text-xs'>{option.unavailable}</span>
+              ) : null}
             </span>
           </SelectItem>
         ))}

@@ -13,7 +13,7 @@ function: Syncing users
   {
     "key": "user-sync-run.department-names",
     "title": "Departments of the source have the name of an existing department in the same place",
-    "expected": "Review departments lists them with the existing department and who syncs it, before Review users. Each is ignored this time by default. Rename existing suggests a free name and refuses one that is empty, too long, contains a slash or is taken. A department that another source syncs cannot be renamed. Rename in bulk and Always ignore all apply to the whole list."
+    "expected": "Review departments lists them with the existing department and who syncs it, before Review users. Each is ignored this time by default, also when the same department of the source led to renaming another one before; only a rename that could not be written is chosen again. Rename existing suggests a free name and refuses one that is empty, too long, contains a slash or is taken. A department that another source syncs cannot be renamed. Rename in bulk and Always ignore all apply to the whole list."
   },
   {
     "key": "user-sync-run.department-ignored",
@@ -99,7 +99,7 @@ function: Syncing users
   {
     "key": "user-sync-run.second-sync",
     "title": "An administrator syncs again without any change in the source",
-    "expected": "The page says that everything is up to date and nothing is written. A user or department that left the source is only a reminder, and so is a user disabled there; nothing is changed or deleted here."
+    "expected": "The page says that everything is up to date, or that there is nothing to write and how many reminders there are, and nothing is written. What is always ignored is only counted and does not change that. A user or department that left the source is only a reminder, and so is a user disabled there; nothing is changed or deleted here."
   },
   {
     "key": "user-sync-run.ldap-structure",

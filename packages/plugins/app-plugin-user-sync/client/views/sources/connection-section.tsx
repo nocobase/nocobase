@@ -11,6 +11,7 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type {
+  AuthenticatorChoice,
   ConnectionMode,
   SettingValues,
   SourceDetail,
@@ -22,7 +23,7 @@ import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
-import { useUserSyncApi } from '../../lib/api.js';
+import { useLoad, useUserSyncApi } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { clientUserSyncSourceTypesToken } from '../../source-types.js';
@@ -32,6 +33,7 @@ import {
   FormField,
   FormSection,
   SettingField,
+  type Choice,
 } from './fields.js';
 import {
   filledSettings,
@@ -39,6 +41,9 @@ import {
   type SourceFormProblems,
   type SourceFormValues,
 } from './form-state.js';
+
+/** The most sources one request returns. */
+const SOURCE_NAMES = 100;
 
 export interface SectionProps {
   readonly values: SourceFormValues;
@@ -160,7 +165,7 @@ function ModeField({
           {t(`mode.${mode}`)}
           {badge ? <StatusBadge tone='info'>{badge}</StatusBadge> : null}
         </span>
-        <span className='text-xs text-muted-foreground'>
+        <span className='text-sm text-muted-foreground'>
           {t(`mode.${mode}Hint`)}
         </span>
       </span>
@@ -201,15 +206,55 @@ function AuthenticatorField({
   readonly locked: boolean;
 }): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
-  const choices = type.authenticators.filter(
-    ({ usedBySourceId }) => !usedBySourceId || usedBySourceId === source?.id,
+  const api = useUserSyncApi();
+  const userOf = ({ usedBySourceId }: AuthenticatorChoice) =>
+    usedBySourceId === source?.id ? null : usedBySourceId;
+  const users = type.authenticators.flatMap((item) => userOf(item) ?? []);
+  const sources = useLoad(
+    () => api.sources({ page: 1, pageSize: SOURCE_NAMES }),
+    users.join('#'),
+    users.length > 0,
   );
+  const unavailable = (item: AuthenticatorChoice): string | undefined => {
+    const user = userOf(item);
+    if (!user) return undefined;
+    const name = sources.data?.data.find(({ id }) => id === user)?.name;
+    return name ? t('form.usedBy', { name }) : t('form.usedByAnother');
+  };
+  const available = type.authenticators.length > users.length;
   const missing =
     source?.problems.includes('authenticatorMissing') &&
     values.authenticator === source.authenticator;
   const problem =
     problems.authenticator ??
     (missing ? t('problem.authenticatorMissing') : undefined);
+  const options: readonly Choice[] = [
+    ...type.authenticators.map((item) => ({
+      value: item.name,
+      label: item.enabled
+        ? item.label
+        : t('form.disabledOption', { label: item.label }),
+      unavailable: unavailable(item),
+    })),
+    // What was removed still says what the source used.
+    ...(missing
+      ? [
+          {
+            value: values.authenticator,
+            label: source?.authenticatorLabel ?? values.authenticator,
+          },
+        ]
+      : []),
+  ];
+  const hint = locked
+    ? t('form.identityLocked')
+    : available
+      ? undefined
+      : t(
+          type.supportsStandalone
+            ? 'form.addAuthenticatorOrStandalone'
+            : 'form.addAuthenticator',
+        );
   const link = (
     <Button
       variant='outline'
@@ -225,7 +270,7 @@ function AuthenticatorField({
     >
       <ExternalLinkIcon aria-hidden='true' />
       <span className='truncate'>
-        {t(choices.length ? 'form.manageAuthenticator' : 'form.goToAuth')}
+        {t(available ? 'form.manageAuthenticator' : 'form.goToAuth')}
       </span>
     </Button>
   );
@@ -234,42 +279,23 @@ function AuthenticatorField({
       id='source-authenticator'
       label={t('form.authenticator')}
       required
-      hint={
-        locked
-          ? t('form.identityLocked')
-          : choices.length
-            ? undefined
-            : t('form.noAuthenticator')
-      }
+      hint={hint}
       problem={problem}
     >
-      {choices.length || missing ? (
-        <ChoiceSelect
-          id='source-authenticator'
-          options={[
-            ...choices.map(({ name, label, enabled }) => ({
-              value: name,
-              label: enabled ? label : t('form.disabledOption', { label }),
-            })),
-            // What was removed still says what the source used.
-            ...(missing
-              ? [
-                  {
-                    value: values.authenticator,
-                    label: source?.authenticatorLabel ?? values.authenticator,
-                  },
-                ]
-              : []),
-          ]}
-          value={values.authenticator}
-          placeholder={t('form.chooseAuthenticator')}
-          disabled={disabled || locked}
-          aria-invalid={problem ? true : undefined}
-          onChange={(authenticator) =>
-            onChange({ authenticator }, 'authenticator')
-          }
-        />
-      ) : null}
+      <ChoiceSelect
+        id='source-authenticator'
+        options={options}
+        value={values.authenticator}
+        placeholder={t(
+          available ? 'form.chooseAuthenticator' : 'form.noAuthenticator',
+        )}
+        disabled={disabled || locked || !options.length}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={hint ? 'source-authenticator-hint' : undefined}
+        onChange={(authenticator) =>
+          onChange({ authenticator }, 'authenticator')
+        }
+      />
       {link}
     </FormField>
   );
@@ -427,8 +453,9 @@ function ConnectionTest({
     }
   };
   return (
+    // On a phone a result too long for the space beside the button goes below it.
     <div
-      className='grid justify-items-start gap-2'
+      className='flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap'
       ref={(node) => {
         mounted.current = node !== null;
       }}
@@ -443,14 +470,14 @@ function ConnectionTest({
       >
         {t('test.action')}
       </PendingButton>
-      <div role='status' className='text-sm wrap-anywhere'>
+      <div role='status' className='min-w-0 text-sm wrap-anywhere'>
         {!result ? null : result.error ? (
           <span className='flex items-start gap-1.5 text-destructive'>
             <CircleAlertIcon
               aria-hidden='true'
               className='mt-0.5 size-4 shrink-0'
             />
-            {result.error}
+            <span className='min-w-0'>{result.error}</span>
           </span>
         ) : (
           <span className='flex items-start gap-1.5 text-(--status-success)'>

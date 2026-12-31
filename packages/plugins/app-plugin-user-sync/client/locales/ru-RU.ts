@@ -92,8 +92,12 @@ const ruRU: UserSyncClientLocale = {
     disabledOption: '{{label}} (выключен)',
     manageAuthenticator: 'Настроить подключение в разделе «Аутентификация»',
     goToAuth: 'Перейти к разделу «Аутентификация»',
-    noAuthenticator:
-      'Нет доступных способов входа. Добавьте его в разделе «Аутентификация» и вернитесь сюда.',
+    noAuthenticator: 'Нет доступных способов входа',
+    addAuthenticatorOrStandalone:
+      'Сначала добавьте его в разделе «Аутентификация» или выберите «Отдельная настройка».',
+    addAuthenticator: 'Сначала добавьте его в разделе «Аутентификация».',
+    usedBy: 'Используется источником «{{name}}»',
+    usedByAnother: 'Используется другим источником',
     identityLocked: 'Данные уже записаны, поэтому изменить это нельзя.',
     secretKept: 'Уже задано. Оставьте пустым, чтобы не менять.',
     secretDefault:
@@ -542,7 +546,6 @@ const ruRU: UserSyncClientLocale = {
     discardHint: 'Несохранённые изменения будут потеряны.',
     edit: 'Изменить',
     loading: 'Загрузка',
-    refresh: 'Обновить',
     view: 'Открыть',
   },
   dataTable: {

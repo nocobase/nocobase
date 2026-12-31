@@ -25,6 +25,11 @@ import {
   InputGroupInput,
 } from '../../components/ui/input-group.js';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
 import { usePhoneSheet } from '../../hooks/use-mobile.js';
 import type { Loaded } from '../../lib/api.js';
 import { buildTree, filterTree, type TreeNode } from '../../lib/picker-tree.js';
@@ -82,15 +87,22 @@ export function ParentDepartmentField({
         <Building2Icon className='text-muted-foreground' />
       </Button>
       {value && !disabled ? (
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          aria-label={t('parent.clear')}
-          onClick={() => onChange(null)}
-        >
-          <XIcon />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('parent.clear')}
+                onClick={() => onChange(null)}
+              />
+            }
+          >
+            <XIcon />
+          </TooltipTrigger>
+          <TooltipContent>{t('parent.clear')}</TooltipContent>
+        </Tooltip>
       ) : null}
       {open ? (
         <ParentDepartmentDialog

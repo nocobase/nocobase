@@ -77,7 +77,7 @@ export function IgnoredSection({
   );
   return (
     <FormSection title={t('ignored.title')}>
-      <div className='space-y-3 p-4'>
+      <div className='space-y-3'>
         <p className='text-sm text-muted-foreground'>{t('ignored.hint')}</p>
         <DataTable
           data={list.data?.data ?? []}

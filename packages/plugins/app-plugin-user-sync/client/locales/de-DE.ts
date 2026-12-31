@@ -96,8 +96,12 @@ const deDE: UserSyncClientLocale = {
     disabledOption: '{{label}} (deaktiviert)',
     manageAuthenticator: 'Verbindung in Authentifizierung verwalten',
     goToAuth: 'Zur Authentifizierung',
-    noAuthenticator:
-      'Keine Anmeldemethode verfügbar. Fügen Sie eine in der Authentifizierung hinzu und kehren Sie zurück.',
+    noAuthenticator: 'Keine Anmeldemethode verfügbar',
+    addAuthenticatorOrStandalone:
+      'Fügen Sie zuerst eine in der Authentifizierung hinzu oder wählen Sie „Eigenständig“.',
+    addAuthenticator: 'Fügen Sie zuerst eine in der Authentifizierung hinzu.',
+    usedBy: 'Wird von der Quelle „{{name}}“ verwendet',
+    usedByAnother: 'Wird von einer anderen Quelle verwendet',
     identityLocked:
       'Es wurden bereits Daten geschrieben, daher lässt sich das nicht ändern.',
     secretKept: 'Bereits gesetzt. Leer lassen, um es beizubehalten.',
@@ -568,7 +572,6 @@ const deDE: UserSyncClientLocale = {
     discardHint: 'Ungespeicherte Änderungen gehen verloren.',
     edit: 'Bearbeiten',
     loading: 'Wird geladen',
-    refresh: 'Aktualisieren',
     view: 'Anzeigen',
   },
   dataTable: {

@@ -2,30 +2,23 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import type {
-  ItemKind,
-  ItemResult,
-  RunItem,
-  RunView,
-} from '../../../shared/runs.js';
+import type { ItemResult, RunItem, RunView } from '../../../shared/runs.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
-import {
-  useLoad,
-  useUserSyncApi,
-  type Loaded,
-  type RunItemsQuery,
-} from '../../lib/api.js';
 import { USER_SYNC_NAMESPACE } from '../../namespace.js';
 import { OutcomeBadge } from '../runs/badges.js';
 import { PartialRead } from '../runs/partial-read.js';
 import { ItemName, ItemNotes } from '../runs/run-items.js';
 import { OUTCOMES, useRunText } from '../runs/run-text.js';
+import { LISTED, useItems, type ItemsLoaded } from './use-items.js';
 
-/** How many items of a kind the page lists; the record has them all. */
-const LISTED = 10;
-
-export function DoneContent({ run }: { readonly run: RunView }): ReactElement {
+export function DoneContent({
+  run,
+  ignoredOnce,
+}: {
+  readonly run: RunView;
+  readonly ignoredOnce: ItemsLoaded;
+}): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
   const { counts } = run;
@@ -63,13 +56,12 @@ export function DoneContent({ run }: { readonly run: RunView }): ReactElement {
           description={t('done.errorsHint')}
         />
       ) : null}
-      {counts.ignored ? (
-        <Section
-          run={run}
-          result='ignore'
-          note='IGNORED_ONCE'
+      {/* Hidden while it loads: what was ignored may all be ignored for good. */}
+      {ignoredOnce.data?.total || ignoredOnce.error ? (
+        <ItemList
           title={t('action.ignoreOnce')}
           description={t('done.ignoredHint')}
+          list={ignoredOnce}
         />
       ) : null}
       {counts.reminders ? (
@@ -111,50 +103,18 @@ export function DepartmentsNotWritten({
   );
 }
 
-interface Listed {
-  readonly items: readonly RunItem[];
-  readonly total: number;
-}
-
-/** The first items of a kind, departments before users. */
-function useItems(
-  { id, syncDepartments, syncUsers }: RunView,
-  query: Pick<RunItemsQuery, 'result' | 'note'>,
-  kinds: readonly ItemKind[] = ['department', 'user'],
-): Loaded<Listed> & { readonly key: string } {
-  const api = useUserSyncApi();
-  const key = JSON.stringify([id, query]);
-  const read = kinds.filter((kind) =>
-    kind === 'department' ? syncDepartments : syncUsers,
-  );
-  const list = useLoad(async (): Promise<Listed> => {
-    const pages = await Promise.all(
-      read.map((kind) =>
-        api.runItems(id, { ...query, kind, page: 1, pageSize: LISTED }),
-      ),
-    );
-    return {
-      items: pages.flatMap(({ data }) => data).slice(0, LISTED),
-      total: pages.reduce((sum, { meta }) => sum + meta.total, 0),
-    };
-  }, key);
-  return { ...list, key };
-}
-
 function Section({
   run,
   result,
-  note,
   title,
   description,
 }: {
   readonly run: RunView;
   readonly result: ItemResult;
-  readonly note?: RunItemsQuery['note'];
   readonly title: string;
   readonly description: string;
 }): ReactElement {
-  const list = useItems(run, { result, note });
+  const list = useItems(run, { result });
   return <ItemList title={title} description={description} list={list} />;
 }
 
@@ -169,15 +129,13 @@ function ItemList({
 }: {
   readonly title: string;
   readonly description?: string;
-  readonly list: ReturnType<typeof useItems>;
+  readonly list: ItemsLoaded;
   /** Whether the items differ in what happened to them. */
   readonly outcomes?: boolean;
-}): ReactElement | null {
+}): ReactElement {
   const { t } = useTranslation(USER_SYNC_NAMESPACE);
   const text = useRunText();
   const total = list.data?.total;
-  // Everything was ignored for good, which needs no reminder.
-  if (total === 0) return null;
   const more = (total ?? 0) - LISTED;
   return (
     <section className='space-y-3'>

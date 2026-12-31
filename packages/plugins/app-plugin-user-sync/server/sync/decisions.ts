@@ -24,6 +24,11 @@ export interface DecisionRow {
   readonly kind: ItemKind;
   readonly externalId: string;
   readonly name: string | null;
+  /** The accounts or the department it was about, with the name each had then. */
+  readonly matches: readonly {
+    readonly id: string;
+    readonly name: string | null;
+  }[];
   readonly action: ReviewAction | DepartmentAction;
   readonly targetId: string | null;
   readonly newName: string | null;
@@ -65,6 +70,7 @@ export async function latestDecisions(
       'kind',
       'externalId',
       'name',
+      'matches',
       'action',
       'targetId',
       'newName',

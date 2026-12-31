@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from './ui/select.js';
 import { Textarea } from './ui/textarea.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 interface ControlProps {
   readonly id: string;
@@ -172,7 +173,7 @@ export function directoryFields({
           <SelectTrigger {...props} className='w-full font-normal'>
             <SelectValue placeholder={t('authenticator.choose')} />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent align='start' alignItemWithTrigger={false}>
             {items.map((item) => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
@@ -229,18 +230,27 @@ export function directoryFields({
                 onChange={(event) => setServer(index, event.target.value)}
               />
               {servers.length > 1 && !readOnly ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon'
-                  disabled={isDisabled('url')}
-                  aria-label={t('authenticator.removeServer', {
-                    index: index + 1,
-                  })}
-                  onClick={() => setServer(index, undefined)}
-                >
-                  <XIcon aria-hidden />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        disabled={isDisabled('url')}
+                        aria-label={t('authenticator.removeServer', {
+                          index: index + 1,
+                        })}
+                        onClick={() => setServer(index, undefined)}
+                      />
+                    }
+                  >
+                    <XIcon aria-hidden />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('authenticator.removeServer', { index: index + 1 })}
+                  </TooltipContent>
+                </Tooltip>
               ) : null}
             </div>
           ))}

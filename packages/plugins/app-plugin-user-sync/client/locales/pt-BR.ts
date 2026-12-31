@@ -94,8 +94,12 @@ const ptBR: UserSyncClientLocale = {
     disabledOption: '{{label}} (desativado)',
     manageAuthenticator: 'Gerenciar conexão em Autenticação',
     goToAuth: 'Ir para Autenticação',
-    noAuthenticator:
-      'Nenhum método de acesso disponível. Adicione um em Autenticação e volte aqui.',
+    noAuthenticator: 'Nenhum método de acesso disponível',
+    addAuthenticatorOrStandalone:
+      'Adicione um primeiro em Autenticação ou escolha "Independente".',
+    addAuthenticator: 'Adicione um primeiro em Autenticação.',
+    usedBy: 'Em uso pela origem "{{name}}"',
+    usedByAnother: 'Em uso por outra origem',
     identityLocked:
       'Dados já foram gravados, então isto não pode ser alterado.',
     secretKept: 'Já definido. Deixe vazio para manter.',
@@ -544,7 +548,6 @@ const ptBR: UserSyncClientLocale = {
     discardHint: 'As alterações não salvas serão perdidas.',
     edit: 'Editar',
     loading: 'Carregando',
-    refresh: 'Atualizar',
     view: 'Ver',
   },
   dataTable: {

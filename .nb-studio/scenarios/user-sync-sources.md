@@ -13,13 +13,19 @@ function: User sync sources
   {
     "key": "user-sync-sources.add-standalone",
     "title": "An administrator adds a source with its own connection",
-    "expected": "The form is made from the fields of the chosen source type. A wrong key or address makes the connection test show the reason of the source plugin, and correct settings show that it succeeded. After saving, the source is listed as never synced, and nobody was added or changed.",
+    "expected": "The form is made from the fields of the chosen source type. A wrong key or address makes the connection test show the reason of the source plugin beside its button, and correct settings show that it succeeded in the same place. After saving, the source is listed as never synced, and nobody was added or changed.",
     "permission": true
   },
   {
     "key": "user-sync-sources.add-authenticator",
     "title": "An administrator links a source to an authenticator",
-    "expected": "Only authenticators of the matching type that no other source uses can be chosen, including ones that are turned off, marked as disabled. The scope starts with the defaults of the authenticator, and changing its connection leads to Authentication in a new tab.",
+    "expected": "Only authenticators of the matching type that no other source uses can be chosen, including ones that are turned off, marked as disabled. One that another source uses is listed with the name of that source and cannot be chosen. The scope starts with the defaults of the authenticator, and changing its connection leads to Authentication in a new tab.",
+    "permission": true
+  },
+  {
+    "key": "user-sync-sources.no-authenticator",
+    "title": "An administrator links a source while no authenticator is available",
+    "expected": "The authenticator list stays in the form and says that none is available, with advice to add one in Authentication or to choose Standalone. When other sources use all of them, the list still opens and names those sources. After one is added in another tab, it can be chosen on return without reloading the page.",
     "permission": true
   },
   {
@@ -43,6 +49,12 @@ function: User sync sources
     "expected": "Connection mode, authenticator and the setting that decides the external ID cannot be changed and say why. Server addresses, scope, linking and department settings still can."
   },
   {
+    "key": "user-sync-sources.users-on-again",
+    "title": "An administrator turns on syncing users for a source that only synced departments",
+    "expected": "With both ways of linking off, creating accounts for new users is turned on and locked, and the source can be saved without another change. With one of the two on, creating accounts stays as it was saved. Opening the source again shows the same settings.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.delete",
     "title": "An administrator deletes a source",
     "expected": "A confirmation says that only settings and links are deleted. Afterwards the accounts, departments, memberships and history of earlier syncs are still there, and its authenticator can be chosen for another source. Adding the source again links the same accounts; departments with the same names are listed for review.",
@@ -54,9 +66,15 @@ function: User sync sources
     "expected": "Creating accounts for new users is turned on and cannot be turned off until one of the two is on again."
   },
   {
+    "key": "user-sync-sources.departments-only",
+    "title": "An administrator adds a source that only syncs departments",
+    "expected": "With Sync users off and Sync departments on, Save and start sync saves the source and opens its sync, which reads and reviews departments only. With both off, Save and start sync is unavailable and Save only says to turn on at least one of them.",
+    "permission": true
+  },
+  {
     "key": "user-sync-sources.problems",
     "title": "Something a source depends on is gone",
-    "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and the menu says why. The warning is gone once it is back. An authenticator that is only turned off is no problem."
+    "expected": "A warning beside the name of only the affected sources lists every reason: the plugin of the source is not enabled, the authenticator was removed, the attribute of the external ID was changed after data was written, the parent department was deleted, or the department plugin is not enabled. A sync cannot be started, and its action in the menu says why on hover, focus and tap. The warning is gone once it is back. An authenticator that is only turned off is no problem."
   },
   {
     "key": "user-sync-sources.authenticator-reference",
@@ -67,7 +85,7 @@ function: User sync sources
   {
     "key": "user-sync-sources.list",
     "title": "An administrator sorts and pages through many sources",
-    "expected": "Sources are listed newest first until sorted by name or last sync. Those never synced come last when sorted by last sync. On a phone the list shows cards with the same details and actions.",
+    "expected": "Add source is at the top right of the list, also while the list is empty. Sources are listed newest first until sorted by name or last sync. Those never synced come last when sorted by last sync. While a source is written, the list updates by itself without a loading sign; another page or order shows one when it is slow. Opening the list again, or returning to its tab, shows the latest sources. On a phone the list shows cards with the same details and actions.",
     "permission": true
   },
   {
