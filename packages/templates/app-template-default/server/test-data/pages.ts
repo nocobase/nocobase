@@ -42,6 +42,22 @@ function keys(data: Fixtures, n: number, mode: string) {
     },
     { id: assignment, userId: identityId, key },
   );
+  const personalName =
+    mode === 'quality' ? 'Protected personal API key' : keyId;
+  if (mode === 'quality') {
+    data.protectPersonal(
+      'apikey',
+      keyId,
+      personalName,
+      '/api/apiKeys/' + keyId,
+    );
+    data.protectPersonal(
+      'api_key_system_keys',
+      identityId,
+      name,
+      '/api/systemApiKeys/' + identityId,
+    );
+  }
   // No usable credentials, even if a key is enabled from its detail page.
   for (const [id, referenceId] of [
     [keyId, data.admin],
@@ -51,7 +67,7 @@ function keys(data: Fixtures, n: number, mode: string) {
       'apikey',
       {
         id,
-        name: id,
+        name: id === keyId ? personalName : id,
         key: 'invalid:' + id,
         enabled: 0,
         permissions:
@@ -191,6 +207,14 @@ export function pageData(data: Fixtures, mode: 'quality' | 'perf') {
   for (let n = 1; n <= (perf ? 50 : 1); n++) {
     const id = mode + '-chat-' + n,
       agentId = mode + '-agent-' + (((n - 1) % 20) + 1);
+    const title = 'Conversation ' + n;
+    if (!perf)
+      data.protectPersonal(
+        'ag_conversations',
+        id,
+        title,
+        '/api/agents/conversations/' + id,
+      );
     data.add(
       'ag_conversations',
       {
@@ -208,7 +232,7 @@ export function pageData(data: Fixtures, mode: 'quality' | 'perf') {
             config: { agentId: 'online', modelService, model },
           },
         }),
-        title: 'Conversation ' + n,
+        title,
         title_source: 'user',
         category: 'chat',
         source: 'panel',

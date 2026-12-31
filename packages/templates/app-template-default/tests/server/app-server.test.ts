@@ -2496,7 +2496,7 @@ describe('isolated application test data', () => {
   ) {
     expect(values).toMatchObject({
       key: 'root',
-      page: 'members',
+      page: 1,
       departmentId: expect.any(String),
       userId: expect.any(String),
     });
@@ -2599,16 +2599,53 @@ describe('isolated application test data', () => {
     const manifest = path.join(storage, 'quality', 'manifest.json');
     const server = trackCloseable(await start(storage, 'quality'));
     const { base, cookie } = await fixtureLogin(server);
-    await verifyPages(
-      server,
-      JSON.parse(readFileSync(manifest, 'utf8')).bindings.values,
-      base,
-      cookie,
+    const {
+      bindings,
+      identities,
+      protected: records,
+      missing,
+    } = JSON.parse(readFileSync(manifest, 'utf8'));
+    expect(bindings.paths['/settings/department/:page']).toEqual({
+      page: 'members',
+    });
+    const resources = server.application.container
+      .resolve(authorizationToken)
+      .resources.list();
+    expect(
+      identities.find((identity: { key: string }) => identity.key === 'admin')
+        .grants,
+    ).toEqual(
+      resources
+        .flatMap(({ id, actions }) =>
+          Object.keys(actions).map((action) => id + '/' + action),
+        )
+        .sort(),
     );
+    for (const record of records) {
+      for (const marker of record.markers) {
+        expect(JSON.stringify(bindings)).not.toContain(marker);
+      }
+      if (record.boundary !== 'personal' || !record.read.includes('admin'))
+        continue;
+      const response = await requestApp(
+        server,
+        base + record.readBack.slice('/api'.length),
+        { headers: { cookie } },
+      );
+      expect(response.status).toBe(200);
+      const content = await response.text();
+      for (const marker of record.markers) expect(content).toContain(marker);
+    }
+    const list = await requestApp(
+      server,
+      base + '/users?page=' + bindings.values.page,
+      { headers: { cookie } },
+    );
+    expect(list.status).toBe(200);
+    await verifyPages(server, bindings.values, base, cookie);
     await server.close();
     const original = readFileSync(manifest, 'utf8');
     expect(original).not.toContain(password);
-    const { bindings, missing } = JSON.parse(original);
     checkRoutes(bindings.values, missing);
     // Each comes from a plugin the application may have enabled; without it the manifest says what is missing.
     for (const name of ['accountId', 'docId', 'documentId'])
