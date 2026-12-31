@@ -4,10 +4,11 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 
 ## Module boundaries
 
-- `server/source-types.ts` and `client/source-types.ts` are the public, experimental interface of source plugins. Changing a name or a field there breaks other plugins: change the Skill and `packages/examples/app-plugin-user-sync-example` with it.
+- `server/source-types.ts` and `client/source-types.ts` are the public, experimental interface of source plugins. Changing a name or a field there breaks other plugins: change the Skill and `examples/hr/` with it.
 - `server/sources/service.ts` owns every rule about a source. Routes only check access and translate to HTTP; pages only save a round trip and are never the check.
 - `server/sync/service.ts` owns a sync from its start to its history. `server/plan/` decides what happens to each user, from data alone and without a database, so test matching and naming rules there. `server/sync/account-writer.ts` is the only code that writes accounts, and `server/sync/department-writer.ts` the only code that writes departments and memberships.
 - `shared/` holds what the routes and the pages exchange. It imports nothing from `server/` or `client/`.
+- `examples/hr/` is example source, for demonstrations and tests. It imports only what the package exports, so that it can be copied into an application, and nothing in `server/` or `client/` imports it. Keep it out of `exports`, `files` and the build.
 - `client/components/` is copied from the application template. Update it from there instead of changing a copy.
 
 ## Invariants
@@ -30,4 +31,4 @@ Follow the repository `AGENTS.md` and `packages/app/app-skills/skills/nocobase-a
 
 ## Verification
 
-Run this package's lint, typecheck, tests and build, and those of the example. Run the server tests on every database you can reach, one at a time: `NOCOBASE_TEST_DB_DIALECT=postgres pnpm --filter @nocobase/app-plugin-user-sync test`. Concurrency errors, such as two syncs starting at once, only show on PostgreSQL and MySQL.
+Run this package's lint, typecheck, tests and build; they cover the example too. Run the server tests on every database you can reach, one at a time: `NOCOBASE_TEST_DB_DIALECT=postgres pnpm --filter @nocobase/app-plugin-user-sync test`. Concurrency errors, such as two syncs starting at once, only show on PostgreSQL and MySQL.

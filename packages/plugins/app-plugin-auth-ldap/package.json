@@ -175,7 +175,6 @@
   "devDependencies": {
     "@nocobase/app-plugin-concurrency": "workspace:*",
     "@nocobase/app-plugin-department": "workspace:*",
-    "@nocobase/app-plugin-user-sync-example": "workspace:*",
     "@nocobase/app-plugin-users": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/db": "workspace:*",

@@ -13,6 +13,7 @@ import authorization from '@nocobase/app-plugin-authorization/server';
 import concurrency from '@nocobase/app-plugin-concurrency/server';
 import department from '@nocobase/app-plugin-department/server';
 import users from '@nocobase/app-plugin-users/server';
+import type { Application } from '@nocobase/app-server/application';
 import { CachingProvider } from '@nocobase/app-server/caching';
 import {
   AppConfig,
@@ -214,7 +215,11 @@ export function memoryStore(): ConfigStore {
 
 export function userSyncServer(
   store: ConfigStore,
-  options: { readonly departments?: boolean } = {},
+  options: {
+    readonly departments?: boolean;
+    /** Adds something of its own to the application, as `server/app.ts` of a generated one can. */
+    readonly extend?: (app: Application) => void;
+  } = {},
 ): TestAppServerFactory {
   class TestSources extends ServiceProvider<AppPluginApplication> {
     public readonly name: string = 'test-sources';
@@ -362,6 +367,7 @@ export function userSyncServer(
         nodeEnv: 'development',
       });
       app.addRuntimeContributions(runtime);
+      options.extend?.(app);
       return startApplicationInScope(scope, app);
     },
   }).create;

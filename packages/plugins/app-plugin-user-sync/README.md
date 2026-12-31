@@ -64,4 +64,4 @@ Syncing departments needs `@nocobase/app-plugin-department`, an optional peer. W
 
 ## Writing a source plugin
 
-The interface is experimental. The Plugin Skill in `skills/nocobase-app-plugin-user-sync/` explains it, and `packages/examples/app-plugin-user-sync-example` in the NocoBase repository is the smallest complete source plugin.
+The interface is experimental. The Plugin Skill in `skills/nocobase-app-plugin-user-sync/` explains it, and `packages/plugins/app-plugin-user-sync/examples/hr` in the NocoBase repository is the smallest complete source, with a stand-in HR system to try it with. The example is not part of the published package, and no application has it unless it adds it.
