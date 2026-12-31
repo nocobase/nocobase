@@ -55,6 +55,7 @@ export interface NotificationKindChannelPolicy {
 
 export interface NotificationTemplateSummary {
   readonly customized: boolean;
+  readonly customizedLocales: readonly string[];
   readonly channels: readonly string[];
 }
 
@@ -110,6 +111,9 @@ export interface NotificationTemplateEdition {
   readonly overrides: Partial<
     Pick<NotificationTemplateContent, 'title' | 'body'>
   >;
+  readonly customizedLocales?: readonly string[];
+  readonly updatedById?: string | null;
+  readonly updatedAt?: string;
   /** Channel types that currently have channel-specific overrides for this language. */
   readonly customizedChannels?: readonly string[];
 }

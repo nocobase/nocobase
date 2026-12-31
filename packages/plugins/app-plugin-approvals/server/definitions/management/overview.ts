@@ -5,7 +5,6 @@ import {
 } from '../../code/hook-data.js';
 import { listImportCollections } from '../import-fields.js';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization';
-import { applicationTemplates } from '../../notifications/application-templates.js';
 import {
   availableEvents,
   noticeEvents,
@@ -154,7 +153,8 @@ export async function designerOptions(
       ? listImportCollections(ctx.options.database, authorization)
       : undefined,
     noticeExtensions
-      ? applicationTemplates(ctx.db(), availableEvents(noticeExtensions))
+      ? (ctx.options.readNoticeTemplates?.(availableEvents(noticeExtensions)) ??
+        {})
       : undefined,
   ]);
   return {
@@ -237,7 +237,7 @@ export async function roles(
 export async function noticeTemplates(
   ctx: ManagementContext,
 ): Promise<ApplicationNoticeTemplates> {
-  return applicationTemplates(ctx.db(), noticeEvents);
+  return ctx.options.readNoticeTemplates?.(noticeEvents) ?? {};
 }
 
 export async function overview(

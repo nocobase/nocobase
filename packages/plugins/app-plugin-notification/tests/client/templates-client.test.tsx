@@ -248,6 +248,24 @@ async function renderPage({
 }
 
 describe('notification template directory', () => {
+  it('marks ordinary edited templates without an empty channel text column', async () => {
+    await renderPage({
+      list: {
+        data: [
+          {
+            ...editable,
+            templateSummary: {
+              customized: true,
+              channels: [],
+              customizedLocales: ['en-US'],
+            },
+          },
+        ],
+      },
+    });
+    expect(await screen.findByText(enUS.templates.modifiedBadge)).toBeVisible();
+    expect(screen.queryByText(enUS.templates.templateMode)).toBeNull();
+  });
   it('groups notifications by category with a column per message family and opens details in a drawer', async () => {
     const calls = await renderPage();
     const group = await screen.findByRole('rowgroup', { name: 'Tasks' });
@@ -642,7 +660,11 @@ describe('notification template directory', () => {
         { name: 'inbox', type: 'in-app', configured: true, enabled: true },
         { name: 'mail', type: 'email', configured: true, enabled: true },
       ],
-      templateSummary: { customized: true, channels: ['email'] },
+      templateSummary: {
+        customized: true,
+        customizedLocales: ['en-US'],
+        channels: ['email'],
+      },
       policies: [
         { type: 'in-app', policy: 'sender', adjustable: false },
         { type: 'email', policy: 'sender', adjustable: false },
@@ -653,7 +675,11 @@ describe('notification template directory', () => {
       ...approvalKind,
       id: 'approvalFlows.cc',
       name: 'Approval: Copy',
-      templateSummary: { customized: false, channels: [] },
+      templateSummary: {
+        customized: false,
+        customizedLocales: [],
+        channels: [],
+      },
     };
     const calls: { path: string; method: string; json?: unknown }[] = [];
     await renderWithApp(<Page initial={null} />, {

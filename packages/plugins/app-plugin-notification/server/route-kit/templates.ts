@@ -1,3 +1,4 @@
+import { userNames } from '../recipient-names.js';
 import { notificationServiceToken } from '@nocobase/notification';
 import { type NotificationProviderApplicationConfig } from '@nocobase/app-plugin-notification/server';
 import {
@@ -118,13 +119,13 @@ export function createListTemplatesRoute(legacy = false): Route {
                   .toLowerCase()
                   .includes(query.search.toLowerCase())),
           );
-        const summaries = await Promise.all(
-          matched.map((item) => templates().templateSummary(item.id)),
+        const summaries = await templates().templateSummaries(
+          matched.map((item) => item.id),
         );
-        const data = matched.map((item, index) => ({
+        const data = matched.map((item) => ({
           ...item,
-          ...(summaries[index] !== undefined && {
-            templateSummary: summaries[index],
+          ...(summaries.has(item.id) && {
+            templateSummary: summaries.get(item.id),
           }),
           sentLast7Days: sent.get(item.id) ?? 0,
         }));
@@ -247,15 +248,21 @@ export function createPreviewTemplateRoute(legacy = false): Route {
         const { locale, draft, channelType, previewChannelType } =
           context.req.valid('json');
         try {
+          const data =
+            (await templates().preview({
+              template: context.req.param(legacy ? 'kindId' : 'templateId'),
+              locale,
+              ...(draft && { draft }),
+              ...(channelType && { channelType }),
+              ...(previewChannelType && { previewChannelType }),
+            })) ?? kindNotFound(context as Context);
+          const id = data.edition?.updatedById;
+          const updatedByName =
+            id && (await userNames(container, [id])).get(id);
           return context.json({
-            data:
-              (await templates().preview({
-                template: context.req.param(legacy ? 'kindId' : 'templateId'),
-                locale,
-                ...(draft && { draft }),
-                ...(channelType && { channelType }),
-                ...(previewChannelType && { previewChannelType }),
-              })) ?? kindNotFound(context as Context),
+            data: updatedByName
+              ? { ...data, edition: { ...data.edition, updatedByName } }
+              : data,
           });
         } catch (error) {
           if (!(error instanceof NotificationTemplateInvalidError)) throw error;

@@ -60,7 +60,11 @@ import {
 import { ApprovalManagement } from '../definitions/management.js';
 import { ApprovalPackages } from '../definitions/packages.js';
 import { ApprovalFlowsError } from '../errors.js';
-import { createApprovalNotifier, documentUrl } from '../notifications/index.js';
+import {
+  createApprovalNotifier,
+  documentUrl,
+  readNoticeTemplates,
+} from '../notifications/index.js';
 import { businessResource } from '../../shared/access.js';
 import {
   approvalActionsToken,
@@ -249,6 +253,13 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
       return new ApprovalManagement({
         functions: container.resolve(approvalFunctionsToken),
         actions: container.resolve(approvalActionsToken),
+        ...(container.has(notificationServiceToken) && {
+          readNoticeTemplates: (events: readonly string[]) =>
+            readNoticeTemplates(
+              container.resolve(notificationServiceToken).templates,
+              events,
+            ),
+        }),
         noticeDocumentUrl: () => this.noticeDocumentUrl,
         noticeChannelDisplays: () =>
           Object.fromEntries(this.noticeChannels?.() ?? []),

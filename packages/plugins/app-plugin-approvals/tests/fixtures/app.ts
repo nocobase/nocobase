@@ -198,6 +198,7 @@ const definition: AppRuntimeDefinition = defineAppRuntime({
 export function createApprovalFlowsTestServer(
   configure?: (app: Application) => void,
   firstConnection?: string,
+  withoutNotifications = false,
 ) {
   const serverDefinition: AppRuntimeDefinition = firstConnection
     ? {
@@ -222,7 +223,19 @@ export function createApprovalFlowsTestServer(
           { sections: definition.defaultConfigs?.sections },
         ),
       }
-    : definition;
+    : withoutNotifications
+      ? {
+          ...definition,
+          plugins: defineServerPlugins([
+            concurrency,
+            authentication,
+            authorization,
+            users,
+            file,
+            plugin,
+          ]),
+        }
+      : definition;
   return defineStandaloneServer({
     rootDir: import.meta.dirname,
     appRuntime: serverDefinition,

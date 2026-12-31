@@ -101,6 +101,7 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
     templateSummary: z
       .object({
         customized: z.boolean(),
+        customizedLocales: z.array(z.string()),
         channels: z.array(z.string()),
       })
       .optional()
@@ -156,6 +157,10 @@ export const previewSchema: z.ZodType<NotificationTemplatePreview> = z
           title: z.string().optional(),
           body: z.string().optional(),
         }),
+        updatedAt: z.string().optional(),
+        updatedByName: z.string().optional(),
+        updatedById: z.string().nullable().optional(),
+        customizedLocales: z.array(z.string()).optional(),
         customizedChannels: z.array(z.string()).optional(),
       })
       .optional(),

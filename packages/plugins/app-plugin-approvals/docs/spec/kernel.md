@@ -15,7 +15,7 @@ The default connection owns all 14 collections. The migration is `202612170001_a
 | Collections                                                       | Responsibility                                                                     |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `approvalFlows`, `approvalFlowVersions`, `approvalFlowDeliveries` | Stable key, versioned files and assignments, import results and origin             |
-| `approvalFlowSettings`, `approvalFlowNoticeTemplates`             | Submission switch and application notification text                                |
+| `approvalFlowSettings`                                            | Submission switch                                                                  |
 | `approvalFlowDocuments`, `approvalFlowAttachments`                | Applicant, version, title and JSON values, optional business reference and files   |
 | `approvalFlowRuns`, `approvalFlowNodeRuns`, `approvalFlowTasks`   | One round per submission, one attempt per visit, assignments, decisions and copies |
 | `approvalFlowEvents`, `approvalFlowRequests`                      | Participant-visible history and request deduplication                              |
@@ -57,3 +57,7 @@ The server checks identity, participation, the current run and pending assignmen
 Each decision carries the run revision the reviewer saw. Check it inside the transaction so two decisions cannot silently overwrite each other. Replaying the same request ID and request body must not create a second document or complete a task twice. Comments and read receipts leave the decision revision intact. A resubmission competes against the returned round and preserves its history.
 
 Read the assembled OpenAPI document for request bodies and response schemas under `/api/approvalFlows`. The four personal lists are scoped to the signed-in person. Management lists use the flow and document grants in [the access contract](../../shared/access.ts).
+
+## Application notification text
+
+The notification host stores application overrides in `notificationTemplates` under `approvalFlows.<event>`. Approvals reads them through `templates.listOverrides()` and maps the shared channel `*` to `default` for the designer and recipient renderer. Without the host, application overrides are empty. Version and node settings stay in approval files. Recipient field permissions still apply before delivery.

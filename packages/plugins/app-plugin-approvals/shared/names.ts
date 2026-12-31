@@ -13,7 +13,6 @@ export const COLLECTIONS = {
   deliveries: 'approvalFlowDeliveries',
   versions: 'approvalFlowVersions',
   settings: 'approvalFlowSettings',
-  noticeTemplates: 'approvalFlowNoticeTemplates',
   documents: 'approvalFlowDocuments',
   attachments: 'approvalFlowAttachments',
   runs: 'approvalFlowRuns',

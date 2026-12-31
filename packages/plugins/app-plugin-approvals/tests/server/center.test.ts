@@ -1,6 +1,5 @@
 import { checkApprovalPackageFully } from '../../server/code/check.js';
 import { loggingToken } from '@nocobase/app-server/logging';
-import * as templates from '../../server/notifications/application-templates.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 // The approval center's routes in a running application: who may start, read and handle a document, what each
@@ -2493,7 +2492,10 @@ test('notice.delivery: preparation failures identify affected recipients without
     'warn',
   );
   const prepare = vi
-    .spyOn(templates, 'applicationTemplates')
+    .spyOn(
+      app.container.resolve(notificationServiceToken).templates,
+      'listOverrides',
+    )
     .mockRejectedValueOnce(new Error('Sensitive values'));
   const service = app.container.resolve(notificationServiceToken);
   const send = vi.spyOn(service, 'send');

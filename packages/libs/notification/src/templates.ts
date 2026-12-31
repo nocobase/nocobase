@@ -186,7 +186,7 @@ export class NotificationTemplateRegistry {
         `Notification template "${definition.id}" is already registered.`,
       );
     validateKindShape(definition);
-    if (definition.channelOverrides) this.listEditions(definition);
+    if (definition.channelOverrides) this.enumerableStore(definition);
     if (definition.defaults && typeof definition.defaults !== 'function') {
       for (const value of Object.values(definition.defaults))
         this.check(definition, value);
@@ -249,7 +249,10 @@ export class NotificationTemplateRegistry {
   ) {
     const allowed = d.variables.map((v) => v.name);
     for (const value of [text.title, text.body])
-      if (value && findUnknownPlaceholders(value, allowed).length)
+      if (
+        value &&
+        (!value.trim() || findUnknownPlaceholders(value, allowed).length)
+      )
         throw new NotificationTemplateInvalidError();
   }
   /** `editing` always loads what a channel override inherits; delivery needs it only for a missing part. */
@@ -276,11 +279,23 @@ export class NotificationTemplateRegistry {
         ? d.defaults(key.locale, input.channelType)
         : d.defaults?.[key.locale]);
     if (!defaults) throw new NotificationTemplateInvalidError();
+    let body = fallback?.body;
+    if (body != null && key.channelType !== '*') {
+      for (const { name, appendedTo } of d.variables) {
+        const token = '{{' + name + '}}';
+        if (appendedTo?.includes(key.channelType) && !body.includes(token))
+          body += '\n\n' + token;
+      }
+    }
     return {
+      ...((row?.title != null || row?.body != null) && {
+        ...(row.updatedById !== undefined && { updatedById: row.updatedById }),
+        ...(row.updatedAt && { updatedAt: row.updatedAt }),
+      }),
       defaults: {
         ...defaults,
         ...(fallback?.title != null && { title: fallback.title }),
-        ...(fallback?.body != null && { body: fallback.body }),
+        ...(body != null && { body }),
       },
       revision: row?.revision ?? 0,
       overrides: {
@@ -330,6 +345,7 @@ export class NotificationTemplateRegistry {
     },
   ): Promise<NotificationTemplateContent> {
     const d = this.requireTemplate(input.template);
+    if (d.sampleText && d.content) return this.compose(d, input);
     const edition = d.defaults ? await this.edition(d, input) : undefined;
     return this.compose(
       d,
@@ -392,7 +408,7 @@ export class NotificationTemplateRegistry {
         : input.title || null;
     const body =
       input.body === undefined ? (previous?.body ?? null) : input.body || null;
-    if (!d.sampleText) this.check(d, { title: title ?? '', body: body ?? '' });
+    if (!d.store) this.check(d, { title: title ?? '', body: body ?? '' });
     const status = await store.save(key, {
       title,
       body,
@@ -411,36 +427,76 @@ export class NotificationTemplateRegistry {
   /** Fails when a registered kind with `channelOverrides` cannot use its store, such as after replacing the default. */
   public assertStores(): void {
     for (const definition of this.definitions.values())
-      if (definition.channelOverrides) this.listEditions(definition);
+      if (definition.channelOverrides) this.enumerableStore(definition);
   }
-  /** `list()` of the store a kind with `channelOverrides` uses: its own, otherwise the runtime's default store. */
-  private listEditions(
-    d: NotificationKindDefinition,
-  ): NonNullable<NotificationTemplateStore['list']> {
+  private enumerableStore(d: NotificationKindDefinition) {
     const store = d.store ?? this.globalStore?.();
-    if (!store?.list)
+    if (d.channelOverrides && !store?.list)
       throw new Error(
         `Notification kind "${d.id}" requires a store with list() for channel overrides.`,
       );
-    return store.list.bind(store);
+    return store?.list || store?.listMany ? store : undefined;
   }
-  /** Saved editions of a kind with `channelOverrides`; a restored edition keeps its row and is left out. */
-  private async savedEditions(
-    d: NotificationKindDefinition,
+  private async savedEditions(ids: readonly string[]) {
+    const groups = new Map<NotificationTemplateStore, string[]>();
+    const editions = new Map<
+      string,
+      (NotificationTemplateKey & NotificationTemplateOverride)[]
+    >();
+    for (const id of new Set(ids)) {
+      const d = this.definitions.get(id);
+      if (!d || !this.editable(id)) continue;
+      const store = this.enumerableStore(d);
+      if (!store) continue;
+      const group = groups.get(store) ?? [];
+      group.push(id);
+      groups.set(store, group);
+      editions.set(id, []);
+    }
+    await Promise.all(
+      [...groups].map(async ([store, keys]) => {
+        const rows = store.listMany
+          ? await store.listMany(keys)
+          : (await Promise.all(keys.map((id) => store.list!(id)))).flat();
+        const requested = new Set(keys);
+        for (const row of rows)
+          if (
+            requested.has(row.templateId) &&
+            (row.title?.trim() || row.body?.trim())
+          )
+            editions.get(row.templateId)!.push(row);
+      }),
+    );
+    return editions;
+  }
+
+  /** Active overrides only. Reset rows remain in storage for revision checks. */
+  public async listOverrides(
+    ids: readonly string[],
   ): Promise<
     readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
   > {
-    const rows = await this.listEditions(d)(d.id);
-    return rows.filter(({ title, body }) => title?.trim() || body?.trim());
+    return [...(await this.savedEditions(ids)).values()].flat();
   }
-  /** What administrators changed of a kind with `channelOverrides`; `undefined` for any other kind. */
+
+  public async templateSummaries(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, NotificationTemplateSummary>> {
+    const result = new Map<string, NotificationTemplateSummary>();
+    for (const [id, rows] of await this.savedEditions(ids)) {
+      result.set(id, {
+        customized: rows.length > 0,
+        channels: overriddenChannels(rows),
+        customizedLocales: customizedLocales(rows),
+      });
+    }
+    return result;
+  }
+
   public async templateSummary(
     id: string,
   ): Promise<NotificationTemplateSummary | undefined> {
-    const definition = this.definitions.get(id);
-    if (!definition?.channelOverrides) return undefined;
-    const rows = await this.savedEditions(definition);
-    return { customized: rows.length > 0, channels: overriddenChannels(rows) };
+    return (await this.templateSummaries([id])).get(id);
   }
   public async preview(
     input: TemplateRequest & {
@@ -473,19 +529,20 @@ export class NotificationTemplateRegistry {
           },
           true,
         ),
-        definition.channelOverrides
-          ? this.savedEditions(definition)
-          : undefined,
+        this.savedEditions([id]).then((editions) => editions.get(id)),
       ]);
       const edition: NotificationTemplateEdition = {
         ...saved,
         ...(rows && {
-          customizedChannels: overriddenChannels(
-            rows.filter((row) => row.locale === effectiveLocale),
-          ),
+          customizedLocales: customizedLocales(rows),
+          ...(definition.channelOverrides && {
+            customizedChannels: overriddenChannels(
+              rows.filter((row) => row.locale === effectiveLocale),
+            ),
+          }),
         }),
       };
-      if (draft && !definition.sampleText) this.check(definition, draft);
+      if (draft && !definition.store) this.check(definition, draft);
       const source = draft
         ? {
             ...edition.defaults,
@@ -659,6 +716,11 @@ export class NotificationTemplateChannelError extends Error {
   }
 }
 
+function customizedLocales(
+  rows: readonly NotificationTemplateKey[],
+): readonly string[] {
+  return [...new Set(rows.map((row) => row.locale))].sort();
+}
 function overriddenChannels(
   rows: readonly NotificationTemplateKey[],
 ): readonly string[] {

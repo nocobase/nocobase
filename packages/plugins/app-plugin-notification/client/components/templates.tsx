@@ -190,8 +190,11 @@ export function NotificationKinds({
   const [dirty, setDirty] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const items = loaded.state === 'ready' ? (loaded.data ?? []) : undefined;
-  const hasTemplateSummaries = Boolean(
-    items?.some((item) => item.channelOverrides || item.templateSummary),
+  const hasChannelOverrides = Boolean(
+    items?.some((item) => item.channelOverrides),
+  );
+  const hasEditableSummaries = Boolean(
+    items?.some((item) => item.templateSummary),
   );
   const configured = configuredFamilies(channels);
   const categoryEntries = new Map<string, NotificationTemplateText>();
@@ -244,7 +247,7 @@ export function NotificationKinds({
   const categoryLabel = categories.find(([key]) => key === category)?.[1];
   // A kind whose sender selects its channels spans the family columns, or takes one of its own when there are none.
   const channelColumns = Math.max(families.length, 1);
-  const totalColumns = channelColumns + 2 + (hasTemplateSummaries ? 1 : 0);
+  const totalColumns = channelColumns + 2 + (hasChannelOverrides ? 1 : 0);
   const filtered =
     Boolean(query) ||
     category !== 'all' ||
@@ -369,7 +372,7 @@ export function NotificationKinds({
                     </SelectContent>
                   </Select>
                 </MobileFilterField>
-                {hasTemplateSummaries ? (
+                {hasEditableSummaries ? (
                   <MobileFilterField label={t('templates.statusFilter')}>
                     <Select
                       value={statusFilter}
@@ -392,9 +395,11 @@ export function NotificationKinds({
                         <SelectItem value='customized'>
                           {t('templates.customizedOnly')}
                         </SelectItem>
-                        <SelectItem value='channel'>
-                          {t('templates.channelOverridesOnly')}
-                        </SelectItem>
+                        {hasChannelOverrides ? (
+                          <SelectItem value='channel'>
+                            {t('templates.channelOverridesOnly')}
+                          </SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
                   </MobileFilterField>
@@ -458,7 +463,7 @@ export function NotificationKinds({
                   ))}
                 </SelectContent>
               </Select>
-              {hasTemplateSummaries ? (
+              {hasEditableSummaries ? (
                 <Select
                   value={statusFilter}
                   onValueChange={(value) =>
@@ -480,9 +485,11 @@ export function NotificationKinds({
                     <SelectItem value='customized'>
                       {t('templates.customizedOnly')}
                     </SelectItem>
-                    <SelectItem value='channel'>
-                      {t('templates.channelOverridesOnly')}
-                    </SelectItem>
+                    {hasChannelOverrides ? (
+                      <SelectItem value='channel'>
+                        {t('templates.channelOverridesOnly')}
+                      </SelectItem>
+                    ) : null}
                   </SelectContent>
                 </Select>
               ) : null}
@@ -522,7 +529,7 @@ export function NotificationKinds({
                         </span>
                       </TableHead>
                     ))}
-                    {hasTemplateSummaries ? (
+                    {hasChannelOverrides ? (
                       <TableHead>{t('templates.templateMode')}</TableHead>
                     ) : null}
                     <TableHead className='w-px text-right'>
@@ -620,7 +627,7 @@ export function NotificationKinds({
                               {t('kinds.senderSelects')}
                             </TableCell>
                           )}
-                          {hasTemplateSummaries ? (
+                          {hasChannelOverrides ? (
                             <TableCell className={cn(CELL, 'text-xs')}>
                               {item.channelOverrides ? (
                                 overrideChannels.length ? (

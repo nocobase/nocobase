@@ -1,8 +1,12 @@
-import { createTestNotificationRuntime } from '@nocobase/notification/testing';
+import {
+  createTestNotificationRuntime,
+  MemoryNotificationTemplateStore,
+} from '@nocobase/notification/testing';
 import { notificationServiceToken } from '@nocobase/notification';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
+  userAdministrationServiceToken,
   authenticationToken,
   type Auth,
 } from '@nocobase/app-plugin-authentication';
@@ -328,6 +332,11 @@ describe('source-owned template directory', () => {
 async function fixture(authenticated = true, allowed = true) {
   const container = new ServiceContainer();
   const runtime = createTestNotificationRuntime();
+  const store = new MemoryNotificationTemplateStore();
+  runtime.useTemplateStore(store);
+  container.instance(userAdministrationServiceToken, {
+    list: async () => ({ items: [{ id: 'editor', name: 'Editor' }] }),
+  } as never);
   const registry = new NotificationTemplateRegistry({}, runtime.templates);
   const render = vi.fn(definition().render);
   registry.register(definition({ render }));
@@ -385,6 +394,7 @@ async function fixture(authenticated = true, allowed = true) {
     require,
     render,
     registry,
+    store,
     templates: container.resolve(notificationServiceToken).templates,
   };
 }
@@ -489,7 +499,7 @@ describe('kind routes own their permission boundary', () => {
   });
 
   it('shares one text with optional channel overrides on the canonical routes', async () => {
-    const { router, templates } = await fixture();
+    const { router, templates, store } = await fixture();
     const id = 'example.shared';
     const path = '/notifications/templates/' + id;
     templates.register({
@@ -542,10 +552,37 @@ describe('kind routes own their permission boundary', () => {
 
     const summary = {
       channelOverrides: true,
-      templateSummary: { customized: true, channels: ['email'] },
+      templateSummary: {
+        customized: true,
+        customizedLocales: ['en-US'],
+        channels: ['email'],
+      },
     };
+    templates.register({
+      ...definition({ id: id + '.plain' }),
+      defaults: { 'en-US': { title: 'Title', body: 'Body' } },
+    });
+    const batch = vi.spyOn(store, 'listMany');
     const list = await router.request('/notifications/templates?search=' + id);
-    expect((await list.json()).data).toMatchObject([{ id, ...summary }]);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch).toHaveBeenCalledWith([id, id + '.plain']);
+    expect((await preview({ channelType: 'email' })).edition).toMatchObject({
+      updatedById: 'editor',
+      updatedByName: 'Editor',
+      updatedAt: expect.any(String),
+      customizedLocales: ['en-US'],
+    });
+    expect((await list.json()).data).toMatchObject([
+      { id, ...summary },
+      {
+        id: id + '.plain',
+        templateSummary: {
+          customized: false,
+          channels: [],
+          customizedLocales: [],
+        },
+      },
+    ]);
     expect(await (await router.request(path)).json()).toMatchObject({
       data: summary,
     });
@@ -567,8 +604,12 @@ describe('kind routes own their permission boundary', () => {
       edition: { revision: 2, overrides: {}, customizedChannels: [] },
       content: { title: 'Shared title' },
     });
+    const restored = await preview({ channelType: 'email' });
+    for (const field of ['updatedById', 'updatedByName', 'updatedAt'])
+      expect(restored.edition).not.toHaveProperty(field);
     expect(await templates.templateSummary(id)).toEqual({
       customized: true,
+      customizedLocales: ['en-US'],
       channels: [],
     });
   });

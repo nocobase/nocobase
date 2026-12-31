@@ -69,8 +69,15 @@ export class MemoryNotificationTemplateStore implements NotificationTemplateStor
   ): Promise<
     readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
   > {
-    return [...this.rows.values()].filter(
-      (row) => row.templateId === templateId,
+    return this.listMany([templateId]);
+  }
+  async listMany(
+    templateIds: readonly string[],
+  ): Promise<
+    readonly (NotificationTemplateKey & NotificationTemplateOverride)[]
+  > {
+    return [...this.rows.values()].filter((row) =>
+      templateIds.includes(row.templateId),
     );
   }
   async save(
