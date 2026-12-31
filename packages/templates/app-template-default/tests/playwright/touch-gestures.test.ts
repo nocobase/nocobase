@@ -316,6 +316,12 @@ base.describe('views of the running application', () => {
             await drag(page, { x: 60, y: 500 }, { x: 290 });
           else await page.evaluate(() => history.back());
         };
+        // The phone header keeps two actions inline and moves extras into More.
+        await expect(
+          page.getByRole('button', { name: 'New user' }),
+        ).toBeVisible();
+        const more = page.getByRole('button', { name: 'More actions' });
+        if (await more.isVisible()) await more.tap();
         await page.getByRole('button', { name: 'Open chat' }).tap();
         const panel = page.getByTestId('chat-panel');
         await panel.getByTestId('chat-history-button').tap();

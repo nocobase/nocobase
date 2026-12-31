@@ -22,6 +22,8 @@ const adminZhTW: LocaleResource<typeof admin> = {
     deniedHint: '請聯絡管理員授予「檢視簽核流程」或「檢視所有簽核」權限。',
   },
   list: {
+    importFailed: '「{{name}}」的新版本匯入失敗',
+    stillActive: '目前仍使用版本 {{no}}。',
     open: '開啟',
     denied: '沒有檢視簽核流程的權限',
     deniedHint: '「流程」分頁需要「檢視簽核流程」權限。',

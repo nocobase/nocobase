@@ -23,6 +23,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
       'Demandez à un administrateur l’autorisation « Voir les circuits d’approbation » ou « Voir toutes les demandes ».',
   },
   list: {
+    importFailed: 'Impossible d’importer la nouvelle version de « {{name}} »',
+    stillActive: 'La version {{no}} reste active.',
     open: 'Ouvrir',
     denied: 'Vous ne pouvez pas voir les circuits d’approbation',
     deniedHint:

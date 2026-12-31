@@ -363,6 +363,8 @@ const admin = {
       'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
   },
   list: {
+    importFailed: 'Could not import the new version of “{{name}}”',
+    stillActive: 'Version {{no}} is still active.',
     open: 'Open',
     denied: 'You cannot see approval flows',
     deniedHint: 'The Flows tab needs the “View approval flows” permission.',

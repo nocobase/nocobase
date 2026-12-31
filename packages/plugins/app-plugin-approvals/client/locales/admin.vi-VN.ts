@@ -23,6 +23,8 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Hãy yêu cầu quản trị viên cấp quyền “Xem quy trình phê duyệt” hoặc “Xem mọi yêu cầu phê duyệt”.',
   },
   list: {
+    importFailed: 'Không thể nhập phiên bản mới của “{{name}}”',
+    stillActive: 'Phiên bản {{no}} vẫn đang hoạt động.',
     open: 'Mở',
     denied: 'Bạn không thể xem quy trình phê duyệt',
     deniedHint: 'Thẻ Quy trình cần quyền “Xem quy trình phê duyệt”.',

@@ -16,6 +16,7 @@ import {
 import { modernEnv } from '../../shared/definition/environment.js';
 import { placedNodes } from '../../shared/definition/node-paths.js';
 import { environmentLists } from '../engine/assignees.js';
+import { chunked } from '../batches.js';
 import { randomUUID } from 'node:crypto';
 import { nodeNames, parse } from './version-labels.js';
 import {
@@ -166,6 +167,8 @@ export interface ImportResult {
 }
 
 export interface ImportOptions {
+  /** Directory manifest and compiled hook source both matched. */
+  readonly verifiedBuild?: boolean;
   readonly canCode?: boolean;
   /** Only unattended deployments skip a discarded delivery. Explicit imports can restore it. */
   readonly startup?: boolean;
@@ -422,6 +425,37 @@ export class ApprovalDefinitionsService {
     return this.options.database.connection();
   }
 
+  /** Compare delivery IDs across processes without relying on synchronized clocks. */
+  public async latestSuccessfulDeliveries(
+    keys: readonly string[],
+  ): Promise<Map<string, { id: bigint; at: Date }>> {
+    const result = new Map<string, { id: bigint; at: Date }>();
+    for (const batch of chunked(keys)) {
+      const rows = await this.connection()
+        .repository<{
+          id: string;
+          key: string;
+          outcome: string;
+          createdAt: Date;
+        }>(COLLECTIONS.deliveries)
+        .groupBy({
+          by: ['key'],
+          filter: (f) =>
+            f.and([
+              f.string('key').in(batch),
+              f.string('outcome').ne('invalid'),
+            ]),
+          aggregate: (a) => ({ latest: a.max('id'), at: a.max('createdAt') }),
+        });
+      for (const row of rows)
+        result.set(row.key, {
+          id: BigInt(String(row.latest)),
+          at: new Date(row.at!),
+        });
+    }
+    return result;
+  }
+
   /** Resolve the directory's personnel just as an import would, without writing a version. */
   public async directoryEnv(
     pkg: ApprovalPackage,
@@ -468,7 +502,11 @@ export class ApprovalDefinitionsService {
       );
     const approval = parse<ApprovalInfo>(pkg.files.get('approval.json'));
     const context = await this.options.checkContext();
-    const problems = await checkApprovalPackageFully(pkg, context);
+    const problems = await checkApprovalPackageFully(
+      pkg,
+      context,
+      options.startup && options.verifiedBuild,
+    );
     const base = {
       key: pkg.key,
       problems,

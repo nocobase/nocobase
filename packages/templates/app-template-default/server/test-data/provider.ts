@@ -12,6 +12,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { notificationServiceToken } from '@nocobase/notification';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { Fixtures, dates } from './fixtures.js';
 
 export function assertPostgresTarget(
@@ -120,6 +121,13 @@ export default class TestDataProvider extends ServiceProvider<Application> {
     const data = await db.transaction(async (tx) => {
       const data = await Fixtures.open(
         tx,
+        this.app.container
+          .resolve(authorizationToken)
+          .resources.list()
+          .flatMap(({ id, actions }) =>
+            Object.keys(actions).map((action) => id + '/' + action),
+          )
+          .sort(),
         postgres ? 'test_' + mode : undefined,
       );
       if (mode === 'quality') {

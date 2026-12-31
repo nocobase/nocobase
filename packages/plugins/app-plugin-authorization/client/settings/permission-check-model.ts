@@ -373,7 +373,7 @@ export function checkObject(
 /** A configuration contradiction the overview points out, read from the page declarations (`usedOn`). */
 export type ConsistencyIssue =
   | {
-      /** A page opens, but the object it lists cannot be viewed: it opens empty or answers 403. */
+      /** A page opens, but nothing it lists can be viewed: it opens empty or answers 403. Names its first object. */
       readonly kind: 'empty-page';
       readonly page: string;
       readonly object: string;
@@ -406,15 +406,18 @@ export function consistencyIssues(
   const firstOn = (object: PermissionObject): string | undefined =>
     object.actions.find((action) => value.grants[action.id])?.id;
   const issues: ConsistencyIssue[] = [
-    ...menuWarnings(workspace.menus, workspace.objects, value).map(
-      (warning): ConsistencyIssue => ({
+    // Any one View fills a page, so an empty one is a single problem, named by the first object it lists.
+    ...menuWarnings(workspace.menus, workspace.objects, value)
+      .filter(
+        (warning, index, all) => all[index - 1]?.menu.id !== warning.menu.id,
+      )
+      .map((warning): ConsistencyIssue => ({
         kind: 'empty-page',
         page: warning.menu.label,
         object: warning.object.label,
         action: warning.action.label,
         target: target(warning.action.id),
-      }),
-    ),
+      })),
     ...pageAccessGaps(workspace.menus, workspace.objects, value).map(
       (gap): ConsistencyIssue => ({
         kind: 'unreachable',

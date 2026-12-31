@@ -51,14 +51,14 @@ https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 ## 바로 쓰는 30개 이상의 기업용 기능
 
-| 분류 | 기본 제공 기능 |
-| --- | --- |
-| **계정과 권한** | [인증 및 로그인](https://www.nocobase.com/ko-KR/features/authentication/)(OIDC, 소셜 로그인, LDAP, 2FA, 패스키, API 키), [역할과 권한](https://www.nocobase.com/ko-KR/features/permissions/)(페이지·작업·행 수준·필드), [조직 관리](https://www.nocobase.com/ko-KR/features/organization/), [감사 로그](https://www.nocobase.com/ko-KR/features/audit/) |
+| 분류                | 기본 제공 기능                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **계정과 권한**     | [인증 및 로그인](https://www.nocobase.com/ko-KR/features/authentication/)(OIDC, 소셜 로그인, LDAP, 2FA, 패스키, API 키), [역할과 권한](https://www.nocobase.com/ko-KR/features/permissions/)(페이지·작업·행 수준·필드), [조직 관리](https://www.nocobase.com/ko-KR/features/organization/), [감사 로그](https://www.nocobase.com/ko-KR/features/audit/)             |
 | **워크플로와 협업** | [결재](https://www.nocobase.com/ko-KR/features/approvals/)(코드 정의·시각적 디자이너, 투표, 위임, 에이전트 사전 검토), [레코드 라이프사이클](https://www.nocobase.com/ko-KR/features/lifecycles/), [알림](https://www.nocobase.com/ko-KR/features/notifications/)(앱 내·이메일·SMS·Feishu·DingTalk·Web Push), [메일](https://www.nocobase.com/ko-KR/features/mail/) |
-| **데이터와 파일** | [데이터베이스](https://www.nocobase.com/ko-KR/features/database/)(다중 연결, 버전 관리 마이그레이션 및 롤백), [파일 스토리지](https://www.nocobase.com/ko-KR/features/storage/)(로컬 및 S3/OSS, 브라우저 미리보기, 레코드별 권한), [템플릿 출력](https://www.nocobase.com/ko-KR/features/printing/)(Word / Excel / PowerPoint) |
-| **AI** | [비즈니스 에이전트](https://www.nocobase.com/ko-KR/features/agents/)(클라우드·로컬 모델, 권한 상속, 주요 작업 사람 확인), [지식 베이스](https://www.nocobase.com/ko-KR/features/knowledge/)(버전과 검토, 전문·시맨틱 검색, 출처 인용) |
-| **개발과 확장** | [에이전트 친화적 코드베이스](https://www.nocobase.com/ko-KR/features/agent-ready/)(일관된 구조, 규칙, Skills, CLI), [플러그인과 소스 꺼내기](https://www.nocobase.com/ko-KR/features/plugins/)(페이지·API 단위 `eject`), [작업과 메시징](https://www.nocobase.com/ko-KR/features/jobs/)(예약 작업, 영구 큐, 트랜잭션 메시징) |
-| **멀티 앱과 운영** | [배포와 업그레이드](https://www.nocobase.com/ko-KR/features/deployment/)(표준 업그레이드 및 자동 롤백), [멀티 포털과 멀티 앱](https://www.nocobase.com/ko-KR/features/multi-app/), [멀티 테넌시](https://www.nocobase.com/ko-KR/features/multi-tenant/), [클러스터 고가용성](https://www.nocobase.com/ko-KR/features/high-availability/) |
+| **데이터와 파일**   | [데이터베이스](https://www.nocobase.com/ko-KR/features/database/)(다중 연결, 버전 관리 마이그레이션 및 롤백), [파일 스토리지](https://www.nocobase.com/ko-KR/features/storage/)(로컬 및 S3/OSS, 브라우저 미리보기, 레코드별 권한), [템플릿 출력](https://www.nocobase.com/ko-KR/features/printing/)(Word / Excel / PowerPoint)                                      |
+| **AI**              | [비즈니스 에이전트](https://www.nocobase.com/ko-KR/features/agents/)(클라우드·로컬 모델, 권한 상속, 주요 작업 사람 확인), [지식 베이스](https://www.nocobase.com/ko-KR/features/knowledge/)(버전과 검토, 전문·시맨틱 검색, 출처 인용)                                                                                                                               |
+| **개발과 확장**     | [에이전트 친화적 코드베이스](https://www.nocobase.com/ko-KR/features/agent-ready/)(일관된 구조, 규칙, Skills, CLI), [플러그인과 소스 꺼내기](https://www.nocobase.com/ko-KR/features/plugins/)(페이지·API 단위 `eject`), [작업과 메시징](https://www.nocobase.com/ko-KR/features/jobs/)(예약 작업, 영구 큐, 트랜잭션 메시징)                                        |
+| **멀티 앱과 운영**  | [배포와 업그레이드](https://www.nocobase.com/ko-KR/features/deployment/)(표준 업그레이드 및 자동 롤백), [멀티 포털과 멀티 앱](https://www.nocobase.com/ko-KR/features/multi-app/), [멀티 테넌시](https://www.nocobase.com/ko-KR/features/multi-tenant/), [클러스터 고가용성](https://www.nocobase.com/ko-KR/features/high-availability/)                            |
 
 **코딩 도구, 모델, 데이터베이스에 종속되지 않습니다:**
 
@@ -82,7 +82,7 @@ https://docs.nocobase.com/manual/start/create-and-start/ 문서를 읽고 이 �
 <summary>또는 터미널에서 직접 생성하기</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
@@ -131,16 +131,16 @@ my-app/
 <details>
 <summary>이 리포지터리 구조 살펴보기</summary>
 
-| 디렉터리 | 구성 요소 |
-| --- | --- |
-| `packages/app/` | 애플리케이션 런타임(`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
-| `packages/plugins/` | 제품 기능 플러그인(인증, 권한, 조직, 결재, 파일, 알림, 메일, 스케줄러, 에이전트, 지식 베이스, 릴리스 등) |
-| `packages/libs/` | 독립 라이브러리(`db` 및 SQL 방언, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` 등) |
-| `packages/templates/` | `create-app`이 생성하는 기본 앱 템플릿(`app-template-default`) |
-| `packages/examples/` | 개별 기본 기능 사용법을 보여 주는 참고용 예제 플러그인 |
-| `packages/tools/` | 스캐폴딩, 테스트, 설치 배포 및 빌드 도구(`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
-| `ui-library/` | Tailwind CSS와 Base UI / shadcn 기반 공용 React UI 컴포넌트 라이브러리 |
-| `skills/` | 전역 에이전트 스킬(`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
+| 디렉터리              | 구성 요소                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/`       | 애플리케이션 런타임(`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                      |
+| `packages/plugins/`   | 제품 기능 플러그인(인증, 권한, 조직, 결재, 파일, 알림, 메일, 스케줄러, 에이전트, 지식 베이스, 릴리스 등)                                                                   |
+| `packages/libs/`      | 독립 라이브러리(`db` 및 SQL 방언, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` 등) |
+| `packages/templates/` | `create-app`이 생성하는 기본 앱 템플릿(`app-template-default`)                                                                                                             |
+| `packages/examples/`  | 개별 기본 기능 사용법을 보여 주는 참고용 예제 플러그인                                                                                                                     |
+| `packages/tools/`     | 스캐폴딩, 테스트, 설치 배포 및 빌드 도구(`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                      |
+| `ui-library/`         | Tailwind CSS와 Base UI / shadcn 기반 공용 React UI 컴포넌트 라이브러리                                                                                                     |
+| `skills/`             | 전역 에이전트 스킬(`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                     |
 
 </details>
 

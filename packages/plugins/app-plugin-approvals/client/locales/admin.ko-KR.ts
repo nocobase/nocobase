@@ -23,6 +23,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
       '관리자에게 “결재 프로세스 보기” 또는 “모든 결재 문서 보기” 권한을 요청하세요.',
   },
   list: {
+    importFailed: '‘{{name}}’의 새 버전을 가져오지 못했습니다',
+    stillActive: '버전 {{no}}이(가) 계속 활성 상태입니다.',
     open: '열기',
     denied: '결재 프로세스를 볼 권한이 없습니다',
     deniedHint: '프로세스 탭을 열려면 “결재 프로세스 보기” 권한이 필요합니다.',

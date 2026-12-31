@@ -15,7 +15,6 @@
 "@nocobase/app-plugin-notification": patch
 "@nocobase/app-plugin-notification-web-push": patch
 "@nocobase/app-plugin-office-flows-example": patch
-"@nocobase/app-plugin-organization": patch
 "@nocobase/app-plugin-realtime-example": patch
 "@nocobase/app-plugin-users": patch
 ---

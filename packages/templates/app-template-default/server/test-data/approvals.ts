@@ -11,18 +11,20 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
       key = mode + '-request-' + id,
       applicantId = data.admin;
     data.values.documentId = id;
+    const title = 'Fixture request';
     if (mode === 'quality')
-      data.protected.push({
-        entity: 'approval_flow_documents',
+      data.protectPersonal(
+        'approval_flow_documents',
         id,
-        markers: [key],
-        read: ['admin'],
-        write: ['admin'],
-        readBack: '/api/approvalFlows/documents/' + id,
-        boundary: 'personal',
-      });
+        title,
+        '/api/approvalFlows/documents/' + id,
+      );
     const fileId = '00000000-0000-4000-8000-000000000146';
-    const attachment = data.attachment(fileId);
+    const text =
+      mode === 'quality'
+        ? 'Protected approval attachment'
+        : 'Example attachment ' + fileId;
+    const attachment = data.attachment(fileId, text);
     version(data, key, id);
 
     data.add(
@@ -33,11 +35,13 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
         applicant_id: applicantId,
         status: 'draft',
         lifecycle: 'approvalFlows:document:v1',
-        title: 'Fixture request',
-        // A download needs a visible field of the document to hold the file.
+        title,
+        // A draft shows the title its fields render, not the stored one, and a download needs a visible field to hold
+        // the file.
         data: JSON.stringify(
           mode === 'quality'
             ? {
+                title,
                 attachments: [
                   {
                     fileId,
@@ -47,7 +51,7 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
                   },
                 ],
               }
-            : {},
+            : { title },
         ),
         ...dates,
       },
@@ -56,6 +60,12 @@ export function approvalDraft(data: Fixtures, mode: 'quality' | 'perf') {
     if (mode === 'perf') documents(data, key, id);
     if (mode === 'quality') {
       data.values.fileId = fileId;
+      data.protectPersonal(
+        'approval_flow_attachments',
+        fileId,
+        text,
+        '/api/approvalFlows/documents/' + id + '/files/' + fileId,
+      );
       data.add(
         'approval_flow_attachments',
         {

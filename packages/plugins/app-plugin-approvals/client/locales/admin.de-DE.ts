@@ -23,6 +23,9 @@ const adminDeDE: LocaleResource<typeof admin> = {
       'Bitten Sie einen Administrator um die Berechtigung „Genehmigungsabläufe ansehen“ oder „Alle Anträge ansehen“.',
   },
   list: {
+    importFailed:
+      'Die neue Version von „{{name}}“ konnte nicht importiert werden',
+    stillActive: 'Version {{no}} bleibt aktiv.',
     open: 'Öffnen',
     denied: 'Sie können keine Genehmigungsabläufe sehen',
     deniedHint:

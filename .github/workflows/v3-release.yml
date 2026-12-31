@@ -588,10 +588,10 @@ jobs:
             command: pnpm test:enterprise --part=main --shard=1/2
           - part: enterprise 2/2
             command: pnpm test:enterprise --part=main --shard=2/2
-          - part: smoke organization test
+          - part: smoke general test
             group: organization
             phase: test
-          - part: smoke organization lifecycle
+          - part: smoke general lifecycle
             group: organization
             phase: lifecycle
           - part: smoke departments
@@ -918,8 +918,8 @@ jobs:
             --job 'Test Pro with this release (enterprise checks)' \
             --job 'Test Pro with this release (enterprise 1/2)' \
             --job 'Test Pro with this release (enterprise 2/2)' \
-            --job 'Test Pro with this release (smoke organization test)' \
-            --job 'Test Pro with this release (smoke organization lifecycle)' \
+            --job 'Test Pro with this release (smoke general test)' \
+            --job 'Test Pro with this release (smoke general lifecycle)' \
             --job 'Test Pro with this release (smoke departments)'
 
       - name: Create a read token for the Pro repository
@@ -1037,8 +1037,8 @@ jobs:
             --job 'Test Pro with this release (enterprise checks)' \
             --job 'Test Pro with this release (enterprise 1/2)' \
             --job 'Test Pro with this release (enterprise 2/2)' \
-            --job 'Test Pro with this release (smoke organization test)' \
-            --job 'Test Pro with this release (smoke organization lifecycle)' \
+            --job 'Test Pro with this release (smoke general test)' \
+            --job 'Test Pro with this release (smoke general lifecycle)' \
             --job 'Test Pro with this release (smoke departments)'
 
       # The candidate must be the tree the checks ran against. Versioning the same commit against the same release state reproduces it; anything else changed since they ran, and nothing they did not test is pushed.

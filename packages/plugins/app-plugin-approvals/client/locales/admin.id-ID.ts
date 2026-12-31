@@ -23,6 +23,8 @@ const adminIdID: LocaleResource<typeof admin> = {
       'Minta izin “Lihat alur persetujuan” atau “Lihat semua pengajuan” kepada administrator.',
   },
   list: {
+    importFailed: 'Versi baru “{{name}}” gagal diimpor',
+    stillActive: 'Versi {{no}} tetap aktif.',
     open: 'Buka',
     denied: 'Anda tidak dapat melihat alur persetujuan',
     deniedHint: 'Tab Alur memerlukan izin “Lihat alur persetujuan”.',
