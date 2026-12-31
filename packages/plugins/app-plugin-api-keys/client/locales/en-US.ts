@@ -1,6 +1,18 @@
 import auditLabels from '../../locales/en-US.js';
 // Every visible string of the API keys pages, and the titles the server registers in this namespace.
 const messages = {
+  reminderTemplates: {
+    expiry: 'Expiring API key',
+    idle: 'Idle API key',
+    expiring: 'A key is about to expire.',
+    disabling: 'An idle key is about to be disabled.',
+    owner: 'The key owner.',
+    rule: 'The owner always receives an in-app reminder.',
+    language: 'Uses the owner’s preferred language.',
+    name: 'Key name',
+    date: 'Expiration date',
+    disable: 'Disable date',
+  },
   navigation: {
     personal: 'Personal API keys',
     system: 'API keys',

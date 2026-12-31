@@ -60,7 +60,7 @@ function PreferenceCell({
   return (
     <span className='inline-flex items-center gap-1.5'>
       <Switch
-        aria-label={`${text(kind.name)} · ${column.title}`}
+        aria-label={`${text(kind.name)}, ${column.title}`}
         aria-busy={busy || undefined}
         checked={channel.enabled}
         disabled={busy}

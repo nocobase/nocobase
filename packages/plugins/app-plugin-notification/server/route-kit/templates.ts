@@ -1,3 +1,4 @@
+import { notificationServiceToken } from '@nocobase/notification';
 import { type NotificationProviderApplicationConfig } from '@nocobase/app-plugin-notification/server';
 import {
   apiErrorResponse,
@@ -25,7 +26,6 @@ import {
   notificationRateLimit,
   notificationRuntimeToken,
   notificationTemplateDefaultText,
-  notificationTemplateRegistryToken,
   previewInput,
   previewSchema,
   rateLimitedResponse,
@@ -58,7 +58,8 @@ export function createListTemplatesRoute(legacy = false): Route {
     const router = new Hono<SettingsEnv>();
 
     const runtime = () => container.resolve(notificationRuntimeToken);
-    const kinds = () => container.resolve(notificationTemplateRegistryToken);
+    const templates = () =>
+      container.resolve(notificationServiceToken).templates;
     router.onError(notificationErrorHandler).get(
       legacy ? '/notifications/kinds' : '/notifications/templates',
       successor(legacy, publicBasePath),
@@ -84,7 +85,7 @@ export function createListTemplatesRoute(legacy = false): Route {
         const sent =
           (await runtime().store.countSendsByKind?.(since)) ??
           new Map<string, number>();
-        const data = kinds()
+        const data = templates()
           .list()
           .filter(
             (item) =>
@@ -133,7 +134,8 @@ export function createGetTemplateRoute(legacy = false): Route {
   >(({ container, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
-    const kinds = () => container.resolve(notificationTemplateRegistryToken);
+    const templates = () =>
+      container.resolve(notificationServiceToken).templates;
 
     router.onError(notificationErrorHandler).get(
       legacy
@@ -167,7 +169,7 @@ export function createGetTemplateRoute(legacy = false): Route {
       (context) =>
         context.json({
           data:
-            kinds().get(
+            templates().get(
               context.req.param(legacy ? 'kindId' : 'templateId'),
               context.req.valid('query').channelType,
             ) ?? kindNotFound(context as Context),
@@ -182,7 +184,8 @@ export function createPreviewTemplateRoute(legacy = false): Route {
   >(({ container, config, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
-    const kinds = () => container.resolve(notificationTemplateRegistryToken);
+    const templates = () =>
+      container.resolve(notificationServiceToken).templates;
 
     router.onError(notificationErrorHandler).post(
       legacy
@@ -232,12 +235,12 @@ export function createPreviewTemplateRoute(legacy = false): Route {
         try {
           return context.json({
             data:
-              (await kinds().preview(
-                context.req.param(legacy ? 'kindId' : 'templateId'),
+              (await templates().preview({
+                template: context.req.param(legacy ? 'kindId' : 'templateId'),
                 locale,
-                draft,
-                channelType,
-              )) ?? kindNotFound(context as Context),
+                ...(draft && { draft }),
+                ...(channelType && { channelType }),
+              })) ?? kindNotFound(context as Context),
           });
         } catch (error) {
           if (!(error instanceof NotificationTemplateInvalidError)) throw error;
@@ -262,7 +265,8 @@ export function createUpdateTemplateRoute(
   >(({ container, publicBasePath }) => {
     const router = new Hono<SettingsEnv>();
 
-    const kinds = () => container.resolve(notificationTemplateRegistryToken);
+    const templates = () =>
+      container.resolve(notificationServiceToken).templates;
 
     router.onError(notificationErrorHandler).on(
       reset ? 'DELETE' : 'PUT',
@@ -347,15 +351,26 @@ export function createUpdateTemplateRoute(
             ...(channelType !== undefined && { channelType }),
           } as never,
         );
-        const result = await kinds().saveTemplate(
-          kind,
-          locale,
-          overrides,
-          revision,
-          { userId: context.get('auth')!.user.id },
-          channelType,
-        );
-        if (result === 'unavailable') return kindNotFound(context as Context);
+        const registry = templates();
+        if (!registry.editable(kind)) return kindNotFound(context as Context);
+        const result = await registry
+          .save({
+            template: kind,
+            locale,
+            expectedRevision: revision,
+            title: 'title' in overrides ? (overrides.title ?? null) : null,
+            body: 'body' in overrides ? (overrides.body ?? null) : null,
+            updatedBy: context.get('auth')!.user.id,
+            ...(channelType && { channelType }),
+          })
+          .then(
+            (response) => response.status,
+            (error: unknown) => {
+              if (error instanceof NotificationTemplateInvalidError)
+                return 'invalid';
+              throw error;
+            },
+          );
         if (result !== 'saved')
           throw notificationApiError(
             context as Context,

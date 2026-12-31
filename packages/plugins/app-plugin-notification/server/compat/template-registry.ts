@@ -1,5 +1,6 @@
 // LEGACY COMPAT ONLY — DO NOT COPY INTO NEW CODE
 import {
+  NotificationError,
   NotificationTemplateRegistry as Core,
   NotificationTemplateInvalidError,
   type NotificationTemplateActor,
@@ -47,7 +48,13 @@ export class LegacyTemplateRegistryAdapter {
   register(d: NotificationKindDefinition): () => void {
     const app = d.applicationTemplate;
     if (!app) return this.core.register(d);
-    if (d.store) throw new NotificationTemplateInvalidError();
+    if (d.store)
+      throw new NotificationError(
+        'TEMPLATE_STORE_CONFLICT',
+        'Specify either store or applicationTemplate for notification template ' +
+          d.id +
+          ', never both.',
+      );
     return this.core.register({
       ...d,
       byChannel: app.byChannel ?? false,

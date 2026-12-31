@@ -198,6 +198,7 @@ export function createNotificationMailer(
         if (!notifications || !channel)
           throw new Error('The invitation email channel is unavailable.');
         const { results } = await notifications.sendDirect({
+          ...(signal && { signal }),
           to: { channel },
           message,
         });

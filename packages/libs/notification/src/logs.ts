@@ -132,7 +132,7 @@ export class NotificationLogs {
       )
     )
       return;
-    this.emit({
+    const event: NotificationLogEvent = {
       mode: 'reliable',
       notificationId: d.notificationId,
       deliveryId: d.id,
@@ -144,7 +144,17 @@ export class NotificationLogs {
       occurredAt: d.updatedAt,
       ...(d.recipientKey && { recipientKey: maskRecipientKey(d.recipientKey) }),
       ...(d.lastError && { error: sanitizeError(d.lastError) }),
-    });
+    };
+    void this.dispatchKind(d.notificationId).then(
+      (template) => this.emit(template ? { ...event, template } : event),
+      () => this.emit(event),
+    );
+  }
+  private async dispatchKind(id: string) {
+    const store = this.store;
+    return store.getDispatchKind
+      ? store.getDispatchKind(id)
+      : (await store.getLog(id))?.kind;
   }
   async listDeliveries({
     channel,

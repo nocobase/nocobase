@@ -131,6 +131,14 @@ it('renders once, locks lazy stores and keeps direct messages out of storage', a
       data: { name: '{{name}}' },
       idempotencyKey: 'order-1',
     };
+    runtime.templates.register({
+      ...definition,
+      id: 'secret',
+      deliveryMode: 'direct-only',
+    });
+    expect(
+      (await runtime.manager.preferencesFor('u1')).kinds.map((k) => k.id),
+    ).toEqual([definition.id]);
     const result = await runtime.send(input);
     expect(result.notificationId).toBeTruthy();
     expect((await runtime.send(input)).deduplicated).toBe(true);
@@ -149,6 +157,10 @@ it('renders once, locks lazy stores and keeps direct messages out of storage', a
     expect(await store.getDelivery(page.items[0].delivery.id)).toMatchObject({
       recipientSnapshot: {},
       messageSnapshot: {},
+    });
+    expect(sink.mock.calls[0][0]).toMatchObject({
+      mode: 'reliable',
+      template: definition.id,
     });
     expect(sink.mock.calls.map(([e]) => e.mode)).toEqual([
       'reliable',
@@ -303,6 +315,55 @@ it('keeps store bindings replaceable after status reads and subscriptions until 
     expect(await store.getLog(result.notificationId!)).toBeDefined();
   } finally {
     unsubscribe();
+    await app.close();
+  }
+});
+
+it('propagates direct cancellation and logs only a safe failure for mixed results', async () => {
+  const fake = createFakeChannel({ type: 'chat' });
+  const controller = new AbortController();
+  let calls = 0;
+  class Chat extends fake.ChannelClass {
+    override async send({
+      signal,
+    }: import('../src/index.js').ChannelSendInput) {
+      if (++calls === 1) return { status: 'accepted' } as const;
+      controller.abort();
+      expect(signal.aborted).toBe(true);
+      return {
+        status: 'failed',
+        disposition: 'never',
+        error: {
+          category: 'provider',
+          message: '123456 owner@example.test https://reset.test',
+        },
+      } as const;
+    }
+  }
+  const app = createTestNotificationRuntime({
+    channels: { chat: { type: 'chat' } },
+    channelTypes: [Chat],
+  });
+  const write = vi.fn();
+  app.logs.addSink({ name: 'events', write });
+  try {
+    const result = await app.sendDirect({
+      to: { channel: 'chat' },
+      message: { recipients: [{}, {}] },
+      signal: controller.signal,
+    });
+    expect(result.results.map((r) => r.status)).toEqual(['accepted', 'failed']);
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'direct',
+        status: 'failed',
+        error: expect.objectContaining({ category: 'provider' }),
+      }),
+    );
+    expect(JSON.stringify(write.mock.calls)).not.toMatch(
+      /123456|owner@example|reset\.test/u,
+    );
+  } finally {
     await app.close();
   }
 });

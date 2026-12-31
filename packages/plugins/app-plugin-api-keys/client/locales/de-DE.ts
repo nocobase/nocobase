@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'Ablaufender API-Schlüssel',
+    idle: 'Inaktiver API-Schlüssel',
+    expiring: 'Ein Schlüssel läuft bald ab.',
+    disabling: 'Ein inaktiver Schlüssel wird bald deaktiviert.',
+    owner: 'Inhaber des Schlüssels.',
+    rule: 'Der Inhaber erhält immer eine Erinnerung in der App.',
+    language: 'Verwendet die bevorzugte Sprache des Inhabers.',
+    name: 'Schlüsselname',
+    date: 'Ablaufdatum',
+    disable: 'Deaktivierungsdatum',
+  },
   navigation: {
     personal: 'Persönliche API-Schlüssel',
     system: 'API-Schlüssel',

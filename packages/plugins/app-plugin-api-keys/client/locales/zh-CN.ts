@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const zhCN: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: 'API 密钥即将到期',
+    idle: '闲置 API 密钥',
+    expiring: '密钥即将到期。',
+    disabling: '闲置密钥即将停用。',
+    owner: '密钥所有者。',
+    rule: '所有者始终会收到站内提醒。',
+    language: '使用所有者的首选语言。',
+    name: '密钥名称',
+    date: '到期日期',
+    disable: '停用日期',
+  },
   navigation: {
     personal: '个人 API 密钥',
     system: 'API 密钥',

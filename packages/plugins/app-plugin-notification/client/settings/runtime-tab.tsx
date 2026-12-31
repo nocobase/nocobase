@@ -1,4 +1,4 @@
-import { ApiClientError } from '@nocobase/app-client';
+import { ApiClientError, useToaster } from '@nocobase/app-client';
 import { FileTextIcon, InfoIcon } from 'lucide-react';
 import {
   useEffect,
@@ -100,6 +100,7 @@ function RuntimeEditor({
 }): ReactElement {
   const { t } = useNotificationText();
   const api = useSettingsApi();
+  const toaster = useToaster();
   const showSaved = useSavedToast();
   const id = useId();
   const [draft, setDraft] = useState<Readonly<Record<string, SettingDraft>>>(
@@ -191,7 +192,9 @@ function RuntimeEditor({
       setSubmitted(false);
       reload();
     } catch (cause) {
-      setError(failureMessage(cause, t('settings.runtime.saveFailed')));
+      const title = failureMessage(cause, t('settings.runtime.saveFailed'));
+      setError(title);
+      toaster.show({ type: 'error', title });
       setRejected(failedFields(cause));
       // Somebody else saved first: load theirs, so saving again goes over the settings as they are now.
       if (cause instanceof ApiClientError && cause.status === 409) reload();

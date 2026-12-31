@@ -1,4 +1,4 @@
-import { maskRecipientKey } from './redaction.js';
+import { maskRecipientKey, sanitizeError } from './redaction.js';
 import { notificationRequestFingerprint } from './idempotency.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -317,13 +317,19 @@ export class NotificationServiceFacade implements NotificationService {
       randomUUID(),
       'template' in input ? input.template : 'notification',
     );
-    const results = await this.manager.sendTransient({ channel, message });
+    const results = await this.manager.sendTransient({
+      channel,
+      message,
+      ...(input.signal && { signal: input.signal }),
+    });
+    const failure = results.find((r) => r.status !== 'accepted');
     this.logs.emit({
       mode: 'direct',
       channel,
       channelType: type,
       ...('template' in input && { template: input.template }),
       recipientCount: results.length,
+      ...(failure && { error: sanitizeError(failure.error) }),
       status: results.some((r) => r.status === 'submission_unknown')
         ? 'unknown'
         : results.every((r) => r.status === 'accepted')

@@ -801,9 +801,13 @@ function KindDetail({
       reloadPreview();
       onSaved();
     } catch (cause) {
-      if (cause instanceof ApiClientError && cause.status === 409)
-        setConflict(true);
-      else setSaveError(failureMessage(cause, t('templates.saveFailed')));
+      const stale = cause instanceof ApiClientError && cause.status === 409;
+      const title = stale
+        ? t('templates.conflictTitle')
+        : failureMessage(cause, t('templates.saveFailed'));
+      if (stale) setConflict(true);
+      else setSaveError(title);
+      toaster.show({ type: 'error', title });
     } finally {
       setSaving(false);
     }

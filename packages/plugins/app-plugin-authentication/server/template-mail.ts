@@ -42,6 +42,7 @@ export async function sendTemplateMail(
 ): Promise<MailResult> {
   if (channel) {
     const { results } = await notifications.sendDirect({
+      ...(signal && { signal }),
       to: { channel, recipients: [email], locale },
       template,
       data,

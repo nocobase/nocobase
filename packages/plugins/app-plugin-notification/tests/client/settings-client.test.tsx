@@ -156,10 +156,10 @@ describe('personal notification preferences', () => {
       calls,
     );
     const email = await screen.findByRole('switch', {
-      name: 'Approval requested · Email',
+      name: 'Approval requested, Email',
     });
     const other = screen.getByRole('switch', {
-      name: 'Approval result · Email',
+      name: 'Approval result, Email',
     });
     fireEvent.click(email);
     await waitFor(() => expect(answers).toHaveLength(1));
@@ -1000,7 +1000,7 @@ describe('notification settings page', () => {
     const row = await rowOf('mail');
     expect(
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
-    ).toEqual(['mail', 'Email · SMTP', 'Normal', '4 accepted', '']);
+    ).toEqual(['mail', 'Email, SMTP', 'Normal', '4 accepted', '']);
     // The tabs carry no counts.
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Channels',
@@ -1811,7 +1811,7 @@ describe('notification settings page', () => {
     // SMTP is listed first; the link asks for Email.
     expect(
       within(add).getByRole('combobox', { name: 'Type' }),
-    ).toHaveTextContent(/^Email(?! · )/u);
+    ).toHaveTextContent(/^Email(?!, )/u);
     fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
@@ -2022,6 +2022,16 @@ describe('notification settings page', () => {
                       title: 'Delivery',
                       settings: [
                         {
+                          key: 'notification.logs.retentionDays',
+                          label: 'Retention',
+                          input: 'number',
+                          min: 0,
+                          unit: 'days',
+                          value: 1,
+                          source: 'default',
+                          editable: true,
+                        },
+                        {
                           key: 'notification.retry.maxAttempts',
                           label: 'Attempts per delivery',
                           input: 'number',
@@ -2124,6 +2134,16 @@ describe('notification settings page', () => {
                   title: 'Delivery',
                   settings: [
                     {
+                      key: 'notification.logs.retentionDays',
+                      label: 'Retention',
+                      input: 'number',
+                      min: 0,
+                      unit: 'days',
+                      value: 1,
+                      source: 'default',
+                      editable: true,
+                    },
+                    {
                       key: 'notification.retry.maxAttempts',
                       label: 'Attempts per delivery',
                       input: 'number',
@@ -2192,6 +2212,9 @@ describe('notification settings page', () => {
     );
     const attempts = await screen.findByLabelText('Attempts per delivery');
     expect(screen.getByLabelText('Time between attempts')).toHaveValue('5');
+    expect(screen.getByLabelText('Retention').parentElement).toHaveTextContent(
+      /day$/u,
+    );
     // The unit agrees with the number typed before it.
     expect(attempts.parentElement).toHaveTextContent(/attempt$/u);
     expect(screen.getByLabelText('Contact')).toBeDisabled();

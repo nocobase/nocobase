@@ -242,8 +242,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       requestsPer_other: 'vezes a cada',
       window: 'intervalo',
       seconds_one: 'segundo',
+      days_one: 'dia',
       seconds_many: 'segundos',
+      days_many: 'dias',
       seconds_other: 'segundos',
+      days_other: 'dias',
       saved: 'Configurações de execução salvas',
       saveFailed: 'Não foi possível salvar as configurações.',
       readonly: {

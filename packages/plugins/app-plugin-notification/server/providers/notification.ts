@@ -213,6 +213,12 @@ export class NotificationProvider<
       execute: async ({ signal }) => {
         const { retentionDays = 90, pruneBatchSize = 100 } =
           this.app.config.get<NotificationConfig>('notification')?.logs ?? {};
+        if (
+          !Number.isInteger(pruneBatchSize) ||
+          pruneBatchSize < 1 ||
+          pruneBatchSize > 500
+        )
+          return;
         if (!Number.isInteger(retentionDays) || retentionDays <= 0) return;
         const before = new Date(
           Date.now() - retentionDays * 86400000,
