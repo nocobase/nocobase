@@ -645,6 +645,49 @@ describe('a server address that changes', () => {
     ).toBe(200);
   });
 
+  it('checks whole addresses before testing or saving a retained password', async () => {
+    const source = await add(ownDirectory());
+    const contacted = received.length;
+    const host = 'ldaps://one.example.com';
+    for (const url of [
+      ...['\t', '\n', '\r', ' ', '\u0001'].map(
+        (c) => `ldaps://${c}one.example.com`,
+      ),
+      host + ',.test',
+      host + ';.test',
+      host + '/x,https://other.test',
+      host + '\n',
+      'ldaps://[',
+      'unrecognized target',
+      'ldap://one.example.com',
+      host + ':1234',
+    ]) {
+      const connection = {
+        ...elsewhere,
+        urls: [url],
+        bind: { password: { set: true } },
+      };
+      expect(await change(source, { connection })).toMatchObject(required);
+      expect(
+        await send('POST', '/sources/testConnection', {
+          sourceType: 'directory',
+          sourceId: source.id,
+          connection,
+        }),
+      ).toMatchObject(required);
+    }
+    expect(received).toHaveLength(contacted);
+    expect((await read(source.id)).connection).toEqual(source.connection);
+    expect(
+      (
+        await change(source, {
+          connection: { ...elsewhere, urls: [host + '/path'] },
+          options: { baseDn: 'dc=a,dc=b' },
+        })
+      ).status,
+    ).toBe(200);
+  });
+
   it('asks for nothing when a server is only removed or moved', async () => {
     const source = await add(ownDirectory());
     const reordered = await change(source, {

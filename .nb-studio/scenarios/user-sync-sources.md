@@ -39,9 +39,14 @@ function: User sync sources
     "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds."
   },
   {
+    "key": "user-sync-sources.invalid-address",
+    "title": "An administrator edits a saved connection with an ambiguous server address",
+    "expected": "Testing and saving refuse to reuse the saved password when the address contains embedded whitespace or appended servers. The saved connection stays unchanged and no request reaches the proposed server."
+  },
+  {
     "key": "user-sync-sources.server-changed",
     "title": "An administrator changes the server address of a source",
-    "expected": "Saving and testing both ask for the password again beside its field, nothing is saved, and the new server is not contacted until it is entered. Removing one of several servers asks for nothing."
+    "expected": "Saving and testing both ask for the password again beside its field, nothing is saved, and the new server is not contacted until it is entered. Changing only the path, removing one of several servers or reordering the list keeps the password."
   },
   {
     "key": "user-sync-sources.identity-locked",

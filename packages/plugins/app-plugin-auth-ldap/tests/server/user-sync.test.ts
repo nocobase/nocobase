@@ -229,6 +229,25 @@ describe('the source type', () => {
       context,
     );
 
+  it.each([',', ';'])(
+    'refuses %s in a hostname for every connection mode',
+    async (separator) => {
+      const source = sourceOf();
+      const connection = { ...CONNECTION, url: [`ldap://dc${separator}other`] };
+      expect(
+        source.connectionFields!.find((field) => field.path === 'url')!
+          .validate!(connection.url),
+      ).toBeTruthy();
+      expect(() => source.authenticator!.toConnection(connection)).toThrow();
+      await expect(
+        source.test!(connection, context.signal),
+      ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+      await expect(source.read(connection, context)).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    },
+  );
+
   it('takes the connection and the account policy of an authenticator, also of one that is off', () => {
     const { authenticator, defaultOptions } = sourceOf();
     const entry = {

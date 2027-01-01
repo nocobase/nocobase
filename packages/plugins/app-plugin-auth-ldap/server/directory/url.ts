@@ -40,7 +40,7 @@ export function parseLdapUrl(
   if (parsed.pathname !== '' && parsed.pathname !== '/')
     return { problem: 'path' };
   const hostname = parsed.hostname.replace(/^\[|\]$/gu, '');
-  if (!hostname || hostname.includes('%')) return { problem: 'host' };
+  if (!hostname || /[%;,]/u.test(hostname)) return { problem: 'host' };
   let port: number | undefined;
   if (parsed.port !== '') {
     port = Number(parsed.port);

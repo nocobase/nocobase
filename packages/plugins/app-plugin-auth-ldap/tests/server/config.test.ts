@@ -528,6 +528,8 @@ describe('server URLs', () => {
   });
 
   it.each([
+    ['ldap://dc,other', 'host'],
+    ['ldaps://dc;other', 'host'],
     ['ldaps://user:pw@dc', 'userinfo'],
     ['ldaps://dc/ou=x', 'path'],
     ['ldaps://dc?x', 'query'],

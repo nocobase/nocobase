@@ -34,14 +34,29 @@ export interface HrData {
   }[];
 }
 
+function validAddress(value: unknown): value is string {
+  if (
+    typeof value !== 'string' ||
+    !/^https?:\/\/[^/]/iu.test(value) ||
+    /[\s\p{Cc},;\\]/u.test(value) ||
+    /^https?:\/\/[^/?#]*@/iu.test(value)
+  )
+    return false;
+  const url = URL.parse(value);
+  return !!url?.host && !url.username && !url.password;
+}
+
 async function request(
   { baseUrl, apiKey }: UserSyncSettings,
   signal: AbortSignal,
 ): Promise<HrData> {
-  const response = await fetch(
-    `${String(baseUrl).replace(/\/+$/u, '')}/organization`,
-    { headers: { authorization: `Bearer ${String(apiKey)}` }, signal },
-  ).catch(() => {
+  if (!validAddress(baseUrl))
+    throw new UserSyncSourceError('CONFIG_INVALID', text('invalidUrl'));
+  const response = await fetch(`${baseUrl.replace(/\/+$/u, '')}/organization`, {
+    redirect: 'error',
+    headers: { authorization: `Bearer ${String(apiKey)}` },
+    signal,
+  }).catch(() => {
     throw new UserSyncSourceError('UNREACHABLE', text('unreachable'));
   });
   if (response.status === 401 || response.status === 403)
@@ -67,10 +82,7 @@ export const hrSource: UserSyncSourceType = {
       // A full address: only that lets user sync notice another server and ask for the key again.
       description: text('baseUrlHint'),
       required: true,
-      validate: (value) =>
-        URL.canParse(String(value)) && /^https?:/iu.test(String(value))
-          ? null
-          : text('invalidUrl'),
+      validate: (value) => (validAddress(value) ? null : text('invalidUrl')),
     },
     {
       path: 'apiKey',

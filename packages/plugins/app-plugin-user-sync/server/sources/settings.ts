@@ -116,38 +116,72 @@ export function secretsToEnterAgain(options: {
 }): readonly string[] {
   if (options.kept.length === 0) return [];
   const known = serversOf(options.saved, options.secrets);
-  const added = [...serversOf(options.next, options.secrets)].some(
-    (server) => !known.has(server),
-  );
-  return added ? options.kept : [];
+  const next = serversOf(options.next, options.secrets, known);
+  for (const [path, servers] of next) {
+    const saved = known.get(path);
+    if ([...servers].some((server) => !saved?.has(server))) return options.kept;
+  }
+  return [];
 }
 
-/** The scheme, host and port of every address, whatever its field is called. */
-function serversOf(values: Values, secrets: readonly string[]): Set<string> {
-  const servers = new Set<string>();
+/** Keep addresses scoped to their field. Array positions do not identify servers. */
+function serversOf(
+  values: Values,
+  secrets: readonly string[],
+  known?: ReadonlyMap<string, Set<string>>,
+): Map<string, Set<string>> {
+  const servers = new Map<string, Set<string>>();
   const visit = (value: unknown, path: string): void => {
     if (secrets.includes(path)) return;
     if (typeof value === 'string') {
-      // Some sources take several addresses in one text.
-      for (const part of value.split(/[\s,;]+/u)) {
-        const url = URL.canParse(part) ? new URL(part) : undefined;
-        if (url?.host) servers.add(`${url.protocol}//${url.host}`);
-      }
-    } else if (typeof value === 'object' && value !== null)
+      // A field that used to hold a URL must not silently turn into an unknown target.
+      if (!known?.has(path) && !looksLikeAddress(value)) return;
+      const targets = servers.get(path) ?? new Set<string>();
+      targets.add(serverOf(value));
+      servers.set(path, targets);
+    } else if (Array.isArray(value)) {
+      for (const item of value) visit(item, path);
+    } else if (isGroup(value)) {
       for (const [key, child] of Object.entries(value))
         visit(child, path ? `${path}.${key}` : key);
+    }
   };
   visit(values, '');
   return servers;
 }
 
+function looksLikeAddress(value: string): boolean {
+  return (
+    value.includes('://') || /^\s*(?:\/\/|[a-z][a-z\d+.-]*:)/iu.test(value)
+  );
+}
+
+// A source may interpret separators differently from URL. Only an exact match is safe then.
+function serverOf(value: string): string {
+  const url = URL.parse(value);
+  if (
+    !url?.host ||
+    !/^[a-z][a-z\d+.-]*:\/\//iu.test(value) ||
+    /[\s\p{Cc},;\\]/u.test(value) ||
+    url.username ||
+    url.password
+  )
+    return `raw:${value}`;
+  return `${url.protocol}//${url.host}`;
+}
+
 function normalized(field: UserSyncField, value: unknown): unknown {
   // What a page received for a saved secret means that nothing was entered.
   if (field.secret && isGroup(value) && value.set === true) return undefined;
-  if (typeof value === 'string') return field.secret ? value : value.trim();
+  if (typeof value === 'string')
+    return field.secret || looksLikeAddress(value) ? value : value.trim();
   if (Array.isArray(value))
     return value
-      .map((item: unknown) => (typeof item === 'string' ? item.trim() : item))
+      .map((item: unknown) =>
+        typeof item === 'string' && !looksLikeAddress(item)
+          ? item.trim()
+          : item,
+      )
       .filter((item) => !isEmpty(item));
   return value;
 }
