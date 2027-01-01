@@ -353,7 +353,7 @@ function PeopleFields({
   readonly step: StepPeople;
   readonly files: Readonly<Record<string, string>>;
   readonly fieldTitle?: ((name: string) => string) | undefined;
-  readonly onDirty: (dirty: boolean) => void;
+  readonly onDirty: (dirty: boolean, saveFailed?: boolean) => void;
   /** Resolves to whether the people were saved. */
   readonly onSave: (value: PeopleValue) => Promise<boolean>;
 }): ReactElement {
@@ -386,9 +386,9 @@ function PeopleFields({
     ((next.length > 0 || mayBeEmpty) && next.every(isComplete));
   const held = pending !== undefined && (failed || !canSave(pending));
   useEffect(() => {
-    onDirty(held);
+    onDirty(held, failed);
     return () => onDirty(false);
-  }, [held, onDirty]);
+  }, [held, failed, onDirty]);
 
   const show = (next: PeopleValue | undefined): void => {
     latest.current = next;

@@ -13,8 +13,8 @@ export interface PeopleEditing {
   readonly save: (patch: EnvPatch) => Promise<void>;
   /** A change of people is unfinished, on its way or could not be saved. */
   readonly dirty: boolean;
-  /** Tells the page about a change that is unfinished or could not be saved. */
-  readonly setDirty: (dirty: boolean) => void;
+  /** Tells the page about a change that is unfinished or could not be saved, and whether saving it failed. */
+  readonly setDirty: (dirty: boolean, saveFailed?: boolean) => void;
 }
 
 export const PeopleEditingContext: Context<PeopleEditing | undefined> =

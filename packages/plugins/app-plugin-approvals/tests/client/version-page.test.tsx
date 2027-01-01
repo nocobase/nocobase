@@ -2836,10 +2836,15 @@ describe('people of a version in this environment', () => {
       ).toBeVisible();
     };
     await add();
-    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(
+      within(header).getByText('The change was not saved.').parentElement,
+    ).toHaveClass('text-destructive');
+    expect(within(header).queryByText('Unsaved changes')).toBeNull();
     expect(page.toasts()).toHaveLength(1);
     await user.click(within(gm).getByRole('button', { name: 'Discard' }));
     expect(within(gm).queryByText('Sales')).toBeNull();
+    expect(within(header).getByText('Saved automatically')).toBeVisible();
 
     await add();
     await user.click(within(gm).getByRole('button', { name: 'Retry' }));

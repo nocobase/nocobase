@@ -90,6 +90,13 @@ type Tab = (typeof TABS)[number];
 
 const NO_HOOKS: HookManifest = [];
 const NO_FILES: Readonly<Record<string, string>> = {};
+/** The text of each save state beside the title, under `admin.environmentPeople`. */
+const SAVE_LABELS = {
+  saved: 'autoSaved',
+  saving: 'saving',
+  unsaved: 'unsaved',
+  failed: 'saveFailed',
+} as const;
 
 /** A version in the link: `3` or `v3`. Anything else names no version. */
 function parseVersion(param: string | undefined): number | undefined {
@@ -192,6 +199,11 @@ function CommunityVersionViewer({
   const [copying, setCopying] = useState(false);
   // A change of people is unfinished or could not be saved.
   const [dirty, setDirty] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const reportDirty = useCallback((next: boolean, failed = false): void => {
+    setDirty(next);
+    setSaveFailed(next && failed);
+  }, []);
   const [saving, setSaving] = useState(0);
   // Every way of leaving asks first; a save on its way may still fail, and only its step can try it again.
   const unsaved = dirty || saving > 0;
@@ -441,7 +453,7 @@ function CommunityVersionViewer({
     editable,
     save,
     dirty: unsaved,
-    setDirty,
+    setDirty: reportDirty,
   };
   const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
   const stepOrder = ['start', ...steps.map((entry) => entry.node.key)];
@@ -461,7 +473,13 @@ function CommunityVersionViewer({
     overview.inFlight > 0 ||
     Boolean(overview.currentVersion?.referenced) ||
     overview.otherVersions.some((item) => item.referenced);
-  const saveState = saving ? 'saving' : dirty ? 'unsaved' : 'autoSaved';
+  const saveState = saving
+    ? 'saving'
+    : saveFailed
+      ? 'failed'
+      : dirty
+        ? 'unsaved'
+        : 'saved';
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
     access.publish && (!version.current || !overview.enabled);
@@ -474,8 +492,8 @@ function CommunityVersionViewer({
           badges={
             editable ? (
               <SaveStateIndicator
-                state={saveState === 'autoSaved' ? 'saved' : saveState}
-                label={t(`admin.environmentPeople.${saveState}`)}
+                state={saveState}
+                label={t(`admin.environmentPeople.${SAVE_LABELS[saveState]}`)}
               />
             ) : null
           }
