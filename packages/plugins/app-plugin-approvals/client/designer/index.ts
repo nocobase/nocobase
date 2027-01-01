@@ -64,6 +64,7 @@ export {
 } from './replace-people-dialog.js';
 export { type StepPeople, stepPeople, unresolvedSteps } from './step-people.js';
 export { PeopleNotices } from './people-notices.js';
+export { otherDraftVersions } from './version-status.js';
 export { ReadOnlyNodeSettings } from './read-only-node-panel.js';
 export { ACCESS, accessChoices, resubmitDiffers } from './access.js';
 export {

@@ -28,6 +28,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     '此版本已被使用，流程和人員都無法再修改。新版本中只能調整人員，啟用後對新發起的簽核生效。',
   activeNotice:
     '此版本正在使用，直接修改需要發布權限。新版本中只能調整人員，由有發布權限的人啟用後對新發起的簽核生效。',
+  frozenDraftNotice:
+    '此版本已被使用，流程和人員都無法再修改。已有草稿 V{{no}}，可繼續設定人員。',
+  frozenImportedNotice:
+    '此版本已被使用，流程和人員都無法再修改。已有待啟用的匯入版本 V{{no}}，可在其中設定人員。',
+  frozenDraftsNotice:
+    '此版本已被使用，流程和人員都無法再修改。目前已有 {{total}} 個未發布草稿，最新為 V{{no}}。',
+  activeDraftNotice:
+    '此版本正在使用，直接修改需要發布權限。已有草稿 V{{no}}，可繼續設定人員。',
+  activeImportedNotice:
+    '此版本正在使用，直接修改需要發布權限。已有待啟用的匯入版本 V{{no}}，可在其中設定人員。',
+  activeDraftsNotice:
+    '此版本正在使用，直接修改需要發布權限。目前已有 {{total}} 個未發布草稿，最新為 V{{no}}。',
+  openVersion: '前往 V{{no}}',
   missingNotice: '請先為以下步驟選擇人員，再使用此版本。',
   defaultsNotice: '以下步驟的流程預設值已更新，本環境仍使用自己的設定。',
   finishEditing: '請先完成正在修改的人員。',

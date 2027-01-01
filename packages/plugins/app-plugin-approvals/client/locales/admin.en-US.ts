@@ -207,6 +207,19 @@ const admin = {
       'This version has been used, so its flow and people can no longer change. Only people can change in a new version, and they apply to new requests once it is in use.',
     activeNotice:
       'This version is in use, and changing it directly needs permission to publish. Only people can change in a new version, and they apply to new requests once a publisher uses it.',
+    frozenDraftNotice:
+      'This version has been used, so its flow and people can no longer change. Draft V{{no}} already exists, and you can keep changing its people.',
+    frozenImportedNotice:
+      'This version has been used, so its flow and people can no longer change. Imported version V{{no}} is already waiting to be used, and you can change its people.',
+    frozenDraftsNotice:
+      'This version has been used, so its flow and people can no longer change. There are already {{total}} unpublished drafts, the latest being V{{no}}.',
+    activeDraftNotice:
+      'This version is in use, and changing it directly needs permission to publish. Draft V{{no}} already exists, and you can keep changing its people.',
+    activeImportedNotice:
+      'This version is in use, and changing it directly needs permission to publish. Imported version V{{no}} is already waiting to be used, and you can change its people.',
+    activeDraftsNotice:
+      'This version is in use, and changing it directly needs permission to publish. There are already {{total}} unpublished drafts, the latest being V{{no}}.',
+    openVersion: 'Open V{{no}}',
     missingNotice: 'Choose people for these steps before using this version.',
     defaultsNotice:
       'The default people of these steps have changed. This environment still uses its own.',

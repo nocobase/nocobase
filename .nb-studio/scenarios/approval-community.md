@@ -94,7 +94,7 @@ function: Community approval management
   {
     "key": "approvals.community-basic-frozen",
     "title": "An administrator opens a version that already has approvals",
-    "expected": "The version is marked Used in the version switcher and history. For someone who may configure approvals, the top of the page says it can no longer change and offers Copy as new version, and each step shows its people as text, without a button or another hint. Someone who can only view sees the same people without the notice or the copy.",
+    "expected": "The version is marked Used in the version switcher and history. For someone who may configure approvals, the top of the page says it can no longer change and offers Copy as new version, or opens the latest draft when the approval already has one, and each step shows its people as text, without a button or another hint. Someone who can only view sees the same people without the notice or the copy.",
     "permission": true
   },
   {

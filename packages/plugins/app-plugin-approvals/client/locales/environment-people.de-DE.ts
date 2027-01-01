@@ -33,6 +33,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Diese Version wurde bereits verwendet, daher können Ablauf und Personen nicht mehr geändert werden. In einer neuen Version lassen sich nur die Personen ändern. Sie gelten für neue Anträge, sobald die Version verwendet wird.',
   activeNotice:
     'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. In einer neuen Version lassen sich nur die Personen ändern. Sie gelten für neue Anträge, sobald eine berechtigte Person die Version verwendet.',
+  frozenDraftNotice:
+    'Diese Version wurde bereits verwendet, daher können Ablauf und Personen nicht mehr geändert werden. Der Entwurf V{{no}} ist bereits vorhanden. Dort können Sie die Personen weiter anpassen.',
+  frozenImportedNotice:
+    'Diese Version wurde bereits verwendet, daher können Ablauf und Personen nicht mehr geändert werden. Die importierte Version V{{no}} wartet bereits auf ihre Verwendung. Dort können Sie die Personen anpassen.',
+  frozenDraftsNotice:
+    'Diese Version wurde bereits verwendet, daher können Ablauf und Personen nicht mehr geändert werden. Es gibt bereits {{total}} unveröffentlichte Entwürfe, der neueste ist V{{no}}.',
+  activeDraftNotice:
+    'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. Der Entwurf V{{no}} ist bereits vorhanden. Dort können Sie die Personen weiter anpassen.',
+  activeImportedNotice:
+    'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. Die importierte Version V{{no}} wartet bereits auf ihre Verwendung. Dort können Sie die Personen anpassen.',
+  activeDraftsNotice:
+    'Diese Version wird verwendet. Direkte Änderungen erfordern die Berechtigung zum Veröffentlichen. Es gibt bereits {{total}} unveröffentlichte Entwürfe, der neueste ist V{{no}}.',
+  openVersion: 'V{{no}} öffnen',
   missingNotice:
     'Wählen Sie Personen für diese Schritte aus, bevor Sie diese Version verwenden.',
   defaultsNotice:

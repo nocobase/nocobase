@@ -17,3 +17,16 @@ export function versionStatusLabel(
     return { label: t('admin.designerView.versionFrozen'), tone: 'frozen' };
   return { label: t('admin.designerView.versionDraft'), tone: 'draft' };
 }
+
+/** The versions beside `excludeNo` that can still change and are not in use, the latest first. */
+export function otherDraftVersions(
+  versions: readonly ApprovalVersionView[],
+  excludeNo: number,
+): ApprovalVersionView[] {
+  return versions
+    .filter(
+      (version) =>
+        version.no !== excludeNo && !version.frozen && !version.current,
+    )
+    .sort((a, b) => b.no - a.no);
+}
