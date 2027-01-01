@@ -107,7 +107,7 @@ const collectionPermissionsResource = {
 
 const roleResourcePermissionsResource = {
   create: vi.fn(() => Promise.resolve()),
-  get: vi.fn(() =>
+  get: vi.fn<[], Promise<unknown>>(() =>
     Promise.resolve({
       data: {
         data: {
@@ -147,6 +147,9 @@ const flowMocks = {
         }
         if (name === 'roles.dataSourceResources') {
           return roleResourcePermissionsResource;
+        }
+        if (name === 'dataSources/external/rolesResourcesScopes') {
+          return { get: vi.fn() };
         }
         throw new Error(`Unexpected resource: ${name}`);
       }),
@@ -263,9 +266,83 @@ function renderWithApp(children: React.ReactNode) {
   return render(<App>{children}</App>);
 }
 
+async function openPermissionForm(collectionName: string) {
+  renderWithApp(<DataSourcePermissionsTab activeRole={{ name: 'admin', title: 'Admin' }} />);
+  fireEvent.click(await screen.findByText('t:Configure'));
+  renderWithApp(flowMocks.ctx.viewer.drawer.mock.calls[0][0].content());
+  fireEvent.click(screen.getByText('t:Action permissions'));
+  const row = await screen.findByTestId(`permission-row-${collectionName}`);
+  fireEvent.click(within(row).getByText('t:Configure'));
+  return within(renderWithApp(flowMocks.ctx.viewer.drawer.mock.calls[1][0].content()).container);
+}
+
 describe('DataSourcePermissionsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('only allows editing and saving after the existing collection permissions load successfully', async () => {
+    const { get, update } = roleResourcePermissionsResource;
+    let rejectRequest: (error: Error) => void;
+    const pending = new Promise<never>((_resolve, reject) => {
+      rejectRequest = reject;
+    });
+    get.mockReturnValueOnce(pending).mockResolvedValueOnce({ data: { data: null } });
+
+    const drawer = await openPermissionForm('orders');
+    expect(drawer.getByRole('status')).toBeInTheDocument();
+    expect(drawer.queryByRole('radio')).not.toBeInTheDocument();
+    expect(drawer.queryByText('t:Submit')).not.toBeInTheDocument();
+
+    rejectRequest(new Error('Connection interrupted'));
+    expect(await drawer.findByText('t:Data loading failed')).toBeInTheDocument();
+    expect(drawer.queryByText('t:Submit')).not.toBeInTheDocument();
+    fireEvent.click(drawer.getByText('t:Try again'));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(await drawer.findByText('t:Data loading failed')).toBeInTheDocument();
+    expect(drawer.queryByRole('radio')).not.toBeInTheDocument();
+    expect(drawer.queryByText('t:Submit')).not.toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+
+    fireEvent.click(drawer.getByText('t:Try again'));
+    expect(await drawer.findByRole('radio', { name: 't:Individual' })).toBeChecked();
+    expect(within(await drawer.findByTestId('permission-row-view')).getByRole('checkbox')).toBeChecked();
+    fireEvent.click(drawer.getByText('t:Submit'));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        filter: { dataSourceKey: 'external', name: 'orders' },
+        values: {
+          name: 'orders',
+          dataSourceKey: 'external',
+          usingActionsConfig: true,
+          actions: [{ name: 'view', fields: ['title'] }],
+        },
+      }),
+    );
+  });
+
+  it('distinguishes missing actions from an intentionally empty list of individual permissions', async () => {
+    roleResourcePermissionsResource.get
+      .mockResolvedValueOnce({ data: { data: { usingActionsConfig: true } } })
+      .mockResolvedValueOnce({ data: { data: { usingActionsConfig: true, actions: [] } } });
+    const drawer = await openPermissionForm('orders');
+    const retry = await drawer.findByText('t:Try again');
+    expect(drawer.queryByText('t:Submit')).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(await drawer.findByRole('radio', { name: 't:Individual' })).toBeChecked();
+    expect(within(await drawer.findByTestId('permission-row-view')).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('keeps General as the default for a collection without a permission record', async () => {
+    const drawer = await openPermissionForm('logs');
+    expect(await drawer.findByRole('radio', { name: 't:General' })).toBeChecked();
+    expect(roleResourcePermissionsResource.get).not.toHaveBeenCalled();
+    fireEvent.click(drawer.getByText('t:Submit'));
+    await waitFor(() =>
+      expect(roleResourcePermissionsResource.create).toHaveBeenCalledWith({
+        values: { name: 'logs', dataSourceKey: 'external', usingActionsConfig: false },
+      }),
+    );
   });
 
   it('loads data sources and updates general action permissions from the drawer', async () => {
