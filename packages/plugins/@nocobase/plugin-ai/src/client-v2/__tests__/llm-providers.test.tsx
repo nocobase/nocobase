@@ -14,6 +14,7 @@ import {
   builtinLLMProviderOptions,
   deepseekProviderOptions,
   getBuiltinLLMProviderModelOptionFields,
+  minimaxProviderOptions,
   ollamaProviderOptions,
   orcarouterProviderOptions,
   openaiResponsesProviderOptions,
@@ -36,6 +37,7 @@ const V1_REGISTERED_PROVIDERS = [
   'ollama',
   'kimi',
   'xai',
+  'minimax',
   'mimo',
   'mistral',
   'orcarouter',
@@ -56,6 +58,7 @@ describe('plugin-ai client-v2 LLM providers', () => {
     const plugin = app.pm.get(PluginAIClientV2) as PluginAIClientV2;
 
     expect(plugin.aiManager.llmProviders.get('openai')).toBe(openaiResponsesProviderOptions);
+    expect(plugin.aiManager.llmProviders.get('minimax')).toBe(minimaxProviderOptions);
     expect(plugin.aiManager.llmProviders.get('ollama')).toBe(ollamaProviderOptions);
     expect(plugin.aiManager.llmProviders.get('orcarouter')).toBe(orcarouterProviderOptions);
     expect(plugin.aiManager.llmProviders.get('shengsuanyun')).toBe(shengsuanyunProviderOptions);
@@ -123,6 +126,9 @@ describe('plugin-ai client-v2 LLM providers', () => {
       'timeout',
       'maxRetries',
     ]);
+    const fields = getBuiltinLLMProviderModelOptionFields('minimax');
+    expect(fields.find(({ name }) => name === 'reasoningEffort')?.models).toContain('MiniMax-M4');
+    expect(fields.find(({ name }) => name === 'thinking')?.models).toEqual(['MiniMax-M3']);
     expect(getBuiltinLLMProviderModelOptionFields('unknown')).toEqual([]);
   });
 });

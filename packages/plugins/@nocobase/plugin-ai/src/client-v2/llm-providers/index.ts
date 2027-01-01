@@ -13,6 +13,8 @@ import {
   deepSeekCompletionFields,
   EmptyProviderSettingsForm,
   googleGenAICompletionFields,
+  minimaxCompletionFields,
+  MiniMaxProviderSettingsForm,
   mistralCompletionFields,
   orcaRouterCompletionFields,
   ollamaCompletionFields,
@@ -70,6 +72,10 @@ export const xaiProviderOptions = createProviderOptions(createModelSettingsForm(
 
 export const mimoProviderOptions = createProviderOptions(createModelSettingsForm(openAICompletionFields));
 
+export const minimaxProviderOptions = createProviderOptions(createModelSettingsForm(minimaxCompletionFields), {
+  ProviderSettingsForm: MiniMaxProviderSettingsForm,
+});
+
 export const mistralProviderOptions = createProviderOptions(createModelSettingsForm(mistralCompletionFields));
 
 export const orcarouterProviderOptions = createProviderOptions(createModelSettingsForm(orcaRouterCompletionFields), {
@@ -97,6 +103,7 @@ export const builtinLLMProviderOptions: Array<[string, LLMProviderOptions]> = [
   ['ollama', ollamaProviderOptions],
   ['kimi', kimiProviderOptions],
   ['xai', xaiProviderOptions],
+  ['minimax', minimaxProviderOptions],
   ['mimo', mimoProviderOptions],
   ['mistral', mistralProviderOptions],
   ['orcarouter', orcarouterProviderOptions],
@@ -113,6 +120,7 @@ const builtinLLMProviderModelOptionFields = new Map<string, OptionField[]>([
   ['ollama', ollamaCompletionFields],
   ['kimi', qwenCompletionFields],
   ['xai', xAICompletionFields],
+  ['minimax', minimaxCompletionFields],
   ['mimo', openAICompletionFields],
   ['mistral', mistralCompletionFields],
   ['orcarouter', orcaRouterCompletionFields],
