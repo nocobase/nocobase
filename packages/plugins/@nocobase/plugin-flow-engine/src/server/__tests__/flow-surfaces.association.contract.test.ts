@@ -8,6 +8,7 @@
  */
 
 import _ from 'lodash';
+import { vi } from 'vitest';
 import {
   addBlockData,
   createFlowSurfacesContractContext,
@@ -1232,9 +1233,6 @@ describe('flowSurfaces association contract', () => {
       }),
     );
 
-    expect(tableCatalog.fields.some((item: any) => item.key === 'skills.label')).toBe(false);
-    expect(detailsCatalog.fields.some((item: any) => item.key === 'skills.label')).toBe(false);
-    expect(gridCardCatalog.fields.some((item: any) => item.key === 'skills.label')).toBe(false);
     [tableCatalog, detailsCatalog, gridCardCatalog, editFormCatalog].forEach((catalog) => {
       const fieldKeys = catalog.fields.map((item: any) => item.key);
       expect(fieldKeys).not.toContain('departmentId');
@@ -1243,6 +1241,14 @@ describe('flowSurfaces association contract', () => {
       expect(fieldKeys).not.toContain('js:managerId');
       expect(fieldKeys).toContain('department');
       expect(fieldKeys).toContain('manager');
+      expect(fieldKeys).toContain('manager.department.title');
+      expect(fieldKeys).toContain('manager.manager.nickname');
+      expect(fieldKeys).not.toContain('manager.manager.department');
+      expect(fieldKeys).not.toContain('manager.manager.department.title');
+      expect(fieldKeys).not.toContain('manager.manager.skills');
+      expect(fieldKeys).not.toContain('skills.label');
+      expect(fieldKeys).toContain('fujian');
+      expect(fieldKeys).not.toContain('fujian.meta');
     });
     expect(tableCatalog.fields.find((item: any) => item.key === 'skills')).toMatchObject({
       use: 'TableColumnModel',
@@ -1308,6 +1314,56 @@ describe('flowSurfaces association contract', () => {
     const composeInner = await getSurface(rootAgent, { uid: composedField.fieldUid });
     expect(composeWrapper.tree.use).toBe('FormAssociationItemModel');
     expect(composeInner.tree.use).toBe('DisplayTextFieldModel');
+  });
+
+  it.each(['editForm', 'details'])(
+    'should only look up the requested field path when adding a field to %s',
+    async (type) => {
+      const page = await createPage(rootAgent, { title: 'Field path lookup', tabTitle: 'Fields' });
+      const { uid } = await addBlockData(rootAgent, {
+        target: { uid: page.tabSchemaUid },
+        type,
+        resourceInit: { dataSourceKey: 'main', collectionName: 'employees' },
+      });
+      const profileFields = vi.spyOn(context.db.getCollection('flow_surface_profiles'), 'getFields');
+      try {
+        const addField = (fieldPath: string) =>
+          rootAgent.resource('flowSurfaces').addField({ values: { target: { uid }, fieldPath } });
+        expect(getData(await addField('status')).fieldPath).toBe('status');
+        expect(profileFields).not.toHaveBeenCalled();
+
+        const nested = getData(await addField('manager.department.title'));
+        expect(nested.fieldPath).toBe('manager.department.title');
+        expect(nested.associationPathName).toBe('manager.department');
+        expect(profileFields).not.toHaveBeenCalled();
+        const wrapper = await getSurface(rootAgent, { uid: nested.wrapperUid });
+        expect(wrapper.tree.use).toBe(type === 'editForm' ? 'FormAssociationItemModel' : 'DetailsItemModel');
+      } finally {
+        profileFields.mockRestore();
+      }
+    },
+  );
+
+  it('should reject addField paths that traverse to-many fields or include a third association', async () => {
+    const page = await createPage(rootAgent, { title: 'Association depth', tabTitle: 'Fields' });
+    const { uid } = await addBlockData(rootAgent, {
+      target: { uid: page.tabSchemaUid },
+      type: 'editForm',
+      resourceInit: { dataSourceKey: 'main', collectionName: 'employees' },
+    });
+
+    for (const path of [
+      { fieldPath: 'manager.manager.department' },
+      { fieldPath: 'manager.manager.department.title' },
+      { associationPathName: 'manager.manager.department', fieldPath: 'title' },
+      { fieldPath: 'skills.label' },
+      { fieldPath: 'manager.skills.label' },
+      { fieldPath: 'fujian.meta' },
+    ]) {
+      const response = await rootAgent.resource('flowSurfaces').addField({ values: { target: { uid }, ...path } });
+      expect(response.status).toBe(400);
+      expect(readErrorItem(response).code).toBe('FLOW_SURFACE_INVALID_FIELD_ASSOCIATION_PATH');
+    }
   });
 
   it('should normalize generic to-many association leaf paths but keep to-one leaf paths unchanged', async () => {

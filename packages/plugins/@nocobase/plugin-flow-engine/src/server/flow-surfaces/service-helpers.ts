@@ -393,15 +393,6 @@ export function resolveFieldTargetCollection(
   );
 }
 
-export function buildCatalogCollectionCycleKey(collection: any, dataSourceKey?: string) {
-  if (!collection) {
-    return undefined;
-  }
-  return `${dataSourceKey || collection?.dataSourceKey || 'main'}:${
-    collection?.name || collection?.options?.name || collection?.title || 'unknown'
-  }`;
-}
-
 export function dedupeVisibleFieldCandidates<T extends FlowSurfaceFieldMenuCandidateDedupeShape>(candidates: T[]) {
   const seen = new Set<string>();
   return candidates.filter((candidate) => {
