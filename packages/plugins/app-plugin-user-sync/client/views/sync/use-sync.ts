@@ -156,6 +156,8 @@ export function useSync(): SyncProcess {
   const [problem, setProblem] = useState<string>();
   const [savedAlways, setSavedAlways] = useState(false);
   const goneRef = useRef(false);
+  /** Set from the request on, as the page can be hidden and shown again before the answer names the sync. */
+  const startedRef = useRef(false);
 
   const describe = (error: unknown): UserSyncFailure & { text: string } => {
     const failure = describeError(error);
@@ -190,10 +192,14 @@ export function useSync(): SyncProcess {
   };
 
   const start = useEffectEvent(async () => {
+    startedRef.current = true;
     try {
       const { runId: id } = await api.startSync(sourceId);
-      if (goneRef.current) cancelRun(id);
-      else setRunId(id);
+      if (goneRef.current) {
+        cancelRun(id);
+        // The page may only be hidden: it starts over when it is shown again.
+        startedRef.current = false;
+      } else setRunId(id);
     } catch (error) {
       setStartFailure(describe(error));
     }
@@ -201,12 +207,16 @@ export function useSync(): SyncProcess {
   useEffect(() => {
     goneRef.current = false;
     // Not at once: rendering twice in development would start two syncs, of which the first replaces the second.
-    const timer = confirmedId ? undefined : setTimeout(() => void start(), 0);
+    const timer =
+      confirmedId || startedRef.current
+        ? undefined
+        : setTimeout(() => void start(), 0);
     return () => {
       goneRef.current = true;
       clearTimeout(timer);
     };
-    // Once for the page: confirming adds the sync to the address and must not start another one.
+    // Once for the page: confirming adds the sync to the address and must not start another one. Checking the
+    // permissions again hides the page and runs this again with its state kept; another sync would replace its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
