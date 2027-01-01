@@ -41,6 +41,7 @@ export async function move(ctx: Context, next) {
 
   if (sourceId && targetId) {
     await sortableCollection.move(sourceId, targetId, {
+      insertBefore: method === 'insertBefore',
       insertAfter: method === 'insertAfter',
     });
   }
@@ -64,6 +65,7 @@ interface SortPosition {
 }
 
 interface MoveOptions {
+  insertBefore?: boolean;
   insertAfter?: boolean;
 }
 
@@ -135,8 +137,11 @@ export class SortableCollection {
     const sourceSort = sourceInstance.get(fieldName);
     let targetSort = targetInstance.get(fieldName);
 
-    if (options.insertAfter) {
-      targetSort = targetSort + 1;
+    // Dropping on the target's original position already lands after it when moving down and before it when moving up.
+    if (options.insertBefore && sourceSort < targetSort) {
+      targetSort -= 1;
+    } else if (options.insertAfter && sourceSort > targetSort) {
+      targetSort += 1;
     }
 
     const scopeValue = this.scopeKey ? sourceInstance.get(this.scopeKey) : null;
