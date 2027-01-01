@@ -72,7 +72,13 @@ import type {
   ApprovalVersionDetail,
   ApprovalVersionView,
 } from '../../../shared/management-views.js';
-import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
+import {
+  ADMIN_FLOWS_PATH,
+  designerPath,
+  isSheetEntry,
+  SHEET_ENTRY,
+  type DesignerTab,
+} from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
@@ -194,6 +200,7 @@ function CommunityVersionViewer({
   const [activating, setActivating] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [search] = useSearchParams();
   const location = useLocation();
   const [copying, setCopying] = useState(false);
@@ -462,6 +469,26 @@ function CommunityVersionViewer({
     const node = steps.find((entry) => entry.node.key === key)?.node;
     return node ? nodeName(t, node, text) : key;
   };
+  /** Opens a step from a notice, leaving the history as choosing the step on the flow does. */
+  const openStep = (key: string): void => {
+    const params = new URLSearchParams({ node: key });
+    if (currentTab === 'flow' && search.get('view') === 'list')
+      params.set('view', 'list');
+    // An open sheet shows the step in its place; otherwise the step opens over the view it was chosen on.
+    const entry = sheetOpen
+      ? isSheetEntry(location.state)
+      : currentTab === 'flow' && !onEvents && !search.get('node');
+    void navigate(
+      `${designerPath(flowKey, version.no, 'flow')}?${params.toString()}`,
+      {
+        replace: sheetOpen,
+        state: {
+          people: key,
+          ...(entry ? SHEET_ENTRY : {}),
+        } satisfies PeopleLinkState,
+      },
+    );
+  };
   // What keeps the version from being used is said right below, with links to it.
   const unresolved = unresolvedSteps(version).length > 0;
 
@@ -612,12 +639,7 @@ function CommunityVersionViewer({
           stepName={stepName}
           copying={copying}
           onCopy={copyFirst ? () => void copyVersion() : undefined}
-          onStep={(key) =>
-            void navigate(
-              `${designerPath(flowKey, version.no, 'flow')}?node=${encodeURIComponent(key)}${currentTab === 'flow' && search.get('view') === 'list' ? '&view=list' : ''}`,
-              { state: { people: key } satisfies PeopleLinkState },
-            )
-          }
+          onStep={openStep}
         />
       </div>
       <Tabs
@@ -665,6 +687,7 @@ function CommunityVersionViewer({
               fieldTitle={fieldTitle}
               functionTitle={functionTitle}
               hooks={hooks}
+              onSheet={setSheetOpen}
             />
           ) : currentTab === 'notifications' ? (
             <NotificationsOverview

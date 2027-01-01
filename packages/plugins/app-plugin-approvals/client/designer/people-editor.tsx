@@ -174,7 +174,7 @@ function StepPeopleView({
   const [restores, setRestores] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // On a phone the panel is under the flow, out of sight.
+    // The panel scrolls on its own, so its people may be out of sight.
     if (linked) box.current?.scrollIntoView?.({ block: 'center' });
   }, [linked]);
 
