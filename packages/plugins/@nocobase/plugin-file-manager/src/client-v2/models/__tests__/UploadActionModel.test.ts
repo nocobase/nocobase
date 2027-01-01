@@ -9,6 +9,7 @@
 
 import {
   appendUploadDataSourceKey,
+  getAssociationUploadAction,
   getModelDataSourceKey,
   getUploadAction,
   getUploadDataSourceHeaders,
@@ -40,6 +41,14 @@ describe('UploadActionModel data source routing', () => {
         },
       }),
     ).toBe('external');
+  });
+
+  it('encodes the source id in association upload actions', () => {
+    expect(getAssociationUploadAction('tickets.notes', '../roles:destroy?filterByTk=marker&x==#')).toBe(
+      'tickets/..%2Froles%3Adestroy%3FfilterByTk%3Dmarker%26x%3D%3D%23/notes:create',
+    );
+    expect(getAssociationUploadAction('tickets.notes', 42)).toBe('tickets/42/notes:create');
+    expect(getAssociationUploadAction('tickets.notes', 'VAT%25')).toBe('tickets/VAT%252525/notes:create');
   });
 
   it('adds the external upload data source parameter', () => {

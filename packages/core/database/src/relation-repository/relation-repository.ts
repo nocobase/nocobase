@@ -55,10 +55,21 @@ export abstract class RelationRepository {
   }
 
   decodeMultiTargetKey(str: string) {
+    const encoded = str.startsWith('%');
+    // Raw JSON containing a literal '%' can itself be a single string key.
+    // Keep the existing handling of URI-encoded keys and JSON without percent signs.
+    if (!encoded && str.includes('%')) {
+      const { sourceCollection } = this;
+      if (!sourceCollection.isMultiFilterTargetKey() && sourceCollection.model.primaryKeyAttributes.length < 2) {
+        return str;
+      }
+    }
+
     try {
-      const decoded = decodeURIComponent(str);
-      const parsed = JSON.parse(decoded);
-      return typeof parsed === 'object' && parsed !== null ? parsed : decoded;
+      // The router passes JSON directly, while older callers may pass a URI-encoded composite key.
+      const json = encoded ? decodeURIComponent(str) : str;
+      const parsed = JSON.parse(json);
+      return typeof parsed === 'object' && parsed !== null ? parsed : str;
     } catch (e) {
       return false;
     }

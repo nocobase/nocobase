@@ -9,7 +9,7 @@
 
 import { InboxOutlined, LoadingOutlined } from '@ant-design/icons';
 import { ActionModel, ActionSceneEnum, Icon } from '@nocobase/client-v2';
-import { escapeT, useFlowContext } from '@nocobase/flow-engine';
+import { encodeAssociationSourceId, escapeT, useFlowContext } from '@nocobase/flow-engine';
 import { useRequest } from 'ahooks';
 import { Button, Upload } from 'antd';
 import { UploadFile } from 'antd/es/upload/interface';
@@ -51,6 +51,11 @@ export function appendUploadDataSourceKey(url: string, dataSourceKey?: string) {
 
 export function getUploadAction(action: string, storageAction: unknown, dataSourceKey?: string) {
   return appendUploadDataSourceKey(typeof storageAction === 'string' ? storageAction : action, dataSourceKey);
+}
+
+export function getAssociationUploadAction(associationResourceName: string, sourceId: string | number) {
+  const [parentResource, childResource] = associationResourceName.split('.');
+  return `${parentResource}/${encodeAssociationSourceId(sourceId)}/${childResource}:create`;
 }
 
 export function getUploadDataSourceHeaders(dataSourceKey?: string) {
@@ -111,8 +116,7 @@ const useUploadFiles = (model) => {
     let action = `${collectionName}:create`;
     const associationResourceName = model.context.blockModel.association?.resourceName;
     if (ctx.view?.inputArgs?.sourceId && associationResourceName) {
-      const [s, t] = associationResourceName.split('.');
-      action = `${s}/${ctx.view?.inputArgs.sourceId}/${t}:create`;
+      action = getAssociationUploadAction(associationResourceName, ctx.view.inputArgs.sourceId);
     }
     return action;
   }, [

@@ -89,6 +89,22 @@ describe('requestParentRecordData', () => {
       headers,
     });
   });
+
+  it('encodes sourceId in the parent record query', async () => {
+    const association = 'Collection.Field';
+    const sourceId = '1&filter[status]=all';
+    const sourceKey = 'filterKey';
+    const api = {
+      request: vi.fn().mockResolvedValue({ data: { id: 1 } }),
+    };
+
+    await requestParentRecordData({ association, sourceId, sourceKey, api });
+
+    expect(api.request).toHaveBeenCalledWith({
+      url: 'Collection:get?filter[filterKey]=1%26filter%5Bstatus%5D%3Dall',
+      headers: undefined,
+    });
+  });
 });
 
 describe('BlockRequestContextProvider', () => {

@@ -7,7 +7,9 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { APIClient } from '@nocobase/sdk';
 import { describe, expect, it, vi } from 'vitest';
+import { parseRequest } from '../../../../resourcer/src/utils';
 import { FlowEngine } from '../../flowEngine';
 import { BaseRecordResource } from '../baseRecordResource';
 import { ResourceError } from '../flowResource';
@@ -159,6 +161,38 @@ describe('BaseRecordResource - runAction and URL building', () => {
     const cfg = api.request.mock.calls[0][0];
     expect(cfg.url).toBe('users/5/tags:list');
   });
+
+  it('encodes sourceId before inserting it into an association URL', async () => {
+    const r = createTestRecordResource<any>();
+    const api = { request: vi.fn().mockResolvedValue({ data: { data: { ok: 1 } } }) };
+    r.setAPIClient(api as any);
+
+    r.setResourceName('tickets.notes').setSourceId('../roles:destroy?filterByTk=marker&x==#');
+    await r.runAction('list', {});
+
+    const cfg = api.request.mock.calls[0][0];
+    expect(cfg.url).toBe('tickets/..%2Froles%3Adestroy%3FfilterByTk%3Dmarker%26x%3D%3D%23/notes:list');
+  });
+
+  it.each(['VAT%25', 'VAT%', 'SKU%20A', '1%32', '批次/100% + A'])(
+    'preserves the literal association key %s through request parsing',
+    async (sourceId) => {
+      const api = new APIClient({ storageType: 'memory' });
+      const request = vi.fn().mockResolvedValue({ data: { data: [] } });
+      api.request = request;
+      const r = createTestRecordResource();
+      r.setAPIClient(api).setResourceName('orders.lines').setSourceId(sourceId);
+      await r.runAction('list', { method: 'get' });
+
+      const path = new URL(request.mock.calls[0][0].url, 'http://localhost').pathname;
+      expect(parseRequest({ path, method: 'GET' })).toMatchObject({
+        associatedName: 'orders',
+        associatedIndex: sourceId,
+        resourceName: 'lines',
+        actionName: 'list',
+      });
+    },
+  );
 
   it('when response has no "data" wrapper, returns raw response', async () => {
     const r = createTestRecordResource<any>();
