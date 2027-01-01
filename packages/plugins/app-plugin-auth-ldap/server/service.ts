@@ -590,9 +590,19 @@ export class AuthLdapService {
     const sets = authorization.permissionSets.withTransaction(transaction);
     const userId = String(user.id);
     const subject = { type: 'user', id: userId };
+    const defaults = pending.settings.users.defaultPermissionSets;
     try {
-      for (const permissionSet of pending.settings.users.defaultPermissionSets)
-        await sets.assign({ subject, permissionSet });
+      if (defaults.length) {
+        // Earlier user initializers may already have granted some defaults in this transaction.
+        const held = new Set(
+          (await sets.getEffective({ principal: subject })).map(
+            ({ key }) => key,
+          ),
+        );
+        for (const permissionSet of defaults)
+          if (!held.has(permissionSet))
+            await sets.assign({ subject, permissionSet });
+      }
     } catch (error) {
       this.rethrowMissingSet(error, userId);
     }
