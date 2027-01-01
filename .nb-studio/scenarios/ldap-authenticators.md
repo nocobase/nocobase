@@ -16,6 +16,12 @@ function: LDAP authenticators
     "expected": "Each person signs in with a directory user name and password through their own directory and gets their own user, even when both directories use the same user name. Signing in again opens the same user."
   },
   {
+    "key": "ldap-authenticators.member",
+    "title": "A directory user signs in with Member configured for new users",
+    "expected": "Whether sign-in or sync creates the user first, repeated sign-ins open the same account with one directory link, Member once and only the additional permission sets configured for that user.",
+    "permission": true
+  },
+  {
     "key": "ldap-authenticators.wrong-password",
     "title": "Someone signs in with a wrong password, an unknown user name or while the directory is unreachable",
     "expected": "A wrong password and an unknown user name show the same message. An unreachable directory says so instead. The typed values stay in the form, and other ways to sign in keep working."

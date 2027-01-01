@@ -693,6 +693,28 @@ describe('signing in with a directory account', () => {
 });
 
 describe('permission sets and the sign-in events', () => {
+  test('keeps one account and one member assignment when member is also an LDAP default', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const entry = person();
+    await withLdapConfig(
+      testApp,
+      { users: { defaultPermissionSets: ['member'] } },
+      async () => {
+        const first = await userOf(await signInAs(request, entry));
+        expect((await userOf(await signInAs(request, entry))).id).toBe(
+          first.id,
+        );
+        expect(await accountsOf(app, first.id)).toEqual([
+          { providerId: 'ldap', accountId: entry.id },
+        ]);
+        expect(await setsOf(app, first.id)).toEqual(['member']);
+      },
+    );
+  });
+
   test('gives new users the default sets and every user exactly the sets of their groups, matched as DNs', async ({
     app,
     request,
@@ -703,7 +725,7 @@ describe('permission sets and the sign-in events', () => {
     await withLdapConfig(
       testApp,
       {
-        users: { defaultPermissionSets: ['ldap_staff'] },
+        users: { defaultPermissionSets: ['member', 'ldap_staff'] },
         groups: {
           mappings: [
             {
@@ -1060,7 +1082,11 @@ describe('writing a sign-in', () => {
     try {
       await withLdapConfig(
         testApp,
-        { users: { defaultPermissionSets: ['ldap_default_vanishing'] } },
+        {
+          users: {
+            defaultPermissionSets: ['member', 'ldap_default_vanishing'],
+          },
+        },
         async () => {
           const response = await signInAs(request, entry);
           expect(response.status).toBe(403);
@@ -1140,7 +1166,7 @@ describe('writing a sign-in', () => {
       await withLdapConfig(
         testApp,
         {
-          users: { defaultPermissionSets: ['ldap_default_first'] },
+          users: { defaultPermissionSets: ['member', 'ldap_default_first'] },
           groups: {
             mappings: [{ group, permissionSets: ['ldap_init_group'] }],
           },

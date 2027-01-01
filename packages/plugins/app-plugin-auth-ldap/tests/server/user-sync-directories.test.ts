@@ -122,7 +122,7 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
     const policy = {
       syncName: true,
       syncEmail: true,
-      defaultPermissionSets: ['staff'],
+      defaultPermissionSets: ['member', 'staff'],
     };
     app = await createTestApp({
       createServer: createLdapTestServer(
@@ -141,7 +141,7 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
                   type: 'ldap',
                   ...plantConnection(),
                   userSearch: { base: plant.base },
-                  users: policy,
+                  users: { ...policy, defaultPermissionSets: ['member'] },
                 },
               },
             },
@@ -680,20 +680,33 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
     await office.person('ada', { name: 'Ada', mail: 'ada@corp.test' });
     await office.person('grace', { name: 'Grace', mail: 'grace@corp.test' });
     await plant.person('tim', { name: 'Tim', mail: 'tim@plant.test' });
+    await plant.person('eve', { name: 'Eve', mail: 'eve@plant.test' });
     const { company, factory } = await both();
     const ada = await signIn('office', office.credentials('ada'));
-    await sync.sync(company);
-    await sync.sync(factory);
+    const eve = await signIn('plant', plant.credentials('eve'));
+    expect(await sync.sync(company)).toMatchObject({
+      result: 'success',
+      users: { grace: { result: 'create' } },
+    });
+    expect(await sync.sync(factory)).toMatchObject({
+      result: 'success',
+      users: { tim: { result: 'create' } },
+    });
     const grace = await signIn('office', office.credentials('grace'));
     const tim = await signIn('plant', plant.credentials('tim'));
     for (const [id, username, name, provider] of [
       [ada, 'ada', 'Ada', 'office'],
       [grace, 'grace', 'Grace', 'office'],
+      [eve, 'eve', 'Eve', 'plant'],
       [tim, 'tim', 'Tim', 'plant'],
     ] as const) {
+      const directory = provider === 'office' ? office : plant;
+      expect(await signIn(provider, directory.credentials(username))).toBe(id);
       expect(await userOf(username)).toMatchObject({ id, name });
       expect(await accountsOf(id)).toEqual([provider]);
-      expect(await setsOf(id)).toEqual(['member', 'staff']);
+      expect((await setsOf(id)).sort()).toEqual(
+        provider === 'office' ? ['member', 'staff'] : ['member'],
+      );
     }
   });
 
