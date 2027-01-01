@@ -47,3 +47,8 @@ export const designerPath = (
   versionNo === undefined
     ? `${ADMIN_FLOWS_PATH}/${encodeURIComponent(key)}`
     : `${ADMIN_FLOWS_PATH}/${encodeURIComponent(key)}/${versionNo}/${tab}`;
+
+/** Marks a history entry added over the same view without a node, which closing the sheet goes back to. */
+export const SHEET_ENTRY = { flowNodeSheet: true };
+export const isSheetEntry = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && 'flowNodeSheet' in state;

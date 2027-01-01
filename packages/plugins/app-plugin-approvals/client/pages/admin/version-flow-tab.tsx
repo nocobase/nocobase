@@ -7,7 +7,13 @@
  */
 import { cn } from 'cn';
 import { Info, List, Repeat, Workflow, Zap } from 'lucide-react';
-import { useContext, useMemo, useState, type ReactElement } from 'react';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useToaster } from '@nocobase/app-client';
@@ -39,13 +45,9 @@ import {
 import { ReadOnlyNodePanel } from '../../designer/read-only-node-panel.js';
 import type { Flow, HookManifestItem } from '../../../shared/definition.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
+import { isSheetEntry, SHEET_ENTRY } from './paths.js';
 
 type View = 'graph' | 'list' | 'events';
-
-/** Marks the history entry that opening the sheet added, which closing it goes back from. */
-const SHEET_ENTRY = { flowNodeSheet: true };
-const isSheetEntry = (state: unknown): boolean =>
-  typeof state === 'object' && state !== null && 'flowNodeSheet' in state;
 
 export function VersionFlowTab({
   flow,
@@ -56,6 +58,7 @@ export function VersionFlowTab({
   fieldTitle,
   functionTitle,
   hooks,
+  onSheet,
 }: {
   readonly flow: Flow | undefined;
   readonly files: Readonly<Record<string, string>>;
@@ -66,6 +69,8 @@ export function VersionFlowTab({
   readonly functionTitle: (name: string) => string;
   /** The version's events. */
   readonly hooks: readonly HookManifestItem[];
+  /** Tells the page whether a node is open in the sheet, for its own links to a node. */
+  readonly onSheet: (open: boolean) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
@@ -173,6 +178,12 @@ export function VersionFlowTab({
         onClose={close}
       />
     ) : undefined;
+
+  const sheetOpen = inSheet && nodePanel !== undefined;
+  useEffect(() => {
+    onSheet(sheetOpen);
+    return () => onSheet(false);
+  }, [sheetOpen, onSheet]);
 
   return (
     <FlowWorkspace
@@ -301,7 +312,7 @@ export function VersionFlowTab({
         />
       ) : null}
       <Sheet
-        open={inSheet && nodePanel !== undefined}
+        open={sheetOpen}
         modal={mobile}
         // Beside the sheet of a narrow desktop the flow stays in use: choosing another node shows that one instead.
         disablePointerDismissal={!mobile}

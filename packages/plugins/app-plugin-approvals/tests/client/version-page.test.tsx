@@ -33,8 +33,20 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { StrictMode, useState, type ReactElement } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import {
+  StrictMode,
+  useContext,
+  useEffect,
+  useState,
+  type ReactElement,
+} from 'react';
+import {
+  Route,
+  Routes,
+  UNSAFE_LocationContext,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -2849,6 +2861,8 @@ describe('people of a version in this environment', () => {
   });
 
   describe('where the panel does not fit beside the flow', () => {
+    /** How many history entries the navigation boundary has accepted, one it returned to included. */
+    let accepted = 0;
     /** The page with the address and the browser's Back, on a phone or in a card too narrow for the panel. */
     async function openNarrow(
       size: 'phone' | 'narrow' | 'wide',
@@ -2891,13 +2905,19 @@ describe('people of a version in this environment', () => {
         },
       );
       onTestFinished(() => vi.unstubAllGlobals());
+      accepted = 0;
       function Address(): ReactElement {
         const navigate = useNavigate();
+        const entry = useContext(UNSAFE_LocationContext);
+        useEffect(() => {
+          accepted += 1;
+        }, [entry]);
         return (
           <>
             <output>{useLocation().search}</output>
             <button onClick={() => void navigate(-1)}>Back</button>
             <button onClick={() => void navigate('?node=lead')}>Link</button>
+            <button onClick={() => void navigate('?page')}>Page</button>
           </>
         );
       }
@@ -2948,10 +2968,15 @@ describe('people of a version in this environment', () => {
       const ask = await screen.findByRole('dialog', {
         name: 'Leave this page?',
       });
+      const before = accepted;
       fireEvent.click(within(ask).getByRole('button', { name: reply }));
       await waitFor(() =>
         expect(screen.queryByText('Leave this page?')).toBeNull(),
       );
+      // The history has moved before the question is asked. Until it is back where it was, the boundary refuses every
+      // navigation without asking, which a browser does within milliseconds and a loaded test run may not.
+      if (reply === 'Stay')
+        await waitFor(() => expect(accepted).toBeGreaterThan(before));
     };
 
     it('opens any node in a sheet from the bottom of a phone, and closes it every way', async () => {
@@ -3051,11 +3076,7 @@ describe('people of a version in this environment', () => {
       await screen.findByText('Leave this page?');
       back();
       await question('Stay');
-      // The browser first returns to the entry it was refused to leave.
-      await waitFor(() => {
-        close();
-        expect(screen.getByText('Leave this page?')).toBeInTheDocument();
-      });
+      close();
       await question('Leave');
       await closed();
       expect(address()).not.toContain('node=');
@@ -3090,8 +3111,55 @@ describe('people of a version in this environment', () => {
       expect(address()).toBe('');
     });
 
-    it('opens the step a notice links to', async () => {
-      await openNarrow('narrow', '', {
+    it('opens the step a notice links to, and leaves no entry behind when it closes', async () => {
+      const { diagram, address, back } = await openNarrow('narrow', '', {
+        details: {
+          2: {
+            ...detail(V2, { nodes: {} }),
+            missing: ['lead', 'gm'].map((nodeKey) => ({
+              nodeKey,
+              field: 'users',
+            })),
+          } as unknown as ApprovalVersionDetail,
+        },
+      });
+      const notice = async (name: string) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        expect(
+          await within(await sheet()).findByRole('complementary', { name }),
+        ).toBeVisible();
+      };
+      const close = async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        await closed();
+      };
+      const shows = (search: string) =>
+        waitFor(() => expect(address()).toBe(search));
+      fireEvent.click(screen.getByText('Page'));
+      await shows('?page');
+      await notice('Team lead');
+      await close();
+      await shows('?page');
+      // While another step is open, the notice's step takes its place.
+      fireEvent.click(within(diagram).getByText('General manager'));
+      await sheet();
+      await notice('Team lead');
+      await close();
+      await shows('?page');
+      fireEvent.click(screen.getByText('Link'));
+      await sheet();
+      await notice('General manager');
+      await close();
+      await shows('');
+      back();
+      await shows('?page');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      back();
+      await shows('');
+    });
+
+    it('keeps Back to the previous step after a notice beside the flow of a wide desktop', async () => {
+      const { address, back } = await openNarrow('wide', '?node=gm', {
         details: {
           2: {
             ...detail(V2, { nodes: {} }),
@@ -3100,11 +3168,10 @@ describe('people of a version in this environment', () => {
         },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Team lead' }));
-      expect(
-        await within(await sheet()).findByRole('complementary', {
-          name: 'Team lead',
-        }),
-      ).toBeVisible();
+      expect(await panel('Team lead')).toBeVisible();
+      back();
+      expect(await panel('General manager')).toBeVisible();
+      expect(address()).toBe('?node=gm');
     });
 
     it('leaves unfinished people where they are when the window changes size', async () => {
