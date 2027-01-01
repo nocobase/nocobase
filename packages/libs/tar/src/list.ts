@@ -21,6 +21,32 @@ export interface ListOptions extends TarOptions {
   onEntry?: (entry: TarEntry) => void;
 }
 
+const escapes: Record<string, string> = {
+  a: '\x07',
+  b: '\b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  v: '\v',
+};
+
+/**
+ * GNU tar prints a backslash as `\\`, and characters the locale cannot print,
+ * such as recent emoji, as the octal bytes of their UTF-8 encoding.
+ */
+const unquote = (name: string) =>
+  name.replace(/(?:\\[0-7]{3})+|\\(.)/g, (match, char?: string) =>
+    char === undefined
+      ? Buffer.from(
+          match
+            .slice(1)
+            .split('\\')
+            .map((byte) => parseInt(byte, 8)),
+        ).toString()
+      : (escapes[char] ?? char),
+  );
+
 function parse(line: string, bsd: boolean): TarEntry {
   // Consume exactly one separator after the timestamp. Names may start with spaces.
   const match = bsd
@@ -43,8 +69,9 @@ function parse(line: string, bsd: boolean): TarEntry {
     const parts = name.split(type === 'Link' ? ' link to ' : ' -> ');
     if (parts.length !== 2) throw new TarError('UNSAFE_ENTRY');
     entry.path = parts[0];
-    entry.linkpath = parts[1];
+    entry.linkpath = unquote(parts[1]);
   }
+  entry.path = unquote(entry.path);
   return entry;
 }
 
