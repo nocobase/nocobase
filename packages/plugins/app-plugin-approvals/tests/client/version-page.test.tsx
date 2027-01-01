@@ -1730,7 +1730,12 @@ describe('community version page', () => {
       'true',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Version history' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Business trip' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
+    );
     const drawer = await screen.findByRole('dialog', {
       name: 'Version history',
     });
@@ -2326,7 +2331,12 @@ describe('community version page', () => {
     };
     await open('/settings/approvals/flows/trip/1/flow', server);
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Version history' }),
+      await screen.findByRole('button', {
+        name: 'More actions for Business trip',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
     );
     const drawer = await screen.findByRole('dialog', {
       name: 'Version history',
@@ -2362,7 +2372,12 @@ describe('community version page', () => {
       calls: [],
     });
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Version history' }),
+      await screen.findByRole('button', {
+        name: 'More actions for Business trip',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
     );
     const drawer = await screen.findByRole('dialog', {
       name: 'Version history',
@@ -2384,7 +2399,12 @@ describe('community version page', () => {
       calls: [],
     });
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Version history' }),
+      await screen.findByRole('button', {
+        name: 'More actions for Business trip',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
     );
     const readOnly = await screen.findByRole('dialog', {
       name: 'Version history',
@@ -2803,7 +2823,12 @@ describe('people of a version in this environment', () => {
     );
     await waitFor(() => expect(asked()).toBe(1));
 
-    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Business trip' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
+    );
     await user.click(
       await screen.findByRole('button', { name: 'Actions of V1' }),
     );
@@ -2954,7 +2979,12 @@ describe('people of a version in this environment', () => {
     const { user, page } = await changeQuickly({
       flows: [...configurer, 'publish'],
     });
-    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(
+      screen.getByRole('button', { name: 'More actions for Business trip' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Version history' }),
+    );
     await user.click(
       await screen.findByRole('button', { name: 'Actions of V2' }),
     );
@@ -3417,11 +3447,25 @@ describe('designer header layout and shared slots', () => {
     expect(savedText.className).toContain('sr-only');
     expect(savedText.closest('[aria-live="polite"]')).not.toBeNull();
 
-    // Primary Enable button sits beside the actions menu, not inside the title/meta rows.
+    // Primary Enable button sits beside the actions menu, not inside the title/meta rows,
+    // and Version history lives inside the More actions menu on all viewports.
     const enableButton = within(header).getByRole('button', { name: 'Enable' });
     const moreButton = within(header).getByRole('button', {
       name: 'More actions for Business trip',
     });
     expect(enableButton.parentElement).toBe(moreButton.parentElement);
+    expect(
+      within(header).queryByRole('button', { name: 'Version history' }),
+    ).toBeNull();
+
+    fireEvent.click(moreButton);
+    const historyItem = await screen.findByRole('menuitem', {
+      name: 'Version history',
+    });
+    expect(historyItem.className).not.toContain('md:hidden');
+    fireEvent.click(historyItem);
+    expect(
+      await screen.findByRole('dialog', { name: 'Version history' }),
+    ).toBeVisible();
   });
 });
