@@ -64,7 +64,7 @@ function: Community approval management
   {
     "key": "approvals.community-version-flow",
     "title": "An administrator reviews the read-only flow of a repository-managed approval",
-    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications, Events and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
+    "expected": "The version page looks like the Pro designer: the header shows the approval's name without its icon, with the version switcher and the category in the row below and the actions on the right, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications, Events and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
   },
   {
     "key": "approvals.community-step-settings",

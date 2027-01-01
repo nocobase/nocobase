@@ -111,9 +111,7 @@ export function SaveStateIndicator({
       ? 'text-destructive'
       : state === 'unsaved'
         ? 'text-(--status-warning)'
-        : quiet
-          ? 'text-muted-foreground/60 hover:text-muted-foreground'
-          : 'text-muted-foreground';
+        : 'text-muted-foreground';
 
   return (
     <span aria-live='polite' className='inline-flex shrink-0 items-center'>

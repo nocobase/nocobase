@@ -3347,6 +3347,8 @@ describe('designer header layout and shared slots', () => {
     const afterSaved = screen.getByText('status:saved');
     expect(afterSaved.closest('[aria-live]')).toBe(liveNode);
     expect(afterSaved.className).toContain('sr-only');
+    // The icon is the only visible cue here, so it keeps the full-contrast token.
+    expect(afterSaved.parentElement).toHaveClass('text-muted-foreground');
 
     fireEvent.click(screen.getByRole('button', { name: 'to-unsaved' }));
     expect(screen.getByText('status:unsaved').closest('[aria-live]')).toBe(
