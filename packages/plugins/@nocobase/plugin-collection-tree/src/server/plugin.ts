@@ -12,7 +12,7 @@ import { Collection, DestroyOptions, Model, SyncOptions } from '@nocobase/databa
 import { Plugin } from '@nocobase/server';
 import lodash from 'lodash';
 import { Transaction } from 'sequelize';
-import { findCyclePath, TreeNodeKey } from './cycle-detection';
+import { findCyclePath, formatTreeCycleError, TreeNodeKey } from './cycle-detection';
 import { TreeCollection } from './tree-collection';
 
 class PluginCollectionTreeServer extends Plugin {
@@ -128,9 +128,54 @@ class PluginCollectionTreeServer extends Plugin {
             }
           });
 
+          // Scope the check to this tree and transaction. Descendants of a checked node need no ancestor queries.
+          const deleting = new WeakMap<Transaction, Set<string>>();
+          collection.model.beforeDestroy(async (model, { transaction }) => {
+            const foreignKey = collection.treeParentField?.foreignKey || 'parentId';
+            const cascade = collection.db.referenceMap
+              .getReferences(collection.name)
+              ?.find(
+                (ref) =>
+                  ref.sourceCollectionName === collection.name &&
+                  ref.sourceField === foreignKey &&
+                  ref.onDelete === 'CASCADE',
+              );
+            if (!cascade) {
+              return;
+            }
+
+            const nodePrimaryKey = model.get(cascade.targetField) as TreeNodeKey;
+            const parentPrimaryKey = model.get(foreignKey) as TreeNodeKey | null | undefined;
+            // A partial instance cannot establish that its descendants are safe.
+            if (nodePrimaryKey == null || parentPrimaryKey === undefined) {
+              return;
+            }
+
+            let checked = transaction && deleting.get(transaction);
+            if (transaction && !checked) {
+              checked = new Set<string>();
+              deleting.set(transaction, checked);
+            }
+            if (parentPrimaryKey !== null && !checked?.has(String(parentPrimaryKey))) {
+              const cycle = await this.findParentCycle({
+                collection,
+                targetKey: cascade.targetField,
+                nodePrimaryKey,
+                parentPrimaryKey,
+                transaction,
+              });
+              // A subtree below a cycle can still be removed safely.
+              if (cycle && String(cycle[0]) === String(nodePrimaryKey)) {
+                throw new Error(formatTreeCycleError(collection.name, cycle));
+              }
+            }
+            checked?.add(String(nodePrimaryKey));
+          });
+
           //afterDestroy
           this.db.on(`${collection.name}.afterDestroy`, async (model: Model, options: DestroyOptions) => {
             const tk = collection.filterTargetKey as string;
+            deleting.get(options.transaction)?.delete(String(model.get(collection.treeParentField?.targetKey || tk)));
             await this.app.db.getRepository(name).destroy({
               filter: {
                 nodePk: model.get(tk),
@@ -171,12 +216,17 @@ class PluginCollectionTreeServer extends Plugin {
               return;
             }
 
-            await this.validateTreeParent({
+            const cycle = await this.findParentCycle({
               collection,
+              targetKey: tk,
               nodePrimaryKey,
               parentPrimaryKey,
               transaction: options?.transaction,
+              lockForMove: !model.isNewRecord,
             });
+            if (cycle) {
+              throw new Error('Cannot set a descendant node as the parent node');
+            }
           });
 
           this.db.on('collections.afterDestroy', async (collection: Model, { transaction }) => {
@@ -262,43 +312,66 @@ class PluginCollectionTreeServer extends Plugin {
     return path;
   }
 
-  private async validateTreeParent({
+  private async findParentCycle({
     collection,
+    targetKey: tk,
     nodePrimaryKey,
     parentPrimaryKey,
     transaction,
+    lockForMove,
   }: {
     collection: Collection;
+    targetKey: string;
     nodePrimaryKey: TreeNodeKey;
     parentPrimaryKey: TreeNodeKey;
     transaction?: Transaction;
-  }) {
-    const tk = collection.filterTargetKey as string;
+    lockForMove?: boolean;
+  }): Promise<TreeNodeKey[] | null> {
     const parentForeignKey = collection.treeParentField?.foreignKey || 'parentId';
     const path: TreeNodeKey[] = [nodePrimaryKey];
     let currentParentPrimaryKey: TreeNodeKey | null = parentPrimaryKey;
 
+    // Reciprocal moves must lock the same two rows in the same order before validating either parent chain.
+    if (lockForMove && transaction) {
+      const endpoints = await collection.model.findAll({
+        attributes: [tk, parentForeignKey],
+        where: { [tk]: [nodePrimaryKey, parentPrimaryKey] },
+        order: [[tk, 'ASC']],
+        lock: transaction.LOCK.UPDATE,
+        transaction,
+      });
+      const parent = endpoints.find((row) => String(row.get(tk)) === String(parentPrimaryKey));
+      if (parent) {
+        path.push(parentPrimaryKey);
+        currentParentPrimaryKey = parent.get(parentForeignKey) as TreeNodeKey | null;
+      }
+    }
+
     while (currentParentPrimaryKey !== null && currentParentPrimaryKey !== undefined) {
-      if (findCyclePath(path, currentParentPrimaryKey)) {
-        throw new Error('Cannot set a descendant node as the parent node');
+      const cycle = findCyclePath(path, currentParentPrimaryKey);
+      if (cycle) {
+        return cycle;
       }
 
       path.push(currentParentPrimaryKey);
 
-      const parent = await this.app.db.getRepository(collection.name).findOne({
+      const parent = await collection.repository.findOne({
         fields: [tk, parentForeignKey],
         filter: {
           [tk]: currentParentPrimaryKey,
         },
+        // Locking reads also see the latest committed ancestors under InnoDB's REPEATABLE READ.
+        lock: lockForMove ? transaction?.LOCK.SHARE : undefined,
         transaction,
       });
 
       if (!parent) {
-        return;
+        return null;
       }
 
       currentParentPrimaryKey = parent.get(parentForeignKey) as TreeNodeKey | null;
     }
+    return null;
   }
 
   private async updateTreePath(
