@@ -32,6 +32,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès sa mise en service.',
   activeNotice:
     'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Dans une nouvelle version, seules les personnes peuvent changer ; elles s’appliquent aux nouvelles demandes dès qu’une personne autorisée la met en service.',
+  frozenDraftNotice:
+    'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. Le brouillon V{{no}} existe déjà : vous pouvez continuer à y modifier les personnes.',
+  frozenImportedNotice:
+    'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. La version importée V{{no}} attend déjà sa mise en service : vous pouvez y modifier les personnes.',
+  frozenDraftsNotice:
+    'Cette version a déjà servi : son flux et ses personnes ne peuvent plus changer. Il existe déjà {{total}} brouillons non publiés, le plus récent étant V{{no}}.',
+  activeDraftNotice:
+    'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Le brouillon V{{no}} existe déjà : vous pouvez continuer à y modifier les personnes.',
+  activeImportedNotice:
+    'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. La version importée V{{no}} attend déjà sa mise en service : vous pouvez y modifier les personnes.',
+  activeDraftsNotice:
+    'Cette version est en cours d’utilisation et la modifier directement nécessite l’autorisation de publier. Il existe déjà {{total}} brouillons non publiés, le plus récent étant V{{no}}.',
+  openVersion: 'Ouvrir V{{no}}',
   missingNotice:
     'Choisissez des personnes pour ces étapes avant d’utiliser cette version.',
   defaultsNotice:

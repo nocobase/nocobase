@@ -1,6 +1,6 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
+import { Copy, Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -50,6 +50,7 @@ import {
   type PeopleEditing,
   PeopleEditingContext,
   type PeopleLinkState,
+  otherDraftVersions,
   PeopleNotices,
   placedNodes,
   SaveStateIndicator,
@@ -606,6 +607,15 @@ function CommunityVersionViewer({
                     {t('admin.versionPage.flowSwitch')}
                   </DropdownMenuCheckboxItem>
                   <DropdownMenuSeparator />
+                  {copyFirst ? (
+                    <DropdownMenuItem
+                      disabled={copying}
+                      onClick={() => void copyVersion()}
+                    >
+                      <Copy aria-hidden />
+                      {t('admin.environmentPeople.copy')}
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onClick={() => setDrawerOpen(true)}>
                     <History aria-hidden />
                     {t('admin.versionPage.versions.history')}
@@ -637,9 +647,13 @@ function CommunityVersionViewer({
           version={version}
           order={stepOrder}
           stepName={stepName}
-          copying={copying}
+          // Until the versions are known, a copy could repeat a draft that exists.
+          copying={copying || versionsQuery.isPending}
           onCopy={copyFirst ? () => void copyVersion() : undefined}
           onStep={openStep}
+          drafts={otherDraftVersions(allVersions, version.no)}
+          onOpenVersion={(no) => void navigate(versionPath(no))}
+          onOpenHistory={() => setDrawerOpen(true)}
         />
       </div>
       <Tabs

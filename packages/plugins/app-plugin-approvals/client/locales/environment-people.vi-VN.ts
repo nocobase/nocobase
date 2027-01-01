@@ -32,6 +32,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi phiên bản đó được đưa vào sử dụng.',
   activeNotice:
     'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Trong phiên bản mới chỉ có thể thay đổi người, và thay đổi áp dụng cho yêu cầu mới khi người có quyền đưa phiên bản đó vào sử dụng.',
+  frozenDraftNotice:
+    'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Đã có bản nháp V{{no}}, bạn có thể tiếp tục thay đổi người trong đó.',
+  frozenImportedNotice:
+    'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Phiên bản đã nhập V{{no}} đang chờ được đưa vào sử dụng, bạn có thể thay đổi người trong đó.',
+  frozenDraftsNotice:
+    'Phiên bản này đã được sử dụng nên không thể thay đổi quy trình và người. Đã có {{total}} bản nháp chưa phát hành, mới nhất là V{{no}}.',
+  activeDraftNotice:
+    'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Đã có bản nháp V{{no}}, bạn có thể tiếp tục thay đổi người trong đó.',
+  activeImportedNotice:
+    'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Phiên bản đã nhập V{{no}} đang chờ được đưa vào sử dụng, bạn có thể thay đổi người trong đó.',
+  activeDraftsNotice:
+    'Phiên bản này đang được sử dụng và cần quyền phát hành để thay đổi trực tiếp. Đã có {{total}} bản nháp chưa phát hành, mới nhất là V{{no}}.',
+  openVersion: 'Mở V{{no}}',
   missingNotice: 'Hãy chọn người cho các bước này trước khi dùng phiên bản.',
   defaultsNotice:
     'Người mặc định của các bước này đã thay đổi. Môi trường này vẫn dùng cấu hình riêng.',

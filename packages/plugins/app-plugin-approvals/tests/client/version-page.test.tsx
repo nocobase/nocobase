@@ -57,6 +57,10 @@ import {
 import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
 import {
+  otherDraftVersions,
+  PeopleNotices,
+} from '../../client/designer/index.js';
+import {
   DesignerHeaderLayout,
   SaveStateIndicator,
 } from '../../client/designer/header.js';
@@ -2673,6 +2677,7 @@ describe('people of a version in this environment', () => {
       const readOnly = await people('1/flow?node=lead', {
         flows: ['view'],
         details,
+        versions: [used],
       });
       await panel('Team lead');
       expect(
@@ -2684,6 +2689,7 @@ describe('people of a version in this environment', () => {
       const { user, saved, calls, page } = await people('1/flow?node=lead', {
         flows: access,
         details,
+        versions: [used],
       });
       const lead = await panel('Team lead');
       expect(
@@ -2750,6 +2756,177 @@ describe('people of a version in this environment', () => {
     },
   );
 
+  describe('a locked version beside drafts', () => {
+    const used = view(1, {
+      current: true,
+      frozen: true,
+      firstUsedAt: '2026-12-02',
+    });
+    const draft = (no: number, source: ApprovalVersionView['source']) =>
+      view(no, { state: 'pendingActivation', source });
+    const locked = (
+      drafts: readonly ApprovalVersionView[],
+      current: ApprovalVersionView = used,
+    ): Omit<Server, 'calls' | 'flows'> => ({
+      versions: [...drafts, current],
+      details: Object.fromEntries(
+        [...drafts, current].map((version) => [
+          version.no,
+          detail(version, { nodes: { lead: { users: [ALICE] } } }),
+        ]),
+      ),
+    });
+    const noticeOf = async (text: RegExp) =>
+      (await screen.findByText(text)).closest<HTMLElement>('[role=status]')!;
+    const actions = (notice: HTMLElement) =>
+      within(notice)
+        .queryAllByRole('button')
+        .map((button) => button.textContent);
+
+    it.each([
+      ['copy', used, /has been used.*Draft V2 already exists/],
+      ['import', used, /has been used.*Imported version V2 is already waiting/],
+      [
+        'package',
+        used,
+        /has been used.*Imported version V2 is already waiting/,
+      ],
+      ['copy', V1, /is in use, and.*Draft V2 already exists/],
+      ['import', V1, /is in use, and.*Imported version V2 is already waiting/],
+    ] as const)(
+      'leads to the only draft (%s) instead of another copy',
+      async (source, current, text) => {
+        const { user, calls } = await people('1/fields', {
+          flows: configurer,
+          ...locked([draft(2, source)], current),
+        });
+        const notice = await noticeOf(text);
+        expect(actions(notice)).toEqual(['Open V2']);
+        await user.click(
+          within(notice).getByRole('button', { name: 'Open V2' }),
+        );
+        expect(await screen.findByText('Saved automatically')).toBeVisible();
+        expect(
+          screen.getByRole('tab', { name: 'Fields', selected: true }),
+        ).toBeVisible();
+        expect(screen.queryByText(text)).toBeNull();
+        expect(calls.some((call) => call.method === 'POST')).toBe(false);
+      },
+    );
+
+    it.each([
+      [
+        used,
+        /has been used.*already 2 unpublished drafts, the latest being V3/,
+      ],
+      [V1, /is in use, and.*already 2 unpublished drafts, the latest being V3/],
+    ] as const)(
+      'leads to the latest of several drafts and to the history',
+      async (current, text) => {
+        const { user } = await people('1/flow', {
+          flows: configurer,
+          ...locked([draft(2, 'copy'), draft(3, 'import')], current),
+        });
+        const notice = await noticeOf(text);
+        expect(actions(notice)).toEqual(['Open V3', 'Version history']);
+        await user.click(
+          within(notice).getByRole('button', { name: 'Version history' }),
+        );
+        const history = await screen.findByRole('dialog', {
+          name: 'Version history',
+        });
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(history).not.toBeInTheDocument());
+        await user.click(
+          within(notice).getByRole('button', { name: 'Open V3' }),
+        );
+        expect(await screen.findByText('Saved automatically')).toBeVisible();
+      },
+    );
+
+    it('still copies a version from the More menu, for whoever may copy it', async () => {
+      const menu = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(
+          await screen.findByRole('button', {
+            name: 'More actions for Business trip',
+          }),
+        );
+        await screen.findByRole('menuitem', { name: 'Version history' });
+      };
+      const reader = await people('1/flow', {
+        flows: ['view'],
+        ...locked([draft(2, 'copy')]),
+      });
+      await menu(reader.user);
+      expect(
+        screen.queryByRole('menuitem', { name: 'Copy as new version' }),
+      ).toBeNull();
+      expect(screen.queryByText(/This version has been used/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Open V2' })).toBeNull();
+      reader.page.unmount();
+
+      const { user, calls, page } = await people('1/flow', {
+        flows: configurer,
+        ...locked([draft(2, 'copy')]),
+      });
+      await menu(user);
+      await user.click(
+        screen.getByRole('menuitem', { name: 'Copy as new version' }),
+      );
+      await waitFor(() =>
+        expect(page.toasts().map((toast) => toast.title)).toContain(
+          'V3 created as a copy. It is not in use yet.',
+        ),
+      );
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'approvalFlows/trip/versions/1/copy',
+        }),
+      );
+    });
+
+    it('offers the copy when the host passes no way to open a draft', async () => {
+      const onCopy = vi.fn();
+      const props = {
+        version: detail(used, {}),
+        order: [],
+        stepName: String,
+        onStep: vi.fn(),
+        onCopy,
+        copying: false,
+      };
+      await open(
+        '/',
+        { flows: configurer, calls: [] },
+        <>
+          <PeopleNotices {...props} />
+          <PeopleNotices {...props} drafts={[draft(2, 'copy')]} />
+        </>,
+      );
+      const copies = await screen.findAllByRole('button', {
+        name: 'Copy as new version',
+      });
+      expect(copies).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: 'Open V2' })).toBeNull();
+      fireEvent.click(copies[0]!);
+      expect(onCopy).toHaveBeenCalledOnce();
+    });
+
+    it('counts as drafts the other versions neither used nor current, the latest first', () => {
+      const versions = [
+        draft(2, 'copy'),
+        draft(4, 'import'),
+        draft(5, 'copy'),
+        view(3, { frozen: true }),
+        V1,
+      ];
+      expect(otherDraftVersions(versions, 5).map(({ no }) => no)).toEqual([
+        4, 2,
+      ]);
+    });
+  });
+
   it('stays on the events when a used version is copied there', async () => {
     const used = view(1, {
       current: true,
@@ -2759,6 +2936,7 @@ describe('people of a version in this environment', () => {
     const { user, page } = await people('1/flow?view=events', {
       flows: configurer,
       details: { 1: detail(used, { nodes: { lead: { users: [ALICE] } } }) },
+      versions: [used],
     });
     await screen.findByText('No events yet');
     await user.click(
@@ -2804,7 +2982,11 @@ describe('people of a version in this environment', () => {
     ).toBeNull();
     publisher.page.unmount();
 
-    await people('1/flow?node=lead', { flows: configurer, details });
+    await people('1/flow?node=lead', {
+      flows: configurer,
+      details,
+      versions: [V1],
+    });
     const lead = await panel('Team lead');
     expect(
       screen.getByRole('button', { name: 'Copy as new version' }),
@@ -3280,7 +3462,7 @@ describe('people of a version in this environment', () => {
     const ask = await screen.findByRole('dialog', { name: 'Leave this page?' });
     await user.click(within(ask).getByRole('button', { name: 'Leave' }));
     expect(
-      await screen.findByRole('button', { name: 'Copy as new version' }),
+      await screen.findByRole('button', { name: 'Open V2' }),
     ).toBeVisible();
     finish();
     await waitFor(() => expect(saved()).toHaveLength(2));

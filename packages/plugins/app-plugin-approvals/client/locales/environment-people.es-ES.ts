@@ -32,6 +32,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Esta versión ya se ha usado, por lo que su flujo y sus personas no se pueden cambiar. En una nueva versión solo se pueden cambiar las personas, y se aplican a las nuevas solicitudes cuando se ponga en uso.',
   activeNotice:
     'Esta versión está en uso y cambiarla directamente requiere permiso de publicación. En una nueva versión solo se pueden cambiar las personas, y se aplican a las nuevas solicitudes cuando alguien con ese permiso la ponga en uso.',
+  frozenDraftNotice:
+    'Esta versión ya se ha usado, por lo que su flujo y sus personas no se pueden cambiar. Ya existe el borrador V{{no}}, donde puedes seguir cambiando las personas.',
+  frozenImportedNotice:
+    'Esta versión ya se ha usado, por lo que su flujo y sus personas no se pueden cambiar. La versión importada V{{no}} ya está pendiente de ponerse en uso, y puedes cambiar sus personas.',
+  frozenDraftsNotice:
+    'Esta versión ya se ha usado, por lo que su flujo y sus personas no se pueden cambiar. Ya hay {{total}} borradores sin publicar; el más reciente es V{{no}}.',
+  activeDraftNotice:
+    'Esta versión está en uso y cambiarla directamente requiere permiso de publicación. Ya existe el borrador V{{no}}, donde puedes seguir cambiando las personas.',
+  activeImportedNotice:
+    'Esta versión está en uso y cambiarla directamente requiere permiso de publicación. La versión importada V{{no}} ya está pendiente de ponerse en uso, y puedes cambiar sus personas.',
+  activeDraftsNotice:
+    'Esta versión está en uso y cambiarla directamente requiere permiso de publicación. Ya hay {{total}} borradores sin publicar; el más reciente es V{{no}}.',
+  openVersion: 'Abrir V{{no}}',
   missingNotice: 'Elija personas para estos pasos antes de usar esta versión.',
   defaultsNotice:
     'Las personas predeterminadas de estos pasos han cambiado. Este entorno sigue usando las suyas.',

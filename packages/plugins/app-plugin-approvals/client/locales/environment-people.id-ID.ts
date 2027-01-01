@@ -32,6 +32,19 @@ const environmentPeople: LocaleResource<(typeof admin)['environmentPeople']> = {
     'Versi ini sudah digunakan, sehingga alur dan orangnya tidak dapat diubah lagi. Di versi baru hanya orang yang dapat diubah, dan berlaku untuk pengajuan baru setelah versi itu digunakan.',
   activeNotice:
     'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Di versi baru hanya orang yang dapat diubah, dan berlaku untuk pengajuan baru setelah orang yang berizin menggunakannya.',
+  frozenDraftNotice:
+    'Versi ini sudah digunakan, sehingga alur dan orangnya tidak dapat diubah lagi. Draf V{{no}} sudah ada, dan Anda dapat melanjutkan perubahan orangnya di sana.',
+  frozenImportedNotice:
+    'Versi ini sudah digunakan, sehingga alur dan orangnya tidak dapat diubah lagi. Versi impor V{{no}} sudah menunggu untuk digunakan, dan Anda dapat mengubah orangnya.',
+  frozenDraftsNotice:
+    'Versi ini sudah digunakan, sehingga alur dan orangnya tidak dapat diubah lagi. Sudah ada {{total}} draf yang belum dipublikasikan, yang terbaru adalah V{{no}}.',
+  activeDraftNotice:
+    'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Draf V{{no}} sudah ada, dan Anda dapat melanjutkan perubahan orangnya di sana.',
+  activeImportedNotice:
+    'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Versi impor V{{no}} sudah menunggu untuk digunakan, dan Anda dapat mengubah orangnya.',
+  activeDraftsNotice:
+    'Versi ini sedang digunakan dan mengubahnya langsung memerlukan izin publikasi. Sudah ada {{total}} draf yang belum dipublikasikan, yang terbaru adalah V{{no}}.',
+  openVersion: 'Buka V{{no}}',
   missingNotice:
     'Pilih orang untuk langkah berikut sebelum menggunakan versi ini.',
   defaultsNotice:

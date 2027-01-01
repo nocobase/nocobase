@@ -50,12 +50,18 @@ function: Community approval people by environment
   {
     "key": "approvals.people-adjust-used",
     "title": "A configurer copies a version that requests already use to change its people",
-    "expected": "The used version is read-only: its steps show the people as text, without a button or a hint. Copy as new version in the warning at the top of the page, which says that only people can change in the new version, creates the copy at once and shows the same step, whose people can be changed directly. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
+    "expected": "With no other draft, the used version is read-only: its steps show the people as text, without a button or a hint. Copy as new version in the warning at the top of the page, which says that only people can change in the new version, creates the copy at once and shows the same step, whose people can be changed directly. The version history says only people changed and names the version with the same flow. Requests in progress keep their people."
   },
   {
     "key": "approvals.people-publish-separately",
     "title": "A configurer without permission to publish opens the version in use",
-    "expected": "The page offers Copy as new version at the top, shows the people of the steps as text, and has no Use this version. Someone who may also publish changes the version in use directly until a request has used it. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
+    "expected": "With no other draft, the page offers Copy as new version at the top, shows the people of the steps as text, and has no Use this version. Someone who may also publish changes the version in use directly until a request has used it. A publisher puts the new version into use after a confirmation that requests in progress keep their version.",
+    "permission": true
+  },
+  {
+    "key": "approvals.people-continue-draft",
+    "title": "A configurer continues an existing draft from a locked version",
+    "expected": "At the top of a used version, or of the version in use for someone without permission to publish, the notice names the existing draft, or the imported version waiting to be used, and opens it. With several drafts it says how many there are, opens the latest and offers Version history. No version is created unless Copy as new version is chosen in the More actions menu. Someone who can only view sees neither the notice nor the copy.",
     "permission": true
   },
   {
