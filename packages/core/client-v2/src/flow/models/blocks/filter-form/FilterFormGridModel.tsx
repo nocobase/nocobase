@@ -11,6 +11,7 @@ import { SettingOutlined } from '@ant-design/icons';
 import {
   AddSubModelButton,
   DragOverlayConfig,
+  EMPTY_COLUMN_UID,
   FlowSettingsButton,
   GridCellV2,
   GridLayoutData,
@@ -207,12 +208,16 @@ export class FilterFormGridModel extends GridModel {
     return Array.from(itemUids);
   }
 
+  private getCellFieldUids(cell: GridCellV2): string[] {
+    return (cell.items ?? []).filter((uid) => uid !== EMPTY_COLUMN_UID);
+  }
+
   private getCellVisibleRowCount(cell: GridCellV2): number {
     if (cell.rows?.length) {
       return cell.rows.reduce((count, row) => count + this.getRowVisibleRowCount(row), 0);
     }
 
-    return cell.items?.length || 0;
+    return this.getCellFieldUids(cell).length;
   }
 
   private getRowVisibleRowCount(row: GridRowV2): number {
@@ -230,7 +235,9 @@ export class FilterFormGridModel extends GridModel {
     }
 
     if (cell.items) {
-      const items = cell.items.slice(0, visibleRows);
+      // 空列只保留同行的列宽，不占用折叠行数。堆叠字段也按实际字段数截取。
+      const fields = this.getCellFieldUids(cell);
+      const items = fields.length ? fields.slice(0, visibleRows) : cell.items;
       return items.length ? { id: cell.id, items } : null;
     }
 
