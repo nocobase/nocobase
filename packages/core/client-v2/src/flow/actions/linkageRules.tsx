@@ -49,6 +49,7 @@ import {
   isToManyAssociationField,
 } from '../internal/utils/modelUtils';
 import { namePathToPathKey, parsePathString, resolveDynamicNamePath } from '../models/blocks/form/value-runtime/path';
+import { resolveHiddenSubFormFieldPath } from '../models/blocks/form/submitValues';
 import { ensureFormValueDrivenLinkageRefresh } from './linkageRulesFormValueRefresh';
 
 interface LinkageRule {
@@ -1226,6 +1227,9 @@ export const subFormLinkageAssignField = defineAction({
           // 主动创建对应的 FormItem fork，并注入 fieldPathArray 供赋值使用
           if (!model && forkKey) {
             model = formItemModel.createFork({}, forkKey);
+            // 先于 Grid 渲染创建的字段也要跟随当前行，删除前面的行后 fieldKey 不会变。
+            const rowContext = ctx.model.context;
+            model.context.defineProperty('fieldIndex', { get: () => rowContext.fieldIndex, cache: false });
           }
           if (model?.isFork && built) {
             model?.context?.defineProperty?.('fieldPathArray', { value: built.fieldPathArray });
@@ -2136,11 +2140,12 @@ const commonLinkageRulesHandler = async (ctx: FlowContext, params: any) => {
 
     return out;
   };
-  const getTrustedFieldPathArray = (
-    fieldPathArray: Array<string | number> | null,
-    targetPath: string | null,
-    fieldIndex: unknown,
-  ): Array<string | number> | null => {
+  const getTrustedFieldPathArray = (model: FlowModel, targetPath: string | null): Array<string | number> | null => {
+    const subFormPath = resolveHiddenSubFormFieldPath(model);
+    if (subFormPath) return subFormPath;
+
+    const fieldPathArray = normalizeNamePathForKey(model?.context?.fieldPathArray);
+    const fieldIndex = model?.context?.fieldIndex;
     if (!fieldPathArray || !targetPath) return null;
 
     const targetNamePath = normalizeNamePathForKey(
@@ -2160,9 +2165,8 @@ const commonLinkageRulesHandler = async (ctx: FlowContext, params: any) => {
     return null;
   };
   const getModelTargetPathForHiddenClear = (model: any): string | Array<string | number> | null => {
-    const fieldPathArray = normalizeNamePathForKey(model?.context?.fieldPathArray);
     const targetPath = getModelTargetPathForPatch(model);
-    const trustedFieldPathArray = getTrustedFieldPathArray(fieldPathArray, targetPath, model?.context?.fieldIndex);
+    const trustedFieldPathArray = getTrustedFieldPathArray(model, targetPath);
     if (trustedFieldPathArray) {
       return trustedFieldPathArray;
     }
@@ -2173,9 +2177,8 @@ const commonLinkageRulesHandler = async (ctx: FlowContext, params: any) => {
   };
   const getModelTargetPathKeys = (model: any): Set<string> => {
     const keys = new Set<string>();
-    const fieldPathArray = normalizeNamePathForKey(model?.context?.fieldPathArray);
     const targetPath = getModelTargetPathForPatch(model);
-    const trustedFieldPathArray = getTrustedFieldPathArray(fieldPathArray, targetPath, model?.context?.fieldIndex);
+    const trustedFieldPathArray = getTrustedFieldPathArray(model, targetPath);
     if (trustedFieldPathArray) {
       keys.add(namePathToPathKey(trustedFieldPathArray));
       return keys;
