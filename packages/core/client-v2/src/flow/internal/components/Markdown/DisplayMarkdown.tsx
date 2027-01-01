@@ -15,8 +15,7 @@ import { convertToText, useParseMarkdown } from './util';
 export const DisplayMarkdown = (props) => {
   const { textOnly, overflowMode, sanitizeHtml, style } = props;
   const markdownClass = useMarkdownStyles();
-  const { html = '' } = useParseMarkdown(props.value);
-  const displayHtml = sanitizeHtml ? sanitizeHtml(html) : html;
+  const { html: displayHtml = '' } = useParseMarkdown(props.value, sanitizeHtml);
   const text = convertToText(displayHtml);
   const isEllipsis = overflowMode === 'ellipsis';
 

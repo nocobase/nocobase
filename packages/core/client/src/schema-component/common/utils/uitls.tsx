@@ -213,6 +213,7 @@ function safeCompile(content: string) {
 }
 
 export async function getRenderContent(templateEngine, content, variables, localVariables, defaultParse, t?) {
+  let resolved = content;
   if (content && templateEngine === 'handlebars') {
     // 注册 Handlebars helper
     Handlebars.registerHelper('t', function (key) {
@@ -231,25 +232,21 @@ export async function getRenderContent(templateEngine, content, variables, local
       Object.keys($nDate || {}).map((v) => {
         variableDate[v] = $nDate[v]();
       });
-      const html = renderedContent({ ...variables?.ctxRef?.current, ...data, $nDate: variableDate });
-      console.log(html);
-      return await defaultParse(html);
+      resolved = renderedContent({ ...variables?.ctxRef?.current, ...data, $nDate: variableDate });
     } catch (error) {
       if (!/VariablesProvider: .* is not found/.test(error.message)) {
         console.log(error);
       }
-      console.log(content);
-      return content;
     }
   } else {
     try {
-      const html = await replaceVariableValue(content, variables, localVariables);
-      return await defaultParse(html);
+      resolved = await replaceVariableValue(content, variables, localVariables);
     } catch (error) {
       if (!/VariablesProvider: .* is not found/.test(error.message)) {
         console.log(error);
       }
-      return content;
     }
   }
+  // A template error falls back to the source, which still needs the caller's normal rendering and sanitization.
+  return defaultParse(resolved);
 }

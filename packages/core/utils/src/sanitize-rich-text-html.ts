@@ -109,3 +109,115 @@ const richTextSanitizeOptions = {
 export function sanitizeRichTextHtml(value: string) {
   return sanitizeHtml(value, richTextSanitizeOptions);
 }
+
+// Markdown also produces tables, highlighted code and diagrams. Keep those extensions out of rich text fields.
+const markdownColors = [
+  /^[a-z]{1,24}$/i,
+  /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i,
+  /^rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i,
+];
+const alignedTextAttributes = ['style', { name: 'align', values: ['left', 'center', 'right', 'justify'] }];
+const markdownSanitizeOptions = {
+  ...richTextSanitizeOptions,
+  allowedTags: [
+    ...richTextSanitizeOptions.allowedTags,
+    'abbr',
+    'code',
+    'dd',
+    'del',
+    'details',
+    'div',
+    'dl',
+    'dt',
+    'hr',
+    'ins',
+    'kbd',
+    'mark',
+    'pre',
+    'qr-code',
+    'small',
+    'sub',
+    'summary',
+    'sup',
+    'table',
+    'thead',
+    'tbody',
+    'tfoot',
+    'tr',
+    'th',
+    'td',
+  ],
+  nonTextTags: ['script', 'style', 'textarea', 'option', 'iframe', 'object', 'svg', 'math', 'template', 'noscript'],
+  allowedAttributes: {
+    ...richTextSanitizeOptions.allowedAttributes,
+    a: [...richTextSanitizeOptions.allowedAttributes.a, 'title', 'style'],
+    abbr: ['title'],
+    p: alignedTextAttributes,
+    div: alignedTextAttributes,
+    h1: alignedTextAttributes,
+    h2: alignedTextAttributes,
+    h3: alignedTextAttributes,
+    h4: alignedTextAttributes,
+    h5: alignedTextAttributes,
+    h6: alignedTextAttributes,
+    ol: ['start'],
+    details: ['open'],
+    'qr-code': ['value', 'size', 'color', 'bordered'],
+    th: [...alignedTextAttributes, 'colspan', 'rowspan'],
+    td: [...alignedTextAttributes, 'colspan', 'rowspan'],
+  },
+  allowedClasses: {
+    ...richTextSanitizeOptions.allowedClasses,
+    code: ['hljs', /^language-[\w.+#-]+$/],
+    span: [/^hljs-[\w-]+$/, 'class_', 'function_'],
+  },
+  allowedStyles: {
+    ...richTextSanitizeOptions.allowedStyles,
+    '*': {
+      color: markdownColors,
+      'background-color': markdownColors,
+      'text-align': [/^(?:left|center|right|justify)$/i],
+    },
+    img: {
+      ...richTextSanitizeOptions.allowedStyles.img,
+      'max-width': [imageStyleDimensionPattern],
+      'max-height': [imageStyleDimensionPattern],
+    },
+  },
+};
+
+function resolveMarkdownUrl(attributes: HtmlAttributes, key: 'href' | 'src') {
+  const value = attributes[key]?.trim();
+  if (!value?.startsWith('//')) return;
+  try {
+    const protocol = globalThis.location?.protocol === 'http:' ? 'http:' : 'https:';
+    const url = new URL(protocol + value);
+    if (url.username || url.password) {
+      delete attributes[key];
+    } else {
+      attributes[key] = url.href;
+    }
+  } catch {
+    delete attributes[key];
+  }
+}
+
+export function sanitizeMarkdownHtml(value: string, diagramImages?: ReadonlySet<string>) {
+  return sanitizeHtml(value, {
+    ...markdownSanitizeOptions,
+    transformTags: {
+      a(tagName: string, attributes: HtmlAttributes) {
+        const attribs = sanitizeLinkAttributes(attributes);
+        resolveMarkdownUrl(attribs, 'href');
+        return { tagName, attribs };
+      },
+      img(tagName: string, attributes: HtmlAttributes) {
+        const attribs = sanitizeImageAttributes(attributes);
+        resolveMarkdownUrl(attribs, 'src');
+        // Only the current Mermaid renderer can supply an SVG image. Never enable SVG for arbitrary HTML.
+        if (diagramImages?.has(attributes.src)) attribs.src = attributes.src;
+        return { tagName, attribs };
+      },
+    },
+  });
+}
