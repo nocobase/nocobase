@@ -32,21 +32,18 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
           auth: 'required',
           authz: ROLES_PAGE,
           navigation: { title: 'settings.roles', icon: UsersRound },
-          breadcrumb: { title: 'settings.roles' },
           componentLoader: () => import('./settings/roles.js'),
           children: [
             {
               name: 'settingsRoleCreate',
               path: 'create',
               authz: ROLE_ACTIONS.create,
-              breadcrumb: { title: 'settings.newRole' },
               // Opens the New role dialog over the list; the address stays for links and stored page grants.
               componentLoader: () => import('./settings/role-create.js'),
             },
             {
               name: 'settingsRoleEdit',
               path: ':key/edit',
-              breadcrumb: { title: 'settings.editRole' },
               componentLoader: () => import('./settings/role-form.js'),
             },
           ],
@@ -62,7 +59,6 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
             title: 'settings.permissionCheck.title',
             icon: SearchCheck,
           },
-          breadcrumb: { title: 'settings.permissionCheck.title' },
           componentLoader: () => import('./settings/permission-check.js'),
         },
       ],

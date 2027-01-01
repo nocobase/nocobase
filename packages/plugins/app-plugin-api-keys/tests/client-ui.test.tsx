@@ -17,7 +17,11 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { NavigationGuardProvider } from '@nocobase/app-client';
+import {
+  NavigationGuardProvider,
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
 
 import enUS from '../client/locales/en-US.js';
 import locales from '../client/locales/index.js';
@@ -29,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   // The permission table shows its rows in the opposite order to the grants, as its grouping may.
   reverseRows: false,
   ignoreReveal: false,
+  systemKey: vi.fn(),
+  get: vi.fn(),
   rules: vi.fn(),
   saveRules: vi.fn(),
   toasts: [] as { readonly type: string; readonly title: string }[],
@@ -122,6 +128,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', async () => {
 
 const adminApi = vi.hoisted(() => ({
   events: async () => mocks.events,
+  systemKey: (...args: unknown[]) => mocks.systemKey(...args),
   rules: (...args: unknown[]) => mocks.rules(...args),
   saveRules: (...args: unknown[]) => mocks.saveRules(...args),
   createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
@@ -175,6 +182,7 @@ vi.mock('../client/lib/api.js', () => {
   const api = {
     grantable: async () => grantable,
     create: mocks.create,
+    get: mocks.get,
     list: async () => ({
       ...(await mocks.answerList(mocks.ownKeys)),
       meta: { mayCreate: true },
@@ -284,6 +292,8 @@ import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.j
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
 import PersonalKeyCreatePage from '../client/pages/personal-key-create.js';
 import SystemKeyCreatePage from '../client/pages/system-key-create.js';
+import PersonalKeyDetailPage from '../client/pages/personal-key-detail.js';
+import SystemKeyDetailPage from '../client/pages/system-key-detail.js';
 import {
   KeyOptionPicker,
   type KeyOption,
@@ -315,6 +325,15 @@ async function renderUi(
 function LocationProbe(): ReactElement {
   const { pathname } = useLocation();
   return <div data-testid='location'>{pathname}</div>;
+}
+
+/** The trail the page declares, as the shell's header reads it. */
+function TrailProbe(): ReactElement {
+  return (
+    <output data-testid='trail'>
+      {JSON.stringify(usePageBreadcrumbLevels())}
+    </output>
+  );
 }
 
 function serverError(reason: string): ApiClientError {
@@ -447,20 +466,23 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       </ApiKeysSettingsFrame>
     );
     await renderUi(
-      <Routes>
-        <Route
-          path='/settings/api-keys'
-          element={wrap('system', <div>system-body</div>)}
-        />
-        <Route
-          path='/settings/api-keys/members'
-          element={wrap('members', <div>members-body</div>)}
-        />
-        <Route
-          path='/settings/api-keys/rules'
-          element={wrap('rules', <div>rules-body</div>)}
-        />
-      </Routes>,
+      <PageBreadcrumbProvider>
+        <TrailProbe />
+        <Routes>
+          <Route
+            path='/settings/api-keys'
+            element={wrap('system', <div>system-body</div>)}
+          />
+          <Route
+            path='/settings/api-keys/members'
+            element={wrap('members', <div>members-body</div>)}
+          />
+          <Route
+            path='/settings/api-keys/rules'
+            element={wrap('rules', <div>rules-body</div>)}
+          />
+        </Routes>
+      </PageBreadcrumbProvider>,
       ['/settings/api-keys'],
     );
 
@@ -480,18 +502,86 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       '/settings/api-keys/rules',
     );
     expect(screen.getByText('rules-body')).toBeInTheDocument();
+    expect(screen.getByTestId('trail')).toHaveTextContent(
+      '[{"label":"API keys"}]',
+    );
 
     await user.click(screen.getByRole('tab', { name: 'Review member keys' }));
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys/members',
     );
     expect(screen.getByText('members-body')).toBeInTheDocument();
+    expect(screen.getByTestId('trail')).toHaveTextContent(
+      '[{"label":"API keys"}]',
+    );
 
     await user.click(screen.getByRole('tab', { name: 'System keys' }));
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys',
     );
+    // The list leaves the trail to its route, which names a page opened over it too.
+    expect(screen.getByTestId('trail')).toBeEmptyDOMElement();
   });
+
+  it.each([
+    {
+      kind: 'system',
+      base: '/settings/api-keys',
+      Page: SystemKeyDetailPage,
+      read: mocks.systemKey,
+      list: 'API keys',
+      fallback: 'System key',
+    },
+    {
+      kind: 'personal',
+      base: '/me/api-keys',
+      Page: PersonalKeyDetailPage,
+      read: mocks.get,
+      list: 'Personal API keys',
+      fallback: 'Key',
+    },
+  ])(
+    'names the open $kind key in the breadcrumb, under the list it returns to',
+    async ({ base, Page, read, list, fallback }) => {
+      let answer: (key: unknown) => void = () => undefined;
+      read.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await renderUi(
+        <PageBreadcrumbProvider>
+          <TrailProbe />
+          <Routes>
+            <Route path={base}>
+              <Route path=':identityId' element={<Page />} />
+            </Route>
+          </Routes>
+        </PageBreadcrumbProvider>,
+        [`${base}/k1`],
+      );
+      const trail = () =>
+        JSON.parse(screen.getByTestId('trail').textContent) as unknown;
+      expect(trail()).toEqual([{ label: list, to: base }, { label: fallback }]);
+      await act(async () =>
+        answer({
+          id: 'k1',
+          identityId: 'k1',
+          name: 'ERP sync',
+          enabled: true,
+          managedBy: null,
+          lapsed: [],
+          permissions: { grants: [] },
+        }),
+      );
+      await waitFor(() =>
+        expect(trail()).toEqual([
+          { label: list, to: base },
+          { label: 'ERP sync' },
+        ]),
+      );
+    },
+  );
 
   it('clears the system key search in one click and lists every key again', async () => {
     const user = userEvent.setup();

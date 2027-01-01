@@ -47,7 +47,8 @@ export interface BreadcrumbsProps {
  *
  * By default it is the route trail: a route earns a level by declaring `breadcrumb`, or by being a menu page
  * (`navigation` with a component), and structure that only owns a path segment — a tab, an overlay, a group with
- * neither — is skipped. A page whose trail names records, or does not follow its URL, declares the whole trail with
+ * neither — is skipped. A settings module's tabs are views of it, so the trail stops at the module, which links to the
+ * tab the viewer came through once a deeper page opens. A page whose trail names records, or does not follow its URL, declares the whole trail with
  * `usePageBreadcrumb` from `@nocobase/app-client`. Earlier levels link where a page sits behind them; the last is the
  * current page.
  *
@@ -92,7 +93,8 @@ export function Breadcrumbs({
     ? area && !startsAt(declared, area)
       ? [area, ...declared]
       : declared
-    : trail.flatMap((entry): PageBreadcrumbLevel[] => {
+    : trail.flatMap((entry, index): PageBreadcrumbLevel[] => {
+        if (moduleTab(trail[index - 1], entry)) return [];
         const title = routeLevelTitle(entry);
         if (title === undefined || denied?.has(routeKey(entry.route)))
           return [];
@@ -100,20 +102,20 @@ export function Breadcrumbs({
         if (level) return [level];
         if (suppressSettingsArea && settingsAreaHomeRoute(entry.route))
           return [];
+        const page = moduleTab(entry, trail[index + 1]) ?? entry;
         return [
           {
             label: t(title, {
               ns: entry.route.packageName,
               defaultValue: title,
             }),
-            ...(entry.route.componentLoader
+            ...(page.route.componentLoader
               ? {
                   to: {
-                    pathname: entry.pathname,
+                    pathname: page.pathname,
                     search:
-                      searches.get(
-                        entry.pathname.replace(/\/+$/u, '') || '/',
-                      ) ?? '',
+                      searches.get(page.pathname.replace(/\/+$/u, '') || '/') ??
+                      '',
                   },
                 }
               : {}),
@@ -259,6 +261,18 @@ function routeLevelTitle(entry: RouteTrailEntry): string | undefined {
   if (route.breadcrumb) return route.breadcrumb.title;
   if (route.navigation && route.componentLoader) return route.navigation.title;
   return undefined;
+}
+
+/** The tab `next` opens in the settings module `entry`, when the module names a level of its own. */
+function moduleTab(
+  entry: RouteTrailEntry | undefined,
+  next: RouteTrailEntry | undefined,
+): RouteTrailEntry | undefined {
+  return entry?.route.kind === 'module' &&
+    routeLevelTitle(entry) !== undefined &&
+    next?.route.componentLoader
+    ? next
+    : undefined;
 }
 
 Breadcrumbs.displayName = 'Breadcrumbs';

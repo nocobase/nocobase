@@ -2,9 +2,8 @@
  * Documents management (ui.md 5.15): the second tab of approval management, every document across approvals for whoever
  * holds `documents/view`. Commercial extensions inject admin actions (handover, unassigned queue, etc.) via slots.
  */
-import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
-import { useMemo, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -20,7 +19,6 @@ import { useApprovalSlots } from '#extensions/slots';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { DocumentsTable } from './documents-table.js';
-import { adminPath } from './paths.js';
 import { AdminSections } from './sections.js';
 
 export default function ApprovalDocumentsPage(): ReactElement {
@@ -35,15 +33,6 @@ export default function ApprovalDocumentsPage(): ReactElement {
       type: 'active',
     });
   };
-  usePageBreadcrumb(
-    useMemo(
-      () => [
-        { label: t('nav.admin'), to: adminPath() },
-        { label: t('admin.sections.documents') },
-      ],
-      [t],
-    ),
-  );
   const documentActions =
     access.documents && approvalClientSlots.adminDocumentsActions.length > 0 ? (
       <>

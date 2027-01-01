@@ -314,7 +314,8 @@ In `badges` a number is something waiting; `{ count, live: true, hint }` is work
 ### The trail from route declarations
 
 - A route with `breadcrumb` is a level, titled by it; a menu page (`navigation` with a component) without one is a level titled by its `navigation.title`. `breadcrumb.title` is a static translation key naming the kind of page ("Project details"), so it can sit on a path with parameters and is known before anything loads.
-- Tab, dialog and drawer routes declare neither and add no level: an overlay leaves the page beneath as the current level and keeps its own close/cancel semantics.
+- A page directly under a settings module group (`kind: 'module'`) is a tab of that module: it declares `navigation` for its tab and adds no level, so the module is the current page there and links to that tab from a deeper page.
+- Other tab, dialog and drawer routes declare neither and add no level: an overlay leaves the page beneath as the current level and keeps its own close/cancel semantics.
 - A level the viewer may not open is left out, so a denied page's title never shows. A group without a component is plain text. The last level is the current page and is not a link. A first-level list or home has no invented parent.
 - Earlier page levels link to their actual URLs with the query recorded when that ancestor was last visited in the current route ancestry (the route-search map), restoring its search, filters, sort and page without copying detail-only parameters. An ancestor never visited in this mounted shell (a direct detail URL, a reload, a new tab) links without a query — which is why a record page declares its parent with `usePageBreadcrumb` and `useAncestorSearch`, below.
 

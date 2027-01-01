@@ -4,11 +4,7 @@
  * documents in flight, who can start it and its state, filtered by category, state, sort order and a search. A row
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
-import {
-  ListNoResults,
-  usePageBreadcrumb,
-  useFirstLoadFailure,
-} from '@nocobase/app-client';
+import { ListNoResults, useFirstLoadFailure } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -89,7 +85,6 @@ import { DeleteApprovalDialog } from '../../designer/delete-dialog.js';
 import {
   ADMIN_DOCUMENTS_PATH,
   ADMIN_FLOWS_PATH,
-  adminPath,
   designerPath,
 } from './paths.js';
 import { ListLoadFailed, ListRefreshFailed } from './list-states.js';
@@ -797,15 +792,6 @@ export default function ApprovalAdminListPage(): ReactElement {
   const mobile = useIsMobile();
   const child = useMatch(`${ADMIN_FLOWS_PATH}/:key/*`);
   const [search, setSearch] = useSearchParams();
-  usePageBreadcrumb(
-    useMemo(
-      () => [
-        { label: t('nav.admin'), to: adminPath() },
-        { label: t('admin.sections.flows') },
-      ],
-      [t],
-    ),
-  );
 
   const category = search.get('category') ?? ALL;
   const rawStatus = search.get('status') as StatusFilter | null;

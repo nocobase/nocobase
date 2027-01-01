@@ -623,7 +623,6 @@ it('names relation types in words, words inspection notes itself and names the o
 
   // The header's way back leads to this connection's tables, not out of the page.
   expect(trail()).toEqual([
-    { label: 'System settings', to: '/settings' },
     {
       label: 'Database',
       to: {

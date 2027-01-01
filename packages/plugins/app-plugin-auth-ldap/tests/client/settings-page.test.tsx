@@ -1,3 +1,7 @@
+import {
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +27,13 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 beforeEach(() => {
   permission.canTest = true;
 });
+
+// The breadcrumb names the Authentication page as its own plugin does.
+const namespaces = {
+  '@nocobase/app-plugin-authentication': {
+    settings: { title: 'Authentication' },
+  },
+};
 
 const SETTINGS: LdapSettingsView = {
   enabled: true,
@@ -137,6 +148,33 @@ const RESULT: LdapConnectionTestResult = {
   ],
 };
 
+function Trail() {
+  return (
+    <output data-testid='trail'>
+      {JSON.stringify(usePageBreadcrumbLevels())}
+    </output>
+  );
+}
+
+it('leads back to the Authentication page', async () => {
+  await renderWithApp(
+    <PageBreadcrumbProvider>
+      <LdapSettingsPage />
+      <Trail />
+    </PageBreadcrumbProvider>,
+    {
+      plugins: [authLdap()],
+      namespace: AUTH_LDAP_NAMESPACE,
+      namespaces,
+      fetch: answerApi(() => ({ data: SETTINGS })),
+    },
+  );
+  expect(JSON.parse(screen.getByTestId('trail').textContent)).toEqual([
+    { label: 'Authentication', to: '/settings/authentication' },
+    { label: 'LDAP / Active Directory' },
+  ]);
+});
+
 it('shows the effective settings and runs the connection test', async () => {
   const api = vi.fn(({ method, path }: { method: string; path: string }) => {
     if (method === 'GET' && path === 'authLdap/settings')
@@ -148,6 +186,7 @@ it('shows the effective settings and runs the connection test', async () => {
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(api),
   });
 
@@ -224,6 +263,7 @@ it('offers a retry when the settings cannot be read', async () => {
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(() => {
       if (fail) return new Response(null, { status: 500 });
       return { data: { ...SETTINGS, enabled: false, issues: [] } };
@@ -242,6 +282,7 @@ it('hides the connection test from people without its permission, and says when 
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(() => ({
       data: { ...SETTINGS, endpointInstalled: false, issues: [] },
     })),

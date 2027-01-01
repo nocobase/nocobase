@@ -1,3 +1,4 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowUpRightIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -48,6 +49,11 @@ export function ApiKeysSettingsFrame({
 }): ReactElement {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   const navigate = useNavigate();
+  // The other tabs open over System keys as child pages without a title, which the shell takes for a record still
+  // loading; name the module as the current page instead. System keys leaves the trail to its routes.
+  usePageBreadcrumb(
+    tab === 'system' ? undefined : [{ label: t('navigation.system') }],
+  );
   const heading = t('system.title');
   const [beforeLink, afterLink = ''] = t('system.descriptionWithLink', {
     link: PERSONAL_KEYS_LINK,

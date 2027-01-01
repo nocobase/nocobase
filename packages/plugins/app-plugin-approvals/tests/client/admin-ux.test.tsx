@@ -226,7 +226,7 @@ describe('admin UX fixes', () => {
     expect(screen.getByText('Missing supplier')).toBeTruthy();
   });
 
-  it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {
+  it('activates a pendingActivation flow from the base list switch and leaves the breadcrumb to the module', async () => {
     const calls: ApiCall[] = [];
     let activated = false;
 
@@ -280,7 +280,7 @@ describe('admin UX fixes', () => {
     const switchEl = await screen.findByRole('switch', {
       name: /Leave request/i,
     });
-    expect(screen.getByLabelText('Breadcrumb').textContent).toContain(' / ');
+    expect(screen.getByLabelText('Breadcrumb')).toBeEmptyDOMElement();
 
     fireEvent.click(switchEl);
 
