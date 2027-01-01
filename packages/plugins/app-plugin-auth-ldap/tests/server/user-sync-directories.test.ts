@@ -684,13 +684,15 @@ describe.skipIf(!activeDirectory || !openLdap)('user sync', () => {
     const { company, factory } = await both();
     const ada = await signIn('office', office.credentials('ada'));
     const eve = await signIn('plant', plant.credentials('eve'));
+    expect((await setsOf(ada)).sort()).toEqual(['member', 'staff']);
+    expect(await setsOf(eve)).toEqual(['member']);
     expect(await sync.sync(company)).toMatchObject({
       result: 'success',
-      users: { grace: { result: 'create' } },
+      users: { Grace: { result: 'create' } },
     });
     expect(await sync.sync(factory)).toMatchObject({
       result: 'success',
-      users: { tim: { result: 'create' } },
+      users: { Tim: { result: 'create' } },
     });
     const grace = await signIn('office', office.credentials('grace'));
     const tim = await signIn('plant', plant.credentials('tim'));
