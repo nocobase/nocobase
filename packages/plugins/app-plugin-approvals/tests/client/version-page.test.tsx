@@ -25,7 +25,13 @@ import {
   type ServiceContainer,
 } from '@nocobase/service-provider';
 import { BadgeCheck } from 'lucide-react';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -2840,6 +2846,283 @@ describe('people of a version in this environment', () => {
     expect(
       calls.filter(({ method }) => method === 'PATCH' || method === 'POST'),
     ).toEqual([]);
+  });
+
+  describe('where the panel does not fit beside the flow', () => {
+    /** The page with the address and the browser's Back, on a phone or in a card too narrow for the panel. */
+    async function openNarrow(
+      size: 'phone' | 'narrow' | 'wide',
+      search = '',
+      server: Partial<Server> = {},
+    ) {
+      let current = size;
+      const observers = new Set<() => void>();
+      const queries = new Set<() => void>();
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        get matches() {
+          return current === 'phone' && media === '(max-width: 767px)';
+        },
+        media,
+        addEventListener: (_: string, listener: () => void) =>
+          queries.add(listener),
+        removeEventListener: (_: string, listener: () => void) =>
+          queries.delete(listener),
+      }));
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            private readonly notify: (entries: readonly object[]) => void,
+          ) {}
+          observe(target: Element) {
+            if (target.tagName !== 'SECTION') return;
+            const tell = () =>
+              this.notify([
+                {
+                  target,
+                  contentRect: { width: current === 'wide' ? 1200 : 700 },
+                },
+              ]);
+            observers.add(tell);
+            tell();
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      onTestFinished(() => vi.unstubAllGlobals());
+      function Address(): ReactElement {
+        const navigate = useNavigate();
+        return (
+          <>
+            <output>{useLocation().search}</output>
+            <button onClick={() => void navigate(-1)}>Back</button>
+            <button onClick={() => void navigate('?node=lead')}>Link</button>
+          </>
+        );
+      }
+      await open(
+        `/settings/approvals/flows/trip/2/flow${search}`,
+        { flows: configurer, calls: [], ...server },
+        <>
+          <Address />
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+          </Routes>
+        </>,
+      );
+      const diagram = await screen.findByRole('region', {
+        name: 'Flow diagram',
+        // An open sheet hides the page from assistive technology on a phone.
+        hidden: true,
+      });
+      return {
+        diagram,
+        address: () => document.querySelector('output')!.textContent,
+        back: () => fireEvent.click(screen.getByText('Back')),
+        resize: (next: typeof size) =>
+          act(() => {
+            current = next;
+            for (const tell of [...observers, ...queries]) tell();
+          }),
+      };
+    }
+    const sheet = () => screen.findByRole('dialog', { name: 'Flow design' });
+    const closed = () =>
+      waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const overlay = () =>
+      document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]');
+    /** Leaves the step without people, which is never saved. */
+    const removePeople = async (within_: HTMLElement) => {
+      fireEvent.click(
+        await within(within_).findByRole('button', { name: /^Remove 1\./ }),
+      );
+      await within(within_).findByText(
+        'Add at least one person, role or other selection.',
+      );
+    };
+    const question = async (reply: 'Stay' | 'Leave') => {
+      const ask = await screen.findByRole('dialog', {
+        name: 'Leave this page?',
+      });
+      fireEvent.click(within(ask).getByRole('button', { name: reply }));
+      await waitFor(() =>
+        expect(screen.queryByText('Leave this page?')).toBeNull(),
+      );
+    };
+
+    it('opens any node in a sheet from the bottom of a phone, and closes it every way', async () => {
+      const { diagram, address, back } = await openNarrow('phone');
+      // Nothing is open, and nothing is stacked under the flow, until a node is chosen.
+      expect(screen.queryByRole('complementary')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      const ways: readonly [string, string, string, () => void][] = [
+        ['Applicant', 'Applicant', 'start', back],
+        [
+          'Team lead',
+          'Team lead',
+          'lead',
+          () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+        ],
+        [
+          'By amount',
+          'By amount',
+          'route',
+          () => fireEvent.click(screen.getByRole('button', { name: 'Done' })),
+        ],
+        ['End', 'End', 'end', () => fireEvent.click(overlay()!)],
+      ];
+      for (const [card, name, key, close] of ways) {
+        fireEvent.click(within(diagram).getAllByText(card)[0]!);
+        const opened = await sheet();
+        expect(opened).toHaveAttribute('data-side', 'bottom');
+        expect(
+          within(opened).getByRole('complementary', { name }),
+        ).toBeInTheDocument();
+        expect(address()).toBe(`?node=${key}`);
+        expect(overlay()).not.toBeNull();
+        close();
+        await closed();
+        await waitFor(() => expect(address()).toBe(''));
+      }
+    });
+
+    it('opens the node of a link, and does not open it again on Back after closing', async () => {
+      const { diagram, address, back } = await openNarrow('phone', '?node=gm');
+      const opened = await sheet();
+      fireEvent.click(within(opened).getByRole('button', { name: 'Close' }));
+      await closed();
+      expect(address()).toBe('');
+      fireEvent.click(within(diagram).getByText('Team lead'));
+      fireEvent.click(
+        within(await sheet()).getByRole('button', { name: 'Close' }),
+      );
+      await closed();
+      back();
+      await closed();
+      expect(address()).toBe('');
+    });
+
+    it('keeps the sheet and its people when closing is refused, whichever way it is closed', async () => {
+      const { diagram, address, back } = await openNarrow('phone');
+      fireEvent.click(within(diagram).getByText('General manager'));
+      const opened = await sheet();
+      await removePeople(opened);
+      const named = (name: string) => () =>
+        fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+      for (const close of [
+        named('Close'),
+        named('Done'),
+        () => fireEvent.click(overlay()!),
+        back,
+        back,
+      ]) {
+        close();
+        await question('Stay');
+        await waitFor(() => expect(address()).toBe('?node=gm'));
+        expect(
+          within(opened).getByText(
+            'Add at least one person, role or other selection.',
+          ),
+        ).toBeInTheDocument();
+      }
+      back();
+      await question('Leave');
+      await closed();
+      expect(address()).toBe('');
+      expect(screen.getByText('Saved automatically')).toBeInTheDocument();
+    });
+
+    it('still closes after Back interrupted the question a link’s sheet asked', async () => {
+      const { address, back } = await openNarrow('phone');
+      fireEvent.click(screen.getByText('Link'));
+      const opened = await sheet();
+      await removePeople(
+        within(opened).getByRole('complementary', { name: 'Team lead' }),
+      );
+      const close = () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Close', hidden: true }),
+        );
+      close();
+      await screen.findByText('Leave this page?');
+      back();
+      await question('Stay');
+      // The browser first returns to the entry it was refused to leave.
+      await waitFor(() => {
+        close();
+        expect(screen.getByText('Leave this page?')).toBeInTheDocument();
+      });
+      await question('Leave');
+      await closed();
+      expect(address()).not.toContain('node=');
+    });
+
+    it('opens a sheet from the right of a narrow desktop, where the flow stays in use', async () => {
+      const { diagram, address, back } = await openNarrow('narrow');
+      expect(screen.queryByRole('complementary')).toBeNull();
+      fireEvent.click(within(diagram).getByText('Team lead'));
+      const opened = await sheet();
+      expect(opened).toHaveAttribute('data-side', 'right');
+      expect(overlay()).toBeNull();
+      expect(within(opened).queryByRole('button', { name: 'Done' })).toBeNull();
+      // Another node takes the place of this one, in the same history entry.
+      const user = userEvent.setup();
+      await user.click(within(diagram).getByText('General manager'));
+      expect(
+        await within(await sheet()).findByRole('complementary', {
+          name: 'General manager',
+        }),
+      ).toBeVisible();
+      back();
+      await closed();
+      expect(address()).toBe('');
+      // The list opens its rows the same way, and another view closes what the last one opened.
+      await user.click(flowViews().getByRole('tab', { name: 'Node list' }));
+      await user.click(screen.getByRole('button', { name: /Team lead/ }));
+      await sheet();
+      expect(address()).toBe('?view=list&node=lead');
+      await user.click(flowViews().getByRole('tab', { name: 'Diagram' }));
+      await closed();
+      expect(address()).toBe('');
+    });
+
+    it('opens the step a notice links to', async () => {
+      await openNarrow('narrow', '', {
+        details: {
+          2: {
+            ...detail(V2, { nodes: {} }),
+            missing: [{ nodeKey: 'lead', field: 'users' }],
+          } as unknown as ApprovalVersionDetail,
+        },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Team lead' }));
+      expect(
+        await within(await sheet()).findByRole('complementary', {
+          name: 'Team lead',
+        }),
+      ).toBeVisible();
+    });
+
+    it('leaves unfinished people where they are when the window changes size', async () => {
+      const { resize } = await openNarrow('wide', '?node=gm');
+      const gm = await panel('General manager');
+      await removePeople(gm);
+      resize('narrow');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(within(gm).getByRole('button', { name: 'Discard' }));
+      expect(
+        await within(await sheet()).findByRole('complementary', {
+          name: 'General manager',
+        }),
+      ).toBeVisible();
+      resize('wide');
+      await closed();
+      expect(await panel('General manager')).toBeVisible();
+    });
   });
 
   it('keeps a change that could not be saved, to try again or discard', async () => {

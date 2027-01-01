@@ -62,17 +62,19 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  showOverlay = true,
   ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
+  showOverlay?: boolean;
 }): React.JSX.Element {
   const { t } = useTranslation();
   const swipeRef = useSwipeDismiss({ side, ref });
   return (
     <SheetPortal>
-      <SheetOverlay forceRender />
+      {showOverlay ? <SheetOverlay forceRender /> : null}
       <SheetPrimitive.Popup
         ref={swipeRef}
         data-slot='sheet-content'

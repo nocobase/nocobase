@@ -43,9 +43,8 @@ export function useLeaveGuard(
   useLayoutEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
-  const [pending, setPending] = useState<((leave: boolean) => void) | null>(
-    null,
-  );
+  const [asking, setAsking] = useState(false);
+  const resolveRef = useRef<((leave: boolean) => void) | undefined>(undefined);
   useNavigationGuard(
     useCallback(
       ({ destination }: NavigationAttempt) => {
@@ -55,7 +54,13 @@ export function useLeaveGuard(
           (destination && staysOnPage?.(destination))
         )
           return true;
-        return new Promise<boolean>((resolve) => setPending(() => resolve));
+        // Another way out while the question is open, such as Back, takes its place: one left unanswered would keep the
+        // navigation boundary waiting, and nothing could leave any more.
+        resolveRef.current?.(false);
+        setAsking(true);
+        return new Promise<boolean>((resolve) => {
+          resolveRef.current = resolve;
+        });
       },
       [staysOnPage, hasPendingEdits],
     ),
@@ -74,8 +79,9 @@ export function useLeaveGuard(
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty, hasPendingEdits]);
   const answer = (leave: boolean) => {
-    pending?.(leave);
-    setPending(null);
+    resolveRef.current?.(leave);
+    resolveRef.current = undefined;
+    setAsking(false);
   };
   return {
     release: useCallback(() => {
@@ -83,7 +89,7 @@ export function useLeaveGuard(
     }, []),
     dialog: (
       <Dialog
-        open={pending !== null}
+        open={asking}
         onOpenChange={(open) => (open ? undefined : answer(false))}
       >
         <DialogContent showCloseButton={false}>

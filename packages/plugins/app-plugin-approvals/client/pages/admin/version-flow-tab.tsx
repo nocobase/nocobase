@@ -1,15 +1,18 @@
 /**
  * The flow tab of the community version page (ui.md 5.4–5.5): the designer's workspace with the diagram and the node
- * list, the chosen node's settings beside them, and the events of the whole flow, read-only. Only people can be changed
- * here: a step's in its panel, and one person at every step from the node list. The node and the view are kept in the
- * link (`?node=`, `?view=list`, `?view=events`) the way the designer keeps them.
+ * list, the chosen node's settings beside them, or in a sheet where there is no room for both, and the events of the
+ * whole flow, read-only. Only people can be changed here: a step's in its panel, and one person at every step from the
+ * node list. The node and the view are kept in the link (`?node=`, `?view=list`, `?view=events`) the way the designer
+ * keeps them.
  */
+import { cn } from 'cn';
 import { Info, List, Repeat, Workflow, Zap } from 'lucide-react';
 import { useContext, useMemo, useState, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useToaster } from '@nocobase/app-client';
 import { Button } from '#components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
 import { useApprovalSlots } from '#extensions/slots';
 import { errorMessage } from '#lib/errors';
 import { FlowDiagram } from '#components/flow-diagram/flow-diagram';
@@ -18,6 +21,7 @@ import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { versionPermissions } from '#lib/flow-describe';
 import type { PackageText } from '#lib/package-text';
 import {
+  DETAIL_SHEET_STYLE,
   findNode,
   FlowListView,
   FlowWorkspace,
@@ -37,6 +41,11 @@ import type { Flow, HookManifestItem } from '../../../shared/definition.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 
 type View = 'graph' | 'list' | 'events';
+
+/** Marks the history entry that opening the sheet added, which closing it goes back from. */
+const SHEET_ENTRY = { flowNodeSheet: true };
+const isSheetEntry = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && 'flowNodeSheet' in state;
 
 export function VersionFlowTab({
   flow,
@@ -61,40 +70,63 @@ export function VersionFlowTab({
   const { t } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
   const { workspace, narrow } = useDesignerWorkspace(mobile);
+  const editing = useContext(PeopleEditingContext);
+  // Moving the panel between the card and the sheet starts it over, so it stays where it is while people are unsaved.
+  const [inSheet, setInSheet] = useState(narrow);
+  if (inSheet !== narrow && !editing?.dirty) setInSheet(narrow);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const viewParam = search.get('view');
   const view: View =
     viewParam === 'list' || viewParam === 'events' ? viewParam : 'graph';
   const requested = search.get('node') ?? undefined;
   const placed = requested && flow ? findNode(flow, requested) : undefined;
-  // A branch and the end have no row of their own in the list, so the list falls back to the start the way the designer does.
-  const selected: string =
+  // A branch and the end have no row of their own in the list, so the list falls back to the start the way the designer
+  // does. A sheet opens only for a chosen node.
+  const selected: string | undefined =
     requested &&
     (requested === 'start' ||
       (requested === 'end' && view !== 'list') ||
       (placed && (view !== 'list' || placed.node.type !== 'branch')))
       ? requested
-      : 'start';
-  const update = (change: (next: URLSearchParams) => void): void =>
-    setSearch(
-      (current) => {
-        const next = new URLSearchParams(current);
-        change(next);
-        return next;
-      },
-      { replace: true },
+      : inSheet
+        ? undefined
+        : 'start';
+  const update = (
+    change: (next: URLSearchParams) => void,
+    options: { replace: boolean; state?: unknown } = { replace: true },
+  ): void =>
+    setSearch((current) => {
+      const next = new URLSearchParams(current);
+      change(next);
+      return next;
+    }, options);
+  const select = (key: string | undefined): void => {
+    // Without a node in the link the start is already shown beside the flow.
+    if (!key || key === (requested ?? (inSheet ? undefined : 'start'))) return;
+    const opens = inSheet && !selected;
+    update(
+      (next) => next.set('node', key),
+      // The sheet has an entry of its own, so Back closes it; another node takes over that entry.
+      opens || (inSheet && isSheetEntry(location.state))
+        ? { replace: !opens, state: SHEET_ENTRY }
+        : { replace: true },
     );
-  const select = (key: string | undefined): void =>
-    update((next) => {
-      if (key && key !== 'start') next.set('node', key);
-      else next.delete('node');
-    });
+  };
+  // Every way of closing the sheet is a navigation, so the page asks about unsaved people first.
+  const close = (): void => {
+    if (!selected) return;
+    // Replacing the entry instead would leave the one below to open the sheet again on Back.
+    if (isSheetEntry(location.state)) void navigate(-1);
+    else update((next) => next.delete('node'));
+  };
   const showView = (next: View): void =>
     update((params) => {
       if (next === 'graph') params.delete('view');
       else params.set('view', next);
-      // The events cover the whole flow, without a step beside them.
-      if (next === 'events') params.delete('node');
+      // The events cover the whole flow, without a step beside them, and a sheet belongs to the view it opened on.
+      if (next === 'events' || inSheet) params.delete('node');
     });
 
   const counts = useMemo(() => {
@@ -114,7 +146,6 @@ export function VersionFlowTab({
     flow && stepPeople(flow, env, key)?.override ? <ModifiedBadge /> : null;
 
   const toaster = useToaster();
-  const editing = useContext(PeopleEditingContext);
   const { nodeTypes } = useApprovalSlots();
   const [replacing, setReplacing] = useState(false);
   const steps = useMemo(
@@ -122,6 +153,26 @@ export function VersionFlowTab({
     [t, flow, env, text, nodeTypes],
   );
   const replaceable = namedPeople(steps).length > 0;
+
+  const nodePanel =
+    flow && view !== 'events' && selected ? (
+      <ReadOnlyNodePanel
+        key={selected}
+        flow={flow}
+        nodeKey={selected}
+        env={env}
+        permissions={permissions}
+        files={files}
+        hooks={hooks}
+        functionTitle={functionTitle}
+        fieldTitle={fieldTitle}
+        text={text}
+        roleTitle={roleTitle}
+        variant={inSheet && mobile ? 'sheet' : 'embedded'}
+        showClose={inSheet}
+        onClose={close}
+      />
+    ) : undefined;
 
   return (
     <FlowWorkspace
@@ -154,23 +205,7 @@ export function VersionFlowTab({
             : null
       }
       beside={!narrow}
-      panel={
-        flow && view !== 'events' ? (
-          <ReadOnlyNodePanel
-            key={selected}
-            flow={flow}
-            nodeKey={selected}
-            env={env}
-            permissions={permissions}
-            files={files}
-            hooks={hooks}
-            functionTitle={functionTitle}
-            fieldTitle={fieldTitle}
-            text={text}
-            roleTitle={roleTitle}
-          />
-        ) : undefined
-      }
+      panel={inSheet ? undefined : nodePanel}
     >
       {view === 'events' ? (
         <HookEvents
@@ -265,6 +300,33 @@ export function VersionFlowTab({
           }}
         />
       ) : null}
+      <Sheet
+        open={inSheet && nodePanel !== undefined}
+        modal={mobile}
+        // Beside the sheet of a narrow desktop the flow stays in use: choosing another node shows that one instead.
+        disablePointerDismissal={!mobile}
+        // The sheet's own history entry already makes Back close it.
+        backDismiss={false}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <SheetContent
+          side={mobile ? 'bottom' : 'right'}
+          showOverlay={mobile}
+          showCloseButton={false}
+          style={mobile ? undefined : DETAIL_SHEET_STYLE}
+          className={cn(
+            'flex flex-col gap-0 p-0',
+            mobile
+              ? 'max-h-[88vh] rounded-t-xl'
+              : 'max-h-dvh data-[side=right]:w-full',
+          )}
+        >
+          <SheetTitle className='sr-only'>{t('admin.tabs.flow')}</SheetTitle>
+          {inSheet ? nodePanel : null}
+        </SheetContent>
+      </Sheet>
     </FlowWorkspace>
   );
 }

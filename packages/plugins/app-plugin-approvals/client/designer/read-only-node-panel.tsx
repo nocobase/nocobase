@@ -76,6 +76,9 @@ export interface ReadOnlyNodePanelProps {
   readonly hooks: readonly HookManifestItem[];
   readonly functionTitle?: (name: string) => string;
   readonly variant?: NodePanelVariant;
+  /** Offers closing the panel, which a sheet needs; beside the flow it always stays. */
+  readonly showClose?: boolean;
+  readonly onClose?: () => void;
 }
 
 function StartSettings({
@@ -444,6 +447,8 @@ export function ReadOnlyNodePanel({
   hooks,
   functionTitle,
   variant = 'embedded',
+  showClose = false,
+  onClose = ignore,
 }: ReadOnlyNodePanelProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
@@ -480,8 +485,8 @@ export function ReadOnlyNodePanel({
       <NodePanelFrame
         variant={variant}
         title={t('admin.flowView.diagram.end')}
-        showClose={false}
-        onClose={ignore}
+        showClose={showClose}
+        onClose={onClose}
       >
         {events}
       </NodePanelFrame>
@@ -491,8 +496,8 @@ export function ReadOnlyNodePanel({
       <NodePanelFrame
         variant={variant}
         title={t('admin.designerView.missing')}
-        showClose={false}
-        onClose={ignore}
+        showClose={showClose}
+        onClose={onClose}
       >
         <p className='text-sm text-muted-foreground'>
           {t('admin.designerView.missingHint')}
@@ -515,8 +520,8 @@ export function ReadOnlyNodePanel({
       type={type}
       title={title}
       {...(withFields ? { tabs, tab: shown, onTab: setTab } : {})}
-      showClose={false}
-      onClose={ignore}
+      showClose={showClose}
+      onClose={onClose}
     >
       {shown === 'events' ? (
         events
