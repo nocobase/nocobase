@@ -517,15 +517,6 @@ function CommunityVersionViewer({
           }
           actions={
             <>
-              <Button
-                variant='outline'
-                size='sm'
-                className='max-md:hidden'
-                onClick={() => setDrawerOpen(true)}
-              >
-                <History aria-hidden />
-                {t('admin.versionPage.versions.history')}
-              </Button>
               {showPrimaryAction ? (
                 <Button
                   size='sm'
@@ -587,11 +578,8 @@ function CommunityVersionViewer({
                   >
                     {t('admin.versionPage.flowSwitch')}
                   </DropdownMenuCheckboxItem>
-                  <DropdownMenuSeparator className='md:hidden' />
-                  <DropdownMenuItem
-                    className='md:hidden'
-                    onClick={() => setDrawerOpen(true)}
-                  >
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setDrawerOpen(true)}>
                     <History aria-hidden />
                     {t('admin.versionPage.versions.history')}
                   </DropdownMenuItem>
