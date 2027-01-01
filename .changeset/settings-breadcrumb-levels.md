@@ -10,4 +10,4 @@
 '@nocobase/app-template-default': patch
 ---
 
-Show the same breadcrumb levels across System settings. Every tab of a settings module reads System settings › module, also with a role selected. A system key, a personal key, an approval and the LDAP page add their own name as the third level, and the module name leads back to the list or tab they were opened from.
+Show the same breadcrumb levels across System settings. Every tab of a settings module reads System settings › module, also with a role selected. A system key, a personal key, an approval and the LDAP page add their own name as the third level, and the module name leads back to the list or tab they were opened from. The LDAP page also keeps Authentication selected in the settings menu.

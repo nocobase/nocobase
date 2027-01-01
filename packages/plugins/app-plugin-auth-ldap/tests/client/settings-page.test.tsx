@@ -1,10 +1,14 @@
 import {
+  NavigationSelectionProvider,
   PageBreadcrumbProvider,
+  useNavigationSelectionValue,
   usePageBreadcrumbLevels,
 } from '@nocobase/app-client';
+import { AUTHENTICATION_SETTINGS_ROUTE_ID } from '@nocobase/app-plugin-authentication/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import authLdap, {
@@ -156,13 +160,27 @@ function Trail() {
   );
 }
 
-it('leads back to the Authentication page', async () => {
+function Selection() {
+  return (
+    <output data-testid='selection'>{useNavigationSelectionValue()}</output>
+  );
+}
+
+it('leads back to the Authentication page and keeps its menu entry selected', async () => {
   await renderWithApp(
     <PageBreadcrumbProvider>
-      <LdapSettingsPage />
-      <Trail />
+      <NavigationSelectionProvider>
+        <Routes>
+          <Route path='/settings'>
+            <Route path='authentication/ldap' element={<LdapSettingsPage />} />
+          </Route>
+        </Routes>
+        <Trail />
+        <Selection />
+      </NavigationSelectionProvider>
     </PageBreadcrumbProvider>,
     {
+      route: '/settings/authentication/ldap',
       plugins: [authLdap()],
       namespace: AUTH_LDAP_NAMESPACE,
       namespaces,
@@ -173,6 +191,9 @@ it('leads back to the Authentication page', async () => {
     { label: 'Authentication', to: '/settings/authentication' },
     { label: 'LDAP / Active Directory' },
   ]);
+  expect(screen.getByTestId('selection')).toHaveTextContent(
+    AUTHENTICATION_SETTINGS_ROUTE_ID,
+  );
 });
 
 it('shows the effective settings and runs the connection test', async () => {

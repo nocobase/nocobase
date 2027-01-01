@@ -19,7 +19,7 @@ function: System settings navigation
   {
     "key": "system-settings.breadcrumb",
     "title": "An administrator goes back to a settings module from a page inside it",
-    "expected": "On every tab of a settings module, such as Roles & permissions, Departments, API keys or Approvals, the page header reads System settings › module name without naming the tab or the role selected beside its list. Opening a system key, an approval, a flow or the LDAP page adds its name as the third and last level, and clicking the module name returns to the tab it was opened from."
+    "expected": "On every tab of a settings module, such as Roles & permissions, Departments, API keys or Approvals, the page header reads System settings › module name without naming the tab or the role selected beside its list. Opening a system key, an approval, a flow or the LDAP page adds its name as the third and last level, and clicking the module name returns to the tab it was opened from. On the LDAP page, Authentication stays highlighted in the settings menu."
   },
   {
     "key": "system-settings.desktop-search",
