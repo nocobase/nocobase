@@ -1,14 +1,6 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Cloud,
-  CloudAlert,
-  Ellipsis,
-  History,
-  Loader,
-  Tag,
-  Trash2,
-} from 'lucide-react';
+import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -51,7 +43,6 @@ import { useRoleTitle } from '#hooks/use-role-title';
 import { errorMessage, errorStatus } from '#lib/errors';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { packageText } from '#lib/package-text';
-import { ApprovalMark } from '#components/approval-mark';
 import {
   DeleteApprovalDialog,
   DesignerHeaderLayout,
@@ -61,6 +52,7 @@ import {
   type PeopleLinkState,
   PeopleNotices,
   placedNodes,
+  SaveStateIndicator,
   unresolvedSteps,
   VersionSwitcher,
 } from '../../designer/index.js';
@@ -98,6 +90,13 @@ type Tab = (typeof TABS)[number];
 
 const NO_HOOKS: HookManifest = [];
 const NO_FILES: Readonly<Record<string, string>> = {};
+/** The text of each save state beside the title, under `admin.environmentPeople`. */
+const SAVE_LABELS = {
+  saved: 'autoSaved',
+  saving: 'saving',
+  unsaved: 'unsaved',
+  failed: 'saveFailed',
+} as const;
 
 /** A version in the link: `3` or `v3`. Anything else names no version. */
 function parseVersion(param: string | undefined): number | undefined {
@@ -200,6 +199,11 @@ function CommunityVersionViewer({
   const [copying, setCopying] = useState(false);
   // A change of people is unfinished or could not be saved.
   const [dirty, setDirty] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const reportDirty = useCallback((next: boolean, failed = false): void => {
+    setDirty(next);
+    setSaveFailed(next && failed);
+  }, []);
   const [saving, setSaving] = useState(0);
   // Every way of leaving asks first; a save on its way may still fail, and only its step can try it again.
   const unsaved = dirty || saving > 0;
@@ -449,7 +453,7 @@ function CommunityVersionViewer({
     editable,
     save,
     dirty: unsaved,
-    setDirty,
+    setDirty: reportDirty,
   };
   const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
   const stepOrder = ['start', ...steps.map((entry) => entry.node.key)];
@@ -469,8 +473,13 @@ function CommunityVersionViewer({
     overview.inFlight > 0 ||
     Boolean(overview.currentVersion?.referenced) ||
     overview.otherVersions.some((item) => item.referenced);
-  const saveState = saving ? 'saving' : dirty ? 'unsaved' : 'autoSaved';
-  const SaveIcon = saving ? Loader : dirty ? CloudAlert : Cloud;
+  const saveState = saving
+    ? 'saving'
+    : saveFailed
+      ? 'failed'
+      : dirty
+        ? 'unsaved'
+        : 'saved';
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
     access.publish && (!version.current || !overview.enabled);
@@ -479,9 +488,16 @@ function CommunityVersionViewer({
     <div className='flex min-h-full flex-col gap-3 p-4 md:p-6'>
       <div className='flex flex-col gap-2'>
         <DesignerHeaderLayout
-          icon={<ApprovalMark name={name} icon={info?.icon} size='lg' />}
           title={<DesignerTitle>{name}</DesignerTitle>}
           badges={
+            editable ? (
+              <SaveStateIndicator
+                state={saveState}
+                label={t(`admin.environmentPeople.${SAVE_LABELS[saveState]}`)}
+              />
+            ) : null
+          }
+          meta={
             <>
               <VersionSwitcher
                 versions={allVersions}
@@ -491,6 +507,25 @@ function CommunityVersionViewer({
                 approvalEnabled={overview.enabled}
                 onSelect={(no) => void navigate(versionPath(no))}
               />
+              {category ? (
+                <span className='inline-flex h-6 items-center gap-1 text-xs text-muted-foreground'>
+                  <Tag aria-hidden className='size-3' />
+                  {category}
+                </span>
+              ) : null}
+            </>
+          }
+          actions={
+            <>
+              <Button
+                variant='outline'
+                size='sm'
+                className='max-md:hidden'
+                onClick={() => setDrawerOpen(true)}
+              >
+                <History aria-hidden />
+                {t('admin.versionPage.versions.history')}
+              </Button>
               {showPrimaryAction ? (
                 <Button
                   size='sm'
@@ -523,38 +558,6 @@ function CommunityVersionViewer({
                   </span>
                 </Button>
               ) : null}
-            </>
-          }
-          meta={
-            category ? (
-              <span className='inline-flex h-6 items-center gap-1 text-xs text-muted-foreground'>
-                <Tag aria-hidden className='size-3' />
-                {category}
-              </span>
-            ) : null
-          }
-          actions={
-            <>
-              {editable ? (
-                <span
-                  aria-live='polite'
-                  className='mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground'
-                >
-                  <SaveIcon
-                    aria-hidden
-                    className={saving ? 'size-3.5 animate-spin' : 'size-3.5'}
-                  />
-                  {t(`admin.environmentPeople.${saveState}`)}
-                </span>
-              ) : null}
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setDrawerOpen(true)}
-              >
-                <History aria-hidden />
-                {t('admin.versionPage.versions.history')}
-              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -584,6 +587,14 @@ function CommunityVersionViewer({
                   >
                     {t('admin.versionPage.flowSwitch')}
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator className='md:hidden' />
+                  <DropdownMenuItem
+                    className='md:hidden'
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    <History aria-hidden />
+                    {t('admin.versionPage.versions.history')}
+                  </DropdownMenuItem>
                   {access.remove ? (
                     <>
                       <DropdownMenuSeparator />

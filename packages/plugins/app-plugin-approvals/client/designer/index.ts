@@ -96,6 +96,8 @@ export { FlowListView } from './flow-list-view.js';
 export {
   DesignerHeaderLayout,
   LockedNotice,
+  SaveStateIndicator,
+  type SaveStateIndicatorProps,
   VersionSwitcher,
 } from './header.js';
 export {

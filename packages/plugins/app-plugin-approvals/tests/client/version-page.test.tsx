@@ -39,6 +39,11 @@ import {
 import { ApprovalDisplay } from '../../client/designer/approval-display.js';
 import { readFlow } from '../../client/designer/flow-model.js';
 import {
+  DesignerHeaderLayout,
+  SaveStateIndicator,
+} from '../../client/designer/header.js';
+import { ApplicantGuide } from '../../client/designer/start-entry.js';
+import {
   NoticeTable,
   type NoticeTableEditor,
   type NoticeTableProps,
@@ -2831,10 +2836,15 @@ describe('people of a version in this environment', () => {
       ).toBeVisible();
     };
     await add();
-    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(
+      within(header).getByText('The change was not saved.').parentElement,
+    ).toHaveClass('text-destructive');
+    expect(within(header).queryByText('Unsaved changes')).toBeNull();
     expect(page.toasts()).toHaveLength(1);
     await user.click(within(gm).getByRole('button', { name: 'Discard' }));
     expect(within(gm).queryByText('Sales')).toBeNull();
+    expect(within(header).getByText('Saved automatically')).toBeVisible();
 
     await add();
     await user.click(within(gm).getByRole('button', { name: 'Retry' }));
@@ -3283,5 +3293,135 @@ describe('access requirements', () => {
     expect(await screen.findByLabelText('Access')).toHaveTextContent(
       'view,manageFlows,configure',
     );
+  });
+});
+
+describe('designer header layout and shared slots', () => {
+  it('renders DesignerHeaderLayout without an icon or max-md:w-full actions wrapper', async () => {
+    await open(
+      '/',
+      { flows: ['view'], calls: [] },
+      <DesignerHeaderLayout
+        title={<h1>Travel request</h1>}
+        badges={<span data-testid='title-badge'>Saved</span>}
+        meta={<span data-testid='meta-row'>V1 Active</span>}
+        actions={<button type='button'>Enable</button>}
+      />,
+    );
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('grid-cols-[minmax(0,1fr)_auto]');
+    expect(screen.getByTestId('title-badge')).toBeInTheDocument();
+    const enableButton = screen.getByRole('button', { name: 'Enable' });
+    expect(enableButton.parentElement?.className).not.toContain(
+      'max-md:w-full',
+    );
+    expect(screen.getByTestId('meta-row').parentElement?.className).toContain(
+      'col-span-2',
+    );
+  });
+
+  it('keeps one stable aria-live node across SaveStateIndicator transitions', async () => {
+    function SaveProbe(): ReactElement {
+      const [state, setState] = useState<
+        'saved' | 'saving' | 'unsaved' | 'failed'
+      >('saving');
+      return (
+        <div>
+          <SaveStateIndicator state={state} label={`status:${state}`} />
+          <button type='button' onClick={() => setState('saved')}>
+            to-saved
+          </button>
+          <button type='button' onClick={() => setState('unsaved')}>
+            to-unsaved
+          </button>
+          <button type='button' onClick={() => setState('failed')}>
+            to-failed
+          </button>
+        </div>
+      );
+    }
+
+    await open('/', { flows: ['view'], calls: [] }, <SaveProbe />);
+    const liveNode = screen.getByText('status:saving').closest('[aria-live]');
+    expect(liveNode).not.toBeNull();
+    expect(screen.getByText('status:saving').className).toContain(
+      'max-sm:sr-only',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'to-saved' }));
+    const afterSaved = screen.getByText('status:saved');
+    expect(afterSaved.closest('[aria-live]')).toBe(liveNode);
+    expect(afterSaved.className).toContain('sr-only');
+    // The icon is the only visible cue here, so it keeps the full-contrast token.
+    expect(afterSaved.parentElement).toHaveClass('text-muted-foreground');
+
+    fireEvent.click(screen.getByRole('button', { name: 'to-unsaved' }));
+    expect(screen.getByText('status:unsaved').closest('[aria-live]')).toBe(
+      liveNode,
+    );
+    expect(
+      screen.getByText('status:unsaved').parentElement?.className,
+    ).toContain('text-(--status-warning)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'to-failed' }));
+    expect(screen.getByText('status:failed').closest('[aria-live]')).toBe(
+      liveNode,
+    );
+    expect(
+      screen.getByText('status:failed').parentElement?.className,
+    ).toContain('text-destructive');
+  });
+
+  it('lets ApplicantGuide replace the preview mark with iconControl', async () => {
+    await open(
+      '/',
+      { flows: ['view'], calls: [] },
+      <ApplicantGuide
+        name='Business trip'
+        category='People'
+        value='Submit before booking.'
+        iconControl={<button type='button'>Pick custom icon</button>}
+      />,
+    );
+    const preview = document.querySelector('[data-slot="approval-preview"]');
+    expect(preview).not.toBeNull();
+    expect(
+      within(preview as HTMLElement).getByRole('button', {
+        name: 'Pick custom icon',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows community header with quiet save indicator beside title, minimalist switcher in meta, and Enable on the right', async () => {
+    await open('/settings/approvals/flows/trip/1/flow', {
+      flows: ['view', 'publish', 'configure'],
+      overview: { enabled: false },
+      calls: [],
+    });
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Business trip',
+    });
+    const header = heading.closest('header')!;
+    expect(header.querySelector('[data-slot="approval-mark"]')).toBeNull();
+
+    // Minimalist ghost version switcher without em-dash lives in the second meta row.
+    const switcher = within(header).getByRole('button', {
+      name: 'Switch version',
+    });
+    expect(switcher.textContent).not.toContain('—');
+    expect(switcher.closest('.col-span-2')).not.toBeNull();
+
+    // Quiet auto-save text is sr-only beside the heading inside a stable aria-live region.
+    const savedText = within(header).getByText('Saved automatically');
+    expect(savedText.className).toContain('sr-only');
+    expect(savedText.closest('[aria-live="polite"]')).not.toBeNull();
+
+    // Primary Enable button sits beside the actions menu, not inside the title/meta rows.
+    const enableButton = within(header).getByRole('button', { name: 'Enable' });
+    const moreButton = within(header).getByRole('button', {
+      name: 'More actions for Business trip',
+    });
+    expect(enableButton.parentElement).toBe(moreButton.parentElement);
   });
 });
