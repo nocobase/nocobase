@@ -1,7 +1,8 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useResolvedPath } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -41,6 +42,11 @@ export default function PersonalKeyDetailPage(): ReactElement {
     revokeKey,
     rotateKey,
   } = usePersonalKeyDetail(t);
+  const { pathname: list } = useResolvedPath('..');
+  usePageBreadcrumb([
+    { label: t('navigation.personal'), to: list },
+    { label: key?.name || t('detail.breadcrumb') },
+  ]);
   return (
     <PageContainer>
       <PageHeader

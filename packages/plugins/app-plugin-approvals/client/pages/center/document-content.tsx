@@ -28,7 +28,7 @@ import {
   Undo2,
   MoreHorizontal,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useHref, useLocation, useNavigate, useParams } from 'react-router';
 
 import { CopyStatus, CopyToggle } from './copy-status.js';
@@ -139,7 +139,7 @@ import {
 } from './shared.js';
 import { StartForm } from './start-form-content.js';
 
-import { ADMIN_DOCUMENTS_PATH, ADMIN_PATH, adminPath } from '../admin/paths.js';
+import { ADMIN_DOCUMENTS_PATH, ADMIN_PATH } from '../admin/paths.js';
 
 const MAX_EVENT_PAGES = 20;
 
@@ -203,21 +203,27 @@ function DocumentPage({ id }: { id: string }): ReactElement {
       ? `${CENTER_ROUTE_PREFIX}${source.box}`
       : undefined);
   useNavigationSelection(fromAdmin ? undefined : selectionRouteId);
+  // Approval management names the document itself, once it has loaded.
+  const [loaded, setLoaded] = useState<ApprovalDocument>();
+  const title = loaded?.title.trim() || loaded?.name;
   usePageBreadcrumb([
     ...(fromAdmin
-      ? [
-          { label: t('nav.admin'), to: adminPath() },
-          ...(inAdmin || source?.from.startsWith(ADMIN_DOCUMENTS_PATH)
-            ? [{ label: t('admin.sections.documents'), to: back }]
-            : []),
-        ]
+      ? [{ label: t('nav.admin'), to: back }]
       : [
           { label: t('nav.center'), to: tasksPath('pending') },
           ...(boxLabel ? [{ label: boxLabel, to: back }] : []),
         ]),
-    { label: t('center.detail.title') },
+    { label: (fromAdmin && title) || t('center.detail.title') },
   ]);
-  return <DocumentDetail key={id} id={id} source={source} back={back} />;
+  return (
+    <DocumentDetail
+      key={id}
+      id={id}
+      source={source}
+      back={back}
+      onDocumentLoaded={setLoaded}
+    />
+  );
 }
 
 export interface DocumentDetailProps {
@@ -225,6 +231,8 @@ export interface DocumentDetailProps {
   readonly source: Partial<DocumentLinkState> | null;
   /** Where the way back leads, for a document on a page of its own. */
   readonly back?: string;
+  /** Told each version of the document the page shows, such as for a page that names it in its breadcrumb. */
+  readonly onDocumentLoaded?: (document: ApprovalDocument) => void;
   /** Beside a list: shows the list again, on a screen that has room for one of the two. */
   readonly onBack?: () => void;
   /** Beside a list: the viewer has nothing left to do on this document. */
@@ -276,6 +284,7 @@ export function DocumentDetail({
   id,
   source,
   back = tasksPath('pending'),
+  onDocumentLoaded,
   onBack,
   onHandled,
   onRemoved,
@@ -366,6 +375,9 @@ export function DocumentDetail({
         };
   if (current !== shown) setShown(current);
   const data = current?.document;
+  useEffect(() => {
+    if (data) onDocumentLoaded?.(data);
+  }, [data, onDocumentLoaded]);
   const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.

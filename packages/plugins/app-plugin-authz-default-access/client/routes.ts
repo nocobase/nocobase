@@ -14,7 +14,6 @@ const routes: readonly AppClientRouteContribution[] = [
       auth: 'required',
       authz: pageAccess('settings.defaultAccess'),
       navigation: { title: 'resourceTitle', icon: ListFilter },
-      breadcrumb: { title: 'resourceTitle' },
       componentLoader: () => import('./data-rules.js'),
       children: [
         {

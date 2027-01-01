@@ -148,6 +148,70 @@ describe('parent navigation', () => {
     ).toHaveAttribute('href', '/orders');
   });
 
+  describe('inside a settings module', () => {
+    const role = {
+      ...page('role', '/roles/:key/edit'),
+      breadcrumb: { title: 'Edit role' },
+    };
+    // A tab keeps its module's trail whatever it declares, an older plugin's `breadcrumb` included.
+    const tab = {
+      ...page('roles', '/roles', [role, page('role-dialog', '/roles/new')]),
+      navigation: { title: 'Roles' },
+      breadcrumb: { title: 'Roles' },
+    };
+    const group = {
+      ...page('access', '/', [tab]),
+      componentLoader: undefined,
+      kind: 'module' as const,
+      breadcrumb: { title: 'Roles & permissions' },
+    };
+    const mount = (path: string, tree: AppClientRegisteredRoute[] = [group]) =>
+      render(
+        <TestI18nProvider runtime={runtime}>
+          <MemoryRouter initialEntries={['/roles?q=sales']}>
+            <RouteTreeProvider routes={tree} access={allowed}>
+              <PageBreadcrumbProvider>
+                <Breadcrumbs />
+                <Link to={path}>Open</Link>
+              </PageBreadcrumbProvider>
+            </RouteTreeProvider>
+          </MemoryRouter>
+        </TestI18nProvider>,
+      );
+
+    it('names the module alone, as the current page, on a tab and on a dialog over it', () => {
+      mount('/roles/new');
+      for (const open of [false, true]) {
+        if (open) fireEvent.click(screen.getByRole('link', { name: 'Open' }));
+        expect(screen.getByText('Roles & permissions')).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        expect(screen.queryByText('Roles')).not.toBeInTheDocument();
+      }
+    });
+
+    it('links the module to the tab a deeper page was opened from, with its query', () => {
+      mount('/roles/sales/edit');
+      fireEvent.click(screen.getByRole('link', { name: 'Open' }));
+      expect(screen.getByText('Edit role')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(screen.queryByText('Roles')).not.toBeInTheDocument();
+      for (const name of ['Roles & permissions', 'Back to Roles & permissions'])
+        expect(screen.getByRole('link', { name })).toHaveAttribute(
+          'href',
+          '/roles?q=sales',
+        );
+    });
+
+    it('keeps the pages of a module group that names no level', () => {
+      mount('/roles', [{ ...group, breadcrumb: undefined }]);
+      expect(screen.getByText('Roles')).toHaveAttribute('aria-current', 'page');
+    });
+  });
+
   it('uses the same source and state for the desktop breadcrumb and mobile parent link', () => {
     renderTrail();
     const desktop = screen.getByRole('link', { name: 'Completed' });

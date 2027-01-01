@@ -68,6 +68,24 @@ describe('department routes', () => {
     ]);
   });
 
+  it('name the module, not its tabs, in the breadcrumb of System settings', () => {
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-plugin-department',
+        routes: departmentRoutes(),
+      },
+    ]);
+    const all = (
+      list: readonly AppClientRegisteredRoute[],
+    ): readonly AppClientRegisteredRoute[] =>
+      list.flatMap((route) => [route, ...all(route.children ?? [])]);
+    expect(
+      all(routes)
+        .filter((route) => route.breadcrumb)
+        .map((route) => [route.name, route.kind]),
+    ).toEqual([['department', 'module']]);
+  });
+
   it('copy the chosen pages into the business menu under their own route names', () => {
     const mounted = entries(
       departmentRoutes({

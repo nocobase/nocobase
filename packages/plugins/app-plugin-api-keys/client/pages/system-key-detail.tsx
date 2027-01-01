@@ -1,7 +1,8 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { HistoryIcon, InfoIcon, KeyRoundIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useResolvedPath } from 'react-router';
 import { cn } from 'cn';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -54,6 +55,11 @@ export default function SystemKeyDetailPage(): ReactElement {
     disableKey,
     deleteKey,
   } = useSystemKeyDetail(t);
+  const { pathname: list } = useResolvedPath('..');
+  usePageBreadcrumb([
+    { label: t('navigation.system'), to: list },
+    { label: key?.name || t('system.detail.breadcrumb') },
+  ]);
   return (
     <PageContainer>
       <PageHeader

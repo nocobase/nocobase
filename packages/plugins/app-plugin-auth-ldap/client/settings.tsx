@@ -1,5 +1,9 @@
 /** The parts System settings › Authentication › LDAP / Active Directory is composed of. */
-import { useApiClient } from '@nocobase/app-client';
+import {
+  useApiClient,
+  useNavigationSelection,
+  usePageBreadcrumb,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
@@ -13,7 +17,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { useResolvedPath } from 'react-router';
 
+import { AUTHENTICATION_SETTINGS_ROUTE_ID } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 
 import type {
@@ -273,6 +279,20 @@ function PermissionSetName({
  */
 export function LdapSettingsContent(): ReactElement {
   const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
+  // The parent keeps the name the Authentication page has in the settings menu.
+  const { t: tAuthentication } = useTranslation(
+    '@nocobase/app-plugin-authentication',
+  );
+  // The route is registered on its own beside Authentication, so only the address says which page it is under.
+  const { pathname: parent } = useResolvedPath('..', { relative: 'path' });
+  useNavigationSelection(AUTHENTICATION_SETTINGS_ROUTE_ID);
+  usePageBreadcrumb([
+    {
+      label: tAuthentication('settings.title'),
+      to: parent,
+    },
+    { label: t('settings.title') },
+  ]);
   const settings = useLdapSettings();
   const issueText = useIssueText();
   const yesNo = (value: boolean): string =>

@@ -437,6 +437,29 @@ describe('documents management', () => {
   });
 });
 describe('an administrator on a document', () => {
+  it.each([
+    ['its title', { title: 'Trip to Berlin' }, 'Trip to Berlin'],
+    ['its approval without one', { title: '' }, 'Business trip'],
+  ])('names the document by %s under the module', async (_by, data, name) => {
+    await open(`${DOCUMENTS_PATH}/7`, (call) => {
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document(data) };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      return Response.json({}, { status: 404 });
+    });
+    const trail = screen.getByLabelText('Breadcrumb');
+    await waitFor(() =>
+      expect(trail).toHaveTextContent(new RegExp(`^Approvals / ${name}$`, 'u')),
+    );
+  });
+
+  it('keeps a generic name for a document that cannot be read', async () => {
+    await open(`${DOCUMENTS_PATH}/7`, () => Response.json({}, { status: 404 }));
+    expect(screen.getByLabelText('Breadcrumb')).toHaveTextContent(
+      /^Approvals \/ Approval$/u,
+    );
+  });
+
   it('terminates a document with a reason and offers no transfer for someone else without an extension', async () => {
     const calls: ApiCall[] = [];
     const bobs = task({ id: '701', assignee: BOB, allowed: [] });

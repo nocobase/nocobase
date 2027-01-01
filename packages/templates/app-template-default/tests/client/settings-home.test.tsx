@@ -212,13 +212,24 @@ it('explains when there is nothing to manage', async () => {
   expect(screen.queryByRole('status', { name: 'Route' })).toBeNull();
 });
 
-it('links the System settings breadcrumb back to the home from a module view', async () => {
-  await mount({}, '/settings/roles');
+it.each([
+  '/settings/roles',
+  '/settings/roles/admin/edit',
+  '/settings/default-access',
+  '/settings/sharing-rules',
+  '/settings/restriction-rules',
+  '/settings/permission-check',
+])('stops the breadcrumb at the module on %s', async (route) => {
+  await mount({}, route);
   const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
   expect(
     await within(trail).findByRole('link', { name: 'System settings' }),
   ).toHaveAttribute('href', '/main/settings');
-  expect(within(trail).getByText('Roles & permissions')).toBeVisible();
+  expect(within(trail).getByText('Roles & permissions')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(trail).toHaveTextContent(/^System settingsRoles & permissions$/u);
 });
 
 it('describes a settings module under its title and switches between its views', async () => {

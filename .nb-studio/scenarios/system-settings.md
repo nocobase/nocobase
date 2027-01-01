@@ -17,6 +17,11 @@ function: System settings navigation
     "permission": true
   },
   {
+    "key": "system-settings.breadcrumb",
+    "title": "An administrator goes back to a settings module from a page inside it",
+    "expected": "On every tab of a settings module, such as Roles & permissions, Departments, API keys or Approvals, the page header reads System settings › module name without naming the tab or the role selected beside its list. Opening a system key, an approval, a flow or the LDAP page adds its name as the third and last level, and clicking the module name returns to the tab it was opened from. On the LDAP page, Authentication stays highlighted in the settings menu."
+  },
+  {
     "key": "system-settings.desktop-search",
     "title": "An administrator finds a setting by name on a desktop",
     "expected": "The search box fills the row under the sidebar header, across the sidebar's width, with a light gray fill and no border, its icon and text lined up with the menu's icons and names; the fill deepens slightly on hover, and focusing the box shows a clear background, border and focus ring, in light and dark mode. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
