@@ -91,6 +91,48 @@ describe('HR source', () => {
     },
   );
 
+  it('rejects invalid saved addresses before testing or reading', async () => {
+    const requests: string[] = [];
+    const url = await hrSystem((req, res) => {
+      requests.push(req.url!);
+      res.end();
+    });
+    for (const prefix of [
+      '\t',
+      '\n',
+      '\r',
+      ' ',
+      '\u0001',
+      ',',
+      ';',
+      'user@',
+      '@',
+    ]) {
+      const baseUrl = url.replace('//', `//${prefix}`);
+      const connection = { baseUrl, apiKey: DEMO_API_KEY };
+      expect(hrSource.connectionFields![0].validate!(baseUrl)).not.toBeNull();
+      await expect(
+        hrSource.test!(connection, context.signal),
+      ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+      await expect(hrSource.read(connection, context)).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it('stops at a redirect', async () => {
+    const requests: string[] = [];
+    const baseUrl = await hrSystem((req, res) => {
+      requests.push(req.url!);
+      res.writeHead(302, { location: '/other' }).end();
+    });
+    await expect(
+      hrSource.read({ baseUrl, apiKey: DEMO_API_KEY }, context),
+    ).rejects.toMatchObject({ code: 'UNREACHABLE' });
+    expect(requests).toEqual(['/organization']);
+  });
+
   it('accepts only a full address', () => {
     const { validate } = hrSource.connectionFields![0];
     expect(validate!('https://hr.example.com')).toBeNull();

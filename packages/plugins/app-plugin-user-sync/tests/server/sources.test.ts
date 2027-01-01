@@ -210,7 +210,13 @@ beforeAll(async () => {
   });
   admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   types = testApp.application.container.resolve(userSyncSourceTypesToken);
-  types.register(directory);
+  types.register({
+    ...directory,
+    connectionFields: [
+      ...(directory.connectionFields ?? []),
+      { path: 'backup', type: 'string', label: directory.label },
+    ],
+  });
   disableHr = types.register(hr);
 }, 120_000);
 afterAll(() => testApp?.close());
@@ -640,6 +646,96 @@ describe('a server address that changes', () => {
       (
         await change(source, {
           connection: { ...elsewhere, bind: { password: 'again' } },
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('requires a password before contacting or saving a previously empty backup server', async () => {
+    const source = await add(ownDirectory());
+    const contacted = received.length;
+    for (const backup of [
+      'ht\ttp:\t//127.0.0.1:8080',
+      '\u0001http:/127.0.0.1:8080',
+    ]) {
+      const connection = { ...source.connection, backup };
+      expect(
+        await send('POST', '/sources/testConnection', {
+          sourceType: 'directory',
+          sourceId: source.id,
+          connection,
+        }),
+      ).toMatchObject(required);
+      expect(await change(source, { connection })).toMatchObject(required);
+      expect(received).toHaveLength(contacted);
+      expect(await read(source.id)).toEqual(source);
+    }
+  });
+
+  it('tests and saves the same trimmed server addresses', async () => {
+    const backup = 'https://backup.example.com';
+    const urls = ['ldaps://one.example.com'];
+    const input = ownDirectory();
+    const source = await add({
+      ...input,
+      connection: { ...input.connection, backup },
+    });
+    const connection = {
+      ...source.connection,
+      backup: ' ' + backup + ' ',
+      urls: [' ' + urls[0] + '\n'],
+    };
+    expect(
+      await send('POST', '/sources/testConnection', {
+        sourceType: 'directory',
+        sourceId: source.id,
+        connection,
+      }),
+    ).toMatchObject({ status: 204 });
+    expect(received.at(-1)).toMatchObject({ backup, urls });
+    expect(await change(source, { connection })).toMatchObject({ status: 200 });
+    expect((await read(source.id)).connection).toMatchObject({ backup, urls });
+  });
+
+  it('checks whole addresses before testing or saving a retained password', async () => {
+    const source = await add(ownDirectory());
+    const contacted = received.length;
+    const host = 'ldaps://one.example.com';
+    for (const url of [
+      ...['\t', '\n', '\r', ' ', '\u0001'].map(
+        (c) => `ldaps://${c}one.example.com`,
+      ),
+      host + ',.test',
+      host + ';.test',
+      host + '/x,https://other.test',
+      '\u0001' + host,
+      '\t' + host,
+      'ldaps://[',
+      'unrecognized target',
+      'ldap://one.example.com',
+      host + ':1234',
+    ]) {
+      const connection = {
+        ...elsewhere,
+        urls: [url],
+        bind: { password: { set: true } },
+      };
+      expect(await change(source, { connection })).toMatchObject(required);
+      expect(
+        await send('POST', '/sources/testConnection', {
+          sourceType: 'directory',
+          sourceId: source.id,
+          connection,
+        }),
+      ).toMatchObject(required);
+    }
+    expect(received).toHaveLength(contacted);
+    expect((await read(source.id)).connection).toEqual(source.connection);
+    expect(
+      (
+        await change(source, {
+          connection: { ...elsewhere, urls: [host + '/path'] },
+          options: { baseDn: 'dc=a,dc=b' },
         })
       ).status,
     ).toBe(200);
