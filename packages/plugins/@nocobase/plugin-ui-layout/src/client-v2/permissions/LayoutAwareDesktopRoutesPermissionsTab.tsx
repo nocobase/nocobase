@@ -240,16 +240,41 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
     () => filterRouteItems(displayRouteItems, routeKeyword, t),
     [displayRouteItems, routeKeyword, t],
   );
-  const visibleIds = useMemo(() => getEditableRouteIds(visibleRouteItems), [visibleRouteItems]);
   const itemById = useMemo(() => new Map(flatItems.map((item) => [item.id, item])), [flatItems]);
-  const visibleIdsWithDescendants = useMemo(
-    () => getRouteIdsWithAllDescendants(visibleRouteItems, itemById),
-    [itemById, visibleRouteItems],
-  );
-  const visibleSelectedCount = useMemo(() => {
-    const selectedIdSet = new Set(selectedIds);
-    return visibleIds.filter((id) => selectedIdSet.has(id)).length;
-  }, [selectedIds, visibleIds]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const { headerIds, wouldGrantOutsideSearch } = useMemo(() => {
+    const ids = getEditableRouteIds(visibleRouteItems);
+    if (!routeKeyword.trim()) {
+      return { headerIds: ids, wouldGrantOutsideSearch: false };
+    }
+
+    const matches = new Set(ids);
+    const requiredParents = new Set<number>();
+    let wouldGrantOutsideSearch = false;
+    for (const id of selectedIdSet) {
+      if (matches.has(id)) {
+        continue;
+      }
+      let firstMissingParent: number | undefined;
+      let parentId = itemById.get(id)?.parentId;
+      while (parentId !== undefined) {
+        if (selectedIdSet.has(parentId)) {
+          // Clearing the results must preserve the path to grants outside the search.
+          requiredParents.add(parentId);
+        } else {
+          firstMissingParent ??= parentId;
+        }
+        parentId = itemById.get(parentId)?.parentId;
+      }
+      // New routes can be assigned without their parents. The filtered tree includes all
+      // ancestors of each match, so adding the nearest missing parent would unlock this route.
+      if (firstMissingParent !== undefined && matches.has(firstMissingParent)) {
+        wouldGrantOutsideSearch = true;
+      }
+    }
+    return { headerIds: ids.filter((id) => !requiredParents.has(id)), wouldGrantOutsideSearch };
+  }, [visibleRouteItems, routeKeyword, selectedIdSet, itemById]);
+  const headerSelectedCount = headerIds.filter((id) => selectedIdSet.has(id)).length;
   const emptyText = routeService.error
     ? t('Failed to load routes')
     : routeKeyword.trim()
@@ -338,13 +363,19 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
   });
 
   const setAll = useMemoizedFn(async () => {
-    const selectedIdSet = new Set(selectedIds);
-    const visibleIdSet = new Set(visibleIds);
-    const visibleIdWithDescendantsSet = new Set(visibleIdsWithDescendants);
-    const visibleAllSelected = !!visibleIds.length && visibleIds.every((id) => selectedIdSet.has(id));
-    const nextIds = visibleAllSelected
-      ? selectedIds.filter((id) => !visibleIdSet.has(id) && !visibleIdWithDescendantsSet.has(id))
-      : uniq([...selectedIds, ...visibleIdsWithDescendants]);
+    const clear = headerSelectedCount === headerIds.length;
+    if (!clear && wouldGrantOutsideSearch) {
+      ctx.message.warning(
+        t(
+          'Selecting all would grant access to routes outside the search results. Clear the search to review them first.',
+        ),
+      );
+      return;
+    }
+    const targets = new Set(
+      routeKeyword.trim() ? headerIds : getRouteIdsWithAllDescendants(visibleRouteItems, itemById),
+    );
+    const nextIds = clear ? selectedIds.filter((id) => !targets.has(id)) : uniq([...selectedIds, ...targets]);
     await applyPermissionChanges(nextIds);
   });
 
@@ -389,10 +420,10 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
         dataIndex: 'accessible',
         title: (
           <Checkbox
-            checked={!!visibleIds.length && visibleSelectedCount === visibleIds.length}
-            indeterminate={visibleSelectedCount > 0 && visibleSelectedCount < visibleIds.length}
+            checked={!!headerIds.length && headerSelectedCount === headerIds.length}
+            indeterminate={headerSelectedCount > 0 && headerSelectedCount < headerIds.length}
             disabled={
-              !visibleIds.length ||
+              !headerIds.length ||
               routeService.loading ||
               roleScopedRouteService.loading ||
               !!routeService.error ||
@@ -427,8 +458,8 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
       setAll,
       t,
       toggleItem,
-      visibleIds.length,
-      visibleSelectedCount,
+      headerIds.length,
+      headerSelectedCount,
       routeService.loading,
       routeService.error,
       roleScopedRouteService.loading,

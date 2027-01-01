@@ -49,6 +49,7 @@ const flowMocks = vi.hoisted(() => ({
         };
         message: {
           success: ReturnType<typeof vi.fn>;
+          warning: ReturnType<typeof vi.fn>;
         };
       }
     | undefined,
@@ -456,6 +457,187 @@ describe('plugin-ui-layout route permissions', () => {
     expect(resource.roleRoutesRemove).toHaveBeenCalledWith({ values: [9, 10, 1] });
   });
 
+  it.each([
+    { activeKey: 'menu', Tab: LayoutAwareDesktopRoutesPermissionsTab, keyword: 'Orders' },
+    { activeKey: 'mobile-routes', Tab: MobileRoutesPermissionsTab, keyword: '/orders' },
+  ])('limits select-all to search results and their ancestors in $activeKey', async ({ activeKey, Tab, keyword }) => {
+    const routes = [
+      {
+        id: 1,
+        title: 'Sales',
+        type: 'group',
+        children: [
+          { id: 2, title: 'Orders', type: 'flowPage', options: { path: '/orders' } },
+          { id: 3, title: 'Invoices', type: 'flowPage' },
+        ],
+      },
+    ];
+    const resource = createRoutePermissionResources({
+      selectedRouteIds: [],
+      desktopRoutes: routes,
+      mobileRoutes: routes,
+    });
+    flowMocks.context = resource.context;
+    const user = userEvent.setup();
+    render(<Tab activeKey={activeKey} activeRole={{ name: 'route-member', title: 'Member' }} onRoleChange={vi.fn()} />);
+
+    await screen.findByText('Sales');
+    await act(() => user.type(screen.getByPlaceholderText('Search routes'), keyword));
+    expect(await screen.findByText('Orders')).toBeInTheDocument();
+    expect(screen.queryByText('Invoices')).not.toBeInTheDocument();
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    await act(() => user.click(all));
+    await waitFor(() => expect(all).toBeChecked());
+    expect(resource.roleRoutesAdd).toHaveBeenCalledWith({ values: [1, 2] });
+    await act(() => user.click(all));
+    await waitFor(() => expect(all).not.toBeChecked());
+    expect(resource.roleRoutesRemove).toHaveBeenCalledWith({ values: [1, 2] });
+    expect(resource.getSelectedRouteIds()).toEqual([]);
+  });
+
+  it.each([
+    { activeKey: 'menu', Tab: LayoutAwareDesktopRoutesPermissionsTab, allowNewMenu: true, selected: [4] },
+    { activeKey: 'mobile-routes', Tab: MobileRoutesPermissionsTab, allowNewMenu: false, selected: [2, 4] },
+  ])(
+    'blocks filtered select-all when a missing ancestor would unlock another route in $activeKey',
+    async ({ activeKey, Tab, allowNewMenu, selected }) => {
+      // New routes can be granted without their ancestors, even if the default is later switched off.
+      const routes = [
+        {
+          id: 1,
+          title: 'Sales',
+          type: 'group',
+          children: [
+            {
+              id: 2,
+              title: 'Records',
+              type: 'group',
+              children: [
+                { id: 3, title: 'Orders', type: 'flowPage' },
+                { id: 4, title: 'Invoices', type: 'flowPage' },
+              ],
+            },
+          ],
+        },
+      ];
+      const resource = createRoutePermissionResources({
+        selectedRouteIds: selected,
+        desktopRoutes: routes,
+        mobileRoutes: routes,
+      });
+      flowMocks.context = resource.context;
+      const user = userEvent.setup();
+      render(
+        <Tab
+          activeKey={activeKey}
+          activeRole={{ name: 'route-member', title: 'Member', allowNewMenu }}
+          onRoleChange={vi.fn()}
+        />,
+      );
+      await screen.findByText('Sales');
+      const search = screen.getByPlaceholderText('Search routes');
+      await act(() => user.type(search, 'Orders'));
+      expect(await screen.findByText('Orders')).toBeInTheDocument();
+      expect(screen.queryByText('Invoices')).not.toBeInTheDocument();
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      await act(() => user.click(all));
+      expect(resource.context.message.warning).toHaveBeenCalledOnce();
+      expect(resource.roleRoutesAdd).not.toHaveBeenCalled();
+      expect(resource.roleRoutesRemove).not.toHaveBeenCalled();
+      expect(resource.messageSuccess).not.toHaveBeenCalled();
+      expect(resource.getSelectedRouteIds()).toEqual(selected);
+      expect(all).not.toBeChecked();
+
+      await act(() => user.clear(search));
+      await act(() => user.click(all));
+      await waitFor(() => expect(all).toBeChecked());
+      expect(resource.getSelectedRouteIds().sort()).toEqual([1, 2, 3, 4]);
+    },
+  );
+
+  it('allows filtered select-all when an unmatched grant still has an unselected parent', async () => {
+    const resource = createRoutePermissionResources({
+      selectedRouteIds: [4],
+      desktopRoutes: [
+        {
+          id: 1,
+          title: 'Sales',
+          type: 'group',
+          children: [
+            { id: 2, title: 'Orders', type: 'flowPage' },
+            { id: 3, title: 'Billing', type: 'group', children: [{ id: 4, title: 'Invoices', type: 'flowPage' }] },
+          ],
+        },
+      ],
+    });
+    flowMocks.context = resource.context;
+    const user = userEvent.setup();
+    render(
+      <LayoutAwareDesktopRoutesPermissionsTab
+        activeKey="menu"
+        activeRole={{ name: 'route-member', title: 'Member' }}
+        onRoleChange={vi.fn()}
+      />,
+    );
+    await screen.findByText('Sales');
+    await act(() => user.type(screen.getByPlaceholderText('Search routes'), 'Orders'));
+    await act(() => user.click(screen.getByRole('checkbox', { name: 'Allow access' })));
+    await waitFor(() => expect(resource.roleRoutesAdd).toHaveBeenCalledWith({ values: [1, 2] }));
+    expect(resource.context.message.warning).not.toHaveBeenCalled();
+    expect(resource.getSelectedRouteIds()).toEqual([4, 1, 2]);
+  });
+
+  it('keeps the entire path to a previously granted sibling when clearing filtered results', async () => {
+    const resource = createRoutePermissionResources({
+      selectedRouteIds: [1, 2, 4],
+      desktopRoutes: [
+        {
+          id: 1,
+          title: 'Sales',
+          type: 'group',
+          children: [
+            {
+              id: 2,
+              title: 'Records',
+              type: 'page',
+              children: [
+                { id: 3, title: 'Orders', type: 'tabs' },
+                { id: 4, title: 'Invoices', type: 'tabs' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    flowMocks.context = resource.context;
+    const user = userEvent.setup();
+    render(
+      <LayoutAwareDesktopRoutesPermissionsTab
+        activeKey="menu"
+        activeRole={{ name: 'route-member', title: 'Member' }}
+        onRoleChange={vi.fn()}
+      />,
+    );
+    await screen.findByText('Sales');
+    const search = screen.getByPlaceholderText('Search routes');
+    await act(() => user.type(search, 'Orders'));
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    await act(() => user.click(all));
+    await waitFor(() => expect(all).toBeChecked());
+    expect(resource.roleRoutesAdd).toHaveBeenCalledWith({ values: [3] });
+    await act(() => user.click(all));
+    expect(resource.roleRoutesRemove).toHaveBeenCalledWith({ values: [3] });
+    expect(resource.getSelectedRouteIds()).toEqual([1, 2, 4]);
+    expect(all).not.toBePartiallyChecked();
+    await act(() => user.clear(search));
+    await act(() => user.type(search, 'Records'));
+    expect(all).toBeDisabled();
+    await act(() => user.clear(search));
+    await act(() => user.type(search, 'Invoices'));
+    expect(await screen.findByRole('checkbox', { name: 'Allow access to Invoices' })).toBeChecked();
+    expect(all).toBeChecked();
+  });
+
   it.each(['p1', 'p2'])('updates every ancestor when toggling fourth-level page %s', async (title) => {
     const resource = createRoutePermissionResources({
       selectedRouteIds: [],
@@ -556,11 +738,13 @@ interface TestRoute {
   id: number;
   title: string;
   type: string;
+  options?: { path: string };
   children?: TestRoute[];
 }
 
 type RoutePermissionResourceOptions = {
   desktopRoutes?: TestRoute[];
+  mobileRoutes?: TestRoute[];
   addError?: Error;
   removeError?: Error;
   selectedRouteIds: number[];
@@ -600,7 +784,7 @@ function createRoutePermissionResources(options: RoutePermissionResourceOptions)
       type: 'page',
     },
   ];
-  const mobileRoutes: TestRoute[] = [
+  const mobileRoutes: TestRoute[] = options.mobileRoutes ?? [
     {
       id: 3,
       title: 'Mobile route',
@@ -696,6 +880,7 @@ function createRoutePermissionResources(options: RoutePermissionResourceOptions)
       },
       message: {
         success: messageSuccess,
+        warning: vi.fn(),
       },
     },
     desktopRoutesList,
