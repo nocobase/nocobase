@@ -11,7 +11,7 @@ const net = require('net');
 const chalk = require('chalk');
 const execa = require('execa');
 const fg = require('fast-glob');
-const { dirname, join, resolve, sep, isAbsolute } = require('path');
+const { dirname, join, resolve, sep, isAbsolute, delimiter } = require('path');
 const { readFile, writeFile } = require('fs').promises;
 const { existsSync, mkdirSync, cpSync, writeFileSync } = require('fs');
 const dotenv = require('dotenv');
@@ -699,6 +699,12 @@ exports.initEnv = function initEnv() {
     if (!process.env[key]) {
       process.env[key] = env[key];
     }
+  }
+
+  // Generated dev entries can live outside the project. Keep inherited paths (e.g. from pnpm shims),
+  // but ensure child processes can also resolve the project's dependencies.
+  if (!process.env.NODE_PATH.split(delimiter).includes(env.NODE_PATH)) {
+    process.env.NODE_PATH += `${delimiter}${env.NODE_PATH}`;
   }
 
   const rawAppClientEntryMode = String(process.env.APP_CLIENT_ENTRY_MODE || '').trim();
