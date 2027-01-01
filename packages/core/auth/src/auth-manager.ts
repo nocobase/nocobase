@@ -39,6 +39,7 @@ export type AuthManagerOptions = {
 };
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const APP_KEY_PLACEHOLDERS = new Set(['your-secret-key', 'test-key', 'test-jwt-secret']);
 
 type AuthConfig = {
   auth: AuthExtend<Auth>; // The authentication class.
@@ -243,25 +244,34 @@ export class AuthManager {
   }
 
   private getDefaultJWTSecret(): Buffer | string {
-    if (process.env.UNSAFE_USE_DEFAULT_JWT_SECRET === 'true') {
-      return process.env.APP_KEY;
-    }
-    const jwtSecretPath = storagePathJoin('apps', 'main', 'jwt_secret.dat');
-    const jwtSecretExists = fs.existsSync(jwtSecretPath);
-    if (jwtSecretExists) {
-      const key = fs.readFileSync(jwtSecretPath);
-      if (key.length !== 32) {
-        throw new Error('Invalid api key length in file');
-      }
-      return key;
-    }
     const envKey = process.env.APP_KEY;
-    if (envKey && envKey !== 'your-secret-key' && envKey !== 'test-key') {
+    const hasCustomKey = !!envKey?.trim() && !APP_KEY_PLACEHOLDERS.has(envKey.trim());
+    if (hasCustomKey && process.env.UNSAFE_USE_DEFAULT_JWT_SECRET === 'true') {
       return envKey;
     }
-    const key = crypto.randomBytes(32);
-    fs.mkdirSync(path.dirname(jwtSecretPath), { recursive: true });
-    fs.writeFileSync(jwtSecretPath, key, { mode: 0o600 });
+    const jwtSecretPath = storagePathJoin('apps', 'main', 'jwt_secret.dat');
+    if (!fs.existsSync(jwtSecretPath)) {
+      if (hasCustomKey) {
+        return envKey;
+      }
+      fs.mkdirSync(path.dirname(jwtSecretPath), { recursive: true });
+      // Publish only the complete key. Concurrent first starts must never read a partial file or replace the winner.
+      const temporaryPath = `${jwtSecretPath}.${crypto.randomUUID()}.tmp`;
+      fs.writeFileSync(temporaryPath, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
+      try {
+        fs.linkSync(temporaryPath, jwtSecretPath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+          throw error;
+        }
+      } finally {
+        fs.unlinkSync(temporaryPath);
+      }
+    }
+    const key = fs.readFileSync(jwtSecretPath);
+    if (key.length !== 32) {
+      throw new Error('Invalid api key length in file');
+    }
     return key;
   }
 }
