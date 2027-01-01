@@ -81,6 +81,11 @@ function: Syncing users
     "expected": "The choices about departments and users are still there after going back. Leaving asks first when choices would be lost, says that nothing was changed, and the canceled sync is not in the history."
   },
   {
+    "key": "user-sync-run.permissions-refreshed",
+    "title": "The permissions of an administrator change, or the connection is restored, while they review a sync",
+    "expected": "The page goes on with the same sync: the choices about departments and users are still there, the preview can be confirmed, and the changes are written. No message says that a new sync was started."
+  },
+  {
     "key": "user-sync-run.read-failed",
     "title": "The source cannot be read, for example because of a wrong key",
     "expected": "The page shows the reason of the source plugin and leads to the settings of the source or to Authentication. Nothing was changed, the sync is not in the history, and going back shows no message about canceling."
