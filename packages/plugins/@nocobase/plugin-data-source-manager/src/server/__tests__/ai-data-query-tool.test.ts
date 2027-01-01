@@ -237,4 +237,102 @@ describe('dataQuery tool', () => {
       content: '"having" must be an object, not a JSON string. Pass structured JSON like { "count": { "$gt": 10 } }.',
     });
   });
+
+  it('should apply the user X-Timezone header to date filters before ACL and repository query', async () => {
+    const getFieldByPath = vi.fn((path: string) => {
+      if (path === 'orders.paid_at') {
+        return { type: 'datetimeTz' };
+      }
+      if (path === 'orders.due_date') {
+        return { type: 'dateOnly' };
+      }
+      return undefined;
+    });
+    getDataSource.mockReturnValue({
+      acl: {
+        name: 'ds-acl',
+        allowManager: { isAllowed },
+      },
+      collectionManager: {
+        getCollection,
+        db: {
+          getFieldByPath,
+          getRepository: () => ({
+            query: repositoryQuery,
+          }),
+        },
+      },
+    });
+    isAllowed.mockResolvedValue(true);
+
+    const tzCtx = {
+      ...ctx,
+      get: vi.fn(() => '+01:00'),
+    };
+
+    await invokeTool(
+      tzCtx,
+      {
+        dataSource: 'main',
+        collectionName: 'orders',
+        measures: [{ field: ['id'], aggregation: 'count', alias: 'count' }],
+        filter: {
+          $and: [{ paid_at: { $dateOn: '2026-12-01' } }, { due_date: { $dateOn: '2026-12-01' } }],
+        },
+      },
+      { toolCallId: 'tool-call-7', writer: vi.fn() },
+    );
+
+    expect(repositoryQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        timezone: '+01:00',
+        filter: {
+          $and: [{ paid_at: { $dateOn: '2026-12-01+01:00' } }, { due_date: { $dateOn: '2026-12-01' } }],
+        },
+      }),
+    );
+  });
+
+  it('should normalize IANA X-Timezone headers for date filters while preserving original timezone on query()', async () => {
+    const getFieldByPath = vi.fn((path: string) => (path === 'orders.paid_at' ? { type: 'datetimeTz' } : undefined));
+    getDataSource.mockReturnValue({
+      acl: {
+        name: 'ds-acl',
+        allowManager: { isAllowed },
+      },
+      collectionManager: {
+        getCollection,
+        db: {
+          getFieldByPath,
+          getRepository: () => ({
+            query: repositoryQuery,
+          }),
+        },
+      },
+    });
+
+    await invokeTool(
+      ctx,
+      {
+        dataSource: 'main',
+        collectionName: 'orders',
+        measures: [{ field: ['id'], aggregation: 'count', alias: 'count' }],
+        filter: {
+          paid_at: { $dateOn: '2026-12-01' },
+        },
+      },
+      { toolCallId: 'tool-call-8', writer: vi.fn() },
+    );
+
+    expect(applyQueryPermission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        timezone: 'Asia/Shanghai',
+        query: expect.objectContaining({
+          filter: {
+            paid_at: { $dateOn: '2026-12-01+08:00' },
+          },
+        }),
+      }),
+    );
+  });
 });

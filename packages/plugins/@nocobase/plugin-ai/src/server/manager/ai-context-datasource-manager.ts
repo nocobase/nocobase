@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { assign, QueryObject } from '@nocobase/utils';
+import { assign, dayjs, getDateVars, parseFilter, QueryObject } from '@nocobase/utils';
 import PluginAIServer from '../plugin';
 import { WorkContext, WorkContextResolveStrategy } from '../types';
 import { Context } from '@nocobase/actions';
@@ -89,8 +89,95 @@ function getQueryFieldOptions(collection: ICollection, field: string): FieldOpti
 
 function getTimezone(ctx: Context): string | undefined {
   const timezone =
-    ctx?.request?.get?.('x-timezone') ?? ctx?.request?.header?.['x-timezone'] ?? ctx?.req?.headers?.['x-timezone'];
+    ctx?.get?.('x-timezone') ||
+    ctx?.request?.get?.('x-timezone') ||
+    ctx?.request?.header?.['x-timezone'] ||
+    ctx?.req?.headers?.['x-timezone'];
   return Array.isArray(timezone) ? timezone[0] : timezone || undefined;
+}
+
+function normalizeFilterTimezone(timezone?: string): string | undefined {
+  const trimmed = timezone?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (/^[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed === 'Z' || trimmed.toUpperCase() === 'UTC') {
+    return '+00:00';
+  }
+  try {
+    const offset = dayjs().tz(trimmed).format('Z');
+    return /^[+-]\d{2}:\d{2}$/.test(offset) ? offset : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function cloneFilterValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneFilterValue(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const cloned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      cloned[k] = cloneFilterValue(v);
+    }
+    return cloned as T;
+  }
+  return value;
+}
+
+function resolveFilterField(collection: ICollection, collectionName: string, path: string, db?: any) {
+  const fieldPath = path
+    .split('.')
+    .filter((part) => !part.startsWith('$') && !/^\d+$/.test(part))
+    .join('.');
+  if (!fieldPath) {
+    return undefined;
+  }
+
+  const dbField = db?.getFieldByPath?.(`${collectionName}.${fieldPath}`);
+  if (dbField) {
+    return dbField;
+  }
+
+  const parts = fieldPath.split('.');
+  let currentCollection: ICollection | undefined = collection;
+  let currentField: any;
+
+  for (const [index, part] of parts.entries()) {
+    currentField = currentCollection?.getField?.(part);
+    if (!currentField) {
+      return undefined;
+    }
+
+    if (index === parts.length - 1) {
+      if (currentField.type) {
+        return currentField;
+      }
+      if (currentField.options) {
+        return {
+          ...currentField,
+          type: currentField.options.type,
+          timezone: currentField.timezone ?? currentField.options.timezone,
+        };
+      }
+      return currentField;
+    }
+
+    if (typeof currentField.isRelationField === 'function' && !currentField.isRelationField()) {
+      return undefined;
+    }
+
+    currentCollection =
+      typeof currentField.targetCollection === 'function'
+        ? currentField.targetCollection()
+        : currentField.targetCollection;
+  }
+
+  return undefined;
 }
 
 export class AIContextDatasourceManager {
@@ -141,6 +228,22 @@ export class AIContextDatasourceManager {
         .map((x) => x.options.name);
     }
 
+    const timezone = getTimezone(ctx);
+    const filterTimezone = normalizeFilterTimezone(timezone);
+    if (options.filter && typeof options.filter === 'object' && Object.keys(options.filter).length > 0) {
+      const dateVars = getDateVars();
+      options.filter = await parseFilter(cloneFilterValue(options.filter), {
+        timezone: filterTimezone,
+        now: dateVars.now,
+        getField: (path: string) =>
+          resolveFilterField(collection, collectionName, path, (ds.collectionManager as any)?.db),
+        vars: {
+          $date: dateVars,
+          $nDate: dateVars,
+        },
+      });
+    }
+
     const skip = await ds.acl.allowManager.isAllowed(resource, action, ctx);
     if (!skip) {
       const roles = ctx.state.currentRoles || ['anonymous'];
@@ -157,7 +260,7 @@ export class AIContextDatasourceManager {
       const parsedParams = can.params
         ? await parseJsonTemplate(can.params, {
             state: ctx.state,
-            timezone: getTimezone(ctx),
+            timezone,
             userProvider: createUserProvider({ db: ctx.db, currentUser: ctx.state?.currentUser }),
           })
         : {};
