@@ -1,4 +1,13 @@
 {
+  "SQL": "SQL",
+  "SQL UID": "SQL UID",
+  "Data source": "Data source",
+  "Menu": "Menu",
+  "Role": "Role",
+  "Search by SQL UID": "Search by SQL UID",
+  "Select the saved SQL this role may run. Page charts follow menu permissions.": "Select the saved SQL this role may run. Page charts follow menu permissions.",
+  "Ask a role administrator for permission to run this SQL.": "Ask a role administrator for permission to run this SQL.",
+  "Permission source": "Permission source",
   "Plugin permissions have changed. Please try again.": "Plugin permissions have changed. Please try again.",
   "Invalid system permission": "Invalid system permission",
   "Role not found": "Role not found",

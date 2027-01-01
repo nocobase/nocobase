@@ -14,6 +14,7 @@ import { TFunction } from 'react-i18next';
 // import { GeneralPermissions } from './permissions/GeneralPermissions';
 // import { MenuItemsProvider } from './permissions/MenuItemsProvider';
 // import { MenuPermissions } from './permissions/MenuPermissions';
+const SqlPermissions = lazy(() => import('../client-v2/pages/permissions/SqlPermissions'));
 const { GeneralPermissions } = lazy(() => import('./permissions/GeneralPermissions'), 'GeneralPermissions');
 // const { MenuItemsProvider } = lazy(() => import('./permissions/MenuItemsProvider'), 'MenuItemsProvider');
 const { MenuPermissions } = lazy(() => import('./permissions/MenuPermissions'), 'MenuPermissions');
@@ -80,6 +81,14 @@ export class ACLSettingsUI {
             <MenuPermissions active={activeKey === 'menu'} />
           </DesktopAllRoutesProvider>
         </TabLayout>
+      ),
+    }),
+    ({ activeKey, activeRole, TabLayout, t }) => ({
+      key: 'sql',
+      label: t('SQL'),
+      sort: 40,
+      children: (
+        <TabLayout>{activeKey === 'sql' && <SqlPermissions activeKey={activeKey} activeRole={activeRole} />}</TabLayout>
       ),
     }),
   ];

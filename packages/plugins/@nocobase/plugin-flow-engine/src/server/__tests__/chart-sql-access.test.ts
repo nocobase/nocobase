@@ -243,7 +243,7 @@ describe('access to the SQL of charts', () => {
 
   it('restricts a chart as soon as it is moved to a page', async () => {
     await saveChart('moved-chart');
-    expect(await statusOf(memberB, 'moved-chart')).toBe(200);
+    expect(await statusOf(memberB, 'moved-chart')).toBe(403);
     await root.resource('flowModels').attach({
       uid: 'moved-chart',
       parentId: 'grid-a',
@@ -253,11 +253,11 @@ describe('access to the SQL of charts', () => {
     await expectOnlyPageA('moved-chart');
   });
 
-  it('does not restrict SQL of RunJS and charts that are on no page', async () => {
+  it('requires a role grant for RunJS and off-page charts', async () => {
     await saveSql('report');
     await saveChart('todo-chart');
-    expect(await statusOf(memberB, 'report')).toBe(200);
-    expect(await statusOf(memberB, 'todo-chart')).toBe(200);
+    expect(await statusOf(memberB, 'report')).toBe(403);
+    expect(await statusOf(memberB, 'todo-chart')).toBe(403);
   });
 
   it('rejects filters instead of a uid', async () => {

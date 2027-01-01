@@ -49,6 +49,13 @@ export class PluginAclClientV2 extends Plugin<any, Application> {
       componentLoader: () => import('./pages/permissions/DesktopRoutesPermissionsTab'),
     });
 
+    this.settingsUI.addPermissionsTab({
+      key: 'sql',
+      label: String(this.t('SQL')),
+      sort: 40,
+      componentLoader: () => import('./pages/permissions/SqlPermissions'),
+    });
+
     this.flowEngine.registerModelLoaders({
       UIEditorTopbarActionModel: {
         loader: () => import('@nocobase/client-v2').then((module) => module.UIEditorTopbarActionModel),

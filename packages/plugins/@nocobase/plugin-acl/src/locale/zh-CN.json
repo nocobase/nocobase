@@ -1,4 +1,13 @@
 {
+  "SQL": "SQL",
+  "SQL UID": "SQL UID",
+  "Data source": "数据源",
+  "Menu": "菜单",
+  "Role": "角色",
+  "Search by SQL UID": "按 SQL UID 搜索",
+  "Select the saved SQL this role may run. Page charts follow menu permissions.": "勾选此角色可以执行的已保存 SQL。页面图表跟随菜单权限。",
+  "Ask a role administrator for permission to run this SQL.": "当前角色无权执行该 SQL，请联系角色管理员授权。",
+  "Permission source": "授权方式",
   "Plugin permissions have changed. Please try again.": "插件权限已变更，请重试。",
   "Invalid system permission": "无效的系统权限",
   "Role not found": "角色不存在",

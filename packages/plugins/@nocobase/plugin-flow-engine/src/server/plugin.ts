@@ -12,6 +12,7 @@ import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
 import { ChartSqlAccess } from './chart-sql-access';
+import { canRunSavedSql, registerSqlPermissions } from './sql-permissions';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
 import { JSONValue } from './template/resolver';
@@ -66,14 +67,17 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     return new ChartSqlAccess(this.app).findChartRoutes(uids);
   }
 
-  private async checkChartSqlAccess(ctx: ResourcerContext, uid: unknown) {
+  private async checkSqlAccess(ctx: ResourcerContext, uid: unknown) {
     // The uid is used as a filter below. An object such as { $eq: uid } would find the SQL, but not the chart.
     if (typeof uid !== 'string') {
       return ctx.throw(400);
     }
     const roles = ctx.state.currentRoles ?? [];
-    if (!roles.includes('root') && (await new ChartSqlAccess(this.app).canRun(uid, roles)) === false) {
-      ctx.throw(403, ctx.t('Permission denied', { ns: 'client' }));
+    if (roles.includes('root')) return;
+    const chart = await new ChartSqlAccess(this.app).canRun(uid, roles);
+    if (chart === false) ctx.throw(403, ctx.t('Permission denied', { ns: 'client' }));
+    if (chart === undefined && !(await canRunSavedSql(ctx, uid))) {
+      ctx.throw(403, ctx.t('Ask a role administrator for permission to run this SQL.', { ns: ['acl', 'client'] }));
     }
   }
 
@@ -98,6 +102,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     await super.load();
     this.registerRecordSlotResolvers();
     registerFlowSurfacesResource(this);
+    registerSqlPermissions(this.app);
     this.app.auditManager.registerAction('flowSql:save');
     this.app.auditManager.registerAction('flowModels:save');
     this.app.auditManager.registerAction('flowModels:duplicate');
@@ -228,7 +233,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
         const { uid, type, filter, bind, liquidContext, dataSourceKey = 'main' } = ctx.action.params.values;
-        await this.checkChartSqlAccess(ctx, uid);
+        await this.checkSqlAccess(ctx, uid);
         const r = this.db.getRepository('flowSql');
         const record = await r.findOne({
           filter: { uid },
@@ -244,7 +249,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
       },
       'flowSql:getBind': async (ctx, next) => {
         const { uid } = ctx.action.params;
-        await this.checkChartSqlAccess(ctx, uid);
+        await this.checkSqlAccess(ctx, uid);
         const r = this.db.getRepository('flowSql');
         const record = await r.findOne({
           filter: { uid },
