@@ -11,6 +11,7 @@ import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
+import { ChartSqlAccess } from './chart-sql-access';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
 import { JSONValue } from './template/resolver';
@@ -59,6 +60,21 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     }
 
     return await cm.db.runSQL(sql, options);
+  }
+
+  findChartRoutes(uids: string[]) {
+    return new ChartSqlAccess(this.app).findChartRoutes(uids);
+  }
+
+  private async checkChartSqlAccess(ctx: ResourcerContext, uid: unknown) {
+    // The uid is used as a filter below. An object such as { $eq: uid } would find the SQL, but not the chart.
+    if (typeof uid !== 'string') {
+      return ctx.throw(400);
+    }
+    const roles = ctx.state.currentRoles ?? [];
+    if (!roles.includes('root') && (await new ChartSqlAccess(this.app).canRun(uid, roles)) === false) {
+      ctx.throw(403, ctx.t('Permission denied', { ns: 'client' }));
+    }
   }
 
   async resolveFlowModelVariablesTemplate(
@@ -212,6 +228,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
         const { uid, type, filter, bind, liquidContext, dataSourceKey = 'main' } = ctx.action.params.values;
+        await this.checkChartSqlAccess(ctx, uid);
         const r = this.db.getRepository('flowSql');
         const record = await r.findOne({
           filter: { uid },
@@ -227,6 +244,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
       },
       'flowSql:getBind': async (ctx, next) => {
         const { uid } = ctx.action.params;
+        await this.checkChartSqlAccess(ctx, uid);
         const r = this.db.getRepository('flowSql');
         const record = await r.findOne({
           filter: { uid },
