@@ -221,6 +221,24 @@ describe('extracting a file’s text', () => {
       status: 'unsupported',
     });
   });
+  it.each([
+    ['9007199254740993'],
+    ['-12345678901234567890'],
+    ['0.12345678901234567891'],
+    ['1.10'],
+    ['1e400'],
+  ])('keeps the number %s in a JSON file as written', async (number) => {
+    expect(
+      await extract({
+        bytes: new TextEncoder().encode(`{"id":${number},"list":[${number}]}`),
+        ext: 'json',
+      }),
+    ).toEqual({
+      status: 'ready',
+      hasText: true,
+      markdown: `\`\`\`json\n{\n  "id": ${number},\n  "list": [\n    ${number}\n  ]\n}\n\`\`\``,
+    });
+  });
   it('distinguishes generated page headings from actual text without changing Markdown', async () => {
     expect(
       await extract({ bytes: fixture('blank-pages.pdf'), ext: 'pdf' }),
