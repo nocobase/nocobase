@@ -36,12 +36,12 @@ function: User sync sources
   {
     "key": "user-sync-sources.secret-kept",
     "title": "An administrator edits a source without entering its password again",
-    "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds."
+    "expected": "The password is empty and said to be set; it is in no response of the server. Saving with the field left empty keeps it, and the connection test still succeeds. Extra spaces around the same server address are removed for both testing and saving."
   },
   {
     "key": "user-sync-sources.invalid-address",
     "title": "An administrator edits a saved connection with an ambiguous server address",
-    "expected": "Testing and saving refuse to reuse the saved password when the address contains embedded whitespace or appended servers. The saved connection stays unchanged and no request reaches the proposed server."
+    "expected": "Testing and saving refuse to reuse the saved password when the address contains embedded whitespace or appended servers, or when a new server is entered in a previously empty optional field. The saved connection stays unchanged and no request reaches the proposed server."
   },
   {
     "key": "user-sync-sources.server-changed",

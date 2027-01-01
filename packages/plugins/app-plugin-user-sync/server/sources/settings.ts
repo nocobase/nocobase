@@ -135,9 +135,10 @@ function serversOf(
     if (secrets.includes(path)) return;
     if (typeof value === 'string') {
       // A field that used to hold a URL must not silently turn into an unknown target.
-      if (!known?.has(path) && !looksLikeAddress(value)) return;
+      const url = URL.parse(value);
+      if (!known?.has(path) && !url?.host && !looksLikeAddress(value)) return;
       const targets = servers.get(path) ?? new Set<string>();
-      targets.add(serverOf(value));
+      targets.add(serverOf(value, url));
       servers.set(path, targets);
     } else if (Array.isArray(value)) {
       for (const item of value) visit(item, path);
@@ -157,8 +158,7 @@ function looksLikeAddress(value: string): boolean {
 }
 
 // A source may interpret separators differently from URL. Only an exact match is safe then.
-function serverOf(value: string): string {
-  const url = URL.parse(value);
+function serverOf(value: string, url: URL | null): string {
   if (
     !url?.host ||
     !/^[a-z][a-z\d+.-]*:\/\//iu.test(value) ||
@@ -170,17 +170,25 @@ function serverOf(value: string): string {
   return `${url.protocol}//${url.host}`;
 }
 
+function trimSetting(value: string): string {
+  // Keep leading control characters visible to the target check, even when URL strips them.
+  if (
+    /^\s*\p{Cc}/u.test(value) &&
+    (looksLikeAddress(value) || URL.parse(value)?.host)
+  )
+    return value;
+  return value.trim();
+}
+
 function normalized(field: UserSyncField, value: unknown): unknown {
   // What a page received for a saved secret means that nothing was entered.
   if (field.secret && isGroup(value) && value.set === true) return undefined;
   if (typeof value === 'string')
-    return field.secret || looksLikeAddress(value) ? value : value.trim();
+    return field.secret ? value : trimSetting(value);
   if (Array.isArray(value))
     return value
       .map((item: unknown) =>
-        typeof item === 'string' && !looksLikeAddress(item)
-          ? item.trim()
-          : item,
+        typeof item === 'string' ? trimSetting(item) : item,
       )
       .filter((item) => !isEmpty(item));
   return value;
