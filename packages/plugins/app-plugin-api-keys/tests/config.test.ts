@@ -37,6 +37,12 @@ function validate(
 }
 
 describe('apiKeys configuration', () => {
+  it('accepts a legacy reminder channel with migration guidance', () => {
+    expect(validate({ inboxChannel: 'legacy' })).toEqual([
+      expect.stringMatching(/^warning inboxChannel: .*notification\.channels/u),
+    ]);
+    expect(validate({})).toEqual([]);
+  });
   it.each([
     [{ personalMaxDays: 0, idleDisableDays: 0 }, []],
     [{ personalMaxDays: null, idleDisableDays: null }, []],

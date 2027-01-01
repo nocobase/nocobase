@@ -12,6 +12,7 @@ import {
   audited,
   tags,
   VersionEditorSchema,
+  PatchEnvQuery,
   PatchEnvBody,
   VersionParams,
   approvalRouter,
@@ -46,7 +47,7 @@ const approvalFlowsEditVersionEnv: AppApiRouteContribution<AppPluginApplication>
         ...operation('approvalFlowsEditVersionEnv'),
         summary: 'Change the people of a selected approval version',
         description:
-          'Update the selected version’s local personnel using its revision. Requires flows/configure and, for the active version, flows/manage.',
+          'Update the selected version’s local personnel using its revision. Requires approvalFlows.flows/view and approvalFlows.flows/configure, plus approvalFlows.flows/publish for the active version. Use namesOnly=true to keep fileList without file contents.',
         responses: {
           200: dataResponse(VersionEditorSchema),
           ...apiErrorResponses,
@@ -56,16 +57,22 @@ const approvalFlowsEditVersionEnv: AppApiRouteContribution<AppPluginApplication>
       }),
       jsonLimit,
       apiValidator('param', VersionParams),
+      apiValidator('query', PatchEnvQuery),
       apiValidator('json', PatchEnvBody),
-      async (c) =>
-        c.json({
-          data: await management().patchEnv(
-            await actorOf(c),
-            c.req.valid('param').key,
-            c.req.valid('json'),
-            c.req.valid('param').versionNo,
-          ),
-        }),
+      async (c) => {
+        const saved = await management().patchEnv(
+          await actorOf(c),
+          c.req.valid('param').key,
+          c.req.valid('json'),
+          c.req.valid('param').versionNo,
+        );
+        return c.json({
+          data:
+            c.req.valid('query').namesOnly === 'true'
+              ? { ...saved, files: {} }
+              : saved,
+        });
+      },
     );
     return new Hono().route('/', router);
   });

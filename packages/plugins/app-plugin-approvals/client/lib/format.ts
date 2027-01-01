@@ -2,6 +2,12 @@
 import type { ApprovalUserRef } from '../../shared/views.js';
 import type { Translate } from './i18n.js';
 
+/** How pages refer to a document: its number, or `#` and its id while it has none. */
+export const documentReference = (document: {
+  readonly id: string;
+  readonly documentNo?: string | null;
+}): string => document.documentNo ?? `#${document.id}`;
+
 export function approvalFieldName(t: Translate, field: string): string {
   switch (field) {
     case 'name':
@@ -14,6 +20,8 @@ export function approvalFieldName(t: Translate, field: string): string {
     case 'title':
     case 'localizedTitles':
       return t('admin.display.title');
+    case 'numbering':
+      return t('admin.display.numbering.title');
     case 'refKey':
       return t('admin.events.refKey');
     case 'startFormOrder':

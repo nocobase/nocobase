@@ -23,7 +23,11 @@ import {
 const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const { TaskListQuery, TaskListItemSchema } = centerSchemas(app);
     const router = approvalRouter();
@@ -36,7 +40,7 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
         tags,
         ...operation('approvalFlowsListTasks'),
         summary: 'List my tasks',
-        description: `${PARTICIPANTS} \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
+        description: `${PARTICIPANTS} Use a personal session or personal API key. Agents and scoped keys cannot list tasks. \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
         responses: {
           200: listResponse(TaskListItemSchema, TaskPageMeta),
           ...apiErrorResponses,

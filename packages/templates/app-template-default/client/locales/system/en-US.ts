@@ -114,6 +114,7 @@ const systemEnUS = {
   'auth.signingIn': 'Signing in…',
   'auth.hidePassword': 'Hide password',
   'auth.showPassword': 'Show password',
+  'auth.resendVerification': 'Resend verification email',
   'auth.forgotLink': 'Forgot password?',
   'auth.noAccount': "Don't have an account?",
   'auth.signUp': 'Sign up',
@@ -205,7 +206,7 @@ const systemEnUS = {
     },
     example: {
       title: 'Try a request like this',
-      text: 'Build a purchase order application.\n\nAn order has a number, item, applicant, amount, and approval status. Applicants create orders and see only their own; reviewers see all pending orders and approve or reject them.\nAfter a decision, notify the applicant in the inbox with a link to the order.',
+      text: 'Build a purchase order management application.\n\nManage suppliers and purchase orders. Each order has a number, supplier, order date, status (draft, ordered, received, completed), and notes, and can include multiple line items (item name, quantity, and unit price, automatically calculating line subtotals and the order total).\nShow summary cards at the top of the orders page for total orders, active orders, and total purchase amount; support filtering orders by status and supplier, viewing line items on the detail page, and updating the order status.',
       hint: 'Paste it into Claude Code, Codex, Cursor, or any coding agent opened in this project.',
     },
     capabilitiesTitle: 'Built-in capabilities',

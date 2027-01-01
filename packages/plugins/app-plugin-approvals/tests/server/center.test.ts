@@ -1,5 +1,5 @@
+import { checkApprovalPackageFully } from '../../server/code/check.js';
 import { loggingToken } from '@nocobase/app-server/logging';
-import * as templates from '../../server/notifications/application-templates.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 // The approval center's routes in a running application: who may start, read and handle a document, what each
@@ -35,16 +35,22 @@ import {
   databaseManagerToken,
   type DatabaseDriverRuntimeContext,
 } from '@nocobase/db';
-import { describe, expect, vi } from 'vitest';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { ApprovalNoticeExtensions } from '../../server/notifications/extensions.js';
+import { approvalNoticeExtensionsToken } from '../../server/tokens.js';
+import { describe, expect, vi, it as unit } from 'vitest';
 import { z } from 'zod';
-import { registerApprovalAction } from '../../server/index.js';
+import {
+  registerApprovalAction,
+  registerApprovalNoticeEvent,
+} from '../../server/index.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
+import type { NodeResult } from '../../server/node-types.js';
 import { createApprovalNotifier } from '../../server/notifications/index.js';
 import {
   notificationServiceToken,
-  notificationUserLocalesToken,
-  resolveNotificationTargetUrl,
-} from '@nocobase/app-plugin-notification/server';
+  type NotificationSendInput,
+} from '@nocobase/notification';
 
 import {
   approvalEngineToken,
@@ -1553,23 +1559,11 @@ test('documents.manage: an approval manager terminates and takes administrator a
   });
   expect((await terminate(manager.session)).status).toBe(400);
 
-  // An agent the manager gave the permission terminates another one, and an agent an extension bounds a third: the
-  // history tells them from the person.
   const other = await start();
-  const third = await start();
-  app.container.resolve(approvalExtensionsToken).requestScope = async (auth) =>
-    (auth as { credential?: { id: string } } | undefined)?.credential?.id ===
-    'extension'
-      ? new Set([
-          'approvalFlows.documents/view',
-          'approvalFlows.documents/manage',
-        ])
-      : undefined;
   const given: Record<string, readonly string[]> = {
     'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
     'run-view': ['approvalFlows.documents/view'],
     'run-manage': ['approvalFlows.documents/manage'],
-    extension: [],
   };
   const release = app.container
     .resolve(authenticationToken)
@@ -1585,10 +1579,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
         : undefined,
     );
   try {
-    for (const [id, agent] of [
-      [other.id, 'run-1'],
-      [third.id, 'extension'],
-    ]) {
+    for (const [id, agent] of [[other.id, 'run-1']]) {
       const init = request({ requestId: requestId(), reason: 'Out of date' });
       await data(
         await testApp.request(`/approvalFlows/documents/${id}/terminate`, {
@@ -1597,6 +1588,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    const viaAgent = (url: string) =>
+      testApp.request(url, { headers: { 'x-test-agent': 'run-view' } });
+    const documentUrl = `/approvalFlows/documents/${other.id}`;
+    expect((await viaAgent(documentUrl)).status).toBe(200);
+    expect((await viaAgent(documentUrl + '/files/1')).status).toBe(403);
+    expect((await viaAgent('/approvalFlows/tasks')).status).toBe(403);
     // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
     const people = (agent: string) =>
       testApp.request('/approvalFlows/people?q=stafftest', {
@@ -1613,7 +1610,6 @@ test('documents.manage: an approval manager terminates and takes administrator a
   for (const [id, viaAgent] of [
     [document.id, false],
     [other.id, true],
-    [third.id, true],
   ] as const) {
     const events = await data<{ id: string; action: string }[]>(
       await get(manager.session, `/approvalFlows/documents/${id}/events`),
@@ -1870,8 +1866,19 @@ test('every approval center route is declared in the API document', async ({
     }),
   );
   expect(
-    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy'],
-  ).toBeUndefined();
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy']
+      ?.post,
+  ).toMatchObject({
+    operationId: 'approvalFlowsCopyVersion',
+    'x-cli': {
+      command: 'approvals versions copy',
+      action: 'approvalFlows.flows/view',
+      requiresAny: [
+        'approvalFlows.flows/configure',
+        'approvalFlows.flows/manage',
+      ],
+    },
+  });
   expect(document.paths?.['/api/approvalFlows/{key}']?.delete).toBeDefined();
   expect(
     document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}']?.delete,
@@ -1902,9 +1909,7 @@ test('every approval center route is declared in the API document', async ({
       ?.post,
   ).toMatchObject({ operationId: 'approvalFlowsEnableVersion' });
   for (const name of [
-    'ListRoles',
     'ListNoticeTemplates',
-    'ListFunctions',
     'ListFields',
     'GetSettings',
     'ListInitiators',
@@ -1919,7 +1924,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(13);
+  expect(commands).toHaveLength(19);
   expect(
     commands
       .filter(({ confirm }) => confirm)
@@ -1928,7 +1933,9 @@ test('every approval center route is declared in the API document', async ({
   ).toEqual([
     'approvals:delete',
     'approvals:documents:terminate',
+    'approvals:settings:update',
     'approvals:versions:delete',
+    'approvals:versions:enable',
   ]);
   expect(
     commands.find(({ id }) => id === 'approvals:versions:env:set'),
@@ -1943,10 +1950,16 @@ test('every approval center route is declared in the API document', async ({
       "approvals:documents:get": "approvalFlows.documents/view",
       "approvals:documents:list": "approvalFlows.documents/view",
       "approvals:documents:terminate": "approvalFlows.documents/manage",
+      "approvals:functions:list": "approvalFlows.flows/view",
       "approvals:get": "approvalFlows.flows/view",
       "approvals:list": "approvalFlows.flows/view",
       "approvals:people:list": undefined,
+      "approvals:roles:list": "approvalFlows.flows/view",
+      "approvals:settings:update": "approvalFlows.flows/publish",
+      "approvals:tasks:list": undefined,
+      "approvals:versions:copy": "approvalFlows.flows/view",
       "approvals:versions:delete": "approvalFlows.flows/delete",
+      "approvals:versions:enable": "approvalFlows.flows/publish",
       "approvals:versions:env:set": "approvalFlows.flows/configure",
       "approvals:versions:get": "approvalFlows.flows/view",
       "approvals:versions:list": "approvalFlows.flows/view",
@@ -1961,7 +1974,7 @@ test('every approval center route is declared in the API document', async ({
   ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
-    /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,
+    /flows\/(create|design)|documents\/handover|approvalFlows\.delegations/,
   );
   const ids = JSON.stringify(document);
   for (const id of [
@@ -1983,6 +1996,33 @@ async function inbox(app: AppPluginApplication, userId: string, count: number) {
     await new Promise<void>((resolve) => setTimeout(resolve, 50));
   }
 }
+
+unit(
+  'keeps extension registration available without a notification host',
+  async () => {
+    const container = new ServiceContainer();
+    const extensions = new ApprovalNoticeExtensions();
+    container.instance(approvalNoticeExtensionsToken, extensions);
+    const app = { container } as AppPluginApplication;
+    expect(createApprovalNotifier(app, () => [])).toBeUndefined();
+    const handle = await registerApprovalNoticeEvent(app, {
+      event: 'leave.confirmed',
+      context: 'approved',
+      contributor: 'leave',
+      contributorLabel: 'Leave',
+      name: 'Confirmed',
+      trigger: 'Confirmed',
+      recipients: 'Applicant',
+      locales: ['en-US'],
+      variables: [],
+      defaults: () => ({ title: 'Confirmed', body: 'Leave confirmed' }),
+    });
+    expect(extensions.list()).toHaveLength(1);
+    await handle.notify({ documentId: '1', factId: 'confirmed' });
+    handle.unregister();
+    expect(extensions.list()).toHaveLength(0);
+  },
+);
 
 test('engine.notify: the assignee is told of a new task, the applicant of the result, once each', async ({
   app,
@@ -2040,6 +2080,39 @@ test('engine.notify: the assignee is told of a new task, the applicant of the re
   await new Promise<void>((resolve) => setTimeout(resolve, 1000));
   expect(await inbox(app, staff.id, 0)).toHaveLength(1);
   expect(await inbox(app, lead.id, 0)).toHaveLength(1);
+  const extension = await registerApprovalNoticeEvent(app, {
+    event: 'leave.confirmed',
+    context: 'approved',
+    contributor: 'leave',
+    contributorLabel: 'Leave',
+    name: 'Confirmed',
+    trigger: 'Confirmed',
+    recipients: 'Applicant',
+    locales: ['en-US'],
+    variables: [],
+    defaults: () => ({
+      title: 'Confirmed {{document.title}}',
+      body: 'Leave confirmed',
+    }),
+  });
+  const templates = app.container.resolve(notificationServiceToken).templates;
+  expect(templates.kind(extension.kind)?.policies).toContainEqual({
+    type: 'in-app',
+    policy: 'sender',
+    adjustable: false,
+  });
+  await extension.notify({
+    documentId: String(started.id),
+    factId: 'confirmed',
+  });
+  expect(await inbox(app, staff.id, 2)).toContainEqual(
+    expect.objectContaining({
+      kind: extension.kind,
+      title: 'Confirmed Moving house',
+    }),
+  );
+  extension.unregister();
+  expect(templates.kind(extension.kind)).toBeUndefined();
 });
 
 describe('notice.channels', () => {
@@ -2063,6 +2136,15 @@ describe('notice.channels', () => {
             secure: false,
             from: 'team@example.test',
           },
+          // A group robot reaches nobody in particular, and a disabled channel nobody at all.
+          robot: {
+            type: 'feishu-webhook',
+            webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/test',
+          },
+          off: {
+            type: 'sms',
+            enabled: false,
+          },
         },
       },
     },
@@ -2084,7 +2166,7 @@ describe('notice.channels', () => {
         new Map([[lead.id, [{ id: 'browser', userId: lead.id }]]]),
       );
     const service = app.container.resolve(notificationServiceToken);
-    const send = vi.spyOn(service, 'notify');
+    const send = vi.spyOn(service, 'send');
     try {
       const submit = () =>
         staff.session
@@ -2101,9 +2183,18 @@ describe('notice.channels', () => {
       const doc = await submit();
       expect(send).toHaveBeenCalledTimes(1);
       const sent = await service.getByIdempotencyKey(
-        send.mock.calls[0]![1].idempotencyKey!,
+        send.mock.calls[0]![0].idempotencyKey!,
       );
       expect(sent?.deliveries).toHaveLength(3);
+      // The page shows the channels a notification goes to, and none is recorded as skipped.
+      const to = send.mock.calls[0]![0].to as { channelTypes: string[] };
+      const shown = await data<{ channelTypes: string[] }>(
+        await get(admin, '/notifications/preferences'),
+      );
+      expect([...to.channelTypes].sort()).toEqual(
+        [...shown.channelTypes].sort(),
+      );
+      expect(await send.mock.results[0]!.value).toMatchObject({ skipped: [] });
       const [item] = await inbox(app, lead.id, 1);
       expect(item).toMatchObject({
         notificationId: sent!.notificationId,
@@ -2136,9 +2227,12 @@ describe('notice.channels', () => {
           ),
         ),
       );
-      await submit();
+      const secondDoc = await submit();
       await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(2));
-      expect(mail.mock.calls[1]![0].message.content.text).toBe('Review Trip');
+      expect(mail.mock.calls[1]![0].message.content.text).toBe(
+        'Review Trip\n\nhttps://app.example.test/team/approvals/' +
+          secondDoc.id,
+      );
     } finally {
       devices.mockRestore();
       mail.mockRestore();
@@ -2161,7 +2255,7 @@ test('notice.applicationDefaults: live application templates resolve per part', 
     locale = 'en-US',
   ) =>
     session.fetch(
-      '/notifications/kinds/approvalFlows.' + event + '/template',
+      '/notifications/templates/approvalFlows.' + event,
       request(
         { locale, channelType: 'in-app', revision, overrides },
         { method: 'PUT' },
@@ -2170,7 +2264,7 @@ test('notice.applicationDefaults: live application templates resolve per part', 
   const preview = (event: string, locale = 'en-US') =>
     admin
       .fetch(
-        '/notifications/kinds/approvalFlows.' + event + '/preview',
+        '/notifications/templates/approvalFlows.' + event + '/preview',
         request({ locale, channelType: 'in-app' }),
       )
       .then((r) => data(r));
@@ -2246,7 +2340,15 @@ test('notice.applicationDefaults: live application templates resolve per part', 
       body: 'Global body',
     }),
   );
-  await data(await update(admin, 'todo', 1, {}));
+  await data(
+    await admin.fetch(
+      '/notifications/templates/approvalFlows.todo',
+      request(
+        { locale: 'en-US', channelType: 'in-app', revision: 1 },
+        { method: 'DELETE' },
+      ),
+    ),
+  );
   expect((await preview('todo')).definition).toEqual(initial.definition);
   expect((await pushPreview()).edition.overrides.body).toBe(
     'Open {{document.url}}',
@@ -2264,12 +2366,12 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
     .resolve(loggingToken)
     .getLogger('approval-flows');
   const warn = vi.spyOn(logger, 'warn');
-  const notify = service.notify.bind(service);
+  const notify = service.send.bind(service);
   const send = vi
-    .spyOn(service, 'notify')
+    .spyOn(service, 'send')
     .mockRejectedValueOnce(new Error('Sensitive body'))
-    .mockImplementationOnce(async (kind, input) => {
-      await notify(kind, input);
+    .mockImplementationOnce(async (input) => {
+      await notify(input);
       throw new Error('Lost acknowledgement');
     });
   const started = await data(
@@ -2286,19 +2388,30 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   );
   expect(started.status).toBe('running');
   const sends = send.mock.calls
-    .filter(([kind]) => kind === 'approvalFlows.todo')
-    .map(([, input]) => input);
+    .map(([input]) => input)
+    .filter(
+      (
+        input,
+      ): input is NotificationSendInput & {
+        template: string;
+        to: { users: readonly string[]; channelTypes?: readonly string[] };
+        data?: Record<string, unknown>;
+      } =>
+        'template' in input &&
+        input.template === 'approvalFlows.todo' &&
+        'users' in input.to,
+    );
   expect(sends).toHaveLength(2);
-  expect(sends.map((input) => input.to[0]).sort()).toEqual(
+  expect(sends.map((input) => input.to.users[0]).sort()).toEqual(
     [lead.id, other.id].sort(),
   );
   for (const input of sends) {
-    expect([...(input.channelTypes ?? [])].sort()).toEqual([
+    expect([...(input.to.channelTypes ?? [])].sort()).toEqual([
       'in-app',
       'web-push',
     ]);
     expect(input.idempotencyKey).toMatch(
-      new RegExp(':user:' + input.to[0] + '$'),
+      new RegExp(':user:' + input.to.users[0] + '$'),
     );
     expect(Object.keys(input.data ?? {}).sort()).toEqual([
       'in-app',
@@ -2313,17 +2426,20 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   expect(accepted?.notificationId).toBeTruthy();
   for (const input of sends) {
     expect(warn).toHaveBeenCalledWith(
-      { key: input.idempotencyKey!.split(':user:')[0], userId: input.to[0] },
+      {
+        key: input.idempotencyKey!.split(':user:')[0],
+        userId: input.to.users[0],
+      },
       expect.any(String),
     );
   }
-  const repeated = await service.notify('approvalFlows.todo', delivered);
-  expect(repeated.send).toMatchObject({
+  const repeated = await service.send(delivered);
+  expect(repeated).toMatchObject({
     notificationId: accepted!.notificationId,
     deduplicated: true,
   });
   await expect(
-    service.notify('approvalFlows.todo', {
+    service.send({
       ...delivered,
       data: {
         ...delivered.data,
@@ -2331,10 +2447,10 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
       },
     }),
   ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_CONFLICT' });
-  expect(await inbox(app, delivered.to[0]!, 1)).toHaveLength(1);
-  expect(await inbox(app, missing.to[0]!, 0)).toHaveLength(0);
+  expect(await inbox(app, delivered.to.users[0]!, 1)).toHaveLength(1);
+  expect(await inbox(app, missing.to.users[0]!, 0)).toHaveLength(0);
   // The operator still has the exact safe request. Recheck access before replaying it.
-  const recipient = missing.to[0] === lead.id ? lead : other;
+  const recipient = missing.to.users[0] === lead.id ? lead : other;
   expect(
     (await get(outsider.session, '/approvalFlows/documents/' + started.id))
       .status,
@@ -2347,8 +2463,8 @@ test('notice.delivery: a failed recipient leaves the document committed and the 
   const offline = vi
     .spyOn(store, 'deliver')
     .mockRejectedValueOnce(new Error('Inbox unavailable'));
-  const recovery = await service.notify('approvalFlows.todo', missing);
-  const deliveryId = recovery.send!.deliveries[0]!.id;
+  const recovery = await service.send(missing);
+  const deliveryId = recovery.deliveries[0]!.id;
   await vi.waitFor(async () =>
     expect(
       (await service.getByIdempotencyKey(missing.idempotencyKey!))?.summary
@@ -2376,10 +2492,13 @@ test('notice.delivery: preparation failures identify affected recipients without
     'warn',
   );
   const prepare = vi
-    .spyOn(templates, 'applicationTemplates')
+    .spyOn(
+      app.container.resolve(notificationServiceToken).templates,
+      'listOverrides',
+    )
     .mockRejectedValueOnce(new Error('Sensitive values'));
   const service = app.container.resolve(notificationServiceToken);
-  const send = vi.spyOn(service, 'notify');
+  const send = vi.spyOn(service, 'send');
   const created = await data(
     await staff.session.fetch(
       '/approvalFlows/leave/documents',
@@ -2412,11 +2531,7 @@ test('notice.delivery: preparation failures identify affected recipients without
   });
   const notifier = createApprovalNotifier(
     app,
-    {
-      notificationServiceToken,
-      notificationUserLocalesToken,
-      resolveNotificationTargetUrl,
-    },
+
     () => ['in-app'],
   )!;
   const notice: ApprovalNotice = {
@@ -2440,8 +2555,10 @@ test('notice.delivery: preparation failures identify affected recipients without
   ]);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith(
-    'approvalFlows.todo',
-    expect.objectContaining({ to: [lead.id] }),
+    expect.objectContaining({
+      template: 'approvalFlows.todo',
+      to: expect.objectContaining({ users: [lead.id] }),
+    }),
   );
   expect(warn).not.toHaveBeenCalled();
   const [item] = await inbox(app, lead.id, 1);
@@ -2449,6 +2566,27 @@ test('notice.delivery: preparation failures identify affected recipients without
     path: '/approvals/' + created.id,
   });
   expect(await inbox(app, outsider.id, 0)).toEqual([]);
+  // A send without the engine's rule follows the version's own: its channels, or none for a muted event.
+  const resolver = vi.spyOn(
+    app.container.resolve(approvalExtensionsToken),
+    'noticeResolver',
+    'get',
+  );
+  send.mockClear();
+  for (const channels of [['email'], []]) {
+    resolver.mockReturnValue(() => ({ channels, byChannel: {} }));
+    await notifier.send([
+      { ...notice, channelTypes: ['in-app', 'email'], key: requestId() },
+    ]);
+  }
+  resolver.mockRestore();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      template: 'approvalFlows.todo',
+      to: { users: [lead.id], channelTypes: ['email'] },
+    }),
+  );
   // A plugin words why its step ended the document for each recipient.
   await notifier.send([
     {
@@ -2461,8 +2599,8 @@ test('notice.delivery: preparation failures identify affected recipients without
     },
   ]);
   expect(send).toHaveBeenLastCalledWith(
-    'approvalFlows.terminated',
     expect.objectContaining({
+      template: 'approvalFlows.terminated',
       data: {
         'in-app': expect.objectContaining({
           body: expect.stringContaining(`Canceled for ${lead.id} en-US`),
@@ -2772,7 +2910,7 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
   ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
   const send = vi.spyOn(
     app.container.resolve(notificationServiceToken),
-    'notify',
+    'send',
   );
   const created = await data(
     await staff.session.fetch(
@@ -2838,7 +2976,10 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
     'HiddenMarker',
   );
   expect(
-    send.mock.calls.some(([key]) => key === 'approvalFlows.returned'),
+    send.mock.calls.some(
+      ([input]) =>
+        'template' in input && input.template === 'approvalFlows.returned',
+    ),
   ).toBe(true);
   expect(JSON.stringify(send.mock.calls)).not.toContain('HiddenMarker');
   const stored = await db
@@ -2852,18 +2993,19 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
   const channels = ['email', 'web-push'];
   const notifier = createApprovalNotifier(
     app,
-    {
-      notificationServiceToken,
-      notificationUserLocalesToken,
-      resolveNotificationTargetUrl,
-    },
+
     () => channels,
   )!;
   const model = await app.container
     .resolve(approvalDefinitionsServiceToken)
     .model(stamp.versionId);
   send.mockClear();
-  send.mockResolvedValueOnce({ kind: 'approvalFlows.returned', skipped: [] });
+  send.mockResolvedValueOnce({
+    template: 'approvalFlows.returned',
+    skipped: [],
+    deduplicated: false,
+    deliveries: [],
+  });
   await notifier.send([
     {
       type: 'returned',
@@ -2879,9 +3021,9 @@ test('notice.permission notice.version: unsafe frozen templates and unverified k
     },
   ]);
   expect(send).toHaveBeenCalledWith(
-    'approvalFlows.returned',
     expect.objectContaining({
-      channelTypes: channels,
+      template: 'approvalFlows.returned',
+      to: expect.objectContaining({ channelTypes: channels }),
       data: expect.objectContaining({
         email: expect.objectContaining({
           title: expect.stringContaining('Leave #' + created.id),
@@ -2997,16 +3139,15 @@ test('deleting an unused flow removes draft files and extension data atomically'
   const file = await rows.findOne({ filter: { id: attachment.fileId } });
   const disk = app.container.resolve(driveManagerToken).use(file!.disk);
   let removed = '';
-  app.container.resolve(approvalExtensionsToken).removeFlow = async (
-    tx,
-    key,
-  ) => {
-    expect(
-      await tx
-        .repository(COLLECTIONS.documents)
-        .exists({ filter: { id: draft.id } }),
-    ).toBe(false);
-    removed = key;
+  app.container.resolve(approvalExtensionsToken).definitionHooks = {
+    removing: async (tx, key) => {
+      expect(
+        await tx
+          .repository(COLLECTIONS.documents)
+          .exists({ filter: { id: draft.id } }),
+      ).toBe(false);
+      removed = key;
+    },
   };
   expect(
     (
@@ -3019,6 +3160,388 @@ test('deleting an unused flow removes draft files and extension data atomically'
   expect(removed).toBe('leave');
   expect(await rows.exists({ filter: { id: attachment.fileId } })).toBe(false);
   expect(await disk.exists(file!.key)).toBe(false);
+});
+
+const upload = (session: Session, query = '?approvalKey=leave') => {
+  const body = new FormData();
+  body.set(
+    'file',
+    new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
+  );
+  return session.fetch('/approvalFlows/attachments' + query, {
+    method: 'POST',
+    headers: { Origin: 'http://localhost' },
+    body,
+  });
+};
+
+for (const mode of ['read', 'hide', 'absent'])
+  test(
+    'start disallows attachment upload: ' + mode,
+    async ({ app, testApp }) => {
+      const { staff } = await setUp(app, testApp, {
+        'approval.json': { name: 'Leave' },
+        ...(mode === 'absent'
+          ? { 'model.json': { fields: [{ name: 'reason', type: 'string' }] } }
+          : {}),
+        'permissions.json': {
+          fields: {
+            reason: { start: 'req', lead: 'read' },
+            ...(mode === 'absent'
+              ? {}
+              : { attachment: { start: mode, lead: 'read' } }),
+          },
+        },
+      });
+      expect((await upload(staff.session)).status).toBe(403);
+    },
+  );
+
+test('a read-only reviewer can download nested files but cannot upload, even after returning the request', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        {
+          name: 'group',
+          type: 'hasOne',
+          fields: [{ name: 'file', type: 'belongsTo', target: 'files' }],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'edit' },
+        group: { start: 'edit', lead: 'read', resubmit: 'read' },
+      },
+    },
+  });
+  const file = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', group: { file } },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(lead.session, path + '/files/' + file.fileId)).status).toBe(
+    200,
+  );
+  const view = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/return',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        target: 'applicant',
+        comment: 'Revise',
+      }),
+    ),
+  );
+  expect((await upload(staff.session, query)).status).toBe(403);
+  expect(
+    (await get(staff.session, path + '/files/' + file.fileId)).status,
+  ).toBe(200);
+});
+
+test('only visible attachments can be reused across fields and rounds', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp, auditor } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        { name: 'privateFile', type: 'belongsTo', target: 'files' },
+        { name: 'proofs', type: 'hasMany', target: 'files' },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read', resubmit: 'read' },
+        privateFile: { start: 'req' },
+        proofs: { lead: 'edit', resubmit: 'req' },
+      },
+    },
+  });
+  const privateFile = await data(await upload(staff.session), 201);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: { reason: 'Trip', privateFile },
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const hidden = path + '/files/' + privateFile.fileId;
+  expect((await get(staff.session, hidden)).status).toBe(200);
+  expect((await get(auditor.session, hidden)).status).toBe(200);
+  const denied = await get(lead.session, hidden);
+  expect(denied.status).toBe(404);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'ATTACHMENT_NOT_FOUND' },
+  });
+  const view = await data(await get(lead.session, path));
+  const task = '/approvalFlows/tasks/' + view.myTasks[0].id;
+  const decide = (action: string, proof: unknown) =>
+    lead.session.fetch(
+      task + '/' + action,
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { proofs: [proof] },
+        ...(action === 'return'
+          ? { target: 'applicant', comment: 'Please revise' }
+          : {}),
+      }),
+    );
+  const refused = await decide('approve', privateFile);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'INVALID_ARGUMENT' },
+  });
+  const proof = await data(await upload(lead.session, query), 201);
+  await data(await decide('return', proof));
+  expect((await get(lead.session, hidden)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  expect((await get(staff.session, hidden)).status).toBe(404);
+  const returned = await data(await get(staff.session, path));
+  const replacement = await data(await upload(staff.session, query), 201);
+  await data(
+    await staff.session.fetch(
+      path + '/resubmit',
+      request({
+        requestId: requestId(),
+        runId: returned.run.id,
+        revision: returned.run.revision,
+        values: { proofs: [replacement] },
+      }),
+    ),
+  );
+  for (const ref of [proof, replacement])
+    expect(
+      (await get(lead.session, path + '/files/' + ref.fileId)).status,
+    ).toBe(200);
+
+  const second = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + second.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: second.run.revision,
+        values: { proofs: [proof] },
+      }),
+    ),
+  );
+  expect(
+    (await get(staff.session, path + '/files/' + proof.fileId)).status,
+  ).toBe(404);
+});
+
+test('nested and related-record attachments stay with the accounts whose step shows them', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('customerFiles', (table) => {
+    table.string('id').primary().notNull();
+    for (const name of ['disk', 'key', 'filename', 'ext', 'mimeType'])
+      table.string(name).notNull();
+    table.bigInt('size').notNull();
+    table.datetimeTz('createdAt').notNull();
+    table.datetimeTz('updatedAt').notNull();
+  });
+  await db.builder.createCollection('fileCustomers', (table) => {
+    table.string('id').primary().notNull();
+    table.string('name').notNull();
+    table.string('contractId');
+    table
+      .belongsTo('contract', 'customerFiles')
+      .targetKey('id')
+      .foreignKey('contractId')
+      .constraints(false);
+  });
+  const { collections } = app.container.resolve(authorizationToken).database;
+  collections.add({ name: 'customerFiles', title: 'Customer files' });
+  collections.add({ name: 'fileCustomers', title: 'Customers' });
+  const fileRows = (name: string) => ({
+    name,
+    type: 'hasMany',
+    fields: [
+      { name: 'note', type: 'string' },
+      { name: 'files', type: 'hasMany', target: 'files' },
+    ],
+  });
+  const {
+    staff,
+    lead,
+    outsider: finance,
+    auditor,
+    stamp,
+  } = await setUp(
+    app,
+    testApp,
+    {
+      'approval.json': { name: 'Purchase' },
+      'model.json': {
+        fields: [
+          { name: 'reason', type: 'string' },
+          fileRows('quotes'),
+          {
+            name: 'customer',
+            type: 'belongsTo',
+            target: 'fileCustomers',
+            targetKey: 'id',
+            snapshot: [
+              { name: 'name', type: 'string' },
+              { name: 'contract', type: 'belongsTo', target: 'files' },
+            ],
+          },
+          fileRows('checks'),
+        ],
+      },
+      // The lead sees neither applicant file, finance sees both, and the applicant never sees the lead's checks.
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', lead: 'read', finance: 'read' },
+          quotes: { start: 'edit', finance: 'read' },
+          customer: { start: 'edit', finance: 'read' },
+          checks: { lead: 'edit', finance: 'read' },
+        },
+      },
+      'flow.json': {
+        ...leaveFlow,
+        nodes: [
+          ...leaveFlow.nodes,
+          {
+            key: 'finance',
+            type: 'approve',
+            name: 'Finance',
+            assignee: { type: 'role', params: { roles: ['outsiders'] } },
+          },
+        ],
+      },
+    },
+    {
+      staff: [
+        {
+          resource: { type: 'database.collection', id: 'fileCustomers' },
+          actions: [
+            {
+              action: 'read',
+              policy: {
+                type: 'database',
+                fields: ['id', 'name'],
+                recordAccess: ['allRecords'],
+                relations: { contract: { fields: '*' } },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  );
+  const quote = await data(await upload(staff.session), 201);
+  const stored = await db
+    .repository<AttachmentRow>(COLLECTIONS.attachments)
+    .findOne({ filter: { id: quote.fileId } });
+  const now = new Date();
+  await app.container
+    .resolve(driveManagerToken)
+    .use(stored!.disk)
+    .put('contract.txt', 'signed contract');
+  await db.repository('customerFiles').createOne({
+    values: {
+      id: 'contract',
+      disk: stored!.disk,
+      key: 'contract.txt',
+      filename: 'contract.txt',
+      ext: 'txt',
+      mimeType: 'text/plain',
+      size: 15,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await db.repository('fileCustomers').createOne({
+    values: { id: 'acme', name: 'Acme', contractId: 'contract' },
+  });
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+        values: {
+          reason: 'Order',
+          quotes: [{ note: 'Quote', files: [quote] }],
+          customer: 'acme',
+        },
+      }),
+    ),
+    201,
+  );
+  const contract = started.values.customer.contract;
+  const path = '/approvalFlows/documents/' + started.id;
+  const query = '?documentId=' + started.id;
+  const download = (session: Session, file: { fileId: string }) =>
+    get(session, path + '/files/' + file.fileId);
+  for (const { session } of [staff, auditor]) {
+    expect(await (await download(session, quote)).text()).toBe('quoted price');
+    expect(await (await download(session, contract)).text()).toBe(
+      'signed contract',
+    );
+  }
+
+  const view = await data(await get(lead.session, path));
+  const approve = (file: unknown) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + view.myTasks[0].id + '/approve',
+      request({
+        requestId: requestId(),
+        revision: view.run.revision,
+        values: { checks: [{ note: 'Checked', files: [file] }] },
+      }),
+    );
+  for (const hidden of [quote, contract]) {
+    expect((await download(lead.session, hidden)).status).toBe(404);
+    const refused = await approve(hidden);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { reason: 'INVALID_ARGUMENT' },
+    });
+  }
+  const check = await data(await upload(lead.session, query), 201);
+  await data(await approve(check));
+
+  for (const file of [quote, contract, check])
+    expect((await download(finance.session, file)).status).toBe(200);
+  expect((await upload(finance.session, query)).status).toBe(403);
+  expect((await download(staff.session, check)).status).toBe(404);
+  for (const hidden of [quote, contract])
+    expect((await download(lead.session, hidden)).status).toBe(404);
 });
 
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
@@ -3050,20 +3573,16 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
         },
       },
     },
+    {
+      lead: [
+        {
+          resource: { type: 'approvalFlows', id: 'approvalFlows.documents' },
+          actions: [{ action: 'view' }],
+        },
+      ],
+    },
   );
   const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
-  const upload = (session: Session, query = '?approvalKey=leave') => {
-    const body = new FormData();
-    body.set(
-      'file',
-      new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
-    );
-    return session.fetch('/approvalFlows/attachments' + query, {
-      method: 'POST',
-      headers: { Origin: 'http://localhost' },
-      body,
-    });
-  };
   expect((await upload(staff.session, '')).status).toBe(400);
   expect((await upload(outsider.session)).status).toBe(403);
   const attachment = await data(await upload(staff.session), 201);
@@ -3093,8 +3612,86 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   expect((await data(await get(copy, path))).values).not.toHaveProperty(
     'attachment',
   );
-  expect(await (await get(copy, download)).text()).toBe('quoted price');
+  expect((await get(copy, download)).status).toBe(404);
+  const query = '?documentId=' + started.id;
+  for (const session of [copy, staff.session, auditor.session])
+    expect((await upload(session, query)).status).toBe(403);
+  expect((await upload(lead.session, query)).status).toBe(201);
   const leadView = await data(await get(lead.session, path));
+  // Model both API-key provider hooks without installing another plugin in every center test.
+  app.container
+    .resolve(authenticationToken)
+    .addScopedCredentialCheck(async (_, req) =>
+      ['none', 'view'].includes(req.headers.get('x-test-key') ?? ''),
+    );
+  app.container.resolve(authorizationToken).use(async (req, next) => {
+    const key = req.http.req.header('x-test-key');
+    if (key)
+      req.keyScope = {
+        keyId: key,
+        permissions:
+          key === 'full'
+            ? null
+            : key === 'view'
+              ? [
+                  {
+                    resource: {
+                      type: 'resource',
+                      id: 'approvalFlows.documents',
+                    },
+                    actions: ['view'],
+                  },
+                ]
+              : [],
+        objects: () => 'all',
+        allows: (resource, action) =>
+          key === 'full' ||
+          (key === 'view' &&
+            resource.id === 'approvalFlows.documents' &&
+            action === 'view'),
+      };
+    await next();
+  });
+  const keyed = (session: Session, key: string): Session => ({
+    ...session,
+    fetch: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('x-test-key', key);
+      return session.fetch(url, { ...init, headers });
+    },
+  });
+  const approve = `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`;
+  for (const key of ['none', 'view']) {
+    const applicant = keyed(staff.session, key);
+    const handler = keyed(lead.session, key);
+    expect((await upload(applicant)).status).toBe(403);
+    expect((await handler.fetch(approve, request({}))).status).toBe(403);
+    for (const url of [
+      '/approvalFlows/tasks',
+      '/approvalFlows/people?q=staff',
+      '/approvalFlows?startable=true',
+      '/approvalFlows/documents?mine=true',
+      '/approvalFlows/leave/startForm',
+    ])
+      expect((await get(handler, url)).status).toBe(403);
+    for (const url of [
+      path,
+      path + '/events',
+      download,
+      '/approvalFlows/documents?refKey=test',
+    ]) {
+      // The applicant lacks the underlying view grant even when the key names it.
+      expect((await get(applicant, url)).status).toBe(403);
+      expect((await get(handler, url)).status).toBe(key === 'view' ? 200 : 403);
+    }
+  }
+  expect(
+    await data(await get(keyed(lead.session, 'view'), path)),
+  ).toMatchObject({ myTasks: [], actions: { comment: false } });
+  const full = keyed(staff.session, 'full');
+  expect((await get(full, '/approvalFlows/leave/startForm')).status).toBe(200);
+  expect(await (await get(full, download)).text()).toBe('quoted price');
+  expect((await get(full, path)).status).toBe(200);
   await data(
     await lead.session.fetch(
       `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`,
@@ -3132,7 +3729,9 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
     (await get(staff.session, draftPath + '/files/' + attachment.fileId))
       .status,
   ).toBe(404);
-  for (const session of [copy, auditor.session]) {
+  expect((await get(copy, download)).status).toBe(404);
+  expect((await upload(lead.session, query)).status).toBe(403);
+  for (const session of [lead.session, auditor.session]) {
     expect(await (await get(session, download)).text()).toBe('quoted price');
   }
   const rows = connection(app).repository<{
@@ -3850,6 +4449,122 @@ test('the former import path returns a JSON error without a designer', async ({
   });
 });
 
+test('an unrestricted administrator cannot read reserved relations from an existing version', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('orderLinks', (table) => {
+    table.string('id').primary().notNull();
+    table.belongsTo('attachment', COLLECTIONS.attachments, {
+      foreignKey: 'attachmentId',
+      foreignKeyType: 'uuid',
+      targetKey: 'id',
+      constraints: false,
+    });
+  });
+  const { admin, stamp, files } = await setUp(app, testApp, {
+    'flow.json': { ...leaveFlow, start: { allUsers: true } },
+  });
+  // A missing record would also return UNAVAILABLE, even without the submission guard.
+  const { fileId } = await data<{ fileId: string }>(await upload(admin), 201);
+  const { record: leave } = await db.repository('leaveRequests').createOne({
+    values: { reason: 'Trip' },
+  });
+  const orderId = 'order-1';
+  await db.repository('orderLinks').createOne({
+    values: { id: orderId, attachmentId: fileId },
+  });
+  const recordIds: Record<string, string> = {
+    direct: fileId,
+    qualified: fileId,
+    reserved: String(leave.id),
+    nested: orderId,
+  };
+  const extensions = app.container.resolve(approvalExtensionsToken);
+  extensions.reservedHookCollections.add('leaveRequests');
+  // Let unrestricted reads reach the approval guard without a catalog denial masking a regression.
+  const catalog =
+    app.container.resolve(authorizationToken).database.collections;
+  for (const name of [COLLECTIONS.attachments, 'leaveRequests', 'orderLinks'])
+    catalog.add({ name, title: name });
+  const fields = [
+    { name: 'direct', target: COLLECTIONS.attachments },
+    { name: 'qualified', target: 'main.' + COLLECTIONS.attachments },
+    { name: 'reserved', target: 'main.leaveRequests' },
+    {
+      name: 'nested',
+      target: 'orderLinks',
+      snapshot: [
+        {
+          name: 'attachment',
+          type: 'belongsTo',
+          snapshot: [{ name: 'filename', type: 'string' }],
+        },
+      ],
+    },
+  ].map((field) => ({ ...field, type: 'belongsTo', targetKey: 'id' }));
+  files.set('approval.json', JSON.stringify({ name: 'Order' }));
+  files.set('model.json', JSON.stringify({ fields }));
+  files.set(
+    'permissions.json',
+    JSON.stringify({
+      fields: Object.fromEntries(
+        fields.map(({ name }) => [name, { start: 'edit' }]),
+      ),
+    }),
+  );
+  const problems = await checkApprovalPackageFully(
+    { key: 'leave', files },
+    { relationDatabase: db, extensions: extensions.checks() },
+  );
+  expect(
+    problems
+      .filter(({ code }) => code === 'MODEL_INVALID')
+      .map(({ path }) => path),
+  ).toEqual([
+    '/fields/0/target',
+    '/fields/1/target',
+    '/fields/2/target',
+    '/fields/3/snapshot/0/name',
+  ]);
+  // Simulate a version stored before these checks existed.
+  await db.repository(COLLECTIONS.versions).updateMany({
+    filter: { id: stamp.versionId },
+    values: {
+      files: JSON.stringify(Object.fromEntries(files)),
+      hash: randomUUID(),
+    },
+  });
+  for (const { name } of fields) {
+    for (const response of [
+      await get(admin, '/approvalFlows/leave/relationOptions?field=' + name),
+      await admin.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          values: { [name]: recordIds[name] },
+          submit: true,
+          requestId: requestId(),
+        }),
+      ),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          fieldViolations: [
+            {
+              field:
+                'values.' + name + (name === 'nested' ? '.attachment' : ''),
+              reason: 'UNAVAILABLE',
+            },
+          ],
+        },
+      });
+    }
+  }
+});
+
 test('rebuilds nested to-one snapshots before choosing a branch', async ({
   app,
   testApp,
@@ -3916,6 +4631,11 @@ test('rebuilds nested to-one snapshots before choosing a branch', async ({
       ],
     },
   });
+  expect(
+    await data(
+      await get(admin, '/approvalFlows/leave/relationOptions?field=order'),
+    ),
+  ).toMatchObject([{ id: 'o', supplier: { category: 'restricted' } }]);
   const response = await admin.fetch(
     '/approvalFlows/leave/documents',
     request({
@@ -3957,4 +4677,374 @@ test('the users service resolves both single and combined assignments on the tra
       await engine.kernel.resolveAssignees(tx, model, combined, {}, staff.id),
     ).toEqual([staff.id]);
   });
+});
+
+test('container visits own their work, task permissions, returns and cancellation', async ({
+  app,
+  testApp,
+}) => {
+  const runtime = app.container.resolve(approvalExtensionsToken);
+  const left: unknown[] = [];
+  let settled: NodeResult = { kind: 'reject' };
+  const leave = vi.fn(async ({ container, nodeRun }, reason) => {
+    left.push([
+      reason,
+      nodeRun.nodeKey,
+      (await container!.children()).map((row: any) => [
+        row.nodeKey,
+        row.status,
+      ]),
+    ]);
+  });
+  runtime.nodeTypes.set('group', {
+    type: 'group',
+    schema: {
+      type: 'object',
+      properties: {
+        branches: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              node: { $ref: '#/$defs/approve' },
+              when: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    outcomes: ['finished', 'rejected', 'skipped'],
+    publishResults: true,
+    resultFields: () => ({ size: 'number' }),
+    async preview(_, { matchedKeys }) {
+      const size = matchedKeys!.length;
+      return {
+        outcome: size ? 'finished' : 'skipped',
+        values: { size },
+        description: matchedKeys!.join(',') || 'none',
+      };
+    },
+    compile: () => null,
+    leave,
+    async enter({ container }) {
+      const keys = await container!.matched();
+      await container!.enterChildren(keys, { keys: [...keys] });
+      return (await container!.children()).some(
+        (row) => row.status === 'active',
+      )
+        ? { kind: 'wait' }
+        : {
+            kind: 'complete',
+            outcome: keys.length ? 'finished' : 'skipped',
+            values: { size: keys.length },
+          };
+    },
+    container: {
+      returnable: (row) => row.outcome === 'finished',
+      async onChildSettle({ container, nodeRun }, child) {
+        expect(nodeRun.ext?.['keys']).toContain(child.nodeKey);
+        if (child.outcome === 'rejected') return settled;
+        const children = await container!.children();
+        return children.some((row) => row.status === 'active')
+          ? { kind: 'wait' }
+          : {
+              kind: 'complete',
+              outcome: 'finished',
+              values: { size: children.length },
+            };
+      },
+    },
+  });
+  for (const target of ['document', 'task'] as const)
+    registerApprovalAction(app, {
+      key: 'group.' + target,
+      nodes: ['approve'],
+      label: { 'en-US': 'Review' },
+      target,
+      roles: ['assignee'],
+      statuses: ['running'],
+      bumpRevision: false,
+      schema: z.object({}),
+      execute: () => ({ data: {} }),
+    });
+  const work = (key: string) => ({
+    ...leaveFlow.nodes[0],
+    key,
+    actions: {
+      return: ['visited', 'applicant'],
+      extensions: { 'group.task': true, 'group.document': true },
+    },
+  });
+  const { staff, lead, stamp, admin } = await setUp(app, testApp, {
+    'flow.json': {
+      ...leaveFlow,
+      nodes: [
+        work('before'),
+        {
+          key: 'group',
+          type: 'group',
+          config: {
+            branches: [
+              { node: work('lead'), when: 'values.days > 0' },
+              { node: work('other'), when: 'values.days > 1' },
+            ],
+          },
+        },
+        {
+          key: 'choice',
+          type: 'branch',
+          branches: [
+            {
+              key: 'seen',
+              when: '(steps.other.outcome == "approved" and steps.group.values.size == 2) or (steps.group.outcome == "skipped" and steps.group.values.size == 0)',
+              nodes: [work('after')],
+            },
+            { key: 'fallback', else: true, nodes: [] },
+          ],
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: {
+          start: 'req',
+          resubmit: 'edit',
+          before: 'read',
+          after: 'read',
+          other: 'read',
+          lead: 'read',
+        },
+        days: { start: 'edit', lead: 'edit', after: 'edit' },
+        decision: { lead: 'edit' },
+        secret: { other: 'edit' },
+      },
+    },
+  });
+  const start = async (days = 2) =>
+    data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          submit: true,
+          values: { reason: 'Trip', days },
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+  const path = (id: string) => '/approvalFlows/documents/' + id;
+  const view = async (id: string, taskId?: string) =>
+    data(
+      await get(lead.session, path(id) + (taskId ? '?taskId=' + taskId : '')),
+    );
+  const act = (doc: any, index = 0, action = 'approve', extra = {}) =>
+    lead.session.fetch(
+      '/approvalFlows/tasks/' + doc.myTasks[index].id + '/' + action,
+      request({
+        revision: doc.run.revision,
+        requestId: requestId(),
+        comment: 'Review',
+        ...extra,
+      }),
+    );
+  const open = async (days?: number) => {
+    const { id } = await start(days);
+    await data(await act(await view(id)));
+    return view(id);
+  };
+  const preview = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/previewPath',
+      request({ values: { days: 2 } }),
+    ),
+  );
+  expect(preview.map((s: any) => [s.nodeKey, s.containerKey])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+    ['lead', 'group'],
+    ['other', 'group'],
+    ['after', undefined],
+  ]);
+  for (const [values, matched, last, skipped] of [
+    [{ days: 0 }, 'none', 'after', 2],
+    [{ days: 1 }, 'lead', 'lead', 1],
+    [{}, 'lead,other', 'after', undefined],
+  ] as const) {
+    const steps = await data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/previewPath',
+        request({ values }),
+      ),
+    );
+    expect(steps[1].description).toBe(matched);
+    expect(steps.at(-1).nodeKey).toBe(last);
+    expect(steps[1].skippedChildren).toBe(skipped);
+  }
+  // A result that ends the round there stops the path at the container, which then counts as one step.
+  const engine = app.container.resolve(approvalEngineToken);
+  const cut = await engine.previewPath(
+    await engine.startable('leave', staff.id),
+    { days: 1 },
+    staff.id,
+    undefined,
+    [],
+    false,
+    new Map([['group', { kind: 'reject' }]]),
+  );
+  expect(cut.map((s) => [s.nodeKey, s.skippedChildren])).toEqual([
+    ['before', undefined],
+    ['group', undefined],
+  ]);
+  const ahead = await view((await start()).id);
+  expect(
+    ahead.run.nodes.map((n: any) => [n.key, n.status, n.containerKey]),
+  ).toEqual([
+    ['before', 'active', undefined],
+    ['group', 'todo', undefined],
+    ['lead', 'todo', 'group'],
+    ['other', 'todo', 'group'],
+    ['after', 'todo', undefined],
+  ]);
+  const doc = await open();
+  expect(doc.run.currentNodeKey).toBe('group');
+  expect(doc.myTasks).toHaveLength(2);
+  expect(doc.actions.extensions).toHaveLength(3);
+  const waiting = (
+    await data(await get(lead.session, '/approvalFlows/tasks?box=pending'))
+  ).filter((item: any) => item.document.id === doc.id);
+  expect(
+    waiting.map((item: any) => [item.task.nodeKey, item.containerKey]).sort(),
+  ).toEqual([
+    ['lead', 'group'],
+    ['other', 'group'],
+  ]);
+  expect((await view(doc.id, '99999999')).fields).toEqual(doc.fields);
+  for (const task of doc.myTasks) {
+    expect(task.returnTargets.map((t: any) => t.target)).toEqual([
+      'applicant',
+      'before',
+    ]);
+    const selected = await view(doc.id, task.id);
+    expect(selected.fields.map((f: any) => f.name)).toContain(
+      task.nodeKey === 'lead' ? 'decision' : 'secret',
+    );
+    expect(selected.fields.map((f: any) => f.name)).not.toContain(
+      task.nodeKey === 'lead' ? 'secret' : 'decision',
+    );
+  }
+  expect(doc.run.nodes.slice(2, 4)).toMatchObject([
+    { containerId: doc.run.nodes[1].id },
+    { containerId: doc.run.nodes[1].id },
+  ]);
+  const responses = await Promise.all([act(doc), act(doc, 1)]);
+  expect(responses.filter((r) => r.ok)).toHaveLength(1);
+  expect(await responses.find((r) => !r.ok)!.json()).toMatchObject({
+    error: { reason: 'DOCUMENT_CHANGED' },
+  });
+  const pending = await view(doc.id);
+  expect(pending.myTasks).toHaveLength(1);
+  expect(pending.actions.extensions).toHaveLength(2);
+  await data(await act(pending));
+  const next = await view(doc.id);
+  expect(next.myTasks[0].returnTargets.map((t: any) => t.target)).toEqual([
+    'applicant',
+    'group',
+    'before',
+  ]);
+  await data(
+    await act(next, 0, 'return', { target: 'group', values: { days: 1 } }),
+  );
+  const again = await view(doc.id);
+  expect(again.myTasks.map((t: any) => t.nodeKey)).toEqual(['lead']);
+  await data(await act(again));
+  const approved = await view(doc.id);
+  expect(approved.status).toBe('approved');
+  expect(approved.run.nodes.filter((n: any) => n.ended)).toEqual([]);
+  // What follows an open container comes from the steps it entered, not from the values as they are now.
+  const changed = await open();
+  await data(
+    await act(
+      changed,
+      changed.myTasks.findIndex((t: any) => t.nodeKey === 'lead'),
+      'approve',
+      { values: { days: 1 } },
+    ),
+  );
+  expect(
+    (await view(changed.id)).run.nodes.map((n: any) => [n.key, n.status]),
+  ).toEqual([
+    ['before', 'done'],
+    ['group', 'active'],
+    ['lead', 'done'],
+    ['other', 'active'],
+    ['after', 'todo'],
+  ]);
+  const skipped = await open(0);
+  expect(skipped.run.nodes.map((n: any) => [n.key, n.status, n.ended])).toEqual(
+    [
+      ['before', 'done', undefined],
+      ['group', 'done', 'skipped'],
+      ['choice', 'done', undefined],
+      ['after', 'active', undefined],
+    ],
+  );
+  const prior = await open();
+  await data(await act(prior, 0, 'return', { target: 'before' }));
+  expect((await view(prior.id)).run.currentNodeKey).toBe('before');
+  const back = await open();
+  await data(await act(back, 1, 'return', { target: 'applicant' }));
+  expect((await view(back.id)).status).toBe('returned');
+  const rejected = await open();
+  await data(await act(rejected, 0, 'reject'));
+  const ended = await view(rejected.id);
+  expect(ended.status).toBe('rejected');
+  expect(ended.run.nodes.map((n: any) => [n.key, n.ended])).toEqual([
+    ['before', undefined],
+    ['group', 'rejected'],
+    ['lead', undefined],
+    ['other', undefined],
+  ]);
+  settled = { kind: 'return' };
+  const sentBack = await open();
+  await data(await act(sentBack, 0, 'reject'));
+  const revising = await view(sentBack.id);
+  expect(revising.status).toBe('returned');
+  expect(revising.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'returned',
+  });
+  settled = { kind: 'complete', outcome: 'rejected' };
+  const goesOn = await open();
+  await data(await act(goesOn, 0, 'reject'));
+  const passed = await view(goesOn.id);
+  expect(passed.status).toBe('approved');
+  expect(passed.run.nodes[1]).toMatchObject({
+    status: 'done',
+    ended: 'rejected',
+  });
+  const stopped = await open();
+  await data(
+    await admin.fetch(
+      path(stopped.id) + '/terminate',
+      request({ requestId: requestId(), reason: 'Stop' }),
+    ),
+  );
+  expect(
+    (await view(stopped.id)).run.nodes.slice(1).map((n: any) => n.status),
+  ).toEqual(['stopped', 'stopped', 'stopped']);
+  // Returned to an earlier step, returned to the applicant, terminated: each finds its child steps closed.
+  const closed = [
+    'cancelled',
+    'group',
+    [
+      ['lead', 'cancelled'],
+      ['other', 'cancelled'],
+    ],
+  ];
+  expect(left.filter(([reason]: any) => reason === 'cancelled')).toEqual([
+    closed,
+    closed,
+    closed,
+  ]);
 });

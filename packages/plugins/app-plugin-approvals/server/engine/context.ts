@@ -2,8 +2,6 @@ import { TaskActions } from './task-actions.js';
 import { Precheck } from './precheck.js';
 import { DocumentData } from './document-data.js';
 import { Documents } from './documents.js';
-import { type UsesScope } from '../../shared/user-scope.js';
-import { scopeLookup } from './assignees.js';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -25,7 +23,6 @@ import { Transitions } from './transitions.js';
 // One context per engine keeps transaction state and the extension kernel shared across modules.
 export class EngineContext {
   public readonly store: EngineStore;
-  public readonly usesScope: UsesScope;
   public readonly clock: () => Date;
   public readonly prepared: AsyncLocalStorage<{
     documentId: string;
@@ -47,7 +44,6 @@ export class EngineContext {
     public readonly options: EngineOptions,
     public readonly onRun: Transitions['onRun'],
   ) {
-    this.usesScope = scopeLookup(options.extensions?.checks());
     this.clock = options.clock ?? (() => new Date());
     this.store = new EngineStore(
       options,

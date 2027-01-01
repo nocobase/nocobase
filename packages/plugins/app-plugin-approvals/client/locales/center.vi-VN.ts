@@ -101,6 +101,7 @@ const centerViVN: LocaleResource<typeof center> = {
     next: 'Tiếp',
     page: 'Trang {{page}}/{{pages}}',
     read: 'Đã đọc',
+    step: 'Bước',
     applicant: 'Người đề nghị',
     number: 'Số',
     submitted: 'Đã gửi',
@@ -299,6 +300,8 @@ const centerViVN: LocaleResource<typeof center> = {
     forbidden: 'Bạn không có quyền xem yêu cầu phê duyệt này',
     notFound: 'Yêu cầu phê duyệt không tồn tại hoặc đã bị xóa',
     refresh: 'Làm mới',
+    updated:
+      'Yêu cầu phê duyệt đã được cập nhật. Làm mới sẽ hiển thị phiên bản mới nhất và có thể xóa nội dung bạn đã nhập.',
     handle: 'Phần việc của bạn',
     handleHint:
       'Bạn xử lý bước “{{node}}”. Các trường sửa được là những nội dung cần điền hoặc thay đổi ở bước này.',
@@ -492,7 +495,7 @@ const centerViVN: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Còn thiếu người xử lý bắt buộc. Hãy chỉ định trước khi dùng phiên bản này.',
     CODE_NOT_ALLOWED:
-      'Chỉnh sửa mã giao diện cần quyền “Quản lý quy trình phê duyệt”.',
+      'Chỉnh sửa mã giao diện cần quyền “Chỉnh sửa mã phê duyệt”.',
     VERSION_NOT_PENDING:
       'Phiên bản này đã được xử lý. Hãy làm mới để xem trạng thái mới nhất.',
     APPROVAL_DISABLED: 'Quy trình phê duyệt này đã tắt.',

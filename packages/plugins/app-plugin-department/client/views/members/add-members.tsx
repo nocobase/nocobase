@@ -10,6 +10,7 @@ import {
   JobTitleSelect,
   type JobTitleValue,
 } from '../../components/job-title-select.js';
+import { PersonLabel } from '../../components/person-label.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
@@ -19,10 +20,10 @@ import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js'
 import { useDepartmentApi } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { useDepartmentMemberIds } from '../../lib/membership.js';
-import { usePersonNames } from '../../lib/person-names.js';
+import { personText, usePersonNames } from '../../lib/person-names.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter } from './shared.js';
+import { ErrorBar, MarkLabel, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 interface NewMember {
@@ -224,7 +225,8 @@ export function AddMembers(): ReactElement {
               </li>
             ) : null}
             {members.map((member) => {
-              const name = names[member.userId] ?? member.userId;
+              const person = names[member.userId] ?? { name: member.userId };
+              const name = personText(person);
               const failed =
                 !!failedJobTitle && member.jobTitle?.name === failedJobTitle;
               return (
@@ -239,7 +241,9 @@ export function AddMembers(): ReactElement {
                   )}
                 >
                   <span className='min-w-0'>
-                    <span className='block truncate font-medium'>{name}</span>
+                    <span className='font-medium'>
+                      <PersonLabel person={person} />
+                    </span>
                     {alreadyIn[member.userId] ? (
                       <span className='block text-xs text-destructive'>
                         {alreadyIn[member.userId]}
@@ -270,14 +274,17 @@ export function AddMembers(): ReactElement {
                     />
                   </div>
                   {mobile ? (
-                    <label className='col-span-2 flex min-h-8 items-center gap-2 text-sm'>
+                    <label className='relative col-span-2 flex min-h-8 items-center gap-2 text-sm'>
                       <Checkbox
                         checked={member.isLeader}
                         onCheckedChange={(checked) =>
                           update(member.userId, { isLeader: checked === true })
                         }
                       />
-                      {t('member.leader')}
+                      <MarkLabel
+                        text={t('member.leader')}
+                        name={t('addMembers.leaderOf', { name })}
+                      />
                     </label>
                   ) : (
                     <Checkbox

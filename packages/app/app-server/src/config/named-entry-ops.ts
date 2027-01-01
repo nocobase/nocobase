@@ -187,6 +187,8 @@ export function inspectNamedEntries(
         (field) =>
           reason ||
           field.writable === false ||
+          (protectedEntry &&
+            group.protectedWritable?.includes(field.path) === false) ||
           items.get(field.path)?.editable === false ||
           locked(path + '.' + field.path),
       )

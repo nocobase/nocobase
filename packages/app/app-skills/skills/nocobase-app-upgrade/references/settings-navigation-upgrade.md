@@ -24,7 +24,7 @@ Also merge `client/routing/route-leave-boundary.tsx`, its `AppLayout` wrapper an
 1. Keep the application's settings group name. Default uses `settings`; an application that renamed it sets `SETTINGS_GROUP` to its actual name rather than renaming the route, because its children's ids and grants do not depend on it but its customizations may.
 2. Add `settingsHome` under that group. In a group with a path it is `path: '/'`; in a pathless group pick a free path such as `/settings` and confirm no route uses it.
 3. Move each administration page into a category by changing only its `parent` (or its position in the tree): keep its `name`, `path` and `authz`. Add `navigation.description` keys in the application's locale files. Keep the application's custom categories, names and order; rename or add categories in the settings group rather than forcing the template's four.
-4. Turn sibling pages that are views of one capability into a module group with `breadcrumb`, and wrap each view in `SettingsModulePage`. Leave a page that already has its own tabs as it is.
+4. Turn sibling pages that are views of one capability into a module group with `breadcrumb`, leave `breadcrumb` off the views, and wrap each view in `SettingsModulePage`. Leave a page that already has its own tabs as it is.
 5. Move everyday business entries that had been placed in the settings group, such as a knowledge base people read, back to the business navigation without changing their URLs.
 6. Remove any application-specific sidebar collapse made redundant by the settings entry (the template's former `collapsePermissionNavigation`).
 

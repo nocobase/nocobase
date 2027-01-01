@@ -246,7 +246,6 @@ const zhTW: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: '使用者',
-      category: '帳號',
       name: '使用者邀請',
       trigger: '管理員邀請成員或重新傳送邀請，並選擇以電子郵件傳送時。',
       recipients: '被邀請的人，傳送到為其填寫的電子郵件地址。',
@@ -362,6 +361,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
     signOutAndSignIn: '登出目前帳號並前往登入',
+    verifyEmail:
+      '帳號已建立，驗證郵件已寄到 {{email}}。點擊郵件中的連結完成驗證後即可登入。',
+    resendVerification: '重新寄送驗證郵件',
+    verificationResent:
+      '驗證郵件已重新寄到 {{email}}。點擊郵件中的連結完成驗證後即可登入。',
     accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',

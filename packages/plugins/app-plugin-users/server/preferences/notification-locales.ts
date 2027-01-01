@@ -1,3 +1,4 @@
+import { notificationLocaleResolverToken } from '@nocobase/notification';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 import { USER_LOCALE_PREFERENCE_KEY } from './locale.js';
@@ -11,27 +12,15 @@ export async function registerNotificationUserLocales(
   app: AppPluginApplication,
   preferences: () => Pick<UserPreferencesService, 'getForUsers'>,
 ): Promise<boolean> {
-  const notification =
-    await import('@nocobase/app-plugin-notification/server').catch(
-      (error: unknown) => {
-        if (
-          error instanceof Error &&
-          'code' in error &&
-          error.code === 'ERR_MODULE_NOT_FOUND'
-        )
-          return undefined;
-        throw error;
-      },
-    );
-  if (!notification?.notificationUserLocalesToken) return false;
-  app.container.instance(notification.notificationUserLocalesToken, {
+  app.container.instance(notificationLocaleResolverToken, {
     async resolve(userIds) {
       const found = new Map<string, string>();
       for (const [userId, value] of await preferences().getForUsers(
         userIds,
         USER_LOCALE_PREFERENCE_KEY,
       ))
-        if (typeof value === 'string') found.set(userId, value);
+        if (typeof value === 'string' && value.trim())
+          found.set(userId, value.trim());
       return found;
     },
   });

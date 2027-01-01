@@ -75,14 +75,7 @@ export const keptEnglish = [
     reason:
       'The names these Chinese services use abroad. Chinese has its own names for them.',
     locales: EXCEPT_CHINESE,
-    texts: [
-      'Alibaba Cloud OSS',
-      'Alibaba Cloud SMS',
-      'DingTalk',
-      'Feishu',
-      'Tencent Cloud SMS',
-      'WeCom',
-    ],
+    texts: ['Alibaba Cloud OSS', 'Alibaba Cloud SMS', 'Tencent Cloud SMS'],
   },
   {
     reason: 'Names of standards, protocols and file formats.',
@@ -133,20 +126,42 @@ export const keptEnglish = [
   },
   {
     reason:
+      'What Amazon S3 and Alibaba Cloud OSS call this in their consoles, where the reader has to find the value.',
+    locales: ['zh-CN', 'zh-TW'],
+    texts: [
+      'Access Key ID',
+      'Access Key Secret',
+      'Bucket',
+      'Secret Access Key',
+    ],
+  },
+  {
+    reason:
+      'The word these languages use for a container of cloud storage, as the consoles of the services do.',
+    locales: ['es-ES', 'pt-BR', 'fr-FR', 'de-DE', 'vi-VN', 'id-ID'],
+    texts: ['Bucket'],
+  },
+  {
+    reason: 'The symbol of the unit megabyte beside a number.',
+    keys: ['disk.megabytes'],
+    texts: ['MB'],
+  },
+  {
+    reason: 'The international symbol of the unit millisecond.',
+    keys: ['drivers.units.ms'],
+    locales: ['es-ES', 'pt-BR', 'fr-FR', 'de-DE', 'vi-VN'],
+    texts: ['ms'],
+  },
+  {
+    reason:
       'The word cloud storage services use for this address in these languages, beside the host name.',
     locales: ['es-ES', 'pt-BR', 'id-ID'],
     texts: ['endpoint'],
   },
   {
     reason:
-      'The title of a section in an English Skill reference, quoted so that the reader can find it.',
-    keys: ['prompt.oauth.add', 'prompt.custom.add'],
-    texts: ['Provide a type from the application'],
-  },
-  {
-    reason:
       'Commands and script names inside an instruction, typed exactly like this.',
-    texts: ['lint, typecheck, test', 'sudo npm install'],
+    texts: ['pnpm nocobase plugin register auth-passkey', 'sudo npm install'],
   },
   {
     reason:
@@ -297,7 +312,6 @@ export const keptEnglish = [
       'Plugins',
       'Port',
       'Promotions',
-      'Prompt',
       'Proxy',
       'Public',
       'Question',
@@ -373,7 +387,6 @@ export const keptEnglish = [
       'Plugins',
       'Port',
       'Professional',
-      'Prompt',
       'Proxy',
       'Push-Topic',
       'Reasoning',
@@ -425,7 +438,6 @@ export const keptEnglish = [
       'Plan',
       'Plugin',
       'Plugins',
-      'Prompt',
       'Proxy',
       'Ref.',
       'Roles',
@@ -453,10 +465,10 @@ export const keptEnglish = [
       'Normal',
       'Offline',
       'Online',
+      'Passkey',
       'Passkeys',
       'Plugin',
       'Plugins',
-      'Prompt',
       'Proxy',
       'Ref.',
       'Sandbox',
@@ -475,7 +487,6 @@ export const keptEnglish = [
       'Backend',
       'Checkout',
       'Database',
-      'Deploy',
       'Detail',
       'Diagram',
       'Dialog',
@@ -500,7 +511,6 @@ export const keptEnglish = [
       'Passkey',
       'Plugin',
       'Port',
-      'Prompt',
       'Ref.',
       'Sandbox',
       'Server',

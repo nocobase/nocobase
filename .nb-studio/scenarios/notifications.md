@@ -5,6 +5,17 @@ function: Notification delivery and inbox
 ```json
 [
   {
+    "key": "notifications.task-delivery-failure",
+    "title": "A user assigns a task from Notification examples when delivery is unavailable",
+    "expected": "The saved task opens and a warning confirms that the task was created but the notification could not be sent."
+  },
+  {
+    "key": "notifications.task-assignees",
+    "title": "A member chooses someone to receive a task notification",
+    "expected": "The task example offers active people as assignees and excludes service accounts.",
+    "permission": true
+  },
+  {
     "key": "notifications.inbox",
     "title": "A recipient opens the in-app inbox",
     "expected": "A notification sent to that recipient appears in their inbox with its title and body.",
@@ -135,9 +146,14 @@ function: Notification delivery and inbox
     "expected": "The second save is refused with a message that the settings changed meanwhile, the form loads the latest values while keeping the fields that administrator edited, and saving again succeeds."
   },
   {
+    "key": "notifications.runtime-failure",
+    "title": "An administrator corrects a rejected runtime change",
+    "expected": "A failed save shows an error toast and an inline explanation while the draft remains available for correction."
+  },
+  {
     "key": "notifications.runtime-save",
     "title": "An administrator changes the retry policy and rate limits",
-    "expected": "On Runtime settings a save bar appears only after a value changes; saving sends only the changed values and shows a restart notice, and leaving the page with unsaved changes asks first.",
+    "expected": "On Runtime settings a save bar appears only after a value changes; saved retry and rate limits apply without a restart, and leaving the page with unsaved changes asks first.",
     "permission": true
   },
   {
@@ -154,60 +170,6 @@ function: Notification delivery and inbox
     "key": "notifications.fresh-setup",
     "title": "An administrator opens notification settings before configuring any channel",
     "expected": "Only the built-in in-app channel is listed and the header offers Add channel; Runtime settings shows the retry attempts and interval at their defaults."
-  },
-  {
-    "key": "notifications.kinds-columns",
-    "title": "An administrator compares the channel policies of notification kinds",
-    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel with a warning icon beside its one-line column name whose tooltip, on hover and keyboard focus, says that no channel is set up and points to the Channels tab, and a disabled channel adds no column of its own."
-  },
-  {
-    "key": "notifications.preview",
-    "title": "An administrator previews a message template",
-    "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable is reported in the preview while the rest of the drawer stays.",
-    "permission": true
-  },
-  {
-    "key": "notifications.kind-text-edit",
-    "title": "An administrator changes the text of a notification kind",
-    "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data.",
-    "permission": true
-  },
-  {
-    "key": "notifications.kind-text-discard",
-    "title": "An administrator leaves a notification kind with unsaved text",
-    "expected": "Closing the drawer or switching the language or channel prompts the administrator to discard unsaved changes. Keep editing preserves the current draft."
-  },
-  {
-    "key": "notifications.kind-text-restore",
-    "title": "An administrator restores the built-in text of a notification kind",
-    "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
-  },
-  {
-    "key": "notifications.insert-variable",
-    "title": "An administrator inserts variables into a notification title and body",
-    "expected": "Each field’s Insert variable menu places the selected variable at that field’s cursor or replaces its selection, even if the other field had focus. The saved channel preview shows the sample values in those positions."
-  },
-  {
-    "key": "notifications.channel-template",
-    "title": "An administrator customizes the English email for a notification kind",
-    "expected": "The saved email preview shows the edited text with sample values. The in-app message and emails in other languages keep their original text.",
-    "permission": true
-  },
-  {
-    "key": "notifications.channel-restore",
-    "title": "An administrator restores one channel’s default message",
-    "expected": "The selected channel and language show the built-in text again. Other custom versions remain available."
-  },
-  {
-    "key": "notifications.channel-conflict",
-    "title": "An administrator avoids overwriting a newer template",
-    "expected": "A stale save for the same channel and language preserves the draft and offers Reload to view the latest saved text."
-  },
-  {
-    "key": "notifications.email-manual-link",
-    "title": "A recipient reads a notification whose email template omits the record link",
-    "expected": "The email contains the template text without a link, even when the notification has a destination.",
-    "requires": ["mail"]
   },
   {
     "key": "notifications.test-channel",

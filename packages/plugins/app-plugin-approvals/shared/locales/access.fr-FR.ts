@@ -18,7 +18,17 @@ const accessFrFR: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Gérer les circuits d’approbation',
             description:
-              'Créer et concevoir des circuits d’approbation, écrire leur code, exécuter des tests, importer des versions et choisir la version à utiliser. Le titulaire, ou un agent agissant pour lui, peut écrire des hooks qui s’exécutent dans la transaction d’approbation avec des privilèges de base de données de niveau système et peuvent lire et écrire toute table, sauf les tables propres aux approbations. Cela équivaut à un administrateur système : n’accordez cette autorisation qu’aux administrateurs système.',
+              'Créer et concevoir des flux, lancer des tests et importer des versions candidates sans code.',
+          },
+          code: {
+            title: 'Modifier le code d’approbation',
+            description:
+              'Écrire ou importer des pages personnalisées et des hooks avec accès à la base de données au niveau système.',
+          },
+          publish: {
+            title: 'Publier les flux d’approbation',
+            description:
+              'Changer de version, activer ou désactiver les flux et permettre la modification directe de la version active.',
           },
           configure: {
             title: 'Configurer les participants',

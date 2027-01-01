@@ -105,6 +105,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     next: 'Weiter',
     page: 'Seite {{page}} von {{pages}}',
     read: 'Gelesen',
+    step: 'Schritt',
     applicant: 'Antragsteller',
     number: 'Nummer',
     submitted: 'Eingereicht',
@@ -310,6 +311,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     forbidden: 'Sie haben keine Berechtigung, diesen Antrag anzusehen',
     notFound: 'Der Antrag existiert nicht oder wurde gelöscht',
     refresh: 'Aktualisieren',
+    updated:
+      'Der Antrag wurde aktualisiert. Beim Aktualisieren wird der neueste Stand angezeigt; Ihre Eingaben können dabei verloren gehen.',
     handle: 'Ihre Bearbeitung',
     handleHint:
       'Sie bearbeiten „{{node}}“. Die bearbeitbaren Felder sind in diesem Schritt auszufüllen oder zu ändern.',
@@ -509,7 +512,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     ENV_MISSING:
       'Erforderliche Bearbeiter fehlen. Weisen Sie sie zu, bevor Sie diese Version verwenden.',
     CODE_NOT_ALLOWED:
-      'Zum Bearbeiten von Oberflächencode ist die Berechtigung „Genehmigungsabläufe verwalten“ erforderlich.',
+      'Zum Bearbeiten von Oberflächencode ist die Berechtigung „Genehmigungscode bearbeiten“ erforderlich.',
     VERSION_NOT_PENDING:
       'Diese Version wurde bereits verarbeitet. Aktualisieren Sie die Seite, um den neuesten Status zu sehen.',
     APPROVAL_DISABLED: 'Dieser Genehmigungsablauf ist deaktiviert.',

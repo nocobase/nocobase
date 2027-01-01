@@ -34,6 +34,7 @@ import approvalFlowsCreateDocument from './center/create-document.js';
 import approvalFlowsListFields from './management/list-fields.js';
 import approvalFlowsGetFlow from './management/get-flow.js';
 import approvalFlowsDeleteFlow from './management/delete-flow.js';
+import approvalFlowsCopyVersion from './management/copy-version.js';
 import approvalFlowsEditVersionEnv from './management/edit-version-env.js';
 import approvalFlowsListDeliveries from './management/list-deliveries.js';
 import approvalFlowsListVersions from './management/list-versions.js';
@@ -83,6 +84,7 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   approvalFlowsListFields,
   approvalFlowsGetFlow,
   approvalFlowsDeleteFlow,
+  approvalFlowsCopyVersion,
   approvalFlowsEditVersionEnv,
   approvalFlowsListDeliveries,
   approvalFlowsListVersions,

@@ -2,6 +2,61 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-30.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-30.1)
+
+### 🎉 新特性
+
+- **[认证]** 支持用通行密钥登录：注册预装的通行密钥插件，在「系统设置 › 身份认证」中添加通行密钥后，每个人都可以在「账号与安全」中管理自己的通行密钥。 ([#12627](https://github.com/nocobase/nocobase/pull/12627))
+- **[审批]**
+  - 审批扩展可以将多个审核步骤组成一组，并按所选待办显示对应表单。 ([#12641](https://github.com/nocobase/nocobase/pull/12641))
+  - 由插件添加的审批节点可以提供进入节点和离开节点时执行的事件。 ([#12680](https://github.com/nocobase/nocobase/pull/12680))
+  - 社区版可只读查看审批版本的事件及其代码，并支持构建由部门负责人和上级处理的审批。 ([#12681](https://github.com/nocobase/nocobase/pull/12681))
+
+### 🚀 优化
+
+- **[审批]**
+  - 审批移除了已弃用的扩展接口。请同时升级审批和审批专业版两个包，仍在使用这些接口的自研审批扩展需要相应修改。 ([#12569](https://github.com/nocobase/nocobase/pull/12569))
+  - 审批在流程图、进度、动态和预计路径中将扩展插件同时进行的多个步骤显示为一组，并正确标明该组的结果；同一人在多个步骤有待办时，可在列表中区分并来回切换，已填写的内容不会丢失。 ([#12647](https://github.com/nocobase/nocobase/pull/12647))
+  - 管理员可以分别授予设计审批流程、编辑代码和发布版本的权限。 ([#12671](https://github.com/nocobase/nocobase/pull/12671))
+- **[应用模板]** 简化默认应用首页的采购订单示例提示词，聚焦供应商、采购订单、采购明细与统计概览卡片，去除审批和通知流程。 ([#12657](https://github.com/nocobase/nocobase/pull/12657))
+
+### 🐛 修复
+
+- **[部门]**
+  - 一台服务器卡顿后恢复时，不再覆盖其他服务器已保存的部门修改，迟到的保存会提示稍后重试。 ([#12650](https://github.com/nocobase/nocobase/pull/12650))
+  - 尚未建立部门时，也可在“部门与成员”页使用其他插件提供的操作，例如导入。 ([#12690](https://github.com/nocobase/nocobase/pull/12690))
+- **[应用模板]** 修复从右到左语言下侧边栏遮挡页面的问题，并正确镜像顶栏、手机端导航抽屉和 Agent 面板。 ([#12653](https://github.com/nocobase/nocobase/pull/12653))
+- **[审批]**
+  - 审批节点不支持配置的 hook 时，启用检查会阻止启用并提示可用的替代写法。 ([#12654](https://github.com/nocobase/nocobase/pull/12654))
+  - 审批 hook 现在能正确识别系统操作，并获得插件节点保存的字段变更。 ([#12655](https://github.com/nocobase/nocobase/pull/12655))
+  - 受限 API 密钥须有单据查看权限才能读取审批单据、时间线和附件，且不能以参与者身份操作。 ([#12695](https://github.com/nocobase/nocobase/pull/12695))
+  - 上传、下载和复用审批附件时，系统会按审批节点的字段权限检查访问权限。 ([#12696](https://github.com/nocobase/nocobase/pull/12696))
+- **[Agent 运行器]**
+  - 单条过程记录上传反复超时时，会话仍能继续显示后续进度和回复。 ([#12677](https://github.com/nocobase/nocobase/pull/12677))
+  - Runner 会上报 Claude Code 拒绝以 root 运行，额度用完时不再自动重试，并区分 Codex 的连接失败与登录失效。 ([#12678](https://github.com/nocobase/nocobase/pull/12678))
+  - Agent 执行步骤后输出的标题、表格和列表，在保存的回复中能正常显示格式。 ([#12679](https://github.com/nocobase/nocobase/pull/12679))
+
+## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
+
+### 🎉 新特性
+
+- **[应用基础]** 在 `@nocobase/app-plugin-foundation` 中为社区版新增「版本与支持」系统设置页，提供升级与联系入口，并支持伙伴通过 `NOCOBASE_PARTNER_CODE` 配置推荐码。 ([#12623](https://github.com/nocobase/nocobase/pull/12623))
+
+### 🚀 优化
+
+- **[服务端]** 数据量较大时，登录方式设置、收件箱、智能体用量筛选和审批列表加载更快。 ([#12629](https://github.com/nocobase/nocobase/pull/12629))
+- **[界面]** API 密钥列表和其他设置列表的表头现在与用户列表一致，状态标记更清晰，手机上的 API 密钥以卡片显示。 ([#12630](https://github.com/nocobase/nocobase/pull/12630))
+- **[部门]** 「部门与成员」的搜索在选中结果、刷新或后退后保留，并在搜索结果中标出选中的部门或人员。 ([#12631](https://github.com/nocobase/nocobase/pull/12631))
+- **[配置]** 插件设置的环境变量按默认值的类型读取，开关和数字不再变成文本；演示数据重置时，未填口令会在输入框下方提示。 ([#12639](https://github.com/nocobase/nocobase/pull/12639))
+
+### 🐛 修复
+
+- **[应用模板]** 修复默认模板在隔离 PostgreSQL 库上无法启动质量和性能测试数据的问题，并补齐性能测试页面参数。 ([#12635](https://github.com/nocobase/nocobase/pull/12635))
+- **[配置]** 配置示例的设置接口仅返回提供者地址的协议、主机和端口，避免泄露凭据。 ([#12636](https://github.com/nocobase/nocobase/pull/12636))
+- **[部门]** 在手机上定位「部门与成员」中的成员时，高亮的卡片会完整显示，不再被提示条或搜索结果挡住。 ([#12637](https://github.com/nocobase/nocobase/pull/12637))
+- **[通知]** 修复了 SQL Server 上通知和收件箱插件无法安装或升级的问题。 ([#12638](https://github.com/nocobase/nocobase/pull/12638))
+- **[Agent 运行器]** Runner 现在会重试清理自身拥有的只读目录，遇到无法删除的目录时仍会继续清理其他过期工作目录。 ([#12642](https://github.com/nocobase/nocobase/pull/12642))
+
 ## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
 
 ### 🎉 新特性

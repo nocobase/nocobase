@@ -5,6 +5,7 @@ import {
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { matchRoutes, type RouteObject } from 'react-router';
+import { DEPARTMENT_PAGE } from '../../shared/access.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -67,6 +68,24 @@ describe('department routes', () => {
     ]);
   });
 
+  it('name the module, not its tabs, in the breadcrumb of System settings', () => {
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-plugin-department',
+        routes: departmentRoutes(),
+      },
+    ]);
+    const all = (
+      list: readonly AppClientRegisteredRoute[],
+    ): readonly AppClientRegisteredRoute[] =>
+      list.flatMap((route) => [route, ...all(route.children ?? [])]);
+    expect(
+      all(routes)
+        .filter((route) => route.breadcrumb)
+        .map((route) => [route.name, route.kind]),
+    ).toEqual([['department', 'module']]);
+  });
+
   it('copy the chosen pages into the business menu under their own route names', () => {
     const mounted = entries(
       departmentRoutes({
@@ -84,6 +103,38 @@ describe('department routes', () => {
       ['menuNotFound', '/hr/:page'],
     ]);
     expect(mounted[1]?.children).toContain('menuMembersAdd');
+  });
+
+  it('retains page and child permissions when mounting both entries', () => {
+    const contributions = departmentRoutes({
+      routes: { menu: { path: '/hr', pages: ['members', 'jobTitles'] } },
+    });
+    const menu = contributions.filter((entry) => entry.parent === 'app');
+    expect(menu).toHaveLength(3);
+    for (const entry of menu) {
+      const route = entry.routes[0]!;
+      const settings = contributions.find(
+        (other) =>
+          other.parent === 'systemSettings' &&
+          other.routes[0]?.name.toLowerCase() ===
+            route.name.slice(4).toLowerCase(),
+      )!.routes[0]!;
+      for (const mounted of [route, settings])
+        expect(mounted).toMatchObject({
+          auth: 'required',
+          authz: DEPARTMENT_PAGE,
+        });
+      expect(route.componentLoader).toBe(settings.componentLoader);
+      expect(
+        route.children?.map((child) =>
+          'authz' in child ? child.authz : undefined,
+        ),
+      ).toEqual(
+        settings.children?.map((child) =>
+          'authz' in child ? child.authz : undefined,
+        ),
+      );
+    }
   });
 
   it('give an application route the page drawers with their titles in this plugin', () => {

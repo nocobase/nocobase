@@ -1,5 +1,6 @@
 /**
- * The node list of the flow tab: every handling, start and CC step, grouped by condition branch, with a People column,
+ * The node list of the flow tab: every handling, start and CC step, grouped by condition branch and by the container
+ * step that holds them, with a People column,
  * a search and a filter for steps missing people. Approvals Pro adds its events column and replacing people.
  */
 import { cn } from 'cn';
@@ -112,6 +113,8 @@ export interface FlowListViewProps {
   readonly customPage?: (key: string) => boolean;
   /** A step's events; without it the list has no events column. */
   readonly events?: (key: string) => ReactNode;
+  /** Shown under a step's people, such as that this environment changed them. */
+  readonly peopleMark?: (key: string) => ReactNode;
   /** Actions at the end of the toolbar, such as replacing people. */
   readonly actions?: ReactNode;
 }
@@ -132,9 +135,18 @@ export function FlowListView({
   problems,
   customPage,
   events,
+  peopleMark,
   actions,
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
+  const errorMark = (key: string) =>
+    problems?.get(key)?.some((problem) => problem.level === 'error') ? (
+      <span
+        title={t('admin.designerView.errors')}
+        aria-label={t('admin.designerView.errors')}
+        className='size-1.5 shrink-0 rounded-full bg-destructive'
+      />
+    ) : null;
   const flowDescribers = useFlowDescribers(fieldTitle);
   const { nodeTypes } = useApprovalSlots();
   const mobile = useIsMobile();
@@ -172,6 +184,7 @@ export function FlowListView({
         step.name,
         step.key,
         step.branch ?? '',
+        step.container?.name ?? '',
         ...step.roles.map((role) => `${role} ${roleTitle(role)}`),
         ...(step.users ? step.people.map((person) => person.nickname) : []),
         ...step.roles.flatMap((role) =>
@@ -278,13 +291,17 @@ export function FlowListView({
                   index > 0 ? filtered[index - 1]?.branch : undefined;
                 const showBranchHeader =
                   step.branch !== undefined && step.branch !== prevBranch;
+                const { container } = step;
+                const showContainer =
+                  container &&
+                  container.key !== filtered[index - 1]?.container?.key;
+                const childLabel =
+                  container &&
+                  nodeTypes
+                    .find((item) => item.type === container.type)
+                    ?.container?.branchLabel(container.config, container.index);
                 const state = states.get(step.key) ?? 'set';
                 const isSelected = selected === step.key;
-                const nodeErrors =
-                  problems
-                    ?.get(step.key)
-                    ?.filter((problem) => problem.level === 'error').length ??
-                  0;
                 const custom = customPage?.(step.key) ?? false;
                 return (
                   <Fragment key={step.key}>
@@ -293,6 +310,27 @@ export function FlowListView({
                         <GitBranch aria-hidden className='size-3.5 shrink-0' />
                         <span className='truncate'>{step.branch}</span>
                       </div>
+                    ) : null}
+                    {showContainer ? (
+                      // A container has no people of its own, so its heading is what selects it here.
+                      <button
+                        type='button'
+                        data-step={container.key}
+                        aria-current={
+                          selected === container.key ? 'true' : undefined
+                        }
+                        onClick={() => onSelect(container.key)}
+                        className={cn(
+                          'flex w-full items-center gap-2 bg-muted/40 px-3 py-1.5 text-left text-xs font-medium transition-colors hover:bg-hover focus-visible:bg-muted focus-visible:outline-none',
+                          step.branch && 'pl-5.5',
+                          selected === container.key &&
+                            'bg-accent text-primary hover:bg-accent',
+                        )}
+                      >
+                        <TypeChip type={container.type} size='sm' />
+                        <span className='truncate'>{container.name}</span>
+                        {errorMark(container.key)}
+                      </button>
                     ) : null}
                     <button
                       type='button'
@@ -317,6 +355,7 @@ export function FlowListView({
                         className={cn(
                           'flex min-w-0 flex-1 items-center gap-2',
                           step.branch && 'pl-2.5',
+                          container && (step.branch ? 'pl-7.5' : 'pl-5'),
                         )}
                       >
                         <TypeChip type={step.type} size='sm' />
@@ -332,13 +371,7 @@ export function FlowListView({
                             >
                               {step.name}
                             </span>
-                            {nodeErrors > 0 ? (
-                              <span
-                                title={t('admin.designerView.errors')}
-                                aria-label={t('admin.designerView.errors')}
-                                className='size-1.5 shrink-0 rounded-full bg-destructive'
-                              />
-                            ) : null}
+                            {errorMark(step.key)}
                             {custom ? (
                               <span
                                 title={t('admin.layout.custom')}
@@ -350,15 +383,21 @@ export function FlowListView({
                           <span className='block truncate font-mono text-xs text-muted-foreground'>
                             {step.key}
                           </span>
+                          {childLabel ? (
+                            <span className='block truncate text-xs text-muted-foreground'>
+                              {childLabel}
+                            </span>
+                          ) : null}
                         </span>
                       </span>
-                      <span className='min-w-0'>
+                      <span className='grid min-w-0 justify-items-start gap-1'>
                         <PeopleSummary
                           step={step}
                           state={state}
                           roleTitle={roleTitle}
                           describers={flowDescribers}
                         />
+                        {peopleMark?.(step.key)}
                       </span>
                       <span className='text-xs'>
                         {step.node

@@ -9,12 +9,18 @@ const idID: LocaleResource<typeof enUS> = {
     addHint:
       'Templat notifikasi ditambahkan di kode, oleh plugin pemilik peristiwa bisnisnya. Berikan prompt ini kepada agen pengembang untuk menambahkannya.',
     agentPrompt:
-      'Tambahkan templat notifikasi ke aplikasi NocoBase ini. Baca dulu Skill {{skill}}, terutama {{reference}}.\n\nDi service provider server milik plugin pemilik peristiwa bisnis, ambil {{registry}} dari {{module}} di {{boot}} lalu panggil {{register}} dengan: id tetap seperti {{id}}; contributor (nama paket) dan contributorLabel; category, name, trigger, recipients, dan businessRule; locales dan languagePolicy; variables beserta deskripsinya; kebijakan saluran seperti {{policies}}; {{content}} murni; dan sample sintetis. Simpan callback pelepas yang dikembalikan {{register}} dan panggil di {{shutdown}}.\n\nTulis setiap teks untuk administrator sebagai {{text}} dengan teks bahasa Inggris sebagai defaultValue, lalu tambahkan kuncinya ke berkas bahasa klien plugin untuk setiap bahasa yang disertakan.\n\nKirim dari kode bisnis melalui {{service}}: {{notify}}, dengan idempotencyKey yang diturunkan dari peristiwa bisnis agar peristiwa berulang hanya terkirim sekali.\n\nTambahkan tes di samping tes server plugin yang ada untuk mendaftarkan templat dan mengirim notifikasi dengannya, jalankan lint, typecheck, dan test plugin, lalu sebutkan berkas yang diubah dan tempat templat muncul: Pengaturan sistem › Notifikasi › Templat notifikasi.',
+      'Tambahkan templat notifikasi ke aplikasi NocoBase ini. Baca dulu Skill {{skill}}, terutama {{reference}}.\n\nDi service provider server milik plugin pemilik peristiwa bisnis, ambil {{service}} dari {{module}} di {{boot}} lalu panggil {{register}} dengan: id tetap seperti {{id}}; contributor (nama paket) dan contributorLabel; category, name, trigger, recipients, dan businessRule; languagePolicy; variables beserta deskripsinya; kebijakan saluran seperti {{policies}}; {{defaults}} berisi judul dan isi untuk setiap bahasa; dan sample sintetis. Simpan callback pelepas yang dikembalikan {{register}} dan panggil di {{shutdown}}.\n\nTulis setiap teks untuk administrator sebagai {{text}} dengan teks bahasa Inggris sebagai defaultValue, lalu tambahkan kuncinya ke berkas bahasa klien plugin untuk setiap bahasa yang disertakan.\n\nKirim dari kode bisnis melalui {{service}}: {{send}}, dengan idempotencyKey yang diturunkan dari peristiwa bisnis agar peristiwa berulang hanya terkirim sekali. Untuk tautan atau kode sekali pakai, deklarasikan {{directOnly}} dan kirim dengan {{sendDirect}} agar tidak pernah masuk ke log pengiriman.\n\nTambahkan tes di samping tes server plugin yang ada untuk mendaftarkan templat dan mengirim notifikasi dengannya, jalankan lint, typecheck, dan test plugin, lalu sebutkan berkas yang diubah dan tempat templat muncul: Pengaturan sistem › Notifikasi › Templat notifikasi.',
     messageTitle: 'Judul',
     messageBody: 'Isi',
     save: 'Simpan',
     invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
-    templateChanged: 'Templat ini telah berubah. Muat ulang sebelum menyimpan.',
+    directOnly: 'Hanya kirim langsung',
+    directOnlyHint:
+      'Hanya dikirim langsung secara sinkron dan tidak pernah dicatat di log pengiriman.',
+    conflictTitle: 'Orang lain telah mengubah teks ini',
+    conflictHint:
+      'Tidak ada yang disimpan. Salin perubahan yang ingin dipertahankan, lalu muat teks terbaru.',
+    loadLatest: 'Buang perubahan saya dan muat yang terbaru',
     title: 'Templat notifikasi',
     filters: 'Filter templat',
     search: 'Cari templat notifikasi',
@@ -74,7 +80,6 @@ const idID: LocaleResource<typeof enUS> = {
     noChannel: 'Belum ada saluran. Tambahkan atau aktifkan di tab Saluran.',
     notEditable:
       'Teks templat ini berasal dari kode plugin dan tidak bisa diubah di sini.',
-    reload: 'Muat ulang',
     restore: 'Pulihkan teks bawaan',
     restoreDescription:
       'Judul dan isi khusus dalam {{language}} dihapus dan teks bawaan dipakai lagi.',
@@ -85,9 +90,41 @@ const idID: LocaleResource<typeof enUS> = {
     text: 'Teks',
     unknownVariables:
       'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
+    fillDefault: 'Gunakan teks bawaan',
+    fillShared: 'Gunakan teks bersama',
+    blankText: 'Masukkan teks, atau kosongkan kolom untuk memakai teks bawaan.',
+    unmatchedBraces:
+      'Kurung kurawal tidak berpasangan: {{braces}}. Tulis variabel sebagai {{example}}.',
+    searchVariables: 'Cari variabel',
+    noMatchingVariables: 'Tidak ada variabel yang cocok',
+    lastChangedBy: 'Terakhir diubah oleh {{name}}, {{time}}',
+    lastChanged: 'Terakhir diubah: {{time}}',
     unsaved: 'Ada perubahan yang belum disimpan',
     emptyHint:
       'Templat muncul di sini setelah plugin mendaftarkannya dalam kode.',
+    statusFilter: 'Status templat',
+    allTemplates: 'Semua templat',
+    customizedOnly: 'Hanya yang diubah',
+    channelOverridesOnly: 'Dengan templat khusus saluran',
+    templateMode: 'Templat',
+    sharedDefaultAll: 'Berbagi di semua saluran',
+    sharedDefaultLabel: 'Templat umum',
+    modifiedBadge: 'Diubah',
+    sharedDefaultTab: 'Umum (bawaan)',
+    addChannelOverride: 'Tambah templat saluran',
+    removeChannelOverride: 'Hapus saluran ini',
+    removeChannelTitle: 'Hapus templat khusus saluran?',
+    removeChannelDescription:
+      'Templat khusus untuk {{channel}} dalam {{language}} akan dihapus dan kembali mengikuti templat umum.',
+    channelOverrideRemoved: 'Templat khusus saluran dihapus.',
+    channelOverrideHint:
+      'Hanya mengganti {{channel}}. Menghapusnya mengembalikan ke templat umum.',
+    policySummary:
+      'Kebijakan bawaan dan saluran (perubahan berlaku untuk item yang mewarisi templat global)',
+    showDetails: 'Perluas',
+    hideDetails: 'Ciutkan',
+    emailAutoLinkHint:
+      'Email otomatis menambahkan tautan jika variabel tautan tidak ada di isi pesan.',
   },
   logs: {
     deliveryOperations: 'Operasi pengiriman',
@@ -231,7 +268,9 @@ const idID: LocaleResource<typeof enUS> = {
       requestsPer_other: 'kali per',
       window: 'rentang waktu',
       seconds_one: 'detik',
+      days_one: 'hari',
       seconds_other: 'detik',
+      days_other: 'hari',
       saved: 'Pengaturan runtime disimpan',
       saveFailed: 'Pengaturan tidak dapat disimpan.',
       readonly: {
@@ -295,7 +334,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Mengirim satu pesan uji ke grup atau alamat yang diatur untuk saluran ini. Pesan muncul di log pengiriman.',
     testSend: 'Kirim pesan uji',
     testSent:
-      'Pesan uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
+      'Pesan uji diterima, catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
     testFailed: 'Pesan uji gagal dikirim.',
     attention: 'Perlu perhatian',
     builtinBadge: 'Bawaan',
@@ -412,6 +451,36 @@ const idID: LocaleResource<typeof enUS> = {
       unknown: 'Hasil tidak diketahui',
       pending: 'Menunggu',
       accepted: 'Diterima',
+      skipped: 'Dilewati',
+    },
+    skipped: {
+      search: 'ID notifikasi, nama atau ID sumber (persis)',
+      reasonsColumn: 'Alasan dilewati',
+      back: 'Kembali ke detail pengiriman',
+      deliveriesColumn: 'Pengiriman',
+      view: 'Lihat penerima yang dilewati',
+      title: 'Penerima yang dilewati',
+      hint: 'Orang yang tidak dikirimi notifikasi ini beserta alasannya.',
+      empty: 'Tidak ada yang dilewati untuk notifikasi ini.',
+      limited: 'Menampilkan {{shown}} pertama dari {{total}}.',
+      emptyTitle: 'Tidak ada notifikasi yang dilewati',
+      noResults:
+        'Tidak ada notifikasi yang dilewati yang cocok dengan filter ini',
+      nobody:
+        'Tidak ada yang menerima notifikasi ini: semua penerima dilewati.',
+      reasons: {
+        preference: 'Dimatikan oleh penerima',
+        no_channel: 'Tidak ada saluran tersedia',
+        no_recipient: 'Tidak ada alamat di saluran',
+      },
+      reasonHints: {
+        preference:
+          'Orang ini mematikan saluran ini di pengaturan notifikasinya.',
+        no_channel:
+          'Belum ada saluran jenis ini yang disiapkan dan aktif. Tambahkan atau aktifkan di tab Saluran.',
+        no_recipient:
+          'Akun orang ini tidak memiliki alamat atau perangkat untuk saluran ini.',
+      },
     },
     channel: 'Saluran',
     kind: 'Templat notifikasi',

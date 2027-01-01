@@ -1,20 +1,7 @@
-# Organization legacy maintenance and cutover
+# Switch from Organization to Department
 
-> **Deprecated:** `@nocobase/app-plugin-organization` (along with `@nocobase/app-plugin-organization-pro`) is deprecated (`nocobase.pluginPolicy: "deprecated"`). Existing applications can continue using and maintaining it, but it is not recommended for new applications.
+The OSS and Pro repositories have removed `@nocobase/app-plugin-organization` and `@nocobase/app-plugin-organization-pro`, respectively. New Default applications register `@nocobase/app-plugin-department`. Both directories own `/api/departments`, so Department refuses to start alongside Organization. No migration automatically transfers Organization records.
 
-New Default applications register `@nocobase/app-plugin-department`. An existing application with Organization keeps its Organization dependency and both registrations when upgrading. Omit the template’s Department dependency and both registrations if you keep Organization. Both plugins own `/api/departments`, and Department refuses to start beside Organization. A switch to Department requires an explicit mapping of the existing tree, assignments, and permissions. Preserve the old tables and verify the mapping in a separate database before cutover. No migration transfers Organization records automatically.
-
-## Register the plugin (legacy opt-in only)
-
-1. Search the application for its own department or membership tables, routes and record scopes. If it has them, agree with the user whether to migrate to Organization or keep the application's model. Never run both trees side by side.
-2. Only when the user explicitly requests this deprecated plugin, add the package and register it once on each side: `pnpm nocobase plugin register @nocobase/app-plugin-organization --allow-deprecated`. Keep it after Authentication, Authorization and Users in `server/plugins.ts` and after Users in `client/plugins.ts`. Check that neither file imports or calls it twice, including a copy merged from the template.
-3. Run `pnpm install`, then `pnpm nocobase db apply` (by default `pnpm dev` also applies pending migrations at startup). The plugin creates its own tables and writes nothing to existing accounts, roles or assignments.
-
-## Verify the first start
-
-- The Organization tables exist and **System settings → Organization** opens for an administrator with an empty department tree and every existing account under **No department** in Members.
-- Existing accounts still sign in with the same roles. Role assignments, permission sets and record scopes are unchanged. Organization grants nothing by itself: administrators grant **View departments and members** or **Manage departments and members** in the role editor.
-- A department root is created only by an administrator. Assigning a role to a department and the **My departments** scopes start to matter only after people are added to departments.
-- Deleting an account ends its memberships and clears it as a department head in the same transaction. Whether accounts can be deleted at all is still governed by the application's Users configuration.
-
-Report the registration, the applied migrations and the checks above in the upgrade record.
+1. Back up the existing database and preserve the old tables and migration history. Inventory the tree, memberships, primary departments, heads, role assignments, record scopes and application code that uses the old directory. Agree on a mapping and rollback plan before changing registrations.
+2. Rehearse on a separate database copy. Remove the old dependencies and both client and server registrations, then adopt the template's Department dependency and registrations. Run `pnpm install` and `pnpm nocobase db apply`. Follow the installed Department Skill to implement the agreed mapping.
+3. Verify the tree, memberships and heads as an administrator. Compare role grants and visible records for representative users, including users outside the mapped departments. Resolve any differences before repeating the cutover in production. Record the mapping, migrations and verification results in the upgrade record.

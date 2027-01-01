@@ -13,11 +13,13 @@ import {
   findApiDocumentSchemaProblems,
   generateApiDocument,
 } from '@nocobase/app-server/router';
-import { expect } from 'vitest';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
+import { expect, vi } from 'vitest';
 import {
   departmentExtensionsToken,
   type DirectoryChange,
 } from '../../server/tokens.js';
+import { mutate } from '../../server/directory.js';
 import { startDay } from '../../server/storage.js';
 import { departmentServer } from './app.js';
 const test = createAppTest({ createServer: departmentServer() });
@@ -126,6 +128,9 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     (await call('/members?' + query)).data.map(
       (row: { user: { id: string } }) => row.user.id,
     );
+  expect(await found('search=EMBE')).toEqual([id]);
+  expect(await found('search=_')).toEqual([]);
+  expect(await found('search=%25')).toEqual([]);
   expect(await found('search=embe')).toEqual([id]);
   expect(await found('search=embe&assignment=unassigned')).toEqual([]);
   expect(await found(`search=owner&departmentId=${b}`)).toEqual([]);
@@ -306,6 +311,101 @@ test('serializes competing siblings and rejects user profile overrides', async (
       .success,
   ).toBe(false);
 });
+for (const other of ['rename', 'removal'])
+  test(`refuses a save whose lock expired once another process saved a ${other}`, async ({
+    testApp,
+  }) => {
+    const { connection: db, application } = testApp;
+    const container = application.container;
+    const ext = container.resolve(departmentExtensionsToken);
+    const manager = await account(testApp, 'Slow editor', ['manage']);
+    const [team, parent] = [randomUUID(), randomUUID()];
+    await ext.mutate(manager.user.id, async (d) => {
+      for (const id of [team, parent])
+        ops.createDepartment(d, id, { name: id, parentId: null });
+    });
+    const tables = [
+      'departments',
+      'departmentAssignments',
+      'departmentScopeEntries',
+      'departmentDirectoryState',
+    ];
+    const state = () =>
+      Promise.all(tables.map((name) => db.repository(name).findMany()));
+    let expected = await state();
+    // Server databases commit the other save on its own connection. SQLite has a single one, so there it shares the
+    // transaction and is rolled back with it.
+    const concurrent = ['postgres', 'mysql'].includes(
+      process.env.NOCOBASE_TEST_DB_DIALECT ?? '',
+    );
+    let paused = false;
+    // Runs after the departments were read, as if this process had been paused there.
+    const release = ext.superiorEdges.register({
+      key: 'pause',
+      title: 'Pause',
+      edges: async () => ({}),
+      all: async (connection) => {
+        if (paused) return {};
+        paused = true;
+        await mutate(
+          container,
+          manager.user.id,
+          async (d) => {
+            if (other === 'rename')
+              ops.updateDepartment(d, team, { name: 'Renamed' });
+            else
+              ext.removeDepartment(d, team, {
+                members: new Map(),
+                records: { mode: 'archive' },
+              });
+          },
+          concurrent ? {} : { connection },
+        );
+        if (concurrent) expected = await state();
+        return {};
+      },
+    });
+    // After its lease, both processes believe they hold the directory lock.
+    const lock = vi
+      .spyOn(container.resolve(concurrencyServiceToken), 'getManager')
+      .mockResolvedValue({
+        createSynchronous: async () => ({
+          tryRun: async (fn: () => unknown) => ({
+            acquired: true,
+            value: await fn(),
+          }),
+        }),
+      } as never);
+    try {
+      const res =
+        other === 'rename'
+          ? await manager.fetch(
+              '/departments/' + team,
+              json('PATCH', { parentId: parent }),
+            )
+          : await manager.fetch(
+              '/departments/' + team + '/addMembers',
+              json('POST', {
+                members: [
+                  {
+                    userId: manager.user.id,
+                    jobTitleId: null,
+                    isLeader: false,
+                  },
+                ],
+              }),
+            );
+      expect(paused).toBe(true);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        error: { reason: 'LOCK_TIMEOUT' },
+      });
+      expect(await state()).toEqual(expected);
+    } finally {
+      lock.mockRestore();
+      release();
+    }
+  });
 test('rejects a mixed reporting cycle and rolls back the proposed leader', async ({
   testApp,
 }) => {

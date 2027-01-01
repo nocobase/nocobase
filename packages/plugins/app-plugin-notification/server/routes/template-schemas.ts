@@ -29,6 +29,7 @@ export const previewInput: z.ZodObject<
   {
     locale: z.ZodString;
     channelType: z.ZodOptional<z.ZodString>;
+    previewChannelType: z.ZodOptional<z.ZodString>;
     draft: z.ZodOptional<
       z.ZodObject<
         {
@@ -42,6 +43,10 @@ export const previewInput: z.ZodObject<
   z.core.$strict
 > = z.strictObject({
   ...kindChannelQuery.shape,
+  previewChannelType: z.string().min(1).max(64).optional().meta({
+    description:
+      'Optional declared channel type to render the shared default preview for, such as email.',
+  }),
   locale: z.string().min(1).max(50),
   draft: z
     .strictObject({
@@ -74,6 +79,7 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
   .object({
     id: z.string(),
     contributor: z.string(),
+    deliveryMode: z.enum(['direct-only', 'reliable']).optional(),
     contributorLabel: templateTextSchema.optional(),
     category: templateTextSchema,
     categoryKey: z.string().meta({
@@ -88,6 +94,21 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
       description:
         'Each declared channel type has its own application defaults and revision per locale.',
     }),
+    channelOverrides: z.boolean().optional().meta({
+      description:
+        'One shared application default per locale with optional overrides per declared channel type.',
+    }),
+    templateSummary: z
+      .object({
+        customized: z.boolean(),
+        customizedLocales: z.array(z.string()),
+        channels: z.array(z.string()),
+      })
+      .optional()
+      .meta({
+        description:
+          'Whether the kind has saved application overrides and which channels have channel-specific overrides.',
+      }),
     localeMode: z.enum(['separate', 'combined']),
     languagePolicy: templateTextSchema,
     variables: z.array(
@@ -95,6 +116,10 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
         name: z.string(),
         description: templateTextSchema,
         group: templateTextSchema.optional(),
+        appendedTo: z.array(z.string()).optional().meta({
+          description:
+            'Channel types whose message gets this variable added at the end when the shared body leaves it out.',
+        }),
       }),
     ),
     channels: z.array(
@@ -132,6 +157,11 @@ export const previewSchema: z.ZodType<NotificationTemplatePreview> = z
           title: z.string().optional(),
           body: z.string().optional(),
         }),
+        updatedAt: z.string().optional(),
+        updatedByName: z.string().optional(),
+        updatedById: z.string().nullable().optional(),
+        customizedLocales: z.array(z.string()).optional(),
+        customizedChannels: z.array(z.string()).optional(),
       })
       .optional(),
     synthetic: z.literal(true),

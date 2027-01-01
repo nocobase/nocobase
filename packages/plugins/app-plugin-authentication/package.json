@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authentication",
   "displayName": "Authentication App Plugin",
   "description": "Authentication plugin for NocoBase applications.",
-  "version": "3.0.0-beta.6",
+  "version": "3.0.0-beta.8",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",
@@ -42,8 +42,6 @@
     "ejectable": {
       "client": {
         "authenticationSettings": "client/pages/authentication-settings-page.tsx",
-        "authenticationSsoGuide": "client/pages/sso-guide-page.tsx",
-        "authenticationPasskeyGuide": "client/pages/passkey-guide-page.tsx",
         "accountSecurity": "client/pages/account-security-page.tsx"
       },
       "server": {
@@ -96,17 +94,9 @@
       "types": "./client/pages/authentication-settings-page-parts.ts",
       "import": "./client/pages/authentication-settings-page-parts.ts"
     },
-    "./client/page-parts/sso-guide-page": {
-      "types": "./client/pages/sso-guide-page-content.tsx",
-      "import": "./client/pages/sso-guide-page-content.tsx"
-    },
     "./client/page-parts/account-security-page": {
       "types": "./client/pages/account-security-page-parts.ts",
       "import": "./client/pages/account-security-page-parts.ts"
-    },
-    "./client/page-parts/method-guide": {
-      "types": "./client/pages/method-guide-page.tsx",
-      "import": "./client/pages/method-guide-page.tsx"
     },
     "./client/settings-components": {
       "types": "./client/settings-components.ts",
@@ -148,17 +138,9 @@
         "types": "./dist/client/pages/authentication-settings-page-parts.d.ts",
         "import": "./client/pages/authentication-settings-page-parts.ts"
       },
-      "./client/page-parts/sso-guide-page": {
-        "types": "./dist/client/pages/sso-guide-page-content.d.ts",
-        "import": "./client/pages/sso-guide-page-content.tsx"
-      },
       "./client/page-parts/account-security-page": {
         "types": "./dist/client/pages/account-security-page-parts.d.ts",
         "import": "./client/pages/account-security-page-parts.ts"
-      },
-      "./client/page-parts/method-guide": {
-        "types": "./dist/client/pages/method-guide-page.d.ts",
-        "import": "./client/pages/method-guide-page.tsx"
       },
       "./client/settings-components": {
         "types": "./dist/client/settings-components.d.ts",
@@ -204,6 +186,7 @@
     "react-router": "^7.0.0",
     "@nocobase/caching": "workspace:^",
     "@nocobase/i18n": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",

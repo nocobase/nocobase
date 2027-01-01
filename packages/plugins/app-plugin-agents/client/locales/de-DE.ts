@@ -41,6 +41,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',
+  skillFileUsage: 'Skill-Dateien',
   modelSuggestions: {
     design:
       'Stärkstes Schlussfolgern: Vorschläge, Architektur, schwierige Untersuchungen und Prüfung wichtiger Änderungen; auch Routineumsetzung, paketübergreifende Änderungen und Vorschläge.',
@@ -128,6 +129,8 @@ const deDE: LocaleResource<typeof enUS> = {
       CHAT_AGENT_UNAVAILABLE: 'Dieser Chat Agent ist nicht verfügbar.',
       EFFORT_UNSUPPORTED:
         'Dieser Agent unterstützt den gewählten Denkaufwand nicht. Wählen Sie einen anderen.',
+      MODEL_KEY_REQUIRED:
+        'Geben Sie den API-Schlüssel nach einer Änderung von Anbieter, Protokoll, Host oder Port erneut ein.',
       MODEL_UNAVAILABLE: 'Dieses Modell ist nicht verfügbar.',
       NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
       SERVICE_UNAVAILABLE:
@@ -1954,6 +1957,8 @@ const deDE: LocaleResource<typeof enUS> = {
     restoreSize: 'Zurück zum Seitenpanel',
     openPage: 'Im Vollbild öffnen',
     openInPanel: 'Im Seitenpanel öffnen',
+    openInPanelSending:
+      'Öffnet im Seitenpanel, sobald die Nachricht gesendet ist',
     openPageSending: 'Öffnet im Vollbild, sobald die Nachricht gesendet ist',
     focusPageComposer: 'Zum Eingabefeld',
     pageReadOnly: 'Diese geteilte Unterhaltung ist schreibgeschützt',

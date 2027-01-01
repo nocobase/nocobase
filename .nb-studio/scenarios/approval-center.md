@@ -5,9 +5,22 @@ function: Approval requests and tasks
 ```json
 [
   {
+    "key": "approvals.reserved-relation-options",
+    "title": "An applicant looks up a related record in an older form that references an internal collection",
+    "expected": "The related record is unavailable and the picker reveals no internal data, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
+    "key": "approvals.reserved-relation-submit",
+    "title": "An applicant submits a request whose related record would snapshot internal data",
+    "expected": "The form reports the related record as unavailable and the request remains unsubmitted, even for an administrator with unrestricted access.",
+    "permission": true
+  },
+  {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
-    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list."
+    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list.",
+    "permission": true
   },
   {
     "key": "approvals.center-sidebar",
@@ -18,7 +31,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode."
+    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode.",
+    "permission": true
   },
   {
     "key": "approvals.clear-filters",
@@ -33,7 +47,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only requests the applicant has never submitted: the drafts they saved, and those a plugin created for them, marked To submit. In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only requests the applicant has never submitted: the drafts they saved, and those a plugin created for them, marked To submit. In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again.",
+    "permission": true
   },
   {
     "key": "approvals.row-text",
@@ -55,6 +70,21 @@ function: Approval requests and tasks
     "key": "approvals.center-without-sidebar",
     "title": "A person switches lists where the application turns off the center's sidebar",
     "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts, a menu that filters by approval and a Start an approval button."
+  },
+  {
+    "key": "approvals.follow-changes",
+    "title": "An applicant watches a request while others act on it",
+    "expected": "With the request open in Started by me, a return shows its reason and Resubmit, and an approval shows Approved in both the list and the request without Withdraw, each without reloading the page and even when no number in the sidebar changes. Without a notification, choosing the open row again shows the latest state."
+  },
+  {
+    "key": "approvals.changed-while-typing",
+    "title": "A person keeps what they typed when the approval changes meanwhile",
+    "expected": "A typed comment or an unsaved form stays as it is, and a notice says the approval has been updated. Refresh in the notice shows the latest version."
+  },
+  {
+    "key": "approvals.unsent-comment",
+    "title": "An approver is asked before leaving a comment they have not submitted",
+    "expected": "Choosing another approval, or going back to the list on a phone, asks whether to leave the page. Stay keeps the comment. After the decision is submitted with the comment, the next approval or the list opens without a question."
   },
   {
     "key": "approvals.next-task",
@@ -94,7 +124,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
-    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts."
+    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts.",
+    "permission": true
   },
   {
     "key": "approvals.hook-history",
@@ -154,29 +185,9 @@ function: Approval requests and tasks
     "permission": true
   },
   {
-    "key": "approvals.open-from-notification",
-    "title": "A participant opens an approval from a notification",
-    "expected": "The link in a new approval notification opens Approval details at /approvals/<id>, showing the approval's content and history."
-  },
-  {
-    "key": "approvals.notice-inbox",
-    "title": "An assignee opens an approval from the inbox",
-    "expected": "The in-app message shows its own template without the default email URL and opens the correct approval."
-  },
-  {
-    "key": "approvals.empty-assignee",
-    "title": "An applicant submits a request with no eligible reviewer under the fail policy",
-    "expected": "The form names the step with no eligible reviewer in the applicant's language, never a translation key or a generic error, and asks them to have an administrator add people to it. The typed values stay and no request is created."
-  },
-  {
-    "key": "approvals.empty-next-step",
-    "title": "An approver approves when the next step has no eligible reviewer under the fail policy",
-    "expected": "The approval dialog names the next step in the approver's language and asks for an administrator to add people to it; the approver's task stays pending."
-  },
-  {
     "key": "approvals.draft-edit",
     "title": "An applicant revises a draft",
-    "expected": "The saved draft reopens with the edited values and no pending reviewer task."
+    "expected": "Whether the draft was opened from All or from Drafts, saving keeps the edited text and line quantities on the form, also when it is saved twice in a row, and creates no reviewer task. Submitting it right away gives the approver the edited values. Edits made after a save still ask before the applicant leaves."
   },
   {
     "key": "approvals.draft-delete",
@@ -224,9 +235,27 @@ function: Approval requests and tasks
     "expected": "The earlier reviewer receives a new task and the previous decision remains in the history."
   },
   {
+    "key": "approvals.attachment-upload",
+    "title": "A participant uploads supporting files for the current step",
+    "expected": "Only applicants or pending reviewers with an editable attachment field can add files, including when revising a returned request.",
+    "permission": true
+  },
+  {
+    "key": "approvals.attachment-reuse",
+    "title": "A reviewer reuses an existing file in another field",
+    "expected": "A visible file can be saved in an editable field. Reusing a hidden file is refused without revealing its details.",
+    "permission": true
+  },
+  {
+    "key": "approvals.scoped-read",
+    "title": "An integration reads approval documents with a scoped API key",
+    "expected": "Only a key with document view access can read documents and timelines. It cannot use the owner’s personal lists, upload files or act on tasks.",
+    "permission": true
+  },
+  {
     "key": "approvals.attachment",
     "title": "A participant opens a file attached to a request",
-    "expected": "A participant with access can read the original file. An unrelated user cannot download it.",
+    "expected": "Participants can download files from visible fields, including replaced files in the history. Hidden files appear unavailable, even to copy recipients and past reviewers. A scoped API key needs document view permission to download a file, even when the owner participates.",
     "permission": true
   }
 ]

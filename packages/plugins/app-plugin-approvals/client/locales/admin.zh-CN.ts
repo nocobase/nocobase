@@ -1,15 +1,16 @@
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.zh-CN.js';
+import environmentPeople from './environment-people.zh-CN.js';
 import flowView from './flow-view.zh-CN.js';
+import hookEvents from './hook-events.zh-CN.js';
 import versionPage from './version-page.zh-CN.js';
 
 const adminZhCN: typeof admin = {
+  environmentPeople,
   versionPage,
   flowView,
   designerView,
-  events: {
-    refKey: '设置业务编号',
-  },
+  events: hookEvents,
   status: {
     enabled: '已启用',
     disabled: '已停用',
@@ -19,6 +20,8 @@ const adminZhCN: typeof admin = {
     deniedHint: '请联系管理员授予「查看审批流程」或「查看全部审批」权限。',
   },
   list: {
+    importFailed: '“{{name}}”的新版本未能导入',
+    stillActive: '当前仍使用版本 {{no}}。',
     open: '查看',
     denied: '没有查看审批流程的权限',
     deniedHint: '打开「流程」页签需要「查看审批流程」权限。',
@@ -302,6 +305,21 @@ const adminZhCN: typeof admin = {
     meta: '{{step}}，{{applicant}}',
     noSummary: '还没有摘要字段',
     notifyTitle: '新的审批：{{name}}',
+    numbering: {
+      title: '单据编号',
+      hint: '每个审批单独编号，单据首次提交时取号。留空则显示单据 ID。',
+      off: '未设置，单据显示 ID。',
+      sequence: '流水号',
+      date: { YYYY: '年', YYYYMM: '年月', YYYYMMDD: '年月日' },
+      dateHint: '日期可用 YYYY 或 YY、MM、DD 自由组合，例如 {{date}}。',
+      reset: {
+        year: '流水号每年从 1 重新开始。',
+        month: '流水号每月从 1 重新开始。',
+        day: '流水号每天从 1 重新开始。',
+        never: '流水号不重置。',
+      },
+      timeZone: '日期按 {{timeZone}} 时区计算。',
+    },
     originalTitle: '原始标题',
     pending: '待处理',
     preview: '待办列表预览',
@@ -420,6 +438,20 @@ const adminZhCN: typeof admin = {
     switch: '切换版本',
     conflictBadge: '有迁移冲突待确认',
     problemReason: {
+      numbering: {
+        sequenceMissing: '请加入流水号，例如 {{sequence}}。',
+        sequenceMultiple:
+          '第 {{position}} 个字符：「{{token}}」是第二个流水号，只能保留一个。',
+        yearMissing:
+          '第 {{position}} 个字符：「{{token}}」缺少年，请加入 YYYY 或 YY。',
+        monthMissing:
+          '第 {{position}} 个字符：「{{token}}」有日但缺少月，请加入 MM。',
+        yearMonthMissing:
+          '第 {{position}} 个字符：「{{token}}」有日但缺少年和月，请加入 YYYY（或 YY）和 MM。',
+        placeholder:
+          '第 {{position}} 个字符：不支持「{{token}}」。请使用流水号（例如 {{sequence}}），或由 YYYY、YY、MM、DD 组成的日期（例如 {{date}}）。',
+        tooLong: '格式最多 {{max}} 个字符。',
+      },
       summaryTooMany:
         '摘要列了 {{count}} 个字段，审批卡片只显示前 {{max}} 个。',
     },
@@ -520,6 +552,7 @@ const adminZhCN: typeof admin = {
       document: {
         url: '审批链接',
         id: '审批 ID',
+        documentNo: '单据编号',
         title: '审批标题',
         refKey: '业务编号',
         status: '审批状态',
@@ -562,6 +595,8 @@ const adminZhCN: typeof admin = {
     invalid: '请在代码视图中查看 {{file}}。',
     missingTranslation:
       '还没有 {{language}} 译文。使用 {{language}} 的接收人会收到这里显示的 {{source}} 文案；修改即可补充译文。',
+    missingTranslationReadOnly:
+      '还没有 {{language}} 译文。使用 {{language}} 的接收人会收到这里显示的 {{source}} 文案。',
     inheritedFile: '审批级配置继承应用默认通知模板。',
     recipients: {
       todo: '处理人',
@@ -580,6 +615,127 @@ const adminZhCN: typeof admin = {
       rejected: '审批被拒绝',
       returned: '退回修改',
       terminated: '管理员终止',
+    },
+    fillInherited: '填入继承文案',
+    searchVariables: '搜索变量',
+    noMatchingVariables: '没有匹配的变量',
+    manageGlobalTemplates: '管理全局模板',
+    policySection: '发送渠道',
+    modeDefaultTitle: '沿用应用默认',
+    modeDefaultDesc: '跟随系统默认渠道设置',
+    modeCustomTitle: '指定本审批渠道',
+    modeCustomDesc: '统一勾选本审批发送渠道',
+    modeMuteTitle: '关闭本审批全部通知',
+    modeMuteDesc: '暂停所有事件提醒',
+    channelNotConfigured: '未配置',
+    defaultChannelsHint:
+      '以上为应用当前启用的渠道（不可直接修改）；如需调整请切换为「指定本审批渠道」。',
+    defaultChannelsReadOnlyHint:
+      '沿用应用默认渠道与全局模板；如需修改默认文案，可前往「管理全局模板」。',
+    customChannelsLastHint:
+      '至少保留一个渠道；如不需要任何提醒，请选择「关闭本审批全部通知」。',
+    customChannelsHint:
+      '作用于本审批全部未单独覆写渠道的事件，文案继续沿用全局模板。',
+    muteBanner: '本审批已关闭全部通知，处理人与申请人需自行到审批中心查看。',
+    muteSavedRulesHint:
+      '已有 {{count}} 条自定义规则已暂存，重新开启通知后自动恢复生效。',
+    muteSavedRulesReadOnlyHint:
+      '已有 {{count}} 条自定义规则已保留，当前不生效。',
+    activeEventsHint:
+      '生效事件（点击任意事件可预览全局默认文案或快速添加自定义规则）',
+    activeEventsReadOnlyHint: '生效事件（点击任意事件可预览全局默认文案）',
+    nodeRuleCount: '(+{{count}}节点)',
+    customRulesSection: '自定义规则',
+    addCustomRule: '添加自定义规则',
+    scopeColumn: '适用范围',
+    copyColumn: '通知文案',
+    enabledColumn: '启用',
+    scopeFlow: '整个审批',
+    scopeNode: '节点：{{name}}',
+    deliveryOff: '不发送',
+    deliveryOverrideBadge: '覆盖',
+    deliveryFollowApproval: '沿用审批（{{channels}}）',
+    copyCustomBadge: '自定义',
+    copyFollowApproval: '沿用审批文案',
+    copyGlobalDefault: '全局默认',
+    emptyRulesTitle: '当前没有自定义规则',
+    emptyRulesDesc:
+      '本审批全部事件均沿用上方发送渠道与全局默认模板，无需额外配置。',
+    redundantBadge: '与默认策略一致',
+    redundantHint: '渠道与文案均沿用默认，可点行定制或',
+    redundantReadOnlyHint: '渠道与文案均沿用默认。',
+    removeRule: '移除此规则',
+    ruleRemoved: '已移除规则，恢复默认设置。',
+    ruleEnabledToast: '已开启「{{name}}（{{scope}}）」通知。',
+    ruleDisabledToast: '已关闭「{{name}}（{{scope}}）」通知。',
+    ruleEnabledRedundantToast:
+      '已开启「{{name}}」，当前与默认策略一致，可继续点行定制或移除此规则。',
+    previewBanner:
+      '当前未单独定制此事件，生效渠道沿用上方发送渠道（{{channels}}），文案沿用应用全局模板。',
+    previewReadOnlyBanner: '发送渠道为{{channels}}，文案使用应用全局模板。',
+    previewDefaultHeading: '当前默认文案预览',
+    editGlobalDefault: '去编辑全局默认',
+    addRuleForEvent: '为此事件添加自定义规则',
+    addRuleTitle: '添加自定义规则',
+    editRuleTitle: '编辑自定义规则',
+    viewRuleTitle: '自定义规则',
+    ruleDrawerDesc:
+      '发送渠道与通知文案独立配置，未修改的维度继续继承默认策略。',
+    scopeTaken: '（已有规则）',
+    duplicateRuleWarning:
+      '「{{event}}（{{scope}}）」已存在自定义规则，不可重复添加。',
+    openExistingRule: '打开已有规则',
+    ruleDeliveryInherit: '沿用审批渠道',
+    ruleDeliveryCustom: '指定渠道',
+    ruleDeliveryCustomDesc: '单独覆盖发送渠道',
+    ruleDeliveryOff: '不发送',
+    ruleDeliveryOffDesc: '关闭此范围提醒',
+    ruleDeliveryPaused: '已暂停',
+    customCopyToggle: '自定义通知文案',
+    customCopyFollowGlobal: '不勾选则沿用全局模板',
+    customCopyFollowApproval: '不勾选则沿用审批文案',
+    sharedCopyTab: '通用（全渠道）',
+    addChannelCopy: '渠道专属文案',
+    removeChannelCopy: '移除此渠道',
+    channelCopyHint: '仅覆盖「{{channel}}」渠道文案，移除后恢复跟随通用文案。',
+    channelCopyPreviewNote:
+      '提示：已为「{{channel}}」配置专属文案，发送时优先使用该页签。',
+    emailAutoLinkPreview: '邮件未写链接时自动追加',
+    noOpAddWarning:
+      '自定义规则需要至少调整渠道或文案之一才会生效：请选择「指定渠道」、「不发送」，或勾选上方「自定义通知文案」。',
+    noOpEditWarning:
+      '当前发送渠道与通知文案均已沿用默认，与未配置此规则效果相同。如需恢复默认可直接删除，或继续勾选「自定义通知文案」。',
+    deleteAndRestore: '删除并恢复默认',
+    deleteRule: '删除此规则',
+    saveRule: '保存规则',
+    ruleAddedToast: '已添加「{{event}}（{{scope}}）」规则。',
+    ruleSavedToast: '已保存规则修改。',
+    closeDrawer: '关闭',
+    cancel: '取消',
+    enableRuleAria: '启用{{name}}通知',
+    nodeSummaryTitle: '通知设置',
+    nodeSummaryDefaultChannels: '审批默认渠道：{{channels}}',
+    nodeSummaryMuted: '本审批已关闭全部通知',
+    nodeSummaryFollowAll: '本节点全部事件沿用审批设置。',
+    nodeSummaryAddRule: '添加本节点规则',
+    nodeSummaryAllConfigured: '全部事件已配置',
+    nodeSummaryGoToPage: '前往通知页',
+    nodeSummaryEdit: '编辑',
+    nodeSummaryView: '查看',
+    discardTitle: '放弃修改？',
+    discardHint: '不保存就离开，对此规则的修改会丢失。',
+    nodeSummaryChannels: '渠道：{{channels}}',
+    nodeSummaryCustomCopy: '自定义文案',
+    nodeSummaryFollowDefault: '沿用默认',
+    offHints: {
+      todo: '处理人不会收到待办提醒，需自行到审批中心查看，流程可能停滞。',
+      unassigned: '审批管理员不会收到提醒，找不到处理人的任务会一直等待。',
+      cc: '抄送人不会收到提醒，需要自己到审批中心查看抄送记录。',
+      approved: '申请人不会收到结果提醒，需要自己到审批中心查看。',
+      rejected: '申请人不会收到拒绝提醒，需要自己到审批中心查看意见。',
+      returned: '申请人不会收到退回提醒，退回的单据可能长时间无人修改。',
+      terminated: '申请人不会收到终止提醒，需要自己到审批中心查看原因。',
+      default: '接收人不会收到此事件的提醒。',
     },
     triggers: {
       todo: '任务进入待处理时通知处理人。',

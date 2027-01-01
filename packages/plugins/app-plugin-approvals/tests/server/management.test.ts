@@ -143,7 +143,7 @@ async function setUp(app: AppPluginApplication, testApp: any) {
   await role(admin, 'staff');
   await role(admin, 'finance');
   await role(admin, 'configurers', [flows(['view', 'configure'])]);
-  await role(admin, 'publishers', [flows(['view', 'manage'])]);
+  await role(admin, 'publishers', [flows(['view', 'publish'])]);
   const staff = await person(admin, testApp, 'mgmtstaff', 'staff');
   const finance = await person(admin, testApp, 'mgmtfinance', 'finance');
   const configurer = await person(
@@ -191,6 +191,33 @@ test('approval key "documents" coexists with the list while fixed route segments
   expect(
     await data(await get(admin, '/approvalFlows/documents/versions/1')),
   ).toMatchObject({ no: 1, current: true });
+  const url = '/approvalFlows/documents/versions/1';
+  const full = await data(await get(admin, url));
+  expect(full.filePaths).toEqual(Object.keys(full.files).sort());
+  expect(await data(await get(admin, url + '?namesOnly=true'))).toEqual({
+    ...full,
+    files: {},
+  });
+  expect(
+    await data(await get(admin, url + '?paths=model.json,flow.json')),
+  ).toEqual({
+    ...full,
+    files: {
+      'model.json': full.files['model.json'],
+      'flow.json': full.files['flow.json'],
+    },
+  });
+  await failure(
+    await get(admin, url + '?namesOnly=true&paths=model.json'),
+    400,
+    'INVALID_INPUT',
+  );
+  for (const query of [
+    'paths=../model.json',
+    'paths=missing.json',
+    'paths=constructor',
+  ])
+    await failure(await get(admin, url + '?' + query), 400, 'INVALID_ARGUMENT');
   const versions = await get(admin, '/approvalFlows/documents/versions');
   expect(versions.status).toBe(200);
   expect(
@@ -294,7 +321,7 @@ test('re-enabling a used flow skips built-in validation but checks for missing p
   }
 });
 
-test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({
+test('version.activate version.freeze settings: activate, rollback, enable switch and permission checks', async ({
   app,
   testApp,
 }) => {
@@ -358,10 +385,6 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     enabled: false,
   });
 
-  expect(
-    (await configurer.session.fetch(url + '/versions/1/copy', request({})))
-      .status,
-  ).toBe(404);
   const importedV2 = await definitions.importPackage(
     buildPackage('trip', 'Trip v2', {
       'flow.json': json({
@@ -875,15 +898,9 @@ test('definition hooks remove extension data inside the deletion of an approval'
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const management = app.container.resolve(approvalManagementToken);
   const db = app.container.resolve(databaseManagerToken).connection();
-  const extensions = app.container.resolve(approvalExtensionsToken);
-  const calls: string[] = [];
-  extensions.removeFlow = async () => {
-    calls.push('removeFlow');
-  };
   const drafts = { filter: { approvalKey: 'gone', status: 'draft' } };
   const removing = vi.fn<NonNullable<ApprovalDefinitionHooks['removing']>>(
     async (tx, key) => {
-      calls.push('removing');
       expect(key).toBe('gone');
       expect(await tx.repository(COLLECTIONS.documents).count(drafts)).toBe(0);
       expect(
@@ -891,7 +908,7 @@ test('definition hooks remove extension data inside the deletion of an approval'
       ).toBe(1);
     },
   );
-  extensions.definitionHooks = { removing };
+  app.container.resolve(approvalExtensionsToken).definitionHooks = { removing };
   await app.container
     .resolve(approvalDefinitionsServiceToken)
     .importPackage(openPackage('gone'), { activate: true });
@@ -917,9 +934,9 @@ test('definition hooks remove extension data inside the deletion of an approval'
   expect(await db.repository(COLLECTIONS.documents).count(drafts)).toBe(1);
   expect(await management.version('gone', 1)).toMatchObject({ no: 1 });
 
-  calls.length = 0;
+  removing.mockClear();
   await management.remove('gone');
-  expect(calls).toEqual(['removeFlow', 'removing']);
+  expect(removing).toHaveBeenCalledOnce();
   await expect(management.flowRow(db, 'gone')).rejects.toMatchObject({
     code: 'APPROVAL_FLOW_NOT_FOUND',
   });
@@ -973,7 +990,7 @@ test('an agent works with approvals by the actions it was given and its person h
 
   // The credential the agents plugin issues: `actions()` answers what the agent was given that its person holds.
   const holdings = new Map([
-    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/manage']],
+    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/publish']],
     [deleter.id, ['approvalFlows.flows/view', 'approvalFlows.flows/delete']],
     [staff.id, []],
   ]);
@@ -1021,6 +1038,22 @@ test('an agent works with approvals by the actions it was given and its person h
   const remove = 'approvalFlows.flows/delete';
   const manage = 'approvalFlows.flows/manage';
   try {
+    expect(
+      (await agent(publisher.id, [view], '/approvalFlows/tasks?box=pending'))
+        .status,
+    ).toBe(403);
+    const uncheck = app.container
+      .resolve(authenticationToken)
+      .addScopedCredentialCheck(() => true);
+    try {
+      await failure(
+        await get(admin, '/approvalFlows/tasks?box=pending'),
+        403,
+        'SCOPED_KEY_FORBIDDEN',
+      );
+    } finally {
+      uncheck();
+    }
     // Reading alone, which is what an agent that follows its person keeps of these, never deletes.
     expect(
       (await agent(deleter.id, [view], '/approvalFlows/purchase/overview'))
@@ -1078,27 +1111,23 @@ test('an agent works with approvals by the actions it was given and its person h
         await failure(
           await agent(publisher.id, [view, manage], path, method, {}, type),
           403,
-          'CREDENTIAL_NOT_ACCEPTED',
+          'PERMISSION_DENIED',
         );
-      const removeCheck = app.container
-        .resolve(authenticationToken)
-        .addScopedCredentialCheck(() => true);
-      try {
-        await failure(
-          await publisher.session.fetch(path, request({}, { method })),
-          403,
-          'SCOPED_KEY_FORBIDDEN',
-        );
-      } finally {
-        removeCheck();
-      }
+      const accepted = await agent(
+        publisher.id,
+        [view, 'approvalFlows.flows/publish'],
+        path,
+        method,
+        {},
+      );
+      expect(accepted.status).toBe(400);
     }
   } finally {
     release();
   }
 });
 
-test('the remote manifest omits publishing commands even with every approval action', async ({
+test('the remote manifest offers confirmed publishing commands with publish permission', async ({
   app,
   testApp,
 }) => {
@@ -1120,9 +1149,35 @@ test('the remote manifest omits publishing commands even with every approval act
       const ids = manifest.commands
         .map(({ id }) => id)
         .filter((id) => id.startsWith('approvals:'));
-      expect(ids).toHaveLength(13);
-      expect(ids).not.toContain('approvals:versions:enable');
-      expect(ids).not.toContain('approvals:settings:update');
+      expect(ids.includes('approvals:tasks:list')).toBe(!run);
+      for (const id of [
+        'functions:list',
+        'roles:list',
+        'list',
+        'get',
+        'versions:list',
+        'versions:get',
+        'versions:env:set',
+        'versions:enable',
+        'settings:update',
+        'people:list',
+        'documents:list',
+        'documents:get',
+      ]) {
+        const cmd = manifest.commands.find(
+          (command) => command.id === 'approvals:' + id,
+        );
+        expect(cmd?.examples?.[0]).toMatch(/^approvals /);
+      }
+      for (const id of [
+        'approvals:versions:enable',
+        'approvals:settings:update',
+      ]) {
+        expect(ids).toContain(id);
+        expect(
+          manifest.commands.find((command) => command.id === id)?.confirm,
+        ).toBeTruthy();
+      }
     }
   } finally {
     releaseCaller();
@@ -1149,7 +1204,17 @@ test('management and designer queries stay constant as flows and roles grow', as
       activate: false,
     });
     if (i !== 1 && i !== 8) continue;
-    await management.designerOptions();
+    const options = await management.designerOptions();
+    const compact = await management.designerOptions(false, undefined, false);
+    for (const key of [
+      'noticeTemplates',
+      'noticeExtensions',
+      'noticeChannelDisplays',
+      'noticeDocumentUrl',
+    ]) {
+      expect(options).toHaveProperty(key);
+      expect(compact).not.toHaveProperty(key);
+    }
     await management.list('en-US');
     let n = 0;
     const count = () => {

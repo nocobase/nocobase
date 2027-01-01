@@ -121,7 +121,10 @@ describe('DeepSeek Search in the existing Native retrieval contract', () => {
     'reuses the existing encrypted service connection at %s',
     async (baseUrl) => {
       if (baseUrl)
-        await h.services.models.services.update('deepseek', { baseUrl });
+        await h.services.models.services.update('deepseek', {
+          apiKey: KEY,
+          baseUrl,
+        });
       const result = await search();
       expect(result.results[0]).toEqual({
         query: 'Current facts',

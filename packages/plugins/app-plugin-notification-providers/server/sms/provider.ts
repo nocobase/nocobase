@@ -2,7 +2,7 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
-import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
+import type { ChannelConfigSummaryItem } from '@nocobase/notification';
 
 export interface SmsSendInput {
   /** The number in E.164 form. */
@@ -74,7 +74,7 @@ export const smsProviderRegistryToken: ServiceToken<SmsProviderRegistry> =
   );
 
 /**
- * The verified phone numbers of users. The verification plugin provides it; without it `notify()` reaches nobody by
+ * The verified phone numbers of users. The verification plugin provides it; without it `send()` reaches nobody by
  * SMS, which is how it treats email without the authentication plugin.
  */
 export interface UserPhoneDirectory {

@@ -10,10 +10,14 @@ import { expect, test, vi } from 'vitest';
 import cliPlugin from '../../cli/index.ts';
 import ApprovalFlowsTest from '../../cli/test.ts';
 import { expensePackage } from '../fixtures/expense-package.js';
+import { registrationsApp } from '../helpers/registrations.js';
 
 vi.setConfig({ testTimeout: 60_000 });
 
-async function directory(overrides: Record<string, unknown> = {}) {
+async function directory(
+  overrides: Record<string, unknown> = {},
+  department?: boolean,
+) {
   const root = await mkdtemp(path.join(tmpdir(), 'approval-flows-test-'));
   for (const [file, content] of expensePackage(overrides).files) {
     const target = path.join(root, 'approvals', 'expense', file);
@@ -23,6 +27,13 @@ async function directory(overrides: Record<string, unknown> = {}) {
   const command = bindAppCommand(ApprovalFlowsTest, {
     id: `${cliPlugin.topic}:test`,
     rootDir: root,
+    ...(department === undefined
+      ? {}
+      : {
+          loadRuntime: async () =>
+            ({ env: {}, scope: { destroy: async () => undefined } }) as never,
+          createApp: () => registrationsApp({ department }) as never,
+        }),
   });
   return {
     readable: () => runAppCommand(command, []),
@@ -145,3 +156,27 @@ test('dev.test: a failed case or a broken test file exits with code 1 and the re
     await dir.destroy();
   }
 });
+
+test.each([true, false])(
+  'a department step is known to the test runner only with the department plugin (%s)',
+  async (department) => {
+    const flow = JSON.parse(expensePackage().files.get('flow.json')!);
+    flow.nodes[1].branches[0].nodes[0].assignee = {
+      type: 'department.leaders',
+      params: { from: 'subject', up: 0 },
+    };
+    const dir = await directory({ 'flow.json': flow }, department);
+    try {
+      const report = JSON.stringify(
+        (await dir.run(['--only', 'approve/small'])).json(),
+      );
+      // A fixture lists people and roles, so nobody can be found for the step.
+      if (department) {
+        expect(report).toContain('no provider for this condition type');
+        expect(report).not.toContain('FEATURE_UNAVAILABLE');
+      } else expect(report).toContain('FEATURE_UNAVAILABLE');
+    } finally {
+      await dir.destroy();
+    }
+  },
+);

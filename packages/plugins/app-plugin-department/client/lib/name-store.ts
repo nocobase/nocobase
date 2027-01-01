@@ -4,30 +4,36 @@ import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useDepartmentApi, type DepartmentApi } from './api.js';
 import { WorkspaceContext } from './workspace.js';
 
-interface Named {
+export interface Named {
   readonly id: string;
   readonly name: string;
+  /** A person's username, which tells people of the same name apart. */
+  readonly username?: string;
 }
 
 /** Names by ID of one directory, as its pages learned them. */
 export class NameStore {
-  private readonly names = new Map<string, string>();
+  private readonly names = new Map<string, Named>();
   private readonly pending = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
 
-  /** The name already known for `id`, without reading it. */
-  get(id: string): string | undefined {
+  /** What is already known for `id`, without reading it. */
+  get(id: string): Named | undefined {
     return this.names.get(id);
   }
 
   remember(entries: Iterable<Named>): void {
     let changed = false;
-    for (const { id, name } of entries)
-      if (name && this.names.get(id) !== name) {
-        this.names.set(id, name);
+    for (const { id, name, username: given } of entries) {
+      const known = this.names.get(id);
+      // An entry that leaves the username out does not forget the one already known.
+      const username = given || known?.username;
+      if (name && (known?.name !== name || known.username !== username)) {
+        this.names.set(id, { id, name, username });
         changed = true;
       }
+    }
     if (!changed) return;
     this.version += 1;
     for (const listener of this.listeners) listener();
@@ -78,7 +84,7 @@ export function useNames(
   store: NameStore,
   ids: readonly string[],
   read: (api: DepartmentApi, id: string) => Promise<Named | undefined>,
-): Readonly<Record<string, string>> {
+): Readonly<Record<string, Named>> {
   const api = useDepartmentApi();
   const version = useSyncExternalStore(
     store.subscribe,
@@ -92,7 +98,10 @@ export function useNames(
   return useMemo(
     () =>
       Object.fromEntries(
-        (key ? key.split(',') : []).map((id) => [id, store.get(id) ?? id]),
+        (key ? key.split(',') : []).map((id) => [
+          id,
+          store.get(id) ?? { id, name: id },
+        ]),
       ),
     // `version` changes whenever a name arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps

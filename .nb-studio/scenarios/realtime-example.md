@@ -5,6 +5,11 @@ function: Realtime examples
 ```json
 [
   {
+    "key": "realtime-example.task-notification-failure",
+    "title": "A user assigns a task when Inbox is unavailable",
+    "expected": "The dialog closes, the board shows the task once, and a message confirms creation and explains that the notification failed."
+  },
+  {
     "key": "realtime-example.task-create",
     "title": "A user creates and assigns a task on the Tasks board",
     "expected": "The new task appears on the Tasks board of the creator and of the assignee without a page refresh, and the assignee receives a notification in Inbox."
@@ -22,7 +27,8 @@ function: Realtime examples
   {
     "key": "realtime-example.export",
     "title": "A user exports the tasks they can see",
-    "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user."
+    "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user.",
+    "permission": true
   },
   {
     "key": "realtime-example.task-discard",

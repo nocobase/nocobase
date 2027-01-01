@@ -10,6 +10,10 @@ import {
 import { extensionValues } from './extensions.js';
 import { resolveChannelType } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  notificationServiceToken,
+  type NotificationService,
+} from '@nocobase/notification';
 import type {
   NotificationConfigInput,
   NotificationI18nText,
@@ -17,15 +21,15 @@ import type {
   NotificationTemplateText,
   NotificationTemplateContent,
   NotificationTemplateDefinition,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import type { NoticeChannelDisplay } from '../../shared/management-views.js';
-import { databaseManagerToken } from '@nocobase/db';
 import {
   approvalExtensionsToken,
   approvalNoticeExtensionsToken,
 } from '../tokens.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import {
+  DEFAULT_TEMPLATE_CHANNEL,
   NOTICE_CHANNEL_ORDER,
   approvalNoticeKind,
   noticeEvents,
@@ -43,7 +47,6 @@ import {
 } from '../../shared/notifications/templates.js';
 import { createMessageRenderer } from '../../shared/notifications/render.js';
 import { noticeSample } from '../../shared/notifications/samples.js';
-import { saveTemplate, templateEdition } from './application-templates.js';
 
 export interface ApprovalNotificationEventDefinition {
   /** Unique event key. Extensions should use a package-specific namespace. */
@@ -110,14 +113,13 @@ export async function registerApprovalNoticeEvent(
 ): Promise<RegisteredApprovalNotificationEvent> {
   if (!/^[a-zA-Z][\w-]*(\.[a-zA-Z][\w-]*)+$/.test(definition.event))
     throw new Error('Extension approval events require a namespaced key.');
-  const platform = await loadNotificationPlatform();
-  const registry =
-    platform && app.container.has(platform.notificationTemplateRegistryToken)
-      ? app.container.resolve(platform.notificationTemplateRegistryToken)
-      : undefined;
+  const service = app.container.has(notificationServiceToken)
+    ? app.container.resolve(notificationServiceToken)
+    : undefined;
+  const registry = service?.templates;
   const channels = () =>
-    platform ? [...configuredNoticeChannels(app, platform).keys()] : [];
-  const notifier = platform && createApprovalNotifier(app, platform, channels);
+    service ? [...configuredNoticeChannels(app, service).keys()] : [];
+  const notifier = createApprovalNotifier(app, channels);
   if (!definition.locales.length || !noticeEvents.includes(definition.context))
     throw new Error(
       'Approval events require a supported recipient context and at least one locale.',
@@ -193,8 +195,7 @@ export async function registerApprovalNoticeEvent(
         registry,
         definition,
         channels,
-        platform &&
-          documentUrl(app, platform.resolveNotificationTargetUrl, '123'),
+        documentUrl(app, '123'),
         extension,
       );
     return {
@@ -252,19 +253,21 @@ function registerEvent(
         name,
         group,
         description: label('admin.notice.variables.' + name, name),
+        ...(name === 'document.url' ? { appendedTo: ['email'] } : {}),
       };
       variables.set(name, variable);
     }
   }
   for (const variable of definition.variables)
     variables.set(variable.name, variable);
-  const allowed = new Set(variables.keys());
+
   const defaults = (locale: string, channel?: string) =>
     definition.defaults(locale, channel);
   const preview = (
     locale: string,
     source: NotificationTemplateContent,
     channel = 'in-app',
+    options?: { readonly sharedDefault?: boolean },
   ) =>
     previewMessage(
       definition.context,
@@ -274,19 +277,13 @@ function registerEvent(
       url ?? 'https://app.example.test/approvals/123',
       extension,
       builtins,
+      options?.sharedDefault,
     );
-  const database = () =>
-    app.container.resolve(databaseManagerToken).connection();
-  const kind = approvalNoticeKind(event);
-  const read = async (locale: string, channel = 'in-app') => ({
-    ...(await templateEdition(database(), event, channel, locale)),
-    defaults: defaults(locale, channel),
-  });
   const template: Omit<
     NotificationTemplateDefinition,
     'channels' | 'channelSelection'
   > = {
-    id: kind,
+    id: approvalNoticeKind(event),
     contributor: definition.contributor,
     contributorLabel: definition.contributorLabel,
     category: label('noticeKinds.category', 'Approvals'),
@@ -320,46 +317,21 @@ function registerEvent(
         throw new Error('Missing approval notification content.');
       return { title: message.title, body: message.body };
     },
-    render(locale, example, channel) {
-      const source = defaults(locale, channel);
-      return example === 'definition'
-        ? source
-        : preview(locale, source, channel);
-    },
-    applicationTemplate: {
-      byChannel: channels().length > 0,
-      read,
-      async save(locale, parts, revision, _actor, channel = 'in-app') {
-        for (const source of Object.values(parts)) {
-          if (
-            !source.trim() ||
-            invalidPlaceholder(source, allowed) !== undefined
-          )
-            return 'invalid';
-        }
-        return saveTemplate(
-          database(),
-          event,
-          channel,
-          locale,
-          parts,
-          revision,
-        );
-      },
-      sample: preview,
-    },
+    defaults,
+    channelOverrides: true,
+    sampleText: preview,
   };
 
-  // Contributors may register events before the notification channel providers finish booting.
-  return channels().length
-    ? registry.register({
-        ...template,
-        channelSelection: 'sender',
-        get channels() {
-          return channels();
-        },
-      })
-    : registry.register({ ...template, channels: () => [] });
+  return registry.register({
+    ...template,
+    channelSelection: 'sender',
+    get channels() {
+      // The registry requires a nonempty allowlist at registration, even before providers boot.
+      // Delivery still intersects each rule with the currently enabled channels.
+      const enabled = channels();
+      return enabled.length ? enabled : ['in-app'];
+    },
+  });
 }
 
 function previewMessage(
@@ -370,8 +342,10 @@ function previewMessage(
   url: string,
   extension?: NoticeExtension,
   builtins?: RegisteredNoticeDefaults,
+  sharedDefault = false,
 ): NotificationTemplateContent {
   const sample = noticeSample(locale);
+  const templateSlot = sharedDefault ? DEFAULT_TEMPLATE_CHANNEL : channel;
   return createMessageRenderer(
     event,
     {
@@ -381,6 +355,7 @@ function previewMessage(
         url,
         title: sample.title,
         refKey: 'L-123',
+        documentNo: 'LV-0001',
         status: isNodeEvent(event) ? 'running' : event,
       },
       node: { key: 'review', name: sample.node },
@@ -401,7 +376,7 @@ function previewMessage(
     new Map(),
     locale,
     locale,
-    { [extension?.event ?? event]: { [channel]: { [locale]: source } } },
+    { [extension?.event ?? event]: { [templateSlot]: { [locale]: source } } },
     extension,
     extension?.samples[locale],
     undefined,
@@ -433,29 +408,26 @@ function builtinEvent(
   };
 }
 
-/** notify() selects configured message families, which may differ from provider names (e.g. SMTP). */
+/**
+ * The enabled channel families that reach application users, as `GET /notifications/preferences` lists them. A family
+ * is named by its message type, since a provider such as SMTP delivers another family. A group robot is left out: an
+ * approval notification addresses people.
+ */
 export function configuredNoticeChannels(
   app: AppPluginApplication,
-  platform: typeof import('@nocobase/app-plugin-notification/server'),
+  notifications: NotificationService,
 ): Map<string, NoticeChannelDisplay> {
-  const registry = app.container.has(
-    platform.notificationExtensionRegistryToken,
-  )
-    ? app.container.resolve(platform.notificationExtensionRegistryToken)
-    : undefined;
   const channels =
     app.config.get<NotificationConfigInput>('notification')?.channels ?? {};
   const displays = new Map<string, NoticeChannelDisplay>();
   for (const channel of Object.values(channels)) {
     if (channel.enabled === false) continue;
     const type = resolveChannelType(channel);
-    const provider =
-      registry instanceof platform.NotificationRegistry
-        ? (registry.channelType(type) ?? registry.provider(type))
-        : undefined;
-    const family = provider?.messageType ?? type;
+    const provider = notifications.channels.channelType(type);
+    if (!provider?.reachesUsers) continue;
+    const family = provider.messageType;
     if (!displays.has(family))
-      displays.set(family, { type, label: provider?.label });
+      displays.set(family, { type, label: provider.label });
   }
   return displays;
 }
@@ -526,21 +498,4 @@ export function registerApprovalNoticeKinds(
   return () => {
     for (const release of releases) release();
   };
-}
-
-export async function loadNotificationPlatform(): Promise<
-  typeof import('@nocobase/app-plugin-notification/server') | undefined
-> {
-  return await import('@nocobase/app-plugin-notification/server').catch(
-    (error: unknown) => {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'ERR_MODULE_NOT_FOUND' &&
-        error.message.includes('@nocobase/app-plugin-notification')
-      )
-        return undefined;
-      throw error;
-    },
-  );
 }

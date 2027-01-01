@@ -4,6 +4,7 @@ import pagesZhCN from '../../shared/locales/pages.zh-CN.js';
 
 const zhCN: MailResource = {
   ...pagesZhCN,
+  fileUsage: '邮件附件',
   content: {
     memberSyncPending: '正文尚未下载完成，成员下次同步后可查看。',
     tooLarge: '正文超过 16 MiB 查看上限，请在原邮箱查看。附件仍可下载。',
@@ -85,6 +86,9 @@ const zhCN: MailResource = {
 
     deleteImage: '删除图片',
     scheduledSaved: '已设为定时发送，可在草稿箱查看或取消。',
+    scheduledBatchCancelled: '已取消“{{subject}}”的待发送邮件。',
+    scheduledAlreadyAccepted:
+      '服务商已受理“{{subject}}”的部分邮件，其余待发邮件已取消。',
     scheduledCancelFailed:
       '邮件已开始发送或状态已改变，无法取消。请刷新后查看发送状态。',
     scheduledPending: '已安排发送',
@@ -278,6 +282,8 @@ const zhCN: MailResource = {
     notePlaceholder: '添加私有备注…',
     more: '更多操作',
     saveNote: '保存备注',
+    savingNote: '正在保存…',
+    noteSaved: '备注已保存',
     todo: '待办',
     hasAttachments: '有附件',
     hasNote: '有备注',

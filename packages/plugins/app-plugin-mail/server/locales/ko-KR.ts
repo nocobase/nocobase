@@ -53,6 +53,9 @@ const koKR: LocaleResource<typeof enUS> = {
       '메일 서비스에 연결하지 못했습니다. 나중에 다시 시도해 주세요.',
     reauthorizationRequired: '이 메일 계정을 사용하려면 다시 연결해 주세요.',
     syncRunNotFound: '메일 동기화 기록을 찾을 수 없습니다.',
+    forwardAttachmentUnavailable:
+      '원본 첨부 파일을 다운로드할 수 없습니다. 원본 메일을 확인하고 다시 시도하세요.',
+    attachmentsTooLarge: '첨부 파일의 총 크기는 25 MB를 초과할 수 없습니다.',
     messageNotFound: '메일을 찾을 수 없습니다.',
     authorizationStateRequired: '메일 인증 상태 정보가 필요합니다.',
     settingsChanged:

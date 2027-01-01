@@ -3,6 +3,7 @@
  * the start entry with the applicant instructions and how the approval looks under “Start an approval” in the todo
  * center, who can start it, and the approval display. Each page supplies its own controls, or read-only ones.
  */
+import { cn } from 'cn';
 import { ChevronRight } from 'lucide-react';
 import type { ReactElement, ReactNode, Ref } from 'react';
 
@@ -25,6 +26,8 @@ export interface StartEntryPreviewProps {
   /** The name as applicants read it. */
   readonly name: string;
   readonly icon?: string;
+  /** Replaces the read-only mark with an editor control, such as Approvals Pro's icon picker. */
+  readonly iconControl?: ReactNode;
   /** The applicant instructions as applicants read them. */
   readonly description: string;
   /** The category as applicants read it, empty when there is none. */
@@ -34,6 +37,7 @@ export interface StartEntryPreviewProps {
 export function StartEntryPreview({
   name,
   icon,
+  iconControl,
   description,
   category,
 }: StartEntryPreviewProps): ReactElement {
@@ -42,7 +46,7 @@ export function StartEntryPreview({
     <div className='grid min-w-0 gap-2' data-slot='approval-preview'>
       <p className='text-sm font-medium'>{t('admin.basic.preview')}</p>
       <div className='flex items-center gap-3 rounded-lg border bg-background p-3'>
-        <ApprovalMark name={name} icon={icon} />
+        {iconControl ?? <ApprovalMark name={name} icon={icon} />}
         <div className='min-w-0 flex-1'>
           <div className='truncate font-medium'>{name}</div>
           <div className='truncate text-xs text-muted-foreground'>
@@ -67,6 +71,7 @@ export function StartEntryPreview({
 export function ApplicantGuide({
   name,
   icon,
+  iconControl,
   category,
   value,
   shown = value,
@@ -75,6 +80,8 @@ export function ApplicantGuide({
 }: {
   readonly name: string;
   readonly icon?: string;
+  /** Replaces the preview's read-only mark with an editor control, such as Approvals Pro's icon picker. */
+  readonly iconControl?: ReactNode;
   /** The category as applicants read it, empty when there is none. */
   readonly category: string;
   /** The instructions in the field. */
@@ -87,33 +94,51 @@ export function ApplicantGuide({
   const { t } = useApprovalFlowsTranslation();
   return (
     <div className='grid items-start gap-5 md:grid-cols-2'>
-      <div className='grid gap-2'>
-        <Label htmlFor='approval-description'>
-          {t('admin.basic.applicantGuide')}
-        </Label>
-        <Textarea
-          id='approval-description'
-          rows={3}
-          disabled={!onChange}
-          maxLength={DESCRIPTION_LIMIT}
-          placeholder={t('admin.basic.descriptionPlaceholder')}
-          aria-describedby='approval-description-hint'
-          value={value}
-          onChange={(event) => onChange?.(event.target.value)}
-          onBlur={onBlur}
-        />
-        <div className='flex justify-between gap-3 text-xs text-muted-foreground'>
-          <p id='approval-description-hint'>
-            {t('admin.basic.applicantGuideNote')}
-          </p>
-          <span className='shrink-0 tabular-nums'>
-            {value.length} / {DESCRIPTION_LIMIT}
-          </span>
+      {onChange ? (
+        <div className='grid gap-2'>
+          <Label htmlFor='approval-description'>
+            {t('admin.basic.applicantGuide')}
+          </Label>
+          <Textarea
+            id='approval-description'
+            rows={3}
+            maxLength={DESCRIPTION_LIMIT}
+            placeholder={t('admin.basic.descriptionPlaceholder')}
+            aria-describedby='approval-description-hint'
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+          />
+          <div className='flex justify-between gap-3 text-xs text-muted-foreground'>
+            <p id='approval-description-hint'>
+              {t('admin.basic.applicantGuideNote')}
+            </p>
+            <span className='shrink-0 tabular-nums'>
+              {value.length} / {DESCRIPTION_LIMIT}
+            </span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className='grid gap-2'>
+          <h3 id='approval-guide-heading' className='text-sm font-medium'>
+            {t('admin.basic.applicantGuide')}
+          </h3>
+          <div
+            role='group'
+            aria-labelledby='approval-guide-heading'
+            className={cn(
+              'text-sm break-words whitespace-pre-wrap',
+              !shown.trim() && 'text-muted-foreground',
+            )}
+          >
+            {shown.trim() || t('admin.basic.noDescription')}
+          </div>
+        </div>
+      )}
       <StartEntryPreview
         name={name}
         icon={icon}
+        iconControl={iconControl}
         description={shown.trim()}
         category={category}
       />
@@ -162,6 +187,7 @@ export function BasicInformationLayout({
           </Card>
           <Card
             id='approval-initiators'
+            role='group'
             tabIndex={initiatorsFocusable ? -1 : undefined}
             aria-labelledby='approval-initiators-heading'
           >

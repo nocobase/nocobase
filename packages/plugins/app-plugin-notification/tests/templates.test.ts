@@ -1,6 +1,12 @@
+import {
+  createTestNotificationRuntime,
+  MemoryNotificationTemplateStore,
+} from '@nocobase/notification/testing';
+import { notificationServiceToken } from '@nocobase/notification';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceContainer } from '@nocobase/service-provider';
 import {
+  userAdministrationServiceToken,
   authenticationToken,
   type Auth,
 } from '@nocobase/app-plugin-authentication';
@@ -12,7 +18,6 @@ import { ApiError, findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import {
   NotificationTemplateInvalidError,
   NotificationTemplateRegistry,
-  notificationTemplateRegistryToken,
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
 } from '../server/templates.js';
@@ -22,6 +27,11 @@ import getKind from '../server/routes/settings/kinds/get.js';
 import { taskReminder } from './fixtures/task-reminder.js';
 import updateTemplate from '../server/routes/settings/kinds/update-template.js';
 import previewKind from '../server/routes/settings/kinds/preview.js';
+import listTemplates from '../server/routes/templates/list.js';
+import getTemplate from '../server/routes/templates/get.js';
+import previewTemplate from '../server/routes/templates/preview.js';
+import saveTemplate from '../server/routes/templates/update.js';
+import resetTemplate from '../server/routes/templates/reset.js';
 import {
   notificationRuntimeToken,
   type NotificationRuntime,
@@ -53,6 +63,26 @@ function definition(
 }
 
 describe('source-owned template directory', () => {
+  it('identifies conflicting legacy and core template stores', () => {
+    const registry = new NotificationTemplateRegistry();
+    expect(() =>
+      registry.register(
+        definition({
+          store: { get: vi.fn(), save: vi.fn() },
+          applicationTemplate: {
+            read: vi.fn(),
+            save: vi.fn(),
+            sample: vi.fn(),
+          },
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'TEMPLATE_STORE_CONFLICT',
+        message: expect.stringContaining('applicationTemplate'),
+      }),
+    );
+  });
   it('reflects registration, replacement and removal, rejecting duplicate ids', async () => {
     const registry = new NotificationTemplateRegistry();
     expect(registry.list()).toEqual([]);
@@ -178,6 +208,16 @@ describe('source-owned template directory', () => {
         },
       }),
     );
+    await expect(
+      registry.saveTemplate(
+        'example.assigned',
+        'en-US',
+        {},
+        1,
+        undefined,
+        'email',
+      ),
+    ).rejects.toMatchObject({ name: 'NotificationTemplateChannelError' });
     expect(
       (await registry.preview('example.assigned', 'en-US'))?.content,
     ).toEqual({ title: 'Review Budget', body: 'Saved body' });
@@ -291,7 +331,13 @@ describe('source-owned template directory', () => {
 
 async function fixture(authenticated = true, allowed = true) {
   const container = new ServiceContainer();
-  const registry = new NotificationTemplateRegistry();
+  const runtime = createTestNotificationRuntime();
+  const store = new MemoryNotificationTemplateStore();
+  runtime.useTemplateStore(store);
+  container.instance(userAdministrationServiceToken, {
+    list: async () => ({ items: [{ id: 'editor', name: 'Editor' }] }),
+  } as never);
+  const registry = new NotificationTemplateRegistry({}, runtime.templates);
   const render = vi.fn(definition().render);
   registry.register(definition({ render }));
   const require = vi.fn(async () => {
@@ -303,7 +349,7 @@ async function fixture(authenticated = true, allowed = true) {
         message: 'Permission denied.',
       });
   });
-  container.instance(notificationTemplateRegistryToken, registry);
+  container.instance(notificationServiceToken, runtime);
   container.instance(notificationRuntimeToken, {
     store: {
       countSendsByKind: async () => new Map([['example.assigned', 3]]),
@@ -331,13 +377,25 @@ async function fixture(authenticated = true, allowed = true) {
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
   const router = new Hono();
-  for (const route of [listKinds, getKind, previewKind, updateTemplate])
+  for (const route of [
+    listKinds,
+    getKind,
+    previewKind,
+    updateTemplate,
+    listTemplates,
+    getTemplate,
+    previewTemplate,
+    saveTemplate,
+    resetTemplate,
+  ])
     router.route('/', await route.createRouter({ container } as never));
   return {
     router,
     require,
     render,
     registry,
+    store,
+    templates: container.resolve(notificationServiceToken).templates,
   };
 }
 
@@ -437,6 +495,122 @@ describe('kind routes own their permission boundary', () => {
     expect(await preview('in-app')).toMatchObject({
       edition: { revision: 1 },
       content: { body: 'Due soon' },
+    });
+  });
+
+  it('shares one text with optional channel overrides on the canonical routes', async () => {
+    const { router, templates, store } = await fixture();
+    const id = 'example.shared';
+    const path = '/notifications/templates/' + id;
+    templates.register({
+      id,
+      contributor: 'example',
+      category: 'Tasks',
+      name: 'New task',
+      trigger: 'Task assigned',
+      recipients: 'Assignee',
+      businessRule: 'Selected by the sender',
+      locales: ['en-US'],
+      languagePolicy: 'Recipient language',
+      variables: [
+        { name: 'title', description: 'Title' },
+        { name: 'url', description: 'Link', appendedTo: ['email'] },
+      ],
+      channelSelection: 'sender',
+      channels: ['in-app', 'email'],
+      channelOverrides: true,
+      defaults: { 'en-US': { title: 'Default title', body: 'Default body' } },
+      sampleText: (_locale, source, channelType) => ({
+        title: source.title,
+        body: source.body + (channelType === 'email' ? ' + link' : ''),
+      }),
+    });
+    const request = (method: string, url: string, input: object) =>
+      router.request(url, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', ...input }),
+      });
+    const preview = async (input: object = {}) => {
+      const response = await request('POST', path + '/preview', input);
+      expect(response.status).toBe(200);
+      return (await response.json()).data;
+    };
+
+    expect(await preview({ previewChannelType: 'email' })).toMatchObject({
+      channelType: 'email',
+      edition: { revision: 0, customizedChannels: [] },
+      content: { body: 'Default body + link' },
+    });
+    for (const input of [
+      { overrides: { title: 'Shared title' } },
+      { channelType: 'email', overrides: { title: 'Email title' } },
+    ])
+      expect(
+        (await request('PUT', path, { revision: 0, ...input })).status,
+      ).toBe(200);
+
+    const summary = {
+      channelOverrides: true,
+      templateSummary: {
+        customized: true,
+        customizedLocales: ['en-US'],
+        channels: ['email'],
+      },
+    };
+    templates.register({
+      ...definition({ id: id + '.plain' }),
+      defaults: { 'en-US': { title: 'Title', body: 'Body' } },
+    });
+    const batch = vi.spyOn(store, 'listMany');
+    const list = await router.request('/notifications/templates?search=' + id);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(batch).toHaveBeenCalledWith([id, id + '.plain']);
+    expect((await preview({ channelType: 'email' })).edition).toMatchObject({
+      updatedById: 'editor',
+      updatedByName: 'Editor',
+      updatedAt: expect.any(String),
+      customizedLocales: ['en-US'],
+    });
+    expect((await list.json()).data).toMatchObject([
+      { id, ...summary },
+      {
+        id: id + '.plain',
+        templateSummary: {
+          customized: false,
+          channels: [],
+          customizedLocales: [],
+        },
+      },
+    ]);
+    expect(await (await router.request(path)).json()).toMatchObject({
+      data: summary,
+    });
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: {
+        revision: 1,
+        defaults: { title: 'Shared title' },
+        overrides: { title: 'Email title' },
+        customizedChannels: ['email'],
+      },
+    });
+
+    // Resetting keeps the row and its revision, but the channel follows the shared text again.
+    const reset = (revision: number) =>
+      request('DELETE', path, { channelType: 'email', revision });
+    expect((await reset(0)).status).toBe(409);
+    expect((await reset(1)).status).toBe(200);
+    expect(await preview({ channelType: 'email' })).toMatchObject({
+      edition: { revision: 2, overrides: {}, customizedChannels: [] },
+      content: { title: 'Shared title' },
+    });
+    const restored = await preview({ channelType: 'email' });
+    for (const field of ['updatedById', 'updatedByName', 'updatedAt'])
+      expect(restored.edition).not.toHaveProperty(field);
+    expect(await templates.templateSummary(id)).toEqual({
+      customized: true,
+      customizedLocales: ['en-US'],
+      channels: [],
     });
   });
 

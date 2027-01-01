@@ -1,7 +1,7 @@
 import {
-  createDatabaseNotificationStore,
-  type NotificationStore,
-} from '../server/store.js';
+  createDatabaseNotificationDeliveryStore,
+  type NotificationDeliveryStore,
+} from '@nocobase/notification';
 import { createNotificationTestDatabase } from './helpers/database.js';
 import { createLogger } from '@nocobase/logging';
 import type { DatabaseManager } from '@nocobase/db';
@@ -10,13 +10,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   ChannelInstance,
   ChannelPreparationInput,
-} from '../server/channel-type.js';
-import { createNotificationManager } from '../server/manager.js';
+} from '@nocobase/notification';
+import { createNotificationManager } from '@nocobase/notification';
 import type {
   NotificationProviderCapabilities,
   NotificationProviderSendInput,
   ProviderSendResult,
-} from '../server/types.js';
+} from '@nocobase/notification';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
@@ -30,7 +30,7 @@ describe('NotificationManager delivery lifecycle', () => {
     );
     const { manager } = createEmailManagerHarness({
       send,
-      store: createDatabaseNotificationStore(db.database),
+      store: createDatabaseNotificationDeliveryStore(db.database),
     });
     try {
       await manager.sendTransient({
@@ -547,7 +547,7 @@ function createEmailManagerHarness(input: {
     input: NotificationProviderSendInput,
   ) => Promise<ProviderSendResult>;
   readonly capabilities?: NotificationProviderCapabilities;
-  readonly store?: NotificationStore;
+  readonly store?: NotificationDeliveryStore;
   readonly prepare?: (message: object) => object | Promise<object>;
   readonly retry?: {
     readonly maxAttempts?: number;

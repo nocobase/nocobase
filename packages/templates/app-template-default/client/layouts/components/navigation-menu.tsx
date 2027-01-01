@@ -51,6 +51,13 @@ import {
 const SELECTED =
   'data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground';
 
+/** A disclosure arrow at the end of its row: towards the row's end while closed, down while open. */
+export const DISCLOSURE_ARROW =
+  'ms-auto transition-transform in-data-panel-open:rotate-90 rtl:rotate-180 rtl:in-data-panel-open:rotate-90';
+/** The same turn for an arrow in an expand button of its own, beside the row's link. */
+const DISCLOSURE_ACTION =
+  'data-panel-open:rotate-90 rtl:rotate-180 rtl:data-panel-open:rotate-90';
+
 /**
  * A count the layout passes for a menu entry, in place of the one its route declares (`navigation.badge`). A number is
  * what waits on the viewer, such as unread messages or requests to decide; `live` is work under way, such as runs in
@@ -405,7 +412,7 @@ export function NavigationItem({
             tooltip={
               tooltip && counted ? { ...tooltip, children: counted } : tooltip
             }
-            // `styles.css` leaves room for the count left of the disclosure arrow.
+            // `styles.css` leaves room for the count before the disclosure arrow.
             className={SELECTED}
           >
             {Icon ? <Icon /> : null}
@@ -415,7 +422,7 @@ export function NavigationItem({
           <SidebarMenuAction
             render={<CollapsibleTrigger />}
             aria-label={label}
-            className='data-panel-open:rotate-90'
+            className={DISCLOSURE_ACTION}
           >
             <ChevronRight />
           </SidebarMenuAction>
@@ -424,7 +431,7 @@ export function NavigationItem({
         <SidebarMenuButton render={<CollapsibleTrigger />} tooltip={tooltip}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform group-data-panel-open/menu-button:rotate-90' />
+          <ChevronRight className={DISCLOSURE_ARROW} />
         </SidebarMenuButton>
       )}
       <CollapsibleContent>
@@ -462,7 +469,7 @@ function EntryBadge({
   readonly tone: DeclaredTone;
   readonly text: string;
   readonly dot: boolean;
-  /** The row also has a disclosure arrow at its end, so the count sits left of it. */
+  /** The row also has a disclosure arrow at its end, so the count sits before it. */
   readonly beside?: boolean;
 }): ReactElement {
   return (
@@ -470,7 +477,7 @@ function EntryBadge({
       <SidebarMenuBadge
         aria-hidden
         title={live ? text : undefined}
-        className={`${badgeTone({ live, tone })}${beside ? ' right-8' : ''}`}
+        className={`${badgeTone({ live, tone })}${beside ? ' end-8' : ''}`}
       >
         <BadgeCount count={count} live={live} />
       </SidebarMenuBadge>
@@ -478,7 +485,7 @@ function EntryBadge({
         <span
           aria-hidden
           data-slot='navigation-badge-dot'
-          className={`pointer-events-none absolute top-1 right-1 size-2 rounded-full ${tone === 'danger' && !live ? 'bg-destructive' : 'bg-primary'} ${live ? PULSE : ''}`}
+          className={`pointer-events-none absolute top-1 end-1 size-2 rounded-full ${tone === 'danger' && !live ? 'bg-destructive' : 'bg-primary'} ${live ? PULSE : ''}`}
         />
       )}
     </>
@@ -505,7 +512,7 @@ function SubEntryBadge({
       aria-hidden
       data-slot='navigation-sub-badge'
       title={live ? text : undefined}
-      className={`ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, tone })}`}
+      className={`ms-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, tone })}`}
     >
       <BadgeCount count={count} live={live} />
     </span>
@@ -624,14 +631,14 @@ export function NavigationSubItem({
             render={link}
             isActive={isSelected}
             aria-label={counted ?? undefined}
-            className={`${SELECTED} pr-8!`}
+            className={`${SELECTED} pe-8!`}
           >
             {content}
           </SidebarMenuSubButton>
           <SidebarMenuAction
             render={<CollapsibleTrigger />}
             aria-label={label}
-            className='top-1 data-panel-open:rotate-90'
+            className={`top-1 ${DISCLOSURE_ACTION}`}
           >
             <ChevronRight />
           </SidebarMenuAction>
@@ -640,7 +647,7 @@ export function NavigationSubItem({
         <SidebarMenuSubButton render={<CollapsibleTrigger />}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform in-data-panel-open:rotate-90' />
+          <ChevronRight className={DISCLOSURE_ARROW} />
         </SidebarMenuSubButton>
       )}
       <CollapsibleContent>

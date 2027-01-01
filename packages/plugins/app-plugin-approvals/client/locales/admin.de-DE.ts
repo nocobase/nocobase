@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.de-DE.js';
+import environmentPeople from './environment-people.de-DE.js';
 import flowView from './flow-view.de-DE.js';
+import hookEvents from './hook-events.de-DE.js';
 import versionPage from './version-page.de-DE.js';
 
 const adminDeDE: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: 'Referenzschlüssel setzen',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Aktiviert',
     disabled: 'Deaktiviert',
@@ -22,6 +23,9 @@ const adminDeDE: LocaleResource<typeof admin> = {
       'Bitten Sie einen Administrator um die Berechtigung „Genehmigungsabläufe ansehen“ oder „Alle Anträge ansehen“.',
   },
   list: {
+    importFailed:
+      'Die neue Version von „{{name}}“ konnte nicht importiert werden',
+    stillActive: 'Version {{no}} bleibt aktiv.',
     open: 'Öffnen',
     denied: 'Sie können keine Genehmigungsabläufe sehen',
     deniedHint:
@@ -327,6 +331,22 @@ const adminDeDE: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Noch keine Zusammenfassungsfelder',
     notifyTitle: 'Neue Genehmigung: {{name}}',
+    numbering: {
+      title: 'Antragsnummer',
+      hint: 'Jede Genehmigung nummeriert ihre Anträge beim ersten Einreichen. Bleibt das Format leer, wird die Antrags-ID angezeigt.',
+      off: 'Nicht festgelegt. Anträge zeigen ihre ID.',
+      sequence: 'Laufende Nummer',
+      date: { YYYY: 'Jahr', YYYYMM: 'Jahr und Monat', YYYYMMDD: 'Datum' },
+      dateHint:
+        'Datumsangaben können YYYY oder YY, MM und DD beliebig kombinieren, z. B. {{date}}.',
+      reset: {
+        year: 'Die laufende Nummer beginnt jedes Jahr wieder bei 1.',
+        month: 'Die laufende Nummer beginnt jeden Monat wieder bei 1.',
+        day: 'Die laufende Nummer beginnt jeden Tag wieder bei 1.',
+        never: 'Die laufende Nummer beginnt nie neu.',
+      },
+      timeZone: 'Datumsangaben verwenden die Zeitzone {{timeZone}}.',
+    },
     originalTitle: 'Ursprünglicher Titel',
     pending: 'Wartet',
     preview: 'Vorschau der Aufgabenliste',
@@ -465,6 +485,21 @@ const adminDeDE: LocaleResource<typeof admin> = {
     switch: 'Version wechseln',
     conflictBadge: 'Migrierte Konflikte prüfen',
     problemReason: {
+      numbering: {
+        sequenceMissing:
+          'Fügen Sie eine laufende Nummer hinzu, z. B. {{sequence}}.',
+        sequenceMultiple:
+          'Zeichen {{position}}: „{{token}}“ ist eine zweite laufende Nummer. Nur eine ist erlaubt.',
+        yearMissing:
+          'Zeichen {{position}}: Zu „{{token}}“ fehlt das Jahr. Fügen Sie YYYY oder YY hinzu.',
+        monthMissing:
+          'Zeichen {{position}}: „{{token}}“ enthält einen Tag ohne Monat. Fügen Sie MM hinzu.',
+        yearMonthMissing:
+          'Zeichen {{position}}: „{{token}}“ enthält einen Tag ohne Jahr und Monat. Fügen Sie YYYY oder YY sowie MM hinzu.',
+        placeholder:
+          'Zeichen {{position}}: „{{token}}“ wird nicht unterstützt. Verwenden Sie eine laufende Nummer wie {{sequence}} oder ein Datum aus YYYY, YY, MM und DD, z. B. {{date}}.',
+        tooLong: 'Das Format darf höchstens {{max}} Zeichen lang sein.',
+      },
       summaryTooMany:
         'Die Zusammenfassung enthält {{count}} Felder; eine Genehmigungskarte zeigt nur die ersten {{max}}.',
     },
@@ -571,6 +606,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
       document: {
         url: 'Genehmigungslink',
         id: 'Genehmigungs-ID',
+        documentNo: 'Antragsnummer',
         title: 'Titel der Genehmigung',
         refKey: 'Referenzschlüssel',
         status: 'Status der Genehmigung',
@@ -613,6 +649,8 @@ const adminDeDE: LocaleResource<typeof admin> = {
     invalid: 'Prüfen Sie {{file}} in der Codeansicht.',
     missingTranslation:
       'Noch keine Übersetzung für {{language}}. Empfänger, die {{language}} lesen, erhalten den hier angezeigten Text in {{source}}; bearbeiten Sie ihn, um ihn zu übersetzen.',
+    missingTranslationReadOnly:
+      'Noch keine Übersetzung für {{language}}. Empfänger, die {{language}} lesen, erhalten den hier angezeigten Text in {{source}}.',
     inheritedFile:
       'Die Standardwerte der Genehmigung übernehmen die Vorlagen der Anwendung.',
     recipients: {
@@ -632,6 +670,146 @@ const adminDeDE: LocaleResource<typeof admin> = {
       rejected: 'Abgelehnt',
       returned: 'Zur Überarbeitung zurückgegeben',
       terminated: 'Beendet',
+    },
+    fillInherited: 'Geerbten Text einfügen',
+    searchVariables: 'Variablen suchen',
+    noMatchingVariables: 'Keine passenden Variablen',
+    manageGlobalTemplates: 'Globale Vorlagen verwalten',
+    policySection: 'Zustellkanäle',
+    modeDefaultTitle: 'Anwendungsstandards verwenden',
+    modeDefaultDesc: 'Den Systemstandardkanälen folgen',
+    modeCustomTitle: 'Kanäle für diese Genehmigung festlegen',
+    modeCustomDesc: 'Kanäle für alle Ereignisse hier wählen',
+    modeMuteTitle: 'Alle Benachrichtigungen ausschalten',
+    modeMuteDesc: 'Erinnerungen für alle Ereignisse pausieren',
+    channelNotConfigured: 'Nicht konfiguriert',
+    defaultChannelsHint:
+      'Anwendungsstandards (schreibgeschützt). Wechseln Sie zum Ändern zu „Kanäle für diese Genehmigung festlegen“.',
+    defaultChannelsReadOnlyHint:
+      'Verwendet die Standardkanäle der Anwendung und die globalen Vorlagen. Den Standardtext ändern Sie unter „Globale Vorlagen verwalten“.',
+    customChannelsLastHint:
+      'Behalten Sie mindestens einen Kanal bei oder wählen Sie „Alle Benachrichtigungen ausschalten“.',
+    customChannelsHint:
+      'Gilt für alle Ereignisse ohne Kanalüberschreibung; Nachrichtentexte übernehmen weiterhin globale Vorlagen.',
+    muteBanner:
+      'Alle Benachrichtigungen sind für diese Genehmigung ausgeschaltet. Bearbeiter und Antragsteller müssen das Genehmigungszentrum direkt prüfen.',
+    muteSavedRulesHint:
+      'Vorhandene benutzerdefinierte Regeln ({{count}}) bleiben erhalten und werden beim erneuten Aktivieren wieder wirksam.',
+    muteSavedRulesReadOnlyHint:
+      'Vorhandene benutzerdefinierte Regeln ({{count}}) bleiben erhalten, sind aber nicht wirksam.',
+    activeEventsHint:
+      'Aktive Ereignisse (klicken Sie auf ein Ereignis, um die Standardvorlage anzuzeigen oder eine benutzerdefinierte Regel hinzuzufügen)',
+    activeEventsReadOnlyHint:
+      'Aktive Ereignisse (klicken Sie auf ein Ereignis, um den globalen Standardtext anzuzeigen)',
+    nodeRuleCount: '(+{{count}} Knoten)',
+    customRulesSection: 'Benutzerdefinierte Regeln',
+    addCustomRule: 'Benutzerdefinierte Regel hinzufügen',
+    scopeColumn: 'Geltungsbereich',
+    copyColumn: 'Nachrichtentext',
+    enabledColumn: 'Aktiviert',
+    scopeFlow: 'Gesamte Genehmigung',
+    scopeNode: 'Knoten: {{name}}',
+    deliveryOff: 'Nicht senden',
+    deliveryOverrideBadge: 'Überschrieben',
+    deliveryFollowApproval: 'Genehmigung folgen ({{channels}})',
+    copyCustomBadge: 'Benutzerdefiniert',
+    copyFollowApproval: 'Genehmigungstext folgen',
+    copyGlobalDefault: 'Globaler Standard',
+    emptyRulesTitle: 'Noch keine benutzerdefinierten Regeln',
+    emptyRulesDesc:
+      'Alle Ereignisse verwenden die obigen Zustellkanäle und die globalen Standardvorlagen.',
+    redundantBadge: 'Entspricht der Standardrichtlinie',
+    redundantHint:
+      'Sowohl Kanäle als auch Text folgen den Standards. Klicken Sie zum Anpassen auf die Zeile oder',
+    redundantReadOnlyHint: 'Sowohl Kanäle als auch Text folgen den Standards.',
+    removeRule: 'Regel entfernen',
+    ruleRemoved:
+      'Benutzerdefinierte Regel entfernt und Standards wiederhergestellt.',
+    ruleEnabledToast: 'Benachrichtigungen für {{name}} ({{scope}}) aktiviert.',
+    ruleDisabledToast:
+      'Benachrichtigungen für {{name}} ({{scope}}) deaktiviert.',
+    ruleEnabledRedundantToast:
+      '{{name}} aktiviert. Entspricht nun den Standardeinstellungen; klicken Sie auf die Zeile zum Anpassen oder Entfernen.',
+    previewBanner:
+      'Noch nicht angepasst. Verwendet die obigen Kanäle ({{channels}}) und die globale Anwendungsvorlage.',
+    previewReadOnlyBanner:
+      'Versand über {{channels}} mit der globalen Vorlage der Anwendung.',
+    previewDefaultHeading: 'Vorschau des aktuellen Standardtexts',
+    editGlobalDefault: 'Globalen Standard bearbeiten',
+    addRuleForEvent: 'Benutzerdefinierte Regel für dieses Ereignis hinzufügen',
+    addRuleTitle: 'Benutzerdefinierte Regel hinzufügen',
+    editRuleTitle: 'Benutzerdefinierte Regel bearbeiten',
+    viewRuleTitle: 'Benutzerdefinierte Regel',
+    ruleDrawerDesc:
+      'Konfigurieren Sie Zustellkanäle und Nachrichtentext unabhängig voneinander; unveränderte Teile übernehmen weiterhin Standards.',
+    scopeTaken: ' (hat bereits eine Regel)',
+    duplicateRuleWarning:
+      'Für {{event}} ({{scope}}) existiert bereits eine benutzerdefinierte Regel.',
+    openExistingRule: 'Vorhandene Regel öffnen',
+    ruleDeliveryInherit: 'Genehmigungskanälen folgen',
+    ruleDeliveryCustom: 'Kanäle festlegen',
+    ruleDeliveryCustomDesc: 'Kanäle für diesen Bereich überschreiben',
+    ruleDeliveryOff: 'Nicht senden',
+    ruleDeliveryOffDesc: 'Erinnerungen für diesen Bereich ausschalten',
+    ruleDeliveryPaused: 'Pausiert',
+    customCopyToggle: 'Nachrichtentext anpassen',
+    customCopyFollowGlobal:
+      'Deaktiviert lassen, um der globalen Vorlage zu folgen',
+    customCopyFollowApproval:
+      'Deaktiviert lassen, um dem Genehmigungstext zu folgen',
+    sharedCopyTab: 'Gemeinsam (alle Kanäle)',
+    addChannelCopy: 'Kanalspezifischer Text',
+    removeChannelCopy: 'Kanalüberschreibung entfernen',
+    channelCopyHint:
+      'Überschreibt nur {{channel}}. Entfernen, um wieder dem gemeinsamen Text zu folgen.',
+    channelCopyPreviewNote:
+      'Hinweis: {{channel}} hat einen eigenen Text, der beim Versand Vorrang hat.',
+    emailAutoLinkPreview:
+      'Wird automatisch angehängt, wenn im E-Mail-Text keine Link-Variable vorhanden ist',
+    noOpAddWarning:
+      'Passen Sie mindestens Kanäle oder Nachrichtentext an: wählen Sie „Kanäle festlegen“, „Nicht senden“ oder aktivieren Sie „Nachrichtentext anpassen“.',
+    noOpEditWarning:
+      'Kanäle und Text entsprechen beide den Standards, was dem Fehlen einer Regel entspricht. Löschen Sie die Regel oder passen Sie den Text an.',
+    deleteAndRestore: 'Löschen und Standard wiederherstellen',
+    deleteRule: 'Regel löschen',
+    saveRule: 'Regel speichern',
+    ruleAddedToast:
+      'Benutzerdefinierte Regel für {{event}} ({{scope}}) hinzugefügt.',
+    ruleSavedToast: 'Regeländerungen gespeichert.',
+    closeDrawer: 'Schließen',
+    cancel: 'Abbrechen',
+    enableRuleAria: 'Benachrichtigungen für {{name}} aktivieren',
+    nodeSummaryTitle: 'Benachrichtigungseinstellungen',
+    nodeSummaryDefaultChannels: 'Standardkanäle der Genehmigung: {{channels}}',
+    nodeSummaryMuted:
+      'Alle Benachrichtigungen sind für diese Genehmigung ausgeschaltet',
+    nodeSummaryFollowAll:
+      'Alle Ereignisse für diesen Knoten folgen den Genehmigungseinstellungen.',
+    nodeSummaryAddRule: 'Regel für diesen Knoten hinzufügen',
+    nodeSummaryAllConfigured: 'Alle Ereignisse konfiguriert',
+    nodeSummaryGoToPage: 'Tab Benachrichtigungen öffnen',
+    nodeSummaryEdit: 'Bearbeiten',
+    nodeSummaryView: 'Ansehen',
+    discardTitle: 'Änderungen verwerfen?',
+    discardHint:
+      'Wenn Sie ohne Speichern fortfahren, gehen die Änderungen an dieser Regel verloren.',
+    nodeSummaryChannels: 'Kanäle: {{channels}}',
+    nodeSummaryCustomCopy: 'Benutzerdefinierter Text',
+    nodeSummaryFollowDefault: 'Folgt Standards',
+    offHints: {
+      todo: 'Bearbeiter erhalten keine Aufgabenerinnerungen und müssen das Genehmigungszentrum prüfen; der Ablauf könnte stocken.',
+      unassigned:
+        'Genehmigungsadministratoren werden nicht benachrichtigt, wenn ein Schritt keinen Bearbeiter hat.',
+      cc: 'Personen in Kopie werden nicht benachrichtigt und müssen das Genehmigungszentrum prüfen.',
+      approved:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung abgeschlossen ist.',
+      rejected:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung abgelehnt wird.',
+      returned:
+        'Antragsteller werden nicht benachrichtigt, wenn die Genehmigung zur Änderung zurückgesendet wird.',
+      terminated:
+        'Antragsteller werden nicht benachrichtigt, wenn ein Administrator die Genehmigung beendet.',
+      default: 'Empfänger erhalten für dieses Ereignis keine Erinnerungen.',
     },
     triggers: {
       todo: 'Sobald eine Aufgabe bearbeitet werden kann, ihren Bearbeiter benachrichtigen.',

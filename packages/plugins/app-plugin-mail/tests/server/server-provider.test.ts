@@ -2,6 +2,10 @@ import {
   ServiceContainer,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import {
+  serverFileRepositoryManagerToken,
+  type ServerFileRepositoryManager,
+} from '@nocobase/app-plugin-file/server';
 import { createAppPaths } from '@nocobase/app-server/config';
 import {
   realtimeServiceToken,
@@ -367,5 +371,33 @@ describe('@nocobase/app-plugin-mail', () => {
 
     await provider.shutdown();
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('lists outbound attachments as files on the default disk', async () => {
+    const registerUsage = vi.fn();
+    const container = new ServiceContainer();
+    container.instance(serverFileRepositoryManagerToken, {
+      registerUsage,
+    } as unknown as ServerFileRepositoryManager);
+    const provider = new MailCoreProvider({
+      appName: 'test',
+      publicBasePath: '/test',
+      config: { app: { name: 'test', publicBasePath: '/test' } },
+      paths: createAppPaths({ rootDir: '/missing' }),
+      router: new Hono(),
+      container,
+    });
+
+    provider.register();
+    await provider.boot();
+
+    expect(registerUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'mail.outboundAttachments',
+        collection: 'mailOutboundAttachments',
+        disk: { default: true },
+      }),
+    );
+    await provider.shutdown();
   });
 });

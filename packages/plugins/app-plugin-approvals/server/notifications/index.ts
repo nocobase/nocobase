@@ -1,14 +1,26 @@
+import {
+  userPreferencesServiceToken,
+  USER_LOCALE_PREFERENCE_KEY,
+} from '@nocobase/app-plugin-users/server';
+import {
+  type NotificationTemplateRegistry,
+  DEFAULT_TEMPLATE_CHANNEL as SHARED,
+  notificationLocaleResolverToken,
+  notificationServiceToken,
+  resolveNotificationTargetUrl,
+} from '@nocobase/notification';
 import { activeUserIds } from '../engine/people.js';
 import { chunked } from '../batches.js';
-import { applicationTemplates } from './application-templates.js';
 
 import { databaseManagerToken } from '@nocobase/db';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   approvalNoticeKind,
+  DEFAULT_TEMPLATE_CHANNEL,
   isNodeEvent,
   noticeColumns,
   defaultNoticeRule,
+  deliveryChannels,
   hasBuiltinDefaults,
   type ApplicationNoticeTemplates,
   type RegisteredNoticeDefaults,
@@ -99,14 +111,11 @@ export function registeredDefaults(
     : {};
 }
 
-type ResolveTarget =
-  typeof import('@nocobase/app-plugin-notification/server').resolveNotificationTargetUrl;
 export function documentUrl(
   app: AppPluginApplication,
-  resolve: ResolveTarget,
   id: string,
 ): string | undefined {
-  return resolve(
+  return resolveNotificationTargetUrl(
     { type: 'route', path: documentPath(id) },
     {
       publicOrigin: app.config.get<string>('app.publicOrigin'),
@@ -233,7 +242,7 @@ export function renderRecipientMessages(
     [...model.places.values()].map((p) => p.node),
   );
   const values = JSON.parse(notice.document.data) as Record<string, unknown>;
-  const rule = notice.rule ?? defaultNoticeRule(type);
+  const rule = notice.rule ?? defaultNoticeRule(type, notice.channelTypes);
   const allowed = new Map<string, boolean>();
   const render = createMessageRenderer(
     type,
@@ -249,6 +258,7 @@ export function renderRecipientMessages(
         ),
         refKey: visibleReference(model, notice.document.refKey, values),
         id: String(notice.document.id),
+        documentNo: notice.document.documentNo ?? null,
         status: notice.status,
       },
       approval: { key: model.key, name: model.approval.name },
@@ -291,16 +301,6 @@ export function renderRecipientMessages(
 /** One platform send per recipient keeps localized content and field permissions isolated. */
 export function createApprovalNotifier(
   app: AppPluginApplication,
-  {
-    notificationServiceToken,
-    notificationUserLocalesToken,
-    resolveNotificationTargetUrl,
-  }: Pick<
-    typeof import('@nocobase/app-plugin-notification/server'),
-    | 'notificationServiceToken'
-    | 'notificationUserLocalesToken'
-    | 'resolveNotificationTargetUrl'
-  >,
   channels: () => readonly string[],
 ): ApprovalNotifier | undefined {
   const { container } = app;
@@ -308,8 +308,8 @@ export function createApprovalNotifier(
     return undefined;
   const service = container.resolve(notificationServiceToken);
   const i18n = container.resolve(i18nToken);
-  const preferences = container.has(notificationUserLocalesToken)
-    ? container.resolve(notificationUserLocalesToken)
+  const preferences = container.has(notificationLocaleResolverToken)
+    ? container.resolve(notificationLocaleResolverToken)
     : undefined;
   const logger = container.has(loggingToken)
     ? container.resolve(loggingToken).getLogger('approval-flows')
@@ -329,6 +329,7 @@ export function createApprovalNotifier(
         let recipients = [...new Set(notice.userIds)];
         let defaults: ApplicationNoticeTemplates;
         let fallback: string;
+        let locales: ReadonlyMap<string, unknown> | undefined;
         try {
           // Direct sends have no engine snapshot. Resolve the version's rule once for all recipients.
           if (!notice.rule && container.has(approvalExtensionsToken)) {
@@ -344,8 +345,11 @@ export function createApprovalNotifier(
                   ? model.places.get(nodeKey)?.node.notifications
                   : undefined,
                 type,
+                notice.channelTypes,
               );
-              notice = { ...notice, rule };
+              const channelTypes = deliveryChannels(rule, notice.channelTypes);
+              if (!channelTypes.length) continue;
+              notice = { ...notice, rule, channelTypes };
             }
           }
           // A vacant seat also notifies its owner, who may name the handler.
@@ -362,7 +366,15 @@ export function createApprovalNotifier(
           recipients = enabled;
           if (!recipients.length) continue;
           fallback = i18n.getDefaultLocale();
-          defaults = await applicationTemplates(db, [
+          // Users hosts predating the core locale SPI still expose their preference service.
+          locales = preferences
+            ? await preferences.resolve(recipients)
+            : container.has(userPreferencesServiceToken)
+              ? await container
+                  .resolve(userPreferencesServiceToken)
+                  .getForUsers(recipients, USER_LOCALE_PREFERENCE_KEY)
+              : undefined;
+          defaults = await readNoticeTemplates(service.templates, [
             notice.extension?.event ?? notice.type,
           ]);
         } catch {
@@ -376,8 +388,8 @@ export function createApprovalNotifier(
         }
         for (const userId of recipients) {
           try {
-            const locale =
-              (await preferences?.resolve([userId]))?.get(userId) ?? fallback;
+            const chosen = locales?.get(userId);
+            const locale = typeof chosen === 'string' ? chosen : fallback;
             const data = await recipientContent(
               app,
               notice,
@@ -385,26 +397,21 @@ export function createApprovalNotifier(
               locale,
               fallback,
               defaults,
-              documentUrl(
-                app,
-                resolveNotificationTargetUrl,
-                String(notice.document.id),
-              ),
+              documentUrl(app, String(notice.document.id)),
               builtins,
             );
             if (!data) continue;
             const referenceId = String(notice.document.id);
-            await service.notify(
-              approvalNoticeKind(notice.extension?.event ?? notice.type),
-              {
-                to: [userId],
-                channelTypes: notice.channelTypes,
-                data,
-                target: { type: 'route', path: documentPath(referenceId) },
-                source: { type: 'approvalFlows.document', referenceId },
-                idempotencyKey: notice.key + ':user:' + userId,
-              },
-            );
+            await service.send({
+              template: approvalNoticeKind(
+                notice.extension?.event ?? notice.type,
+              ),
+              to: { users: [userId], channelTypes: notice.channelTypes },
+              data,
+              target: { type: 'route', path: documentPath(referenceId) },
+              source: { type: 'approvalFlows.document', referenceId },
+              idempotencyKey: notice.key + ':user:' + userId,
+            });
           } catch {
             logger?.warn(
               { key: notice.key, userId },
@@ -415,4 +422,31 @@ export function createApprovalNotifier(
       }
     },
   };
+}
+
+/** Translate the registry keys back to the versioned approval format. */
+export async function readNoticeTemplates(
+  registry: NotificationTemplateRegistry,
+  events: readonly string[],
+): Promise<ApplicationNoticeTemplates> {
+  const result: ApplicationNoticeTemplates = Object.create(
+    null,
+  ) as ApplicationNoticeTemplates;
+  const keys = new Map(
+    events.map((event) => [approvalNoticeKind(event), event]),
+  );
+  for (const row of await registry.listOverrides([...keys.keys()])) {
+    const event = keys.get(row.templateId);
+    if (!event) continue;
+    const channel =
+      row.channelType === SHARED ? DEFAULT_TEMPLATE_CHANNEL : row.channelType;
+    const channels = (result[event] ??= Object.create(null) as NonNullable<
+      ApplicationNoticeTemplates[string]
+    >);
+    (channels[channel] ??= {})[row.locale] = {
+      ...(row.title && { title: row.title }),
+      ...(row.body && { body: row.body }),
+    };
+  }
+  return result;
 }

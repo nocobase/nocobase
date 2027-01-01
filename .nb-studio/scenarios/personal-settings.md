@@ -24,7 +24,7 @@ function: Personal settings
   {
     "key": "personal-settings.change-password",
     "title": "A signed-in user changes their password",
-    "expected": "The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back, even when the server is briefly unavailable right after the change; when no other device is signed in, the option is not offered.",
+    "expected": "After an administrator lowers the maximum, an incorrect current password is flagged under Current password and an overlong new password under New password. The correct existing password still allows the change. The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back, even when the server is briefly unavailable right after the change; when no other device is signed in, the option is not offered.",
     "permission": true
   },
   {
@@ -76,7 +76,8 @@ function: Personal settings
   {
     "key": "personal-settings.account-isolation",
     "title": "Two people take turns signing in on the same browser",
-    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices."
+    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices.",
+    "permission": true
   },
   {
     "key": "personal-settings.appearance-save-failure",

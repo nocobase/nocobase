@@ -71,6 +71,8 @@ export interface NotificationDeliveryDetails {
 export interface NotificationLogDetails {
   readonly log: {
     readonly id: string;
+    readonly idempotencyKey?: string;
+    readonly kind?: string;
     readonly sourceType: string;
     readonly sourceReferenceId?: string;
     readonly sourceLabel?: string;
@@ -93,7 +95,7 @@ export class NotificationClient {
   listLogs(): Promise<readonly NotificationLogDetails[]> {
     return this.api
       .request<DataResponse<readonly NotificationLogDetails[]>>({
-        path: 'notifications/logs',
+        path: 'notifications/dispatches',
         query: { pageSize: 100 },
       })
       .then((response) => response.data);

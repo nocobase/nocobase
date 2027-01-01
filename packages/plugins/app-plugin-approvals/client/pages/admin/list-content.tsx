@@ -4,11 +4,7 @@
  * documents in flight, who can start it and its state, filtered by category, state, sort order and a search. A row
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
-import {
-  ListNoResults,
-  usePageBreadcrumb,
-  useFirstLoadFailure,
-} from '@nocobase/app-client';
+import { ListNoResults, useFirstLoadFailure } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -39,6 +35,7 @@ import {
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RefreshButton } from '#components/refresh-button';
+import { Alert, AlertTitle, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -88,7 +85,6 @@ import { DeleteApprovalDialog } from '../../designer/delete-dialog.js';
 import {
   ADMIN_DOCUMENTS_PATH,
   ADMIN_FLOWS_PATH,
-  adminPath,
   designerPath,
 } from './paths.js';
 import { ListLoadFailed, ListRefreshFailed } from './list-states.js';
@@ -796,15 +792,6 @@ export default function ApprovalAdminListPage(): ReactElement {
   const mobile = useIsMobile();
   const child = useMatch(`${ADMIN_FLOWS_PATH}/:key/*`);
   const [search, setSearch] = useSearchParams();
-  usePageBreadcrumb(
-    useMemo(
-      () => [
-        { label: t('nav.admin'), to: adminPath() },
-        { label: t('admin.sections.flows') },
-      ],
-      [t],
-    ),
-  );
 
   const category = search.get('category') ?? ALL;
   const rawStatus = search.get('status') as StatusFilter | null;
@@ -971,7 +958,7 @@ export default function ApprovalAdminListPage(): ReactElement {
       <ul className='space-y-3'>
         {shown.map((flow) => (
           <FlowCard
-            canPublish={access.manageFlows}
+            canPublish={access.publish}
             key={flow.key}
             flow={flow}
             roleTitle={roleTitle}
@@ -1083,7 +1070,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                   />
                 </TableCell>
                 <TableCell>
-                  <State flow={flow} canPublish={access.manageFlows} />
+                  <State flow={flow} canPublish={access.publish} />
                 </TableCell>
                 <TableCell className='pr-2'>{menu(flow)}</TableCell>
               </TableRow>
@@ -1129,6 +1116,23 @@ export default function ApprovalAdminListPage(): ReactElement {
         }
       />
       <AdminSections value='flows' count={list.data ? flows.length : null} />
+      {list.data?.importFailures?.map(({ key, reason }) => {
+        const flow = flows.find((item) => item.key === key);
+        return (
+          <Alert key={key} variant='destructive' className='wrap-anywhere'>
+            <AlertTitle>
+              {t('admin.list.importFailed', { name: flow?.name ?? key })}
+            </AlertTitle>
+            <AlertDescription>
+              {reason}
+              {flow?.enabled
+                ? ' ' +
+                  t('admin.list.stillActive', { no: flow.currentVersion.no })
+                : null}
+            </AlertDescription>
+          </Alert>
+        );
+      })}
       {flows.length ? (
         <Stats
           flows={flows}

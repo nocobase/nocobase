@@ -1,5 +1,15 @@
+import { containerBranches } from '../../shared/definition/node-paths.js';
 import type { ApprovalNodeTypes } from '../node-types.js';
-import type { UsesScope } from '../../shared/user-scope.js';
+import {
+  envOverride,
+  envUsers,
+  isEnvPlaceholder,
+  type UserScopeCondition,
+} from '../../shared/user-scope.js';
+import {
+  defaultPeople,
+  modernEnv,
+} from '../../shared/definition/environment.js';
 import {
   sharedDocumentFields,
   unsafeDocumentReferences,
@@ -27,6 +37,7 @@ import type {
 import { allowsDraft } from '../../shared/definition/types.js';
 import type {
   CompiledBranch,
+  CompiledHandleNode,
   CompiledNode,
   FlowModel,
   NodePlace,
@@ -71,36 +82,51 @@ function json<T>(files: Readonly<Record<string, string>>, path: string): T {
 function compileNode(
   node: FlowNode,
   env: StoredEnv,
-  usesScope: UsesScope,
   types?: ApprovalNodeTypes,
 ): CompiledNode {
   const base = {
-    ...((node.type === 'approve' || node.type === 'handle') &&
-    [node.assignee].flat().some((entry) => usesScope(entry.type))
-      ? { scope: env.scopes?.[node.key] ?? [] }
-      : {}),
     key: node.key,
     name: node.name ?? `node.${node.key}`,
     ...(node.description === undefined
       ? {}
       : { description: node.description }),
   };
-  const users = [...(env.nodes?.[node.key]?.users ?? [])];
+  const fields = env.nodes?.[node.key];
+  const users = [...envUsers(fields)];
+  const override = envOverride(fields, node.type);
   switch (node.type) {
     case 'approve':
-      return compileApprove(node, base, users);
+      return compileApprove(node, base, assignment(node, override, users));
     case 'handle':
-      return compileHandle(node, base, users);
+      return compileHandle(node, base, assignment(node, override, users));
     case 'branch':
-      return compileBranch(node, base, env, usesScope, types);
+      return compileBranch(node, base, env, types);
     case 'cc':
-      return compileCc(node, base, users);
+      return compileCc(
+        override ? { ...node, to: [...override] } : node,
+        base,
+        users,
+      );
     default: {
       const custom =
         node as import('../../shared/definition/types.js').PluginNode;
+      const children = containerBranches(node);
+      const stepKeys = new Set<string>();
+      const branches = children.map(
+        ({ node: child, when }): CompiledBranch => ({
+          key: child.key,
+          name: child.name ?? child.key,
+          else: false,
+          when: compileCondition(when, stepKeys),
+          nodes: [compileNode(child, env, types)],
+        }),
+      );
       return {
         ...base,
         type: 'plugin',
+        ...(children.length || types?.get(custom.type)?.container
+          ? { container: { branches, stepKeys: [...stepKeys] } }
+          : {}),
         pluginType: custom.type,
         compiled: types
           ?.get(custom.type)
@@ -112,15 +138,40 @@ function compileNode(
 
 type Base = Pick<CompiledNode, 'key' | 'name' | 'description'>;
 
+const usersOf = (
+  entries: readonly UserScopeCondition[],
+  users: string[],
+): string[] =>
+  entries.some((entry) => isEnvPlaceholder(entry.type)) ? users : [];
+
+/** Who handles a step: the people of this environment when it sets any, or the defaults of flow.json. */
+function assignment(
+  node: ApproveNode | HandleNode,
+  override: readonly UserScopeCondition[] | undefined,
+  users: string[],
+): Pick<CompiledHandleNode, 'assignee' | 'lenient' | 'users'> {
+  if (!override)
+    return {
+      assignee: node.assignee,
+      users: usersOf([node.assignee].flat(), users),
+    };
+  return {
+    assignee: [...override],
+    ...(Array.isArray(node.assignee) ? {} : { lenient: true }),
+    users: [],
+  };
+}
+
 function compileApprove(
   node: ApproveNode,
   base: Base,
-  users: string[],
+  people: ReturnType<typeof assignment>,
 ): CompiledNode {
   const actions = node.actions ?? {};
   return {
     ...node,
     ...base,
+    ...people,
     type: 'approve',
     mode: node.mode ?? 'any',
     actions: {
@@ -130,21 +181,19 @@ function compileApprove(
       reject: actions.reject ?? true,
       return: actions.return === false ? [] : (actions.return ?? ['applicant']),
     },
-    users: [node.assignee].flat().some((entry) => entry.type === 'env')
-      ? users
-      : [],
   };
 }
 
 function compileHandle(
   node: HandleNode,
   base: Base,
-  users: string[],
+  people: ReturnType<typeof assignment>,
 ): CompiledNode {
   const actions = node.actions ?? {};
   return {
     ...node,
     ...base,
+    ...people,
     type: 'handle',
     mode: node.mode ?? 'any',
     actions: {
@@ -152,40 +201,41 @@ function compileHandle(
       doneNeedsComment: actions.doneNeedsComment ?? false,
       return: actions.return === false ? [] : (actions.return ?? ['applicant']),
     },
-    users: [node.assignee].flat().some((entry) => entry.type === 'env')
-      ? users
-      : [],
   };
 }
 
+function compileCondition(
+  source: string | undefined,
+  stepKeys: Set<string>,
+): CompiledBranch['when'] {
+  let when: CompiledBranch['when'];
+  if (source !== undefined) {
+    try {
+      when = parseExpression(source);
+      for (const reference of referencedFields(when))
+        if (reference.scope === 'steps') stepKeys.add(reference.step);
+    } catch (error) {
+      if (!(error instanceof ExpressionSyntaxError)) throw error;
+      when = error; // Editable versions can be previewed before passing the publish check.
+    }
+  }
+  return when;
+}
 function compileBranch(
   node: BranchNode,
   base: Base,
   env: StoredEnv,
-  usesScope: UsesScope,
   types?: ApprovalNodeTypes,
 ): CompiledNode {
   const stepKeys = new Set<string>();
   const branches = (node.branches ?? []).map((branch): CompiledBranch => {
-    let when: CompiledBranch['when'];
-    if (branch.when !== undefined) {
-      try {
-        when = parseExpression(branch.when);
-        for (const reference of referencedFields(when))
-          if (reference.scope === 'steps') stepKeys.add(reference.step);
-      } catch (error) {
-        if (!(error instanceof ExpressionSyntaxError)) throw error;
-        when = error; // Editable versions can be previewed before passing the publish check.
-      }
-    }
+    const when = compileCondition(branch.when, stepKeys);
     return {
       key: branch.key,
       name: branch.name ?? `br.${node.key}.${branch.key}`,
       ...(when === undefined ? {} : { when }),
       else: branch.else === true,
-      nodes: branch.nodes.map((child) =>
-        compileNode(child, env, usesScope, types),
-      ),
+      nodes: branch.nodes.map((child) => compileNode(child, env, types)),
     };
   });
   return { ...base, type: 'branch', branches, stepKeys: [...stepKeys] };
@@ -197,7 +247,7 @@ function compileCc(node: CcNode, base: Base, users: string[]): CompiledNode {
     type: 'cc',
     ...(node.notifications ? { notifications: node.notifications } : {}),
     to: node.to,
-    users: node.to.some((recipient) => recipient.type === 'env') ? users : [],
+    users: usersOf(node.to, users),
   };
 }
 
@@ -205,14 +255,24 @@ function index(
   nodes: readonly CompiledNode[],
   places: Map<string, NodePlace>,
   parent?: NodePlace['parent'],
+  container = false,
 ): void {
   nodes.forEach((node, position) => {
     places.set(node.key, {
       node,
       index: position,
+      ...(container ? { container: true } : {}),
       siblings: nodes,
       ...(parent ? { parent } : {}),
     });
+    if (node.type === 'plugin')
+      for (const branch of node.container?.branches ?? [])
+        index(
+          branch.nodes,
+          places,
+          { node: node.key, branch: branch.key },
+          true,
+        );
     if (node.type === 'branch')
       for (const branch of node.branches)
         index(branch.nodes, places, { node: node.key, branch: branch.key });
@@ -223,20 +283,18 @@ function index(
 
 export function compileVersion(
   version: CompilableVersion,
-  usesScope: UsesScope = () => false,
   types?: ApprovalNodeTypes,
 ): FlowModel {
-  const { files, env } = version;
+  const { files } = version;
   const approval = json<ApprovalInfo>(files, 'approval.json');
   const flow = json<Flow>(files, 'flow.json');
+  const env = modernEnv(version.env, flow);
   const documentModel = parseDocumentModel(files[MODEL_FILE]);
   if (!documentModel)
     throw new FlowCompileError(`Invalid or missing ${MODEL_FILE}.`);
   const permissions = json<FieldPermissions>(files, 'permissions.json');
   const sharedFields = sharedDocumentFields(flow.nodes, permissions);
-  const nodes = flow.nodes.map((node) =>
-    compileNode(node, env, usesScope, types),
-  );
+  const nodes = flow.nodes.map((node) => compileNode(node, env, types));
   const places = new Map<string, NodePlace>();
   index(nodes, places);
 
@@ -266,8 +324,9 @@ export function compileVersion(
   }
 
   const settings = flow.settings ?? {};
-  const initiators =
-    flow.start?.allUsers === true ? [] : (flow.start?.initiators ?? []);
+  const replaced = envOverride(env.start, 'start');
+  const allUsers = !replaced && flow.start?.allUsers === true;
+  const initiators = replaced ?? (allUsers ? [] : defaultPeople(flow.start));
   return Object.freeze({
     versionId: String(version.id),
     revision: version.revision ?? 0,
@@ -278,17 +337,16 @@ export function compileVersion(
     env,
     approval,
     sharedFields,
-    unsafeReferences: unsafeDocumentReferences(approval, sharedFields),
+    unsafeReferences: unsafeDocumentReferences(approval, sharedFields, (name) =>
+      Object.hasOwn(documentModel.properties, name),
+    ),
     documentModel,
     notifications: readNoticeConfig(files[NOTIFICATIONS_FILE]) ?? {},
     start: {
-      ...(flow.start?.allUsers === true ? { allUsers: true } : {}),
+      ...(allUsers ? { allUsers: true } : {}),
       draft: allowsDraft(flow.start),
-      ...(initiators.some((entry) => usesScope(entry.type))
-        ? { scope: env.scopes?.start ?? [] }
-        : {}),
       initiators,
-      users: flow.start?.allUsers ? [] : [...(env.start?.users ?? [])],
+      users: usersOf(initiators, [...envUsers(env.start)]),
     },
     settings: {
       ...settings,

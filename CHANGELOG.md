@@ -2,6 +2,61 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-30.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-30.1)
+
+### 🎉 New Features
+
+- **[Authentication]** Sign in with a passkey: register the preinstalled passkey plugin, add Passkey in System settings › Authentication, and everyone can manage their own passkeys in Account & security. ([#12627](https://github.com/nocobase/nocobase/pull/12627))
+- **[Approvals]**
+  - Approval extensions can group several review steps and show the form for a selected task. ([#12641](https://github.com/nocobase/nocobase/pull/12641))
+  - Approval steps added by a plugin can offer events that run when the step starts and ends. ([#12680](https://github.com/nocobase/nocobase/pull/12680))
+  - Show an approval version's events and their code read-only in the community edition, and support building approvals assigned to department leaders and superiors. ([#12681](https://github.com/nocobase/nocobase/pull/12681))
+
+### 🚀 Improvements
+
+- **[Approvals]**
+  - Approvals no longer includes its deprecated extension interfaces. Upgrade Approvals and Approvals Pro together, and update custom approval extensions that still use them. ([#12569](https://github.com/nocobase/nocobase/pull/12569))
+  - Approvals show the steps an extension runs side by side as one group in the flow diagram, progress, activity and expected path, with the group's actual result, and people with pending tasks at several steps can tell them apart and switch between them without losing what they typed. ([#12647](https://github.com/nocobase/nocobase/pull/12647))
+  - Administrators can grant separate permissions to design approval flows, edit code, and publish versions. ([#12671](https://github.com/nocobase/nocobase/pull/12671))
+- **[App templates]** Simplify the home page purchase order example prompt to focus on suppliers, purchase orders, line items, and summary cards instead of approvals and notifications. ([#12657](https://github.com/nocobase/nocobase/pull/12657))
+
+### 🐛 Bug Fixes
+
+- **[Departments]**
+  - Department changes saved by one server are no longer overwritten by another server that was paused for a while; the late save asks you to try again. ([#12650](https://github.com/nocobase/nocobase/pull/12650))
+  - Offer actions added by other plugins, such as an import, on Departments & members before the first department exists. ([#12690](https://github.com/nocobase/nocobase/pull/12690))
+- **[App templates]** Fix the sidebar covering the page in right-to-left languages, and mirror the header, the phone's navigation drawer and the Agent panel. ([#12653](https://github.com/nocobase/nocobase/pull/12653))
+- **[Approvals]**
+  - Approval checks now block activation when a step cannot run a configured hook and suggest supported alternatives. ([#12654](https://github.com/nocobase/nocobase/pull/12654))
+  - Approval hooks now identify system actions correctly and include field changes saved by plugin steps. ([#12655](https://github.com/nocobase/nocobase/pull/12655))
+  - Scoped API keys need document view permission to read approval documents, timelines and attachments and cannot act as participants. ([#12695](https://github.com/nocobase/nocobase/pull/12695))
+  - Approval attachments now respect field permissions when you upload, download, or reuse a file. ([#12696](https://github.com/nocobase/nocobase/pull/12696))
+- **[Agent runner]**
+  - Conversation progress and replies keep appearing when an individual activity upload repeatedly times out. ([#12677](https://github.com/nocobase/nocobase/pull/12677))
+  - Report that Claude Code refuses to run as root, stop retrying runs whose tool quota is used up, and tell Codex connection failures from sign-in failures. ([#12678](https://github.com/nocobase/nocobase/pull/12678))
+  - Headings, tables and lists in saved agent replies keep their formatting when the text follows a tool step. ([#12679](https://github.com/nocobase/nocobase/pull/12679))
+
+## [nocobase-v3-beta/2026-12-28.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.2)
+
+### 🎉 New Features
+
+- **[App foundation]** Add a Community-only Edition and support page to `@nocobase/app-plugin-foundation` with links to upgrade or contact NocoBase, and allow partners to pass their referral code via `NOCOBASE_PARTNER_CODE`. ([#12623](https://github.com/nocobase/nocobase/pull/12623))
+
+### 🚀 Improvements
+
+- **[Server]** Sign-in settings, inbox messages, agent usage filters and approval lists load faster as data grows. ([#12629](https://github.com/nocobase/nocobase/pull/12629))
+- **[Interface]** API key lists and the other settings lists now show the same table headings as Users, with clearer status badges and a card layout for API keys on phones. ([#12630](https://github.com/nocobase/nocobase/pull/12630))
+- **[Departments]** Keep the search of Departments & members after choosing a result, refreshing or going back, with the chosen department or person marked among the results. ([#12631](https://github.com/nocobase/nocobase/pull/12631))
+- **[Configuration]** Read environment variables of plugin settings as the type of the setting's default, so switches and numbers no longer arrive as text, and show a missing demo reset passphrase under its field. ([#12639](https://github.com/nocobase/nocobase/pull/12639))
+
+### 🐛 Bug Fixes
+
+- **[App templates]** Fixed quality and performance test data startup on isolated PostgreSQL databases and added missing performance page parameters in the default template. ([#12635](https://github.com/nocobase/nocobase/pull/12635))
+- **[Configuration]** The configuration example now shows only the protocol, host and port of provider URLs to keep credentials private. ([#12636](https://github.com/nocobase/nocobase/pull/12636))
+- **[Departments]** On a phone, a located member's card in Departments & members stays fully in sight while it is highlighted. ([#12637](https://github.com/nocobase/nocobase/pull/12637))
+- **[Notifications]** Fixed an issue that blocked notification and inbox installation and upgrades on SQL Server. ([#12638](https://github.com/nocobase/nocobase/pull/12638))
+- **[Agent runner]** The runner now retries cleanup of read-only directories it owns and continues collecting expired workspaces when a directory cannot be removed. ([#12642](https://github.com/nocobase/nocobase/pull/12642))
+
 ## [nocobase-v3-beta/2026-12-28.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-28.1)
 
 ### 🎉 New Features

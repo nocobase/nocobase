@@ -104,14 +104,12 @@ export const systemRoutes: AppClientRouteContribution =
         {
           name: NAMES.members,
           path: 'members',
-          breadcrumb: { title: 'system.memberReview' },
           presentation: { kind: 'child-page' },
           componentLoader: () => import('./pages/member-keys.js'),
         },
         {
           name: NAMES.rules,
           path: 'rules',
-          breadcrumb: { title: 'system.keyRules' },
           presentation: { kind: 'child-page' },
           componentLoader: () => import('./pages/key-rules.js'),
         },

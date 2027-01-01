@@ -26,6 +26,35 @@ const codes = (problems: ReturnType<typeof check>) =>
   problems.map((problem) => problem.code);
 
 describe('check.example', () => {
+  it('rejects internal business relations even without a database', () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.reservedHookCollections.add('extensionLedger');
+    for (const target of [
+      'approvalFlowAttachments',
+      'main.approvalFlowAttachments',
+      'approvalFlowTasks',
+      'main.extensionLedger',
+    ]) {
+      const problems = check(
+        {
+          'model.json': {
+            fields: [
+              { name: 'record', type: 'belongsTo', target, targetKey: 'id' },
+            ],
+          },
+        },
+        { ...checkContext, extensions },
+      );
+      expect(problems).toContainEqual(
+        expect.objectContaining({
+          code: 'MODEL_INVALID',
+          path: '/fields/0/target',
+          message: 'This collection is reserved for internal use.',
+        }),
+      );
+    }
+  });
+
   it('checks selections and reports problems supplied by installed extensions', () => {
     const extensions = exampleChecks();
     const path = '/settings/example';
@@ -668,12 +697,41 @@ describe('check.semantic', () => {
         "error SCHEMA /start/initiators/0/type",
         "warning OPTIONAL_ASSIGNEE_FIELD 31 /nodes/0/assignee/0/params/field",
         "warning UNRESTRICTED_USER_FIELD 32 /nodes/0/assignee/0/params/field",
-        "error SCHEMA /nodes/0/assignee/1",
         "error FEATURE_UNAVAILABLE /nodes/0/assignee/2",
         "error SCHEMA /nodes/2/assignee/params/field",
         "warning ENV_UNUSED 24 /nodes/fin/users",
       ]
     `);
+  });
+
+  it('accepts the applicant among the people of a step, and still refuses its legacy form', () => {
+    const role = { type: 'role', params: { roles: ['gm'] } };
+    // The Users plugin registers the legacy type, so the package schema lets it through.
+    const context = {
+      ...proCheckContext,
+      userScopes: {
+        list: () => ['role', 'users', 'subjectId'].map((key) => ({ key })),
+        validate: () => [],
+      },
+    } as unknown as typeof proCheckContext;
+    const errors = (type: string, params?: object) =>
+      check(
+        {
+          'flow.json': changedFlow((f) => {
+            const person = { type, ...(params ? { params } : {}) };
+            f.nodes[0].assignee = [person];
+            f.nodes[2].assignee = [role, person];
+            f.nodes[3].assignee = [person, role];
+            f.nodes[4].to = [role, person];
+          }),
+        },
+        context,
+      )
+        .filter((problem) => problem.level === 'error')
+        .map(({ path }) => path);
+    expect(errors('applicant')).toEqual([]);
+    expect(errors('subjectId')).toHaveLength(4);
+    expect(errors('applicant', {})).toHaveLength(4);
   });
 
   it('10: the first assignee node cannot return to an earlier one', () => {
@@ -777,6 +835,43 @@ describe('check.semantic', () => {
         }),
       ),
     ).toEqual(['SCHEMA']);
+  });
+
+  it('reports a numbering that is not valid at its position, and takes documentNo in titles only with one', () => {
+    const problems = (approval: object) =>
+      check({ 'approval.json': { name: 'Purchase', ...approval } })
+        .filter((p) => p.level === 'error')
+        .map(({ code, path, line, params }) => ({ code, path, line, params }));
+    expect(problems({ numbering: 'CG-{{YYYY-DD}}-{{0000}}' })).toEqual([
+      {
+        code: 'NUMBERING_INVALID',
+        path: '/numbering',
+        line: 3,
+        params: { reason: 'monthMissing', position: 4, token: '{{YYYY-DD}}' },
+      },
+    ]);
+    // The length is part of the same check, so the other problems of the file are still reported.
+    expect(
+      problems({
+        numbering: '{{0000}}' + 'x'.repeat(60),
+        title: '{{missing}}',
+      }).map(({ code, params }) => [code, params?.reason]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['NUMBERING_INVALID', 'tooLong'],
+        ['FIELD_UNKNOWN', undefined],
+      ]),
+    );
+    const title = 'Purchase {{documentNo}}';
+    const localizedTitles = { 'zh-CN': '采购 {{documentNo}}' };
+    expect(
+      problems({
+        numbering: 'CG/{{YY}}/{{MM}}/{{0000}}',
+        title,
+        localizedTitles,
+      }),
+    ).toEqual([]);
+    expect(problems({ title }).map((p) => p.code)).toEqual(['FIELD_UNKNOWN']);
   });
 
   it('warns when the summary lists more fields than a card shows', () => {
@@ -1011,9 +1106,7 @@ describe('check.semantic', () => {
     const env = baseFiles()['env.json'] as object;
     expect(list(check(scoped))).toMatchInlineSnapshot(`
       [
-        "ENV_UNUSED 24 /start/users start users",
-        "ENV_MISSING 23 start scope",
-        "ENV_MISSING 23 mgr scope",
+        "ENV_MISSING 23 /nodes mgr users",
       ]
     `);
     expect(
@@ -1033,6 +1126,78 @@ describe('check.semantic', () => {
         "ENV_UNUSED 24 /start/users start users",
       ]
     `);
+  });
+
+  it('22, 24: the people that replace the defaults follow the rules of their position', () => {
+    const list = (problems: ReturnType<typeof check>) =>
+      problems.map(({ level, code, path }) => `${level} ${code} ${path}`);
+    const role = { type: 'role', params: { roles: ['gm'] } };
+    const envWith = (start: object, nodes: object) => ({
+      'env.json': {
+        start: { users: ['lin.xiao'], ...start },
+        nodes: {
+          fin: { users: ['li.min'] },
+          cc: { users: ['lin.xiao'] },
+          ...nodes,
+        },
+      },
+    });
+    expect(
+      list(
+        check(
+          envWith(
+            { initiators: [role] },
+            {
+              mgr: { assignee: [role] },
+              office: { assignee: [role, { type: 'applicant' }] },
+              cc: { to: [role, { type: 'applicant' }] },
+            },
+          ),
+        ),
+      ),
+    ).toEqual(['warning ENV_UNUSED /start/users']);
+    expect(
+      list(
+        check(
+          envWith(
+            { initiators: [{ type: 'applicant' }] },
+            {
+              mgr: { assignee: [{ type: 'env' }, { type: 'envScope' }] },
+              fin: { assignee: [{ type: 'nobody.knows' }], to: [role] },
+              cc: { to: [{ type: 'role', params: { roles: [] } }] },
+            },
+          ),
+        ),
+      ).filter((problem) => problem.startsWith('error')),
+    ).toEqual([
+      'error ENV_FIELD_UNDECLARED /nodes/fin/to',
+      'error ENV_SCHEMA /start/initiators/0/type',
+      'error ENV_SCHEMA /nodes/mgr/assignee/0/type',
+      'error ENV_SCHEMA /nodes/mgr/assignee/1/type',
+      'error ENV_SCHEMA /nodes/fin/assignee/0/type',
+      'error ENV_SCHEMA /nodes/cc/to/0/params/roles',
+    ]);
+    // An environment only narrows who can start: it cannot open the approval to everyone.
+    expect(list(check(envWith({ allUsers: true }, {})))).toContainEqual(
+      expect.stringContaining('error ENV_SCHEMA /start'),
+    );
+  });
+
+  it('warns about people flow.json names by id, which other environments do not have', () => {
+    const named = { type: 'users', params: { userIds: ['1'] } };
+    const problems = check({
+      'flow.json': changedFlow((f) => {
+        f.start.initiators.push(named);
+        f.nodes[0].assignee = named;
+        f.nodes.at(-1).to.push(named);
+      }),
+    }).filter((problem) => problem.code === 'PEOPLE_NOT_PORTABLE');
+    expect(problems.map(({ level, params }) => [level, params?.node])).toEqual([
+      ['warning', 'start'],
+      ['warning', 'mgr'],
+      ['warning', 'cc'],
+    ]);
+    expect(problems[0]?.message).toContain('{"type":"env"}');
   });
 
   it('checks the stored values instead of the file, without asking for what they lack', () => {
@@ -1216,6 +1381,11 @@ describe('notice.permission', () => {
   it.each([
     { events: { bad: {} } },
     { events: { todo: { title: ' ' } } },
+    { events: { todo: { default: false } } },
+    { events: { todo: { enabled: true } } },
+    { events: { todo: { enabled: { title: 'x' } } } },
+    { channels: ['enabled'] },
+    { events: { todo: { default: { enabled: true } } } },
     { events: { todo: { email: { enabled: 'false' } } } },
     { events: { todo: { channels: { email: true } } } },
     { events: { todo: { channels: ['email', 'email'] } } },
@@ -1225,6 +1395,77 @@ describe('notice.permission', () => {
     { channels: {} },
   ])('rejects incompatible notification configuration %j', (config) => {
     expect(hasErrors(check({ 'notifications.json': config }))).toBe(true);
+  });
+
+  it('checks shared approval text against a step that only sends through a channel of its own', () => {
+    // `values.note` is hidden from `mgr`, the only step that sends this event, and only through `team-chat`.
+    const input = {
+      'flow.json': changedFlow((f) => {
+        f.nodes[0].notifications = { todo: { 'team-chat': true } };
+      }),
+      'notifications.json': {
+        events: { todo: { enabled: false, default: { body: 'notice.fin' } } },
+      },
+      'locales/fr-FR.json': template,
+    };
+    expect(check(input)).toContainEqual(
+      expect.objectContaining({
+        path: '/events/todo/default/body',
+        params: expect.objectContaining({ affectedNode: 'mgr' }),
+      }),
+    );
+    // Without that step the event is not sent on any channel, so its kept text reaches nobody.
+    expect(check({ ...input, 'flow.json': changedFlow(() => {}) })).toEqual([]);
+  });
+
+  it('respects node default-slot overrides and per-channel overrides when checking field visibility', () => {
+    // `values.note` is hidden from `mgr` (nodes[0]) but visible to `fin` (nodes[2]).
+    // When `mgr` overrides `todo.default.body`, approval-level `todo.default.body` must not flag `mgr`.
+    expect(
+      check({
+        'flow.json': changedFlow((f) => {
+          f.nodes[2].notifications = { todo: { 'in-app': true } };
+          f.nodes[0].notifications = {
+            todo: { 'in-app': true, default: { body: 'notice.all' } },
+          };
+        }),
+        'notifications.json': {
+          events: {
+            todo: {
+              'in-app': false,
+              email: false,
+              'web-push': false,
+              default: { body: 'notice.fin' },
+            },
+          },
+        },
+        'locales/fr-FR.json': template,
+      }),
+    ).toEqual([]);
+
+    // When `mgr` only delivers `email` and approval-level `todo` provides `email.body: 'notice.all'`,
+    // approval-level `todo.default.body: 'notice.fin'` is not inherited by `email`, so `mgr` must not be flagged.
+    expect(
+      check({
+        'flow.json': changedFlow((f) => {
+          f.nodes[2].notifications = { todo: { 'in-app': true } };
+          f.nodes[0].notifications = {
+            todo: { email: true },
+          };
+        }),
+        'notifications.json': {
+          events: {
+            todo: {
+              'in-app': false,
+              'web-push': false,
+              default: { body: 'notice.fin' },
+              email: { enabled: false, body: 'notice.all' },
+            },
+          },
+        },
+        'locales/fr-FR.json': template,
+      }),
+    ).toEqual([]);
   });
 });
 

@@ -514,8 +514,10 @@ export class SystemApiKeys {
       readonly pageSize?: number;
     } = {},
   ): Promise<{ data: SystemKeyView[]; total: number }> {
-    const search = input.search?.trim().toLocaleLowerCase();
-    const pattern = search ? `%${search.replace(/[%_\\]/gu, '')}%` : undefined;
+    const search = input.search?.trim();
+    const pattern = search
+      ? `%${search.replace(this.db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&')}%`
+      : undefined;
     const filtered = () => {
       let query = this.db.query
         .selectFrom('apiKeySystemKeys')
@@ -528,7 +530,10 @@ export class SystemApiKeys {
         );
       if (pattern)
         query = query.where((eb) =>
-          eb(eb.fn.lower('apikey.name'), 'like', pattern),
+          eb.fn.escapedLike(
+            eb.fn.lower('apikey.name'),
+            eb.fn.lower(eb.val(pattern)),
+          ),
         );
       if (input.keyId) query = query.where('apikey.id', '=', input.keyId);
       return query;

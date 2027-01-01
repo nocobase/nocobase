@@ -53,6 +53,7 @@ const MIGRATIONS = [
   '202612180001_mail_authorization_browser_binding',
   '202612180002_mail_storage_limits',
   '202612240001_mail_message_list_indexes',
+  '202612300002_mail_submission_draft',
 ] as const;
 const GRANTS_MIGRATION = '202612130002_mail_grants';
 const sources = [
@@ -545,6 +546,19 @@ describeMigration('202612240001_mail_message_list_indexes', {
       'sortAt',
       'id',
     ]);
+  },
+});
+
+describeMigration('202612300002_mail_submission_draft', {
+  sources: sourcesWithAuthorization,
+  up: async ({ expectCollection }) => {
+    await expectCollection('mailSubmissions').toHaveIndex([
+      'draftMessageId',
+      'status',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('mailSubmissions').not.toHaveField('draftMessageId');
   },
 });
 

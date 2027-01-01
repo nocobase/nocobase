@@ -1,5 +1,22 @@
 # @nocobase/app-plugin-config-example
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 0760761: The settings page is built from the standard page, tab and form components, with a label on every field.
+- 7e7f5c4: Return only the provider origin in example settings so that URL credentials remain private.
+- Updated dependencies [0760761]
+- Updated dependencies [4b3b8b2]
+- Updated dependencies [0760761]
+- Updated dependencies [0760761]
+- Updated dependencies [15e0891]
+  - @nocobase/app-server@5.0.0-beta.30
+  - @nocobase/app-plugin-authentication@3.0.0-beta.7
+  - @nocobase/app-client@4.0.0-beta.30
+  - @nocobase/app-plugin-config@3.0.0-beta.6
+  - @nocobase/app-plugin-authorization@3.0.0-beta.6
+
 ## 3.0.0-beta.1
 
 ### Minor Changes

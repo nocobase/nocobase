@@ -1,5 +1,24 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- 710f1e7: Keep headings, tables and lists formatted in saved agent replies when the text follows a tool step.
+- 621892f: Keep conversation progress streaming when one event upload repeatedly times out.
+- 621892f: Keep conversation replies available when a gateway rejects activity uploads.
+- acb9823: Report Claude Code as unavailable, with the reason and the fix, when it refuses to run because the runner's user is root; a root user that Claude Code accepts, such as in a sandbox, keeps working. A spent allowance or an empty prepaid balance that a service answers with a 429, 401 or 402 now ends the run as out of quota instead of being retried or reported as a sign-in problem. A Codex run that fails while Codex checks its ChatGPT workspace is reported as a network or a sign-in problem instead of an unknown error. When several runners cannot run a tool, one that only needs a sign-in is reported before one that runs as root.
+- Updated dependencies [621892f]
+- Updated dependencies [acb9823]
+  - @nocobase/agent-protocol@3.0.0-beta.3
+  - @nocobase/app-cli-client@3.0.0-beta.4
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 0ceb3cc: Keep collecting expired workspaces when a directory cannot be removed and retry cleanup of read-only files owned by the runner.
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

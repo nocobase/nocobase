@@ -1,9 +1,17 @@
-import { ListEmpty, ListNoResults, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   FileTextIcon,
   LockIcon,
+  PlusIcon,
   SearchIcon,
   TriangleAlertIcon,
   XIcon,
@@ -14,7 +22,7 @@ import type {
   NotificationKindChannelPolicy,
   NotificationTemplateText,
   NotificationTemplateView,
-} from '../../shared/templates.js';
+} from '@nocobase/notification/shared';
 import type {
   NotificationChannelView,
   NotificationKindListItem,
@@ -30,11 +38,11 @@ import {
   useChannelTypeDisplay,
 } from '../settings/channel-display.js';
 import { FamilyIcon, LoadState, ToneBadge } from '../settings/shared.js';
-import { failureMessage, useNotificationText } from '../text.js';
+import { failureMessage, formatTime, useNotificationText } from '../text.js';
 import { listLanguages, pickPreviewLocale } from '../template-language.js';
 import {
+  isValidDraft,
   savedDraft,
-  unknownVariables,
   type TemplateDraft,
 } from './template-draft.js';
 import { TemplateEditor } from './template-editor.js';
@@ -50,7 +58,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './ui/alert-dialog.js';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu.js';
 import { Input } from './ui/input.js';
 import {
   Select,
@@ -75,10 +90,14 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js';
+import { Tabs, TabsList, TabsTrigger } from './ui/tabs.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** Cell spacing of the settings page's tables, as in `DataTable`. */
 const CELL = 'px-3 py-2.5 whitespace-normal';
+
+/** The tab of the text every channel shares; the other tabs are named after their channel type. */
+const SHARED_TAB = 'default';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
@@ -87,6 +106,8 @@ const textKey = (value: NotificationTemplateText): string =>
 function declaredPolicies(
   item: NotificationTemplateView,
 ): readonly NotificationKindChannelPolicy[] {
+  // `sendDirect()` names its channel itself, so the declared policies do not apply to a direct-only template.
+  if (item.deliveryMode === 'direct-only') return [];
   return item.policies?.filter(({ policy }) => policy !== 'sender') ?? [];
 }
 
@@ -163,9 +184,18 @@ export function NotificationKinds({
   const searchRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState('all');
   const [family, setFamily] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'customized' | 'channel'
+  >('all');
   const [dirty, setDirty] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const items = loaded.state === 'ready' ? (loaded.data ?? []) : undefined;
+  const hasChannelOverrides = Boolean(
+    items?.some((item) => item.channelOverrides),
+  );
+  const hasEditableSummaries = Boolean(
+    items?.some((item) => item.templateSummary),
+  );
   const configured = configuredFamilies(channels);
   const categoryEntries = new Map<string, NotificationTemplateText>();
   for (const item of items ?? [])
@@ -191,6 +221,11 @@ export function NotificationKinds({
       (category === 'all' || textKey(item.category) === category) &&
       (family === 'all' ||
         declaredPolicies(item).some((policy) => policy.type === family)) &&
+      (statusFilter === 'all' ||
+        (statusFilter === 'customized' &&
+          Boolean(item.templateSummary?.customized)) ||
+        (statusFilter === 'channel' &&
+          Boolean(item.templateSummary?.channels.length))) &&
       [
         text(item.name),
         text(item.category),
@@ -212,8 +247,22 @@ export function NotificationKinds({
   const categoryLabel = categories.find(([key]) => key === category)?.[1];
   // A kind whose sender selects its channels spans the family columns, or takes one of its own when there are none.
   const channelColumns = Math.max(families.length, 1);
-  const filtered = Boolean(query) || category !== 'all' || family !== 'all';
-  const filterCount = (category !== 'all' ? 1 : 0) + (family !== 'all' ? 1 : 0);
+  const totalColumns = channelColumns + 2 + (hasChannelOverrides ? 1 : 0);
+  const filtered =
+    Boolean(query) ||
+    category !== 'all' ||
+    family !== 'all' ||
+    statusFilter !== 'all';
+  const filterCount =
+    (category !== 'all' ? 1 : 0) +
+    (family !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0);
+  const statusFilterLabel =
+    statusFilter === 'customized'
+      ? t('templates.customizedOnly')
+      : statusFilter === 'channel'
+        ? t('templates.channelOverridesOnly')
+        : t('templates.allTemplates');
   const close = () => {
     if (dirty) setConfirmClose(true);
     else onSelect(null);
@@ -266,6 +315,7 @@ export function NotificationKinds({
                   setSearch('');
                   setCategory('all');
                   setFamily('all');
+                  setStatusFilter('all');
                 }}
               >
                 <MobileFilterField label={t('templates.category')}>
@@ -322,6 +372,38 @@ export function NotificationKinds({
                     </SelectContent>
                   </Select>
                 </MobileFilterField>
+                {hasEditableSummaries ? (
+                  <MobileFilterField label={t('templates.statusFilter')}>
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) =>
+                        setStatusFilter(
+                          (value as 'all' | 'customized' | 'channel') ?? 'all',
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={t('templates.statusFilter')}
+                        className='w-full'
+                      >
+                        <SelectValue>{statusFilterLabel}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='all'>
+                          {t('templates.allTemplates')}
+                        </SelectItem>
+                        <SelectItem value='customized'>
+                          {t('templates.customizedOnly')}
+                        </SelectItem>
+                        {hasChannelOverrides ? (
+                          <SelectItem value='channel'>
+                            {t('templates.channelOverridesOnly')}
+                          </SelectItem>
+                        ) : null}
+                      </SelectContent>
+                    </Select>
+                  </MobileFilterField>
+                ) : null}
               </MobileFilterSheet>
             </div>
           ) : (
@@ -381,6 +463,36 @@ export function NotificationKinds({
                   ))}
                 </SelectContent>
               </Select>
+              {hasEditableSummaries ? (
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) =>
+                    setStatusFilter(
+                      (value as 'all' | 'customized' | 'channel') ?? 'all',
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={t('templates.statusFilter')}
+                    className='w-full sm:w-auto sm:min-w-36'
+                  >
+                    <SelectValue>{statusFilterLabel}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='all'>
+                      {t('templates.allTemplates')}
+                    </SelectItem>
+                    <SelectItem value='customized'>
+                      {t('templates.customizedOnly')}
+                    </SelectItem>
+                    {hasChannelOverrides ? (
+                      <SelectItem value='channel'>
+                        {t('templates.channelOverridesOnly')}
+                      </SelectItem>
+                    ) : null}
+                  </SelectContent>
+                </Select>
+              ) : null}
               {/* Without a match the message below the filters clears them. */}
               {filtered && groups.length > 0 ? (
                 <Button
@@ -389,6 +501,7 @@ export function NotificationKinds({
                     setSearch('');
                     setCategory('all');
                     setFamily('all');
+                    setStatusFilter('all');
                   }}
                 >
                   {t('deliveries.clearFilters')}
@@ -416,6 +529,9 @@ export function NotificationKinds({
                         </span>
                       </TableHead>
                     ))}
+                    {hasChannelOverrides ? (
+                      <TableHead>{t('templates.templateMode')}</TableHead>
+                    ) : null}
                     <TableHead className='w-px text-right'>
                       {t('deliveries.ranges.7d')}
                     </TableHead>
@@ -429,7 +545,7 @@ export function NotificationKinds({
                     <TableRow className='bg-muted/20 hover:bg-muted/20'>
                       <TableCell
                         id={`notification-kind-group-${index}`}
-                        colSpan={channelColumns + 2}
+                        colSpan={totalColumns}
                         className='px-3 py-2 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
@@ -437,6 +553,8 @@ export function NotificationKinds({
                     </TableRow>
                     {group.items.map((item) => {
                       const policies = declaredPolicies(item);
+                      const overrideChannels =
+                        item.templateSummary?.channels ?? [];
                       return (
                         <TableRow
                           key={item.id}
@@ -450,16 +568,29 @@ export function NotificationKinds({
                           onClick={() => onSelect(item.id)}
                         >
                           <TableCell className={cn(CELL, 'min-w-48')}>
-                            <Button
-                              variant='link'
-                              className='h-auto p-0 text-left font-medium whitespace-normal text-foreground'
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onSelect(item.id);
-                              }}
-                            >
-                              {text(item.name)}
-                            </Button>
+                            <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                              <Button
+                                variant='link'
+                                className='h-auto p-0 text-left font-medium whitespace-normal text-foreground'
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSelect(item.id);
+                                }}
+                              >
+                                {text(item.name)}
+                              </Button>
+                              {item.templateSummary?.customized ? (
+                                <ToneBadge tone='info'>
+                                  {t('templates.modifiedBadge')}
+                                </ToneBadge>
+                              ) : null}
+                              {item.deliveryMode === 'direct-only' ? (
+                                <ToneBadge>
+                                  <LockIcon aria-hidden />
+                                  {t('templates.directOnly')}
+                                </ToneBadge>
+                              ) : null}
+                            </div>
                             <p className='text-xs text-muted-foreground'>
                               {text(item.trigger)}
                             </p>
@@ -496,10 +627,38 @@ export function NotificationKinds({
                               {t('kinds.senderSelects')}
                             </TableCell>
                           )}
+                          {hasChannelOverrides ? (
+                            <TableCell className={cn(CELL, 'text-xs')}>
+                              {item.channelOverrides ? (
+                                overrideChannels.length ? (
+                                  <span className='inline-flex flex-wrap items-center gap-1.5'>
+                                    <span>
+                                      {t('templates.sharedDefaultLabel')}
+                                    </span>
+                                    <ToneBadge tone='info'>
+                                      +
+                                      {overrideChannels
+                                        .map((ch) => display.familyName(ch))
+                                        .join(', ')}
+                                    </ToneBadge>
+                                  </span>
+                                ) : (
+                                  <span className='text-muted-foreground'>
+                                    {t('templates.sharedDefaultAll')}
+                                  </span>
+                                )
+                              ) : (
+                                <span className='text-muted-foreground'>—</span>
+                              )}
+                            </TableCell>
+                          ) : null}
                           <TableCell
                             className={cn(CELL, 'text-right tabular-nums')}
                           >
-                            {item.sentLast7Days ?? '—'}
+                            {/* A direct-only send leaves no record to count. */}
+                            {item.deliveryMode === 'direct-only'
+                              ? '—'
+                              : (item.sentLast7Days ?? '—')}
                           </TableCell>
                         </TableRow>
                       );
@@ -515,6 +674,7 @@ export function NotificationKinds({
                 setSearch('');
                 setCategory('all');
                 setFamily('all');
+                setStatusFilter('all');
                 // The button that cleared the filters leaves with them.
                 requestAnimationFrame(() => searchRef.current?.focus());
               }}
@@ -625,6 +785,7 @@ function TemplateChoice({
   value,
   options,
   display,
+  badge,
   disabled,
   onChange,
 }: {
@@ -632,6 +793,8 @@ function TemplateChoice({
   readonly value: string;
   readonly options: readonly string[];
   readonly display: (value: string) => string;
+  /** A mark beside an option in the list, such as Modified. */
+  readonly badge?: (value: string) => string | undefined;
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }): ReactElement {
@@ -646,12 +809,16 @@ function TemplateChoice({
       <SelectTrigger size='sm' aria-label={label} className='max-w-full'>
         <SelectValue>{display(value)}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {display(option)}
-          </SelectItem>
-        ))}
+      <SelectContent className='w-max max-w-(--available-width) min-w-(--anchor-width)'>
+        {options.map((option) => {
+          const mark = badge?.(option);
+          return (
+            <SelectItem key={option} value={option}>
+              {display(option)}
+              {mark ? <ToneBadge tone='info'>{mark}</ToneBadge> : null}
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );
@@ -680,12 +847,27 @@ function KindDetail({
   const detail = loaded.state === 'ready' ? loaded.data : undefined;
   const [chosenLocale, setChosenLocale] = useState('');
   const [chosenChannel, setChosenChannel] = useState<string>();
+  const [addedChannels, setAddedChannels] = useState<readonly string[]>([]);
+  const [chosenPreviewChannel, setChosenPreviewChannel] = useState<string>();
+  const [policyExpanded, setPolicyExpanded] = useState(false);
+  const usesChannelOverrides = Boolean(detail?.channelOverrides);
   const templateChannels = detail?.templateByChannel
     ? detail.policies
     : undefined;
-  const channelType = templateChannels
-    ? (chosenChannel ?? templateChannels[0]?.type)
-    : undefined;
+  const declaredOverrideChannels = usesChannelOverrides
+    ? (detail?.policies?.map(({ type }) => type) ?? [])
+    : [];
+  const channelType = usesChannelOverrides
+    ? chosenChannel
+    : templateChannels
+      ? (chosenChannel ?? templateChannels[0]?.type)
+      : undefined;
+  const previewChannelType =
+    usesChannelOverrides && !channelType
+      ? declaredOverrideChannels.includes(chosenPreviewChannel ?? '')
+        ? chosenPreviewChannel
+        : declaredOverrideChannels[0]
+      : undefined;
   // Until the administrator picks a language, the text follows the interface language.
   const locale = !detail
     ? ''
@@ -693,12 +875,18 @@ function KindDetail({
       ? (detail.locales[0] ?? 'en-US')
       : chosenLocale || pickPreviewLocale(detail.locales, language);
   // Nothing to preview until the kind, and so its language, is known.
-  const [preview, reloadPreview] = useLoaded(
+  const [preview, reloadPreview, previewLoading] = useLoaded(
     () =>
       locale
-        ? api.previewKind(id, locale, undefined, channelType)
+        ? api.previewKind(
+            id,
+            locale,
+            undefined,
+            channelType,
+            previewChannelType,
+          )
         : new Promise<never>(() => {}),
-    JSON.stringify(['preview', id, locale, channelType]),
+    JSON.stringify(['preview', id, locale, channelType, previewChannelType]),
   );
   const saved =
     preview.state === 'ready' && preview.data.requestedLocale === locale
@@ -706,6 +894,18 @@ function KindDetail({
       : undefined;
   const edition = saved?.edition;
   const editable = Boolean(edition && canManage);
+  const activeOverrideTabs = usesChannelOverrides
+    ? [
+        ...new Set([
+          ...(edition?.customizedChannels ?? []),
+          ...addedChannels,
+          ...(channelType ? [channelType] : []),
+        ]),
+      ].filter((type) => declaredOverrideChannels.includes(type))
+    : [];
+  const remainingOverrideChannels = declaredOverrideChannels.filter(
+    (type) => !activeOverrideTabs.includes(type),
+  );
   const [draft, setDraft] = useState<{
     readonly key: string;
     readonly value: TemplateDraft;
@@ -723,66 +923,104 @@ function KindDetail({
       current.body !== (edition.overrides.body ?? '')),
   );
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-  type Selection = { locale: string } | { channelType: string };
+  type Selection =
+    | { locale: string }
+    | { channelType: string | undefined; addChannel?: string };
   const [pending, setPending] = useState<Selection | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const [confirmRemoveChannel, setConfirmRemoveChannel] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<{
-    readonly message: string;
-    readonly changed: boolean;
-  } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Somebody else saved first. It stays until the latest text is loaded: nothing can be saved over it before that.
+  const [conflict, setConflict] = useState(false);
+  const focusTitle = useRef(false);
+  useEffect(() => {
+    if (previewLoading || !focusTitle.current) return;
+    // The button that loaded the latest text left with the notice.
+    focusTitle.current = false;
+    document.getElementById(`${id}-title`)?.focus();
+  }, [id, previewLoading]);
   const customized = Boolean(
     edition &&
     (edition.overrides.title !== undefined ||
       edition.overrides.body !== undefined),
   );
-  const unknown =
-    detail && current
-      ? unknownVariables(`${current.title}\n${current.body}`, detail.variables)
-      : [];
+  const valid = Boolean(
+    detail && current && isValidDraft(current, detail.variables),
+  );
+  // The preview's list follows each save; the kind's own is as old as the open drawer.
+  const customizedLocales =
+    edition?.customizedLocales ?? detail?.templateSummary?.customizedLocales;
+  const changedBy = edition?.updatedByName ?? edition?.updatedById;
   const select = (next: Selection) => {
     setDraft(undefined);
     setSaveError(null);
-    if ('locale' in next) setChosenLocale(next.locale);
-    else setChosenChannel(next.channelType);
+    setConflict(false);
+    if ('locale' in next) {
+      setChosenLocale(next.locale);
+      setAddedChannels([]);
+    } else {
+      if (next.addChannel) {
+        const added = next.addChannel;
+        setAddedChannels((prev) =>
+          prev.includes(added) ? prev : [...prev, added],
+        );
+      }
+      setChosenChannel(next.channelType);
+    }
     setPending(null);
   };
   const switchTemplate = (next: Selection) => {
     if (dirty) setPending(next);
     else select(next);
   };
-  const save = async (overrides: TemplateDraft, restoring: boolean) => {
+  /**
+   * Saves `overrides`. Without them it restores the built-in text, or with `removeChannel` returns the channel to the
+   * shared text.
+   */
+  const save = async (overrides?: TemplateDraft, removeChannel = false) => {
     if (!edition) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await api.saveKindTemplate(id, {
-        locale,
-        channelType,
-        revision: edition.revision,
-        overrides: {
-          ...(overrides.title.trim() ? { title: overrides.title } : {}),
-          ...(overrides.body.trim() ? { body: overrides.body } : {}),
-        },
-      });
+      const target = { locale, channelType, revision: edition.revision };
+      if (overrides)
+        await api.saveKindTemplate(id, {
+          ...target,
+          overrides: {
+            ...(overrides.title ? { title: overrides.title } : {}),
+            ...(overrides.body ? { body: overrides.body } : {}),
+          },
+        });
+      else await api.resetTemplate(id, target);
       toaster.show({
         type: 'success',
-        title: t(restoring ? 'templates.restored' : 'templates.saved'),
+        title: t(
+          removeChannel
+            ? 'templates.channelOverrideRemoved'
+            : overrides
+              ? 'templates.saved'
+              : 'templates.restored',
+        ),
       });
       setDraft(undefined);
-      reloadPreview();
+      if (removeChannel && channelType) {
+        setAddedChannels((prev) => prev.filter((item) => item !== channelType));
+        setChosenChannel(undefined);
+      } else {
+        reloadPreview();
+      }
       onSaved();
     } catch (cause) {
-      const changed =
-        typeof cause === 'object' &&
-        cause !== null &&
-        'status' in cause &&
-        cause.status === 409;
-      setSaveError({
-        message: changed
-          ? t('templates.templateChanged')
-          : failureMessage(cause, t('templates.saveFailed')),
-        changed,
+      const stale = cause instanceof ApiClientError && cause.status === 409;
+      const title = stale
+        ? t('templates.conflictTitle')
+        : failureMessage(cause, t('templates.saveFailed'));
+      if (stale) setConflict(true);
+      else setSaveError(title);
+      toaster.show({
+        type: 'error',
+        title: stale ? title : t('templates.saveFailed'),
       });
     } finally {
       setSaving(false);
@@ -791,20 +1029,125 @@ function KindDetail({
   const names = detail?.locales.map((code) =>
     getLocaleDisplayName(code, language),
   );
-  const policies = detail?.policies?.filter(
-    ({ policy }) => policy !== 'sender',
-  );
+  const policies = detail && declaredPolicies(detail);
   const configured = configuredFamilies(channels);
   // A kind its sender sends lists the channels it uses; each one's family comes from the configured channels.
+  // A direct-only template that declares policies names its families there.
   const senderFamilies = [
     ...new Set(
-      (detail?.channels ?? []).map(
-        (entry) =>
-          channels?.find((channel) => channel.name === entry.name)
-            ?.channelType ?? entry.type,
-      ),
+      detail?.policies?.map(({ type }) => type) ??
+        (detail?.channels ?? []).map(
+          (entry) =>
+            channels?.find((channel) => channel.name === entry.name)
+              ?.channelType ?? entry.type,
+        ),
     ),
   ];
+  const renderPolicyDetails = () =>
+    detail ? (
+      <div className='space-y-4'>
+        <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
+          {(
+            [
+              ['trigger', detail.trigger],
+              ['recipients', detail.recipients],
+              ['businessRule', detail.businessRule],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key} className='contents'>
+              <dt className='text-muted-foreground'>{t(`templates.${key}`)}</dt>
+              <dd className='break-words'>{text(value)}</dd>
+            </div>
+          ))}
+          <dt className='text-muted-foreground'>
+            {t('templates.languagePolicy')}
+          </dt>
+          <dd className='space-y-1 break-words'>
+            <p>{text(detail.languagePolicy)}</p>
+            {detail.localeMode === 'combined' ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('templates.combined', {
+                  languages: names ? listLanguages(names, language) : '',
+                })}
+              </p>
+            ) : detail.locales.length === 1 ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('templates.singleLocale', { language: names?.[0] })}
+              </p>
+            ) : null}
+          </dd>
+        </dl>
+        <section className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('templates.status')}</h3>
+          <ul className='divide-y rounded-lg border'>
+            {(policies?.length
+              ? policies.map((policy) => ({
+                  family: policy.type,
+                  policy,
+                }))
+              : senderFamilies.map((value) => ({
+                  family: value,
+                  policy: undefined,
+                }))
+            ).map(({ family, policy }) => (
+              <li
+                key={family}
+                className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+              >
+                <span className='flex items-center gap-2'>
+                  <FamilyIcon family={family} className='size-4' />
+                  {display.familyName(family)}
+                </span>
+                <span className='flex flex-wrap items-center gap-2'>
+                  {policy ? (
+                    <>
+                      <PolicyLabel policy={policy.policy} />
+                      <span className='text-xs text-muted-foreground'>
+                        {t(
+                          policy.adjustable
+                            ? 'kinds.adjustableShort'
+                            : 'kinds.notAdjustableShort',
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <span className='text-xs text-muted-foreground'>
+                      {t('kinds.policies.sender')}
+                    </span>
+                  )}
+                  {configured ? (
+                    <ToneBadge
+                      tone={configured.has(family) ? 'success' : 'warning'}
+                    >
+                      {t(
+                        configured.has(family)
+                          ? 'templates.configured'
+                          : 'templates.unconfigured',
+                      )}
+                    </ToneBadge>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('templates.technical')}</h3>
+          <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
+            <dt className='text-muted-foreground'>
+              {t('templates.templateId')}
+            </dt>
+            <dd>
+              <code className='text-xs break-all'>{detail.id}</code>
+            </dd>
+            <dt className='text-muted-foreground'>{t('templates.package')}</dt>
+            <dd>
+              <code className='text-xs break-all'>{detail.contributor}</code>
+            </dd>
+          </dl>
+        </section>
+      </div>
+    ) : null;
   return (
     <>
       <SheetHeader className='border-b pr-12'>
@@ -818,7 +1161,15 @@ function KindDetail({
           {detail ? (
             <>
               <ToneBadge>{text(detail.category)}</ToneBadge>
-              {detail.contributorLabel ? (
+              {detail.deliveryMode === 'direct-only' ? (
+                <ToneBadge>
+                  <LockIcon aria-hidden />
+                  {t('templates.directOnly')}
+                </ToneBadge>
+              ) : null}
+              {usesChannelOverrides ? (
+                <span>{text(detail.trigger)}</span>
+              ) : detail.contributorLabel ? (
                 <span>
                   {t('templates.providedBy', {
                     name: text(detail.contributorLabel),
@@ -838,107 +1189,55 @@ function KindDetail({
           <XIcon />
         </Button>
       </SheetHeader>
-      <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
+      <div className='flex-1 space-y-5 overflow-y-auto p-4 sm:p-6'>
         {loaded.state !== 'ready' ? (
           <LoadState density='inline' loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
-            <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
-              {(
-                [
-                  ['trigger', detail.trigger],
-                  ['recipients', detail.recipients],
-                  ['businessRule', detail.businessRule],
-                ] as const
-              ).map(([key, value]) => (
-                <div key={key} className='contents'>
-                  <dt className='text-muted-foreground'>
-                    {t(`templates.${key}`)}
-                  </dt>
-                  <dd className='break-words'>{text(value)}</dd>
-                </div>
-              ))}
-              <dt className='text-muted-foreground'>
-                {t('templates.languagePolicy')}
-              </dt>
-              <dd className='space-y-1 break-words'>
-                <p>{text(detail.languagePolicy)}</p>
-                {detail.localeMode === 'combined' ? (
-                  <p className='text-xs text-muted-foreground'>
-                    {t('templates.combined', {
-                      languages: names ? listLanguages(names, language) : '',
-                    })}
-                  </p>
-                ) : detail.locales.length === 1 ? (
-                  <p className='text-xs text-muted-foreground'>
-                    {t('templates.singleLocale', { language: names?.[0] })}
-                  </p>
+            {detail.deliveryMode === 'direct-only' ? (
+              <Alert role='note'>
+                <LockIcon aria-hidden />
+                <AlertDescription>
+                  {t('templates.directOnlyHint')}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {usesChannelOverrides ? (
+              <div className='rounded-lg bg-muted/60 px-3 py-2.5'>
+                <button
+                  type='button'
+                  aria-expanded={policyExpanded}
+                  onClick={() => setPolicyExpanded((open) => !open)}
+                  className='flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground'
+                >
+                  <span>{t('templates.policySummary')}</span>
+                  <span className='inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground'>
+                    {t(
+                      policyExpanded
+                        ? 'templates.hideDetails'
+                        : 'templates.showDetails',
+                    )}
+                    {policyExpanded ? (
+                      <ChevronUpIcon aria-hidden className='size-3.5' />
+                    ) : (
+                      <ChevronDownIcon aria-hidden className='size-3.5' />
+                    )}
+                  </span>
+                </button>
+                {policyExpanded ? (
+                  <div className='mt-3 border-t pt-3'>
+                    {renderPolicyDetails()}
+                  </div>
                 ) : null}
-              </dd>
-            </dl>
-            <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>{t('templates.status')}</h3>
-              <ul className='divide-y rounded-lg border'>
-                {(policies?.length
-                  ? policies.map((policy) => ({
-                      family: policy.type,
-                      policy,
-                    }))
-                  : senderFamilies.map((value) => ({
-                      family: value,
-                      policy: undefined,
-                    }))
-                ).map(({ family, policy }) => {
-                  return (
-                    <li
-                      key={family}
-                      className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
-                    >
-                      <span className='flex items-center gap-2'>
-                        <FamilyIcon family={family} className='size-4' />
-                        {display.familyName(family)}
-                      </span>
-                      <span className='flex flex-wrap items-center gap-2'>
-                        {policy ? (
-                          <>
-                            <PolicyLabel policy={policy.policy} />
-                            <span className='text-xs text-muted-foreground'>
-                              {t(
-                                policy.adjustable
-                                  ? 'kinds.adjustableShort'
-                                  : 'kinds.notAdjustableShort',
-                              )}
-                            </span>
-                          </>
-                        ) : (
-                          <span className='text-xs text-muted-foreground'>
-                            {t('kinds.policies.sender')}
-                          </span>
-                        )}
-                        {configured ? (
-                          <ToneBadge
-                            tone={
-                              configured.has(family) ? 'success' : 'warning'
-                            }
-                          >
-                            {t(
-                              configured.has(family)
-                                ? 'templates.configured'
-                                : 'templates.unconfigured',
-                            )}
-                          </ToneBadge>
-                        ) : null}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+              </div>
+            ) : (
+              renderPolicyDetails()
+            )}
             <section className='space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <h3 className='text-sm font-semibold'>{t('templates.text')}</h3>
-                <div className='flex min-w-0 flex-wrap gap-2'>
-                  {channelType && templateChannels ? (
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                  {!usesChannelOverrides && channelType && templateChannels ? (
                     <TemplateChoice
                       label={t('templates.channel')}
                       value={channelType}
@@ -957,12 +1256,116 @@ function KindDetail({
                       value={locale}
                       options={detail.locales}
                       display={(code) => getLocaleDisplayName(code, language)}
+                      badge={(code) =>
+                        customizedLocales?.includes(code)
+                          ? t('templates.modifiedBadge')
+                          : undefined
+                      }
                       disabled={saving}
                       onChange={(value) => switchTemplate({ locale: value })}
                     />
                   ) : null}
                 </div>
               </div>
+              {usesChannelOverrides ? (
+                <div className='flex items-center gap-3'>
+                  <Tabs
+                    value={channelType ?? SHARED_TAB}
+                    onValueChange={(value) =>
+                      switchTemplate({
+                        channelType:
+                          value === SHARED_TAB ? undefined : String(value),
+                      })
+                    }
+                    className='-mx-1 min-w-0 flex-1 overflow-x-auto px-1'
+                  >
+                    <TabsList
+                      variant='line'
+                      aria-label={t('templates.channel')}
+                    >
+                      {[SHARED_TAB, ...activeOverrideTabs].map((type) => (
+                        <TabsTrigger
+                          key={type}
+                          value={type}
+                          disabled={saving}
+                          className='flex-none'
+                        >
+                          {type === SHARED_TAB
+                            ? t('templates.sharedDefaultTab')
+                            : display.familyName(type)}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                  {editable && remainingOverrideChannels.length > 0 ? (
+                    <div className='ml-auto'>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          disabled={saving}
+                          render={
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='xs'
+                              className='border-dashed text-muted-foreground'
+                            />
+                          }
+                        >
+                          <PlusIcon aria-hidden className='size-3' />
+                          {t('templates.addChannelOverride')}
+                          <ChevronDownIcon aria-hidden className='size-3' />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align='end'>
+                          {remainingOverrideChannels.map((type) => (
+                            <DropdownMenuItem
+                              key={type}
+                              onClick={() => {
+                                switchTemplate({
+                                  channelType: type,
+                                  addChannel: type,
+                                });
+                              }}
+                            >
+                              {display.familyName(type)}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {usesChannelOverrides && channelType ? (
+                <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                  <span>
+                    {t('templates.channelOverrideHint', {
+                      channel: display.familyName(channelType),
+                    })}
+                  </span>
+                  {editable ? (
+                    <Button
+                      type='button'
+                      variant='link'
+                      size='xs'
+                      className='h-auto p-0 text-destructive'
+                      disabled={saving || previewLoading || conflict}
+                      onClick={() => {
+                        if (customized) {
+                          setConfirmRemoveChannel(true);
+                        } else {
+                          setAddedChannels((prev) =>
+                            prev.filter((item) => item !== channelType),
+                          );
+                          setDraft(undefined);
+                          setChosenChannel(undefined);
+                        }
+                      }}
+                    >
+                      {t('templates.removeChannelOverride')}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               {preview.state === 'error' ? (
                 <LoadState loaded={preview} onRetry={reloadPreview} />
               ) : !saved ? (
@@ -972,11 +1375,20 @@ function KindDetail({
                   id={id}
                   locale={locale}
                   channelType={channelType}
+                  previewChannelType={previewChannelType}
+                  previewChannels={
+                    usesChannelOverrides && !channelType
+                      ? declaredOverrideChannels
+                      : undefined
+                  }
+                  onPreviewChannelChange={setChosenPreviewChannel}
+                  displayChannel={display.familyName}
                   edition={edition}
                   savedPreview={dirty ? undefined : saved}
                   variables={detail.variables}
+                  inheritsShared={Boolean(usesChannelOverrides && channelType)}
                   draft={current}
-                  disabled={saving}
+                  disabled={saving || previewLoading}
                   onChange={(value) => {
                     setSaveError(null);
                     setDraft({ key: draftKey, value });
@@ -1024,69 +1436,70 @@ function KindDetail({
                 </dl>
               </section>
             ) : null}
-            <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>
-                {t('templates.technical')}
-              </h3>
-              <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
-                <dt className='text-muted-foreground'>
-                  {t('templates.templateId')}
-                </dt>
-                <dd>
-                  <code className='text-xs break-all'>{detail.id}</code>
-                </dd>
-                <dt className='text-muted-foreground'>
-                  {t('templates.package')}
-                </dt>
-                <dd>
-                  <code className='text-xs break-all'>
-                    {detail.contributor}
-                  </code>
-                </dd>
-              </dl>
-            </section>
           </>
         ) : null}
       </div>
       {editable && edition && current ? (
         <div className='space-y-2 border-t bg-background px-4 py-3 sm:px-6'>
-          {saveError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {saveError.message}{' '}
-              {saveError.changed ? (
+          {conflict ? (
+            <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>
+              <TriangleAlertIcon aria-hidden />
+              <AlertTitle>{t('templates.conflictTitle')}</AlertTitle>
+              <AlertDescription className='space-y-2 text-(--status-warning)'>
+                <p>{t('templates.conflictHint')}</p>
                 <Button
-                  variant='link'
-                  className='h-auto p-0'
+                  variant='outline'
+                  className='h-auto min-h-10 text-foreground whitespace-normal'
                   onClick={() => {
-                    setSaveError(null);
+                    setConflict(false);
                     setDraft(undefined);
+                    focusTitle.current = true;
                     reloadPreview();
                   }}
                 >
-                  {t('templates.reload')}
+                  {t('templates.loadLatest')}
                 </Button>
-              ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : saveError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {saveError}
             </p>
           ) : null}
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span
-              className={cn(
-                'text-xs',
-                dirty ? 'text-(--status-warning)' : 'text-muted-foreground',
-              )}
-            >
-              {t(
-                dirty
-                  ? 'templates.unsaved'
-                  : customized
-                    ? 'templates.customized'
-                    : 'templates.builtIn',
-              )}
-            </span>
-            <span className='flex gap-2'>
+            <div className='min-w-0 flex-1 basis-48 space-y-0.5 text-xs text-muted-foreground'>
+              <p className={cn(dirty && 'text-(--status-warning)')}>
+                {t(
+                  dirty
+                    ? 'templates.unsaved'
+                    : customized
+                      ? 'templates.customized'
+                      : 'templates.builtIn',
+                )}
+              </p>
+              {customized && edition.updatedAt ? (
+                <p className='break-words'>
+                  {changedBy
+                    ? t('templates.lastChangedBy', {
+                        name: changedBy,
+                        time: formatTime(edition.updatedAt, language),
+                      })
+                    : t('templates.lastChanged', {
+                        time: formatTime(edition.updatedAt, language),
+                      })}
+                </p>
+              ) : null}
+            </div>
+            <span className='ml-auto flex gap-2'>
               <Button
                 variant='outline'
-                disabled={saving || (!customized && !dirty)}
+                className='h-10'
+                disabled={
+                  saving ||
+                  previewLoading ||
+                  conflict ||
+                  (!customized && !dirty)
+                }
                 onClick={() => {
                   if (customized) setConfirmRestore(true);
                   else setDraft({ key: draftKey, value: savedDraft(edition) });
@@ -1095,8 +1508,11 @@ function KindDetail({
                 {t('templates.restore')}
               </Button>
               <Button
-                disabled={saving || !dirty || unknown.length > 0}
-                onClick={() => void save(current, false)}
+                className='h-10'
+                disabled={
+                  saving || previewLoading || conflict || !dirty || !valid
+                }
+                onClick={() => void save(current)}
               >
                 {saving ? <Spinner aria-hidden /> : null}
                 {t('templates.save')}
@@ -1142,10 +1558,42 @@ function KindDetail({
             <AlertDialogAction
               onClick={() => {
                 setConfirmRestore(false);
-                void save({ title: '', body: '' }, true);
+                void save();
               }}
             >
               {t('templates.restore')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={confirmRemoveChannel}
+        onOpenChange={(open) => {
+          if (!open) setConfirmRemoveChannel(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('templates.removeChannelTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('templates.removeChannelDescription', {
+                channel: channelType ? display.familyName(channelType) : '',
+                language: getLocaleDisplayName(locale, language),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                setConfirmRemoveChannel(false);
+                void save(undefined, true);
+              }}
+            >
+              {t('templates.removeChannelOverride')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

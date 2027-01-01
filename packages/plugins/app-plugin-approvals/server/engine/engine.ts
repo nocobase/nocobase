@@ -326,6 +326,7 @@ export {
 export { requestDigest } from './store.js';
 export {
   documentSummary,
+  defaultTitle,
   documentTitle,
   jsonValue,
   localizedNodeName,

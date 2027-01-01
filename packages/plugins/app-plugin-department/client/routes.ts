@@ -278,6 +278,31 @@ export function departmentRoutes(
   const menu = options?.routes?.menu;
   const prefix = menu ? menuPath(menu.path) : '/department';
   const inMenu = menu ? selected('menu', menu.pages) : new Set<string>();
+
+  // A menu entry mounts the settings page with its existing page and child permissions.
+  function withMenu(
+    entry: ReturnType<typeof defineSystemSettingsRoutes>,
+    path: string,
+    enabled: boolean,
+  ) {
+    const routes = forMenu(entry.routes).map(
+      ({ parent: _parent, ...route }) => ({
+        ...route,
+        ...(enabled && menu?.parent ? { parent: menu.parent } : {}),
+        path: `${prefix}/${path}`,
+        ...(route.navigation
+          ? {
+              navigation: {
+                ...route.navigation,
+                order: (menu?.order ?? 0) + (route.navigation.order ?? 0),
+              },
+            }
+          : {}),
+      }),
+    );
+    return [entry, defineAppRoutes(routes, { disabled: !enabled })];
+  }
+
   return [
     defineSystemSettingsRoutes(
       [
@@ -298,75 +323,49 @@ export function departmentRoutes(
       ],
       { disabled: inSettings.size === 0 },
     ),
-    ...PAGES.flatMap((page) => [
+    ...PAGES.flatMap((page) =>
+      withMenu(
+        defineSystemSettingsRoutes(
+          [
+            {
+              parent: DEPARTMENT_MODULE_ROUTE,
+              name: page.key,
+              path: `/department/${page.path}`,
+              auth: 'required',
+              authz: DEPARTMENT_PAGE,
+              navigation: {
+                title: page.title,
+                icon: page.icon,
+                order: page.order,
+              },
+              componentLoader: page.componentLoader!,
+              children: page.children,
+            },
+          ],
+          { disabled: !inSettings.has(page.key) },
+        ),
+        page.path,
+        inMenu.has(page.key),
+      ),
+    ),
+    // A dynamic segment ranks below every static page, so this answers only addresses nothing else in the entry
+    // claims, a disabled page's path included unless the application reuses it. Not registered without the entry.
+    ...withMenu(
       defineSystemSettingsRoutes(
         [
           {
             parent: DEPARTMENT_MODULE_ROUTE,
-            name: page.key,
-            path: `/department/${page.path}`,
+            name: 'notFound',
+            path: '/department/:page',
             auth: 'required',
             authz: DEPARTMENT_PAGE,
-            navigation: {
-              title: page.title,
-              icon: page.icon,
-              order: page.order,
-            },
-            componentLoader: page.componentLoader!,
-            children: page.children,
+            componentLoader: NOT_FOUND,
           },
         ],
-        { disabled: !inSettings.has(page.key) },
+        { disabled: inSettings.size === 0 },
       ),
-      defineAppRoutes(
-        [
-          {
-            ...(inMenu.has(page.key) && menu?.parent
-              ? { parent: menu.parent }
-              : {}),
-            name: `menu${page.key.charAt(0).toUpperCase()}${page.key.slice(1)}`,
-            path: `${prefix}/${page.path}`,
-            auth: 'required',
-            authz: DEPARTMENT_PAGE,
-            navigation: {
-              title: page.title,
-              icon: page.icon,
-              order: (menu?.order ?? 0) + page.order,
-            },
-            componentLoader: page.componentLoader!,
-            children: forMenu(page.children),
-          },
-        ],
-        { disabled: !inMenu.has(page.key) },
-      ),
-    ]),
-    // A dynamic segment ranks below every static page, so this answers only addresses nothing else in the entry
-    // claims, a disabled page's path included unless the application reuses it. Not registered without the entry.
-    defineSystemSettingsRoutes(
-      [
-        {
-          parent: DEPARTMENT_MODULE_ROUTE,
-          name: 'notFound',
-          path: '/department/:page',
-          auth: 'required',
-          authz: DEPARTMENT_PAGE,
-          componentLoader: NOT_FOUND,
-        },
-      ],
-      { disabled: inSettings.size === 0 },
-    ),
-    defineAppRoutes(
-      [
-        {
-          ...(menu?.parent ? { parent: menu.parent } : {}),
-          name: 'menuNotFound',
-          path: `${prefix}/:page`,
-          auth: 'required',
-          authz: DEPARTMENT_PAGE,
-          componentLoader: NOT_FOUND,
-        },
-      ],
-      { disabled: inMenu.size === 0 },
+      ':page',
+      inMenu.size > 0,
     ),
   ];
 }

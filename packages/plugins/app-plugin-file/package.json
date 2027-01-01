@@ -51,7 +51,12 @@
       },
       "server": {
         "fileGetStorage": "server/routes/storage/get.ts",
-        "fileCheckDisk": "server/routes/storage/check-disk.ts"
+        "fileCheckDisk": "server/routes/storage/check-disk.ts",
+        "fileCheckDiskSettings": "server/routes/storage/check-disk-settings.ts",
+        "fileCreateDisk": "server/routes/storage/create-disk.ts",
+        "fileUpdateDisk": "server/routes/storage/update-disk.ts",
+        "fileDeleteDisk": "server/routes/storage/delete-disk.ts",
+        "fileSetDefaultDisk": "server/routes/storage/set-default-disk.ts"
       }
     }
   },
@@ -128,7 +133,9 @@
   "devDependencies": {
     "@nocobase/api-client": "workspace:*",
     "@nocobase/app-client": "workspace:*",
+    "@nocobase/app-plugin-concurrency": "workspace:*",
     "@nocobase/app-server": "workspace:*",
+    "@nocobase/config": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -163,6 +170,7 @@
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
@@ -173,5 +181,10 @@
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-router": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@nocobase/app-plugin-concurrency": {
+      "optional": true
+    }
   }
 }

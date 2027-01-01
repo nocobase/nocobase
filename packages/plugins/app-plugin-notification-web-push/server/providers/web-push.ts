@@ -9,10 +9,7 @@ import {
   createSecretsTableStore,
   secretsServiceToken,
 } from '@nocobase/app-server/secrets';
-import {
-  notificationExtensionRegistryToken,
-  notificationServiceToken,
-} from '@nocobase/app-plugin-notification/server';
+import { notificationServiceToken } from '@nocobase/notification';
 import {
   createSubscriptions,
   DEFAULT_MAX_PUSH_DEVICES,
@@ -177,16 +174,18 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
         connection: () => container.resolve(databaseManagerToken).connection(),
       }),
     );
-    const registry = container.resolve(notificationExtensionRegistryToken);
-    installLegacyMessageHandler(registry, () =>
-      container.resolve(webPushServiceToken),
-    );
-    registry.registerChannelType(
-      WebPushChannel.forApplication(() => this.readiness()),
-    );
   }
 
   public override async boot(): Promise<void> {
+    const { container } = this.app;
+    installLegacyMessageHandler(container, () =>
+      container.resolve(webPushServiceToken),
+    );
+    container
+      .resolve(notificationServiceToken)
+      .channels.registerChannelType(
+        WebPushChannel.forApplication(() => this.readiness()),
+      );
     const config = this.app.config.get<PushConfig>('push');
     // Push services contact this address about abuse or outages; the template default reaches nobody.
     if (config?.privateKey && isPlaceholderContact(config.contact))

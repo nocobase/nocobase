@@ -1,7 +1,7 @@
 import { ApiClientError, createApiClient } from '@nocobase/app-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
+import verification, {
   bindPhone,
   changePhonePurpose,
   getMyVerifiedPhone,
@@ -11,6 +11,11 @@ import {
 } from '@nocobase/app-plugin-verification/client';
 
 describe('verification API', () => {
+  it('registers through the generated client entry', () => {
+    expect(verification().packageName).toBe(
+      '@nocobase/app-plugin-verification',
+    );
+  });
   it('uses the app API base path and cookie session for all four routes', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const api = createApiClient({ baseURL: '/tenant/main/api', fetch });

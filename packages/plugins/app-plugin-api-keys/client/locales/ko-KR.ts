@@ -5,6 +5,18 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   ...auditLabels,
+  reminderTemplates: {
+    expiry: '만료 예정 API 키',
+    idle: '미사용 API 키',
+    expiring: '키가 곧 만료됩니다.',
+    disabling: '미사용 키가 곧 비활성화됩니다.',
+    owner: '키 소유자.',
+    rule: '소유자에게 항상 앱 내 알림을 보냅니다.',
+    language: '소유자가 선호하는 언어를 사용합니다.',
+    name: '키 이름',
+    date: '만료일',
+    disable: '비활성화 날짜',
+  },
   navigation: {
     personal: '개인 API 키',
     system: 'API 키',
@@ -75,7 +87,7 @@ const koKR: LocaleResource<typeof enUS> = {
     revoke: '폐기',
     open: '열기',
     reminderSameAsMe:
-      '“{{name}}” 키는 내 권한을 모두 가지고 있어, 유출되면 다른 사람이 내 계정으로 활동할 수 있습니다. 신뢰할 수 있는 로컬 스크립트에 꼭 필요한 경우가 아니라면 폐기하세요.',
+      '“{{name}}” — 이 키를 가진 사람은 앞으로 부여될 권한을 포함해 회원님의 모든 권한으로 API를 호출할 수 있습니다. 이 키로 로그인하거나 계정을 관리할 수는 없습니다. 더 이상 필요하지 않으면 키를 폐기하세요.',
     reminderIdle:
       '“{{name}}” 키를 {{days}}일 동안 사용하지 않았습니다. 필요하지 않다면 폐기하세요.',
     revokeTitle: '“{{name}}” 키를 폐기하시겠습니까?',
@@ -231,7 +243,7 @@ const koKR: LocaleResource<typeof enUS> = {
     sameAsMe: {
       title: '개인 키 권한',
       description:
-        '켜면 구성원이 “내 권한과 동일”한 개인 키를 만들 수 있으며, 이 키를 가진 사람은 키 소유자로 로그인할 수도 있습니다. 끄면 새 개인 키를 만들 때 권한을 직접 선택해야 합니다.',
+        '켜면 구성원이 “내 권한과 동일”한 개인 키를 만들 수 있습니다. 키를 가진 사람은 소유자의 모든 권한으로 API를 호출할 수 있지만 이 키로 로그인하거나 계정을 관리할 수는 없습니다. 끄면 새 개인 키를 만들 때 권한을 직접 선택해야 합니다.',
       allow: '구성원이 본인의 모든 권한을 가진 키를 만들 수 있도록 허용',
     },
     maxDays: {
@@ -328,7 +340,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 옵션은 꺼져 있으며, 개인 키의 권한을 직접 선택해야 합니다. 사용하려면 시스템 설정 → API 키 → 키 규칙에서 “구성원이 본인의 모든 권한을 가진 키를 만들 수 있도록 허용”을 켜세요.',
     goToKeyRules: '키 규칙으로 이동',
     sameAsMeWarning:
-      '이 키로 내 계정에 로그인할 수 있어, 유출되면 계정을 도용당할 수 있습니다. 나중에 받는 권한도 자동으로 포함됩니다. 내 컴퓨터의 신뢰할 수 있는 스크립트에서만 사용하세요.',
+      '이 키를 가진 사람은 앞으로 부여될 권한을 포함해 회원님의 모든 권한으로 API를 호출할 수 있습니다. 이 키로 로그인하거나 계정을 관리할 수는 없습니다. 본인 기기에서 신뢰할 수 있는 스크립트에만 사용하세요.',
     expiry: '유효 기간',
     days_one: '{{count}}일',
     days_other: '{{count}}일',

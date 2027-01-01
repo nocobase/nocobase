@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const idID: ConfigClientResource = {
+  fileUsage: 'Gambar merek',
   access: {
     settings: { appearance: 'Tampilan' },
     actions: { read: 'Lihat', manage: 'Ubah' },

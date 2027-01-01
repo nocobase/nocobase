@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { bindAppCommand, runAppCommand } from '@nocobase/app-testing/cli';
+import { ServiceContainer } from '@nocobase/service-provider';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import ApprovalFlowsVerify from '../../cli/verify.ts';
@@ -20,11 +21,16 @@ import ApprovalFlowsBuild from '../../cli/build.ts';
 import cliPlugin from '../../cli/index.ts';
 import { readApprovalPackage } from '../../server/definitions/directory.js';
 import { contentHash, versionFiles } from '../../server/definitions/env.js';
+import { approvalFunctionsToken } from '../../server/tokens.js';
 import {
   withoutOptionalActions,
   approvalPackage,
   changedFlow,
 } from '../fixtures/approval-package.js';
+import {
+  DEPARTMENT_ASSIGNEES,
+  registrationsApp,
+} from '../helpers/registrations.js';
 
 let root: string;
 
@@ -68,6 +74,19 @@ async function writePackage(
   return directory;
 }
 
+function bindRegistrations(
+  command: typeof ApprovalFlowsBuild | typeof ApprovalFlowsVerify,
+  department: boolean,
+) {
+  return bindAppCommand(command, {
+    id: 'approvals:command',
+    rootDir: root,
+    loadRuntime: async () =>
+      ({ env: {}, scope: { destroy: async () => undefined } }) as never,
+    createApp: () => registrationsApp({ department }) as never,
+  });
+}
+
 function bindBuild(
   functions?: import('../../server/code/functions.js').ApprovalFunctions,
 ) {
@@ -79,9 +98,11 @@ function bindBuild(
     createApp: () => {
       if (!functions)
         throw new Error('Packages without hooks need no application.');
+      const container = new ServiceContainer();
+      container.instance(approvalFunctionsToken, functions);
       return {
         registerProviders() {},
-        container: { resolve: () => functions },
+        container,
         shutdown: async () => undefined,
       } as never;
     },
@@ -95,6 +116,26 @@ const exists = (file: string) =>
   );
 
 describe('approval-flows build', () => {
+  it.each([
+    ['throw new Error("bad input")', 'HOOKS_EMPTY_RUN'],
+    ['while(true){}', 'HOOKS_EMPTY_RUN_TIMEOUT'],
+    ['await new Promise<void>(()=>{});', 'HOOKS_EMPTY_RUN'],
+  ])('rejects a broken interceptor during build: %s', async (body, code) => {
+    const { ApprovalFunctions } =
+      await import('../../server/code/functions.js');
+    await writePackage('purchase', {
+      'hooks/beforeStart.ts': `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
+    import type {Values} from '../approval-env';
+    export default defineHook<Values,'beforeStart'>({id:'limit',title:'Limit',description:'Check limit',kind:'custom',async run(){${body}}});`,
+    });
+    const result = await runAppCommand(bindBuild(new ApprovalFunctions()), [
+      '--json',
+    ]);
+    expect(JSON.stringify(result.json())).toContain(JSON.stringify(code));
+    if (code === 'HOOKS_EMPTY_RUN_TIMEOUT')
+      expect(JSON.stringify(result.json())).toContain('CPU timeout after');
+  });
+
   it('checks ctx.fn against registered signatures and verifies the compiled script', async () => {
     const { ApprovalFunctions } =
       await import('../../server/code/functions.js');
@@ -139,6 +180,47 @@ async run(ctx){await ctx.fn('travel.limit',{amount:${amount}});return {set:{}};}
     ).toBe(false);
     expect(restoreHooks(new Map(pkg.files), artifact + '!')).toBe(false);
   });
+
+  it.each(DEPARTMENT_ASSIGNEES)(
+    'checks $assignee.type $assignee.params against the department plugin without starting the application',
+    async ({ assignee, field }) => {
+      await writePackage('purchase', {
+        'flow.json': communityFlow((f) => {
+          f.nodes[0].assignee = assignee;
+        }),
+      });
+      const build = async (department: boolean) =>
+        (
+          await runAppCommand(
+            bindRegistrations(ApprovalFlowsBuild, department),
+            ['--json'],
+          )
+        ).json();
+      const refused = (problem: object) => ({
+        error: {
+          code: 'APPROVALS_CHECK_FAILED',
+          details: { approvals: [{ problems: [problem] }] },
+        },
+      });
+      expect(await build(false)).toMatchObject(
+        refused({
+          code: 'FEATURE_UNAVAILABLE',
+          path: '/nodes/0/assignee/type',
+        }),
+      );
+      expect(await build(true)).toMatchObject(
+        field
+          ? refused({ code: 'SCHEMA', path: '/nodes/0/assignee' + field })
+          : { ok: true },
+      );
+      if (field) return;
+      const verified = await runAppCommand(
+        bindRegistrations(ApprovalFlowsVerify, true),
+        [path.join(root, 'dist/approvals'), '--json'],
+      );
+      expect(verified.json()).toMatchObject({ ok: true });
+    },
+  );
 
   it('runs after the server build of an application that registers the plugin', () => {
     expect(cliPlugin.buildHooks?.afterServerBuild).toEqual([

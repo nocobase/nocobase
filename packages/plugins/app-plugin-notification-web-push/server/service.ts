@@ -6,7 +6,7 @@ import type {
   NotificationProviderErrorCategory,
   NotificationService,
   ProviderSendResult,
-} from '@nocobase/app-plugin-notification/server';
+} from '@nocobase/notification';
 import { z } from 'zod';
 import {
   PushError,
@@ -370,8 +370,10 @@ export function createWebPushService(
           title = resource.default.testNotification;
         }
         const dedupeKey = `test:${randomUUID()}`;
-        const [result] = await deps.notifications().sendTransient({
-          channel: channel(),
+        const {
+          results: [result],
+        } = await deps.notifications().sendDirect({
+          to: { channel: channel() },
           message: {
             to: [{ id, userId }],
             title,

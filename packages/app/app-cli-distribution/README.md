@@ -99,13 +99,13 @@ The default script verifies SHA-256, installs platform/universal/npm packages, w
 
 ## Compatibility and verification
 
-| Existing Agents endpoint                               | Preserved behavior                                                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /downloadTokens`                                 | Person guard; scoped-key refusal; 201 `{ data: { token, expiresAt, maxDownloads } }`; hidden from CLI discovery                   |
-| `GET /installScript`                                   | Public; shell content type; no-cache; all existing CLI and Runner flags, environment variables, errors and request behavior       |
-| `GET /manifest`                                        | Runner key without touch, download token, unused registration token, then session/API-key fallback; original error reasons        |
-| `GET /products/:product/targets/:target`               | `format=env`, `accept=npm`, universal fallback, unsupported-platform details, original 404 reasons, no-store                      |
-| `GET /products/:product/versions/:version/files/:file` | Authorization before file existence, platform binding and credit counting; gzip stream, length, checksum, immutable private cache |
+| Existing Agents endpoint                               | Preserved behavior                                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /downloadTokens`                                 | Person guard; scoped-key refusal; 201 `{ data: { token, expiresAt, maxDownloads } }`; hidden from CLI discovery                        |
+| `GET /installScript`                                   | Public; shell content type; `private, no-store`; all existing CLI and Runner flags, environment variables, errors and request behavior |
+| `GET /manifest`                                        | Runner key without touch, download token, unused registration token, then session/API-key fallback; original error reasons             |
+| `GET /products/:product/targets/:target`               | `format=env`, `accept=npm`, universal fallback, unsupported-platform details, original 404 reasons, no-store                           |
+| `GET /products/:product/versions/:version/files/:file` | Authorization before file existence, platform binding and credit counting; gzip stream, length, checksum, immutable private cache      |
 
 The new package's host tests exercise protected defaults, an explicit session policy, an in-memory token policy, product restrictions, invalid manifests, missing/unlisted/escaping files and stream cancellation without Agents. Agents' unchanged distribution/install/client/work/OpenAPI tests cover its adapter; the upgrade suite inserts old-shaped records directly and checks expiry, first platform, limits and concurrent final-credit consumption. Real installation/update and RSS measurements are local checks reported with the change, not CI cases.
 

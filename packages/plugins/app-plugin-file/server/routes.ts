@@ -497,7 +497,9 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
             record.key !== objectKey(entry.storagePrefix, record)
           )
             return c.notFound();
-          const disk = app.container.resolve(driveManagerToken).use(entry.disk);
+          const disk = await app.container
+            .resolve(driveManagerToken)
+            .useRecorded(record.disk);
           c.header('Cache-Control', 'private, no-store');
           const remote = files.isRemoteDisk(entry.disk);
           // Redirect mode hands the download to the storage only when the storage itself answers as an attachment:

@@ -96,9 +96,25 @@ export function localizedNodeName(
   return node ? modelText(model, node.name, locale) : fallback;
 }
 
+/** How people refer to a document: its number, or `#` and its id while it has none. */
+export const documentReference = (
+  id: Id,
+  documentNo: string | null | undefined,
+): string => documentNo ?? `#${String(id)}`;
+
+/** The title of a document whose approval has no title template, or one its reader may not see. */
+export const defaultTitle = (
+  model: FlowModel,
+  id: Id,
+  documentNo: string | null | undefined,
+  locale?: string,
+): string =>
+  `${modelText(model, model.approval.name, locale)} ${documentReference(id, documentNo)}`;
+
 /**
  * `{{field}}` and `{{applicant.field}}` filled in, `{{applicant.nickname}}` with the name the applicant is shown by
- * everywhere else; the approval's name and the record id without a template.
+ * everywhere else, `{{documentNo}}` with the document's number unless a field has that name; the approval's name and the
+ * document's number, or its id without one, without a template.
  */
 export function documentTitle(
   model: FlowModel,
@@ -108,8 +124,9 @@ export function documentTitle(
   template: string | undefined = model.approval.title,
   /** The language of the template, for the labels of the options it shows. */
   locale?: string,
+  documentNo?: string | null,
 ): string {
-  const fallback = `${modelText(model, model.approval.name, locale)} #${documentId}`;
+  const fallback = defaultTitle(model, documentId, documentNo, locale);
   if (!template) return fallback;
   // An option reads as its label, as the summary and the form show it, rather than its stored value.
   const label = (path: string, value: unknown): string | undefined => {
@@ -129,6 +146,11 @@ export function documentTitle(
             ? ''
             : printable(jsonValue(value));
         }
+        if (
+          path === 'documentNo' &&
+          !Object.hasOwn(model.documentModel.properties, path)
+        )
+          return documentNo ?? '';
         const value = Object.hasOwn(record, path) ? record[path] : undefined;
         if (value === null || value === undefined) return '';
         if (Array.isArray(value) && value.some((item) => label(path, item)))
@@ -144,7 +166,7 @@ export function documentTitle(
 /** Never weaken a frozen version's field boundary through a stored title, including a locale fallback. */
 export function visibleTitle(
   model: FlowModel,
-  row: Pick<DocumentFields, 'title' | 'localizedTitles'>,
+  row: Pick<DocumentFields, 'title' | 'localizedTitles' | 'documentNo'>,
   id: Id,
   locale?: string,
   fallback?: string,
@@ -157,7 +179,7 @@ export function visibleTitle(
     model.unsafeReferences.has(member) ||
     (language && !Object.hasOwn(model.approval.localizedTitles ?? {}, language))
   )
-    return `${modelText(model, model.approval.name, locale)} #${String(id)}`;
+    return defaultTitle(model, id, row.documentNo, locale);
   return language ? row.localizedTitles![language] : row.title;
 }
 
@@ -206,6 +228,7 @@ export function titleSnapshots(
   applicant: Readonly<Record<string, unknown>> | undefined,
   id: string,
   defaultLocale: string | undefined,
+  documentNo: string | null | undefined,
 ): Pick<DocumentFields, 'title' | 'localizedTitles'> {
   const templates = Object.entries(model.approval.localizedTitles ?? {});
   return {
@@ -216,12 +239,21 @@ export function titleSnapshots(
       id,
       model.approval.title,
       defaultLocale,
+      documentNo,
     ),
     localizedTitles: templates.length
       ? Object.fromEntries(
           templates.map(([locale, template]) => [
             locale,
-            documentTitle(model, record, applicant, id, template, locale),
+            documentTitle(
+              model,
+              record,
+              applicant,
+              id,
+              template,
+              locale,
+              documentNo,
+            ),
           ]),
         )
       : null,

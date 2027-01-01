@@ -1,6 +1,14 @@
+import {
+  NavigationSelectionProvider,
+  PageBreadcrumbProvider,
+  useNavigationSelectionValue,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
+import { AUTHENTICATION_SETTINGS_ROUTE_ID } from '@nocobase/app-plugin-authentication/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import authLdap, {
@@ -23,6 +31,13 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 beforeEach(() => {
   permission.canTest = true;
 });
+
+// The breadcrumb names the Authentication page as its own plugin does.
+const namespaces = {
+  '@nocobase/app-plugin-authentication': {
+    settings: { title: 'Authentication' },
+  },
+};
 
 const SETTINGS: LdapSettingsView = {
   enabled: true,
@@ -137,6 +152,50 @@ const RESULT: LdapConnectionTestResult = {
   ],
 };
 
+function Trail() {
+  return (
+    <output data-testid='trail'>
+      {JSON.stringify(usePageBreadcrumbLevels())}
+    </output>
+  );
+}
+
+function Selection() {
+  return (
+    <output data-testid='selection'>{useNavigationSelectionValue()}</output>
+  );
+}
+
+it('leads back to the Authentication page and keeps its menu entry selected', async () => {
+  await renderWithApp(
+    <PageBreadcrumbProvider>
+      <NavigationSelectionProvider>
+        <Routes>
+          <Route path='/settings'>
+            <Route path='authentication/ldap' element={<LdapSettingsPage />} />
+          </Route>
+        </Routes>
+        <Trail />
+        <Selection />
+      </NavigationSelectionProvider>
+    </PageBreadcrumbProvider>,
+    {
+      route: '/settings/authentication/ldap',
+      plugins: [authLdap()],
+      namespace: AUTH_LDAP_NAMESPACE,
+      namespaces,
+      fetch: answerApi(() => ({ data: SETTINGS })),
+    },
+  );
+  expect(JSON.parse(screen.getByTestId('trail').textContent)).toEqual([
+    { label: 'Authentication', to: '/settings/authentication' },
+    { label: 'LDAP / Active Directory' },
+  ]);
+  expect(screen.getByTestId('selection')).toHaveTextContent(
+    AUTHENTICATION_SETTINGS_ROUTE_ID,
+  );
+});
+
 it('shows the effective settings and runs the connection test', async () => {
   const api = vi.fn(({ method, path }: { method: string; path: string }) => {
     if (method === 'GET' && path === 'authLdap/settings')
@@ -148,6 +207,7 @@ it('shows the effective settings and runs the connection test', async () => {
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(api),
   });
 
@@ -224,6 +284,7 @@ it('offers a retry when the settings cannot be read', async () => {
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(() => {
       if (fail) return new Response(null, { status: 500 });
       return { data: { ...SETTINGS, enabled: false, issues: [] } };
@@ -242,6 +303,7 @@ it('hides the connection test from people without its permission, and says when 
   await renderWithApp(<LdapSettingsPage />, {
     plugins: [authLdap()],
     namespace: AUTH_LDAP_NAMESPACE,
+    namespaces,
     fetch: answerApi(() => ({
       data: { ...SETTINGS, endpointInstalled: false, issues: [] },
     })),

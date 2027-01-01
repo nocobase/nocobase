@@ -51,6 +51,7 @@ export const tags: string[] = ['ApprovalFlows'];
 export type ApprovalFlowsEnv = AuthEnv &
   Partial<AuthorizationEnv> & {
     Variables: {
+      approvalScopedKey?: boolean;
       approvalRunActions?: ReadonlySet<string>;
       /** The extension registry, for the permissions an extension adds to a community route. */
       viaAgent?: boolean;
@@ -95,13 +96,70 @@ type RaisedViolation = ApiFieldViolation & {
   readonly params?: Readonly<Record<string, unknown>>;
 };
 
+function recoveryMessage(
+  error: ApprovalFlowsError,
+  versionNo?: string,
+): string | undefined {
+  const { key, no, missing } = error.details;
+  const flow = typeof key === 'string' ? key : '<key>';
+  const version = `${flow} ${typeof no === 'number' ? no : (versionNo ?? '<no>')}`;
+  switch (error.code) {
+    case 'DRAFT_CHANGED':
+      return `Read the latest revision with approvals versions get ${version} --names-only and reconcile changes before retrying.`;
+    case 'SETTINGS_CHANGED':
+      return `Read settingsRevision with approvals get ${flow} and retry with that revision.`;
+    case 'VERSION_ACTIVE':
+    case 'VERSION_FROZEN': {
+      const reason =
+        error.code === 'VERSION_ACTIVE'
+          ? 'Editing the active version requires approvalFlows.flows/publish.'
+          : 'This version is frozen.';
+      return `${reason} Deliver a new candidate from the repository or, where available, use approvals versions copy ${version}.`;
+    }
+    case 'ENV_MISSING': {
+      const nodes = new Set<string>();
+      if (Array.isArray(missing)) {
+        for (const item of missing as unknown[]) {
+          if (
+            item &&
+            typeof item === 'object' &&
+            'nodeKey' in item &&
+            typeof item.nodeKey === 'string'
+          )
+            nodes.add(item.nodeKey);
+        }
+      }
+      const where = nodes.size ? ' for ' + [...nodes].join(', ') : '';
+      return `Resolve users with approvals people list and fill missing assignments${where} with approvals versions env set ${version}.`;
+    }
+    case 'NO_CURRENT_VERSION':
+      return `Review a candidate and select it with approvals versions enable ${version} --revision <revision>.`;
+    case 'CODE_NOT_ALLOWED':
+      return 'Editing or importing code files requires approvalFlows.flows/code.';
+    case 'DRAFT_HAS_ERRORS':
+    case 'DEFINITION_INVALID':
+      return `Run pnpm nocobase approvals check approvals/${flow} locally or approvals check ${version} in Pro. Fix all errors before retrying.`;
+    case 'HAS_DOCUMENTS':
+      if (typeof no === 'number' || versionNo !== undefined)
+        return 'Keep this version. An approval document or run still references it.';
+      return `Disable submissions instead with approvals settings update ${flow} --enabled=false --revision <settingsRevision>.`;
+    case 'VERSION_IS_CURRENT':
+      return `Select another version first with approvals versions enable ${flow} <other-no> --revision <revision> --enable-flow=false.`;
+    default:
+      return undefined;
+  }
+}
+
 export function toApiError(
   error: ApprovalFlowsError,
   translate?: Translator,
+  versionNo?: string,
 ): ApiError {
   const { fieldViolations, ...metadata } = error.details as {
     fieldViolations?: readonly RaisedViolation[];
   } & Record<string, unknown>;
+  const message = recoveryMessage(error, versionNo);
+  if (message) metadata['suggestions'] = [{ message }];
   const field =
     typeof metadata['field'] === 'string' ? metadata['field'] : undefined;
   const violations =
@@ -143,7 +201,11 @@ function requestTranslator(context: Context): Translator | undefined {
 export const errorHandler: ErrorHandler = (error, context) =>
   apiErrorHandler(
     error instanceof ApprovalFlowsError
-      ? toApiError(error, requestTranslator(context))
+      ? toApiError(
+          error,
+          requestTranslator(context),
+          context.req.param('versionNo'),
+        )
       : error,
     context,
   );
@@ -218,6 +280,7 @@ export async function viewerOf(
     canView && (await holds(context, 'approvalFlows.documents/manage'));
   return {
     id: String(session.user.id),
+    scopedKey: context.get('approvalScopedKey') === true,
     canView,
     canManage,
     viaAgent: context.get('viaAgent') === true,

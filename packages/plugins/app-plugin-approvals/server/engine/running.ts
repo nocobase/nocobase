@@ -28,6 +28,7 @@ import {
 } from './rows.js';
 
 import { fail } from './errors.js';
+import { documentNumberKey, takeDocumentNumber } from './numbering.js';
 import { templateReference, titleSnapshots } from './titles.js';
 import { type EngineActor, type Prepared } from './types.js';
 
@@ -40,6 +41,10 @@ const RUN_STATUS: Partial<Record<DocumentState, RunStatus>> = {
   terminated: 'terminated',
 };
 
+/** A container that is being closed matches and enters nothing more. */
+const closing = (): never =>
+  fail('INVALID_ARGUMENT', 'The container is closing.');
+
 export class RunningLifecycle {
   public constructor(private readonly ctx: EngineContext) {}
   // ---------------------------------------------------------------------------------------------------------------
@@ -49,7 +54,10 @@ export class RunningLifecycle {
     db: DatabaseConnection,
     model: FlowModel,
   ): Promise<void> {
-    if (!model.frozen) return lockFlow(db, model.key);
+    // Submissions of an approval that numbers its documents take turns from the start. Taking the shared lock first and
+    // the counter's row later would let two first submissions of a period deadlock.
+    if (!model.frozen || model.approval.numbering !== undefined)
+      return lockFlow(db, model.key);
     // Concurrent starts share the pointer lock. An activation or deletion waits for the readers.
     if (db.dialect === 'sqlite') return;
     if (db.dialect !== 'postgres' && db.dialect !== 'mysql')
@@ -185,12 +193,24 @@ export class RunningLifecycle {
         filter: { documentId },
         values: { latest: false },
       });
+    // Only the first submission takes a number; the document keeps it through every later round.
+    const documentNo =
+      resubmit || model.approval.numbering === undefined
+        ? (document.documentNo ?? null)
+        : await takeDocumentNumber(
+            db,
+            approvalKey,
+            model.approval.numbering,
+            context.now,
+            this.ctx.options.timeZone,
+          );
     const titles = titleSnapshots(
       model,
       record,
       applicant,
       documentId,
       this.ctx.options.defaultLocale,
+      documentNo,
     );
     const large = Buffer.byteLength(document.data) > 4000;
     const { record: created } = await runs.createOne({
@@ -205,6 +225,7 @@ export class RunningLifecycle {
         status: 'running',
         cursor: [],
         currentNodeKey: null,
+        documentNo,
         ...titles,
         initialData: large ? '{}' : document.data,
         // Approval parameters are not part of the first phase's flow format; the snapshot stays empty.
@@ -226,6 +247,12 @@ export class RunningLifecycle {
         versionId,
         runId: String(run.id),
         refKey,
+        ...(documentNo
+          ? {
+              documentNo,
+              documentNoKey: documentNumberKey(approvalKey, documentNo),
+            }
+          : {}),
         ...titles,
         updatedAt: context.now,
       },
@@ -246,6 +273,7 @@ export class RunningLifecycle {
       ...document,
       versionId,
       refKey,
+      documentNo,
       ...titles,
       runId: String(run.id),
     };
@@ -271,6 +299,7 @@ export class RunningLifecycle {
     });
   }
 
+  /** Withdrawing or terminating closes every active step in the order they were entered. */
   public async leaveRunning(
     context: StateHookContext<ApprovalLifecycleTypes>,
   ): Promise<void> {
@@ -283,36 +312,57 @@ export class RunningLifecycle {
       (withdrawn || status === 'terminated') &&
       this.ctx.options.extensions?.nodeTypes.size
     ) {
-      const active = await db
+      const rows = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-        .findOne({ filter: { runId, status: 'active' } });
-      if (active && !active.ext?.missingAtEntry) {
-        const plugin = this.ctx.options.extensions.nodeTypes.get(
-          active.nodeType,
-        );
-        if (!this.ctx.options.simulateNodes && plugin?.leave) {
-          const model =
-            this.ctx.prepared.getStore()?.data.model ??
-            (await this.ctx.options.definitions.model(
-              String(context.record.versionId),
-              db,
-            ));
-          const node = model.places.get(active.nodeKey)?.node;
-          if (node?.type === 'plugin')
-            await plugin.leave(
-              {
-                nodeRun: active,
-                values: JSON.parse(context.record.data) as JsonObject,
+        .findMany({
+          filter: { runId, status: 'active' },
+          sort: (s) => s.field('id').asc(),
+        });
+      // As on a return, a container leaves after its child steps closed.
+      const children = rows.filter((row) => row.ext?.containerRunId);
+      if (children.length)
+        await db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
+          filter: (f) => f.number('id').in(children.map((row) => row.id)),
+          values: { status: 'cancelled', endedAt: context.now },
+        });
+      for (const active of rows)
+        if (!active.ext?.missingAtEntry) {
+          const plugin = this.ctx.options.extensions.nodeTypes.get(
+            active.nodeType,
+          );
+          if (!this.ctx.options.simulateNodes && plugin?.leave) {
+            const model =
+              this.ctx.prepared.getStore()?.data.model ??
+              (await this.ctx.options.definitions.model(
+                String(context.record.versionId),
                 db,
-                compiled: node.compiled,
-                documentId: String(context.record.id),
-                initiatorId: context.record.applicantId,
-                afterCommit: (callback) => context.tx.afterCommit(callback),
-              },
-              'cancelled',
-            );
+              ));
+            const node = model.places.get(active.nodeKey)?.node;
+            if (node?.type === 'plugin')
+              await plugin.leave(
+                {
+                  nodeRun: active,
+                  values: JSON.parse(context.record.data) as JsonObject,
+                  db,
+                  compiled: node.compiled,
+                  documentId: String(context.record.id),
+                  initiatorId: context.record.applicantId,
+                  afterCommit: (callback) => context.tx.afterCommit(callback),
+                  ...(plugin.container && node.container
+                    ? {
+                        container: {
+                          children: () =>
+                            this.ctx.progression.children(db, active),
+                          matched: closing,
+                          enterChildren: closing,
+                        },
+                      }
+                    : {}),
+                },
+                'cancelled',
+              );
+          }
         }
-      }
     }
     await db.repository<RunRow>(COLLECTIONS.runs).updateMany({
       filter: { id: runId },

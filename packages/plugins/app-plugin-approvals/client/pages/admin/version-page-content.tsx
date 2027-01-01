@@ -1,8 +1,20 @@
 import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 
 import { Button } from '#components/ui/button';
 import {
@@ -24,30 +36,49 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { DocumentsTable } from './documents-table.js';
 import { useApprovalSlots } from '#extensions/slots';
+import { useFunctionTitle } from '#hooks/use-function-title';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
 import { errorMessage, errorStatus } from '#lib/errors';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { packageText } from '#lib/package-text';
-import { ApprovalMark } from '#components/approval-mark';
 import {
   DeleteApprovalDialog,
   DesignerHeaderLayout,
-  DesignerTitle,
-  FieldsTable,
+  documentFieldTitle,
+  type PeopleEditing,
+  PeopleEditingContext,
+  type PeopleLinkState,
+  PeopleNotices,
+  placedNodes,
+  SaveStateIndicator,
+  unresolvedSteps,
   VersionSwitcher,
 } from '../../designer/index.js';
+import { FieldsTable } from '../../designer/fields-table.js';
+import { DesignerTitle } from '../../designer/header.js';
+import { useVersionConfirmation } from './use-version-confirmation.js';
+import { useLeaveGuard } from '#components/leave-guard';
+import { nodeName } from '#lib/flow-describe';
 import { NotificationsOverview } from './version-overviews.js';
+import {
+  readDocumentModel,
+  type EnvPatch,
+} from '../../../shared/definition.js';
 import type { ApprovalInfo, Flow } from '../../../shared/definition/types.js';
-import type { ApprovalVersionView } from '../../../shared/management-views.js';
+import type { HookManifest } from '../../../shared/hook-manifest.js';
+import type {
+  ApprovalVersionDetail,
+  ApprovalVersionView,
+} from '../../../shared/management-views.js';
 import { ADMIN_FLOWS_PATH, designerPath, type DesignerTab } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
 import { VersionHistoryDrawer } from './version-history-drawer.js';
 
-/** The tabs of the Approvals Pro designer, without anything that changes a definition. */
+/** The tabs of the Approvals Pro designer, without anything that changes a definition; people can be changed. */
 const TABS = [
   'basic',
   'fields',
@@ -56,6 +87,16 @@ const TABS = [
   'items',
 ] as const satisfies readonly DesignerTab[];
 type Tab = (typeof TABS)[number];
+
+const NO_HOOKS: HookManifest = [];
+const NO_FILES: Readonly<Record<string, string>> = {};
+/** The text of each save state beside the title, under `admin.environmentPeople`. */
+const SAVE_LABELS = {
+  saved: 'autoSaved',
+  saving: 'saving',
+  unsaved: 'unsaved',
+  failed: 'saveFailed',
+} as const;
 
 /** A version in the link: `3` or `v3`. Anything else names no version. */
 function parseVersion(param: string | undefined): number | undefined {
@@ -153,19 +194,129 @@ function CommunityVersionViewer({
   const [activating, setActivating] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [search] = useSearchParams();
+  const location = useLocation();
+  const [copying, setCopying] = useState(false);
+  // A change of people is unfinished or could not be saved.
+  const [dirty, setDirty] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const reportDirty = useCallback((next: boolean, failed = false): void => {
+    setDirty(next);
+    setSaveFailed(next && failed);
+  }, []);
+  const [saving, setSaving] = useState(0);
+  // Every way of leaving asks first; a save on its way may still fail, and only its step can try it again.
+  const unsaved = dirty || saving > 0;
   const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
 
   const version = versionQuery.data;
   const overview = overviewQuery.data;
+  const hooks = version?.hookManifest ?? NO_HOOKS;
+  const functionTitle = useFunctionTitle(
+    hooks.some((item) => item.detectedEffects.functions.length > 0),
+  );
+  const files = version?.files ?? NO_FILES;
+  const text = useMemo(
+    () => packageText(files, i18n.language),
+    [files, i18n.language],
+  );
+  const fieldTitles = useMemo(() => {
+    const titles = new Map<string, string>();
+    for (const field of readDocumentModel(files['model.json'])?.fields ?? [])
+      if (typeof field?.name === 'string')
+        titles.set(field.name, documentFieldTitle(text, field, field.name));
+    return titles;
+  }, [files, text]);
+  const fieldTitle = useCallback(
+    (name: string) => fieldTitles.get(name) ?? name,
+    [fieldTitles],
+  );
   const flowSwitch = useApprovalEnabled(overview, async (target) => {
     await api.activate(flowKey, target.no, target.revision, true);
     await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
   });
+  const confirmation = useVersionConfirmation((target) =>
+    handleActivate(target),
+  );
+  const editedPath = location.pathname;
+  const editedStep = search.get('node');
+  const guard = useLeaveGuard(
+    unsaved,
+    // The other view of the flow keeps the same step beside it; the events have no step beside them.
+    useCallback(
+      (destination: { pathname?: string; search?: string }) => {
+        const params = new URLSearchParams(destination.search);
+        return (
+          destination.pathname === editedPath &&
+          params.get('view') !== 'events' &&
+          params.get('node') === editedStep
+        );
+      },
+      [editedPath, editedStep],
+    ),
+  );
+  const live = Boolean(version?.current && overview?.enabled);
+  const editable = Boolean(
+    version && access.configure && !version.frozen && (!live || access.publish),
+  );
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
+  const save = useCallback(
+    (patch: EnvPatch): Promise<void> => {
+      const send = async (): Promise<void> => {
+        if (targetNo === undefined) return;
+        try {
+          const queryKey = ['approvalFlows', 'version', flowKey, targetNo];
+          const revision =
+            queryClient.getQueryData<ApprovalVersionDetail>(queryKey)
+              ?.revision ?? 0;
+          const saved = await api.patchEnv(
+            flowKey,
+            { revision, ...patch },
+            targetNo,
+          );
+          // The next change needs it even when the page shows another version by then and does not read this one again.
+          queryClient.setQueryData<ApprovalVersionDetail>(
+            queryKey,
+            (current) => current && { ...current, revision: saved.revision },
+          );
+        } finally {
+          // A refusal may mean that someone else changed or used the version meanwhile.
+          await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
+        }
+      };
+      setSaving((count) => count + 1);
+      // One change after another, each on the revision the one before left.
+      const result = lastSave.current
+        .then(send)
+        .finally(() => setSaving((count) => count - 1));
+      lastSave.current = result.catch(() => undefined);
+      return result;
+    },
+    [api, flowKey, targetNo, queryClient],
+  );
   const currentTab: Tab = TABS.includes(tabParam as Tab)
     ? (tabParam as Tab)
     : 'flow';
+  const onEvents = currentTab === 'flow' && search.get('view') === 'events';
+  /** The page of another version, on what this one shows. */
+  const versionPath = (no: number): string =>
+    `${designerPath(flowKey, no, currentTab)}${onEvents ? '?view=events' : ''}`;
 
+  // Events used to be a tab of their own; their links open the view of the flow.
+  if (tabParam === 'events' && validTarget) {
+    const params = new URLSearchParams(search);
+    params.set('view', 'events');
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: designerPath(flowKey, targetNo, 'flow'),
+          search: params.toString(),
+        }}
+      />
+    );
+  }
   if (overviewQuery.error)
     return (
       <PageMessage
@@ -222,7 +373,6 @@ function CommunityVersionViewer({
   } catch {
     parsedFlow = undefined;
   }
-  const text = packageText(version.files, i18n.language);
   let info: ApprovalInfo | undefined;
   try {
     const value = JSON.parse(
@@ -236,7 +386,7 @@ function CommunityVersionViewer({
     info = undefined;
   }
 
-  const handleActivate = async (target: ApprovalVersionView): Promise<void> => {
+  async function handleActivate(target: ApprovalVersionView): Promise<void> {
     if (activating) return;
     setActivating(true);
     try {
@@ -251,7 +401,69 @@ function CommunityVersionViewer({
     } finally {
       setActivating(false);
     }
+  }
+
+  /** Asks to finish a change of people before a version takes new requests; false while there are any. */
+  const peopleFinished = (): boolean => {
+    if (unsaved)
+      toaster.show({
+        type: 'warning',
+        title: t('admin.environmentPeople.finishEditing'),
+      });
+    return !unsaved;
   };
+
+  /** Copies the version and shows the copy where the person was. */
+  const copyVersion = async (): Promise<void> => {
+    setCopying(true);
+    try {
+      const copy = await api.copyVersion(flowKey, version.no);
+      await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
+      toaster.show({
+        type: 'success',
+        title: t('admin.environmentPeople.copied', { no: copy.no }),
+      });
+      const step =
+        currentTab === 'basic'
+          ? 'start'
+          : currentTab === 'flow' && !onEvents
+            ? (search.get('node') ?? 'start')
+            : undefined;
+      await navigate(
+        {
+          pathname: designerPath(flowKey, copy.no, currentTab),
+          search: search.toString(),
+        },
+        step ? { state: { people: step } satisfies PeopleLinkState } : {},
+      );
+    } catch (error) {
+      toaster.show({ type: 'error', title: errorMessage(t, error) });
+    } finally {
+      setCopying(false);
+    }
+  };
+  // Whoever may publish changes the version in use directly, until a request has used it.
+  const copyFirst =
+    access.view &&
+    (version.frozen
+      ? access.configure || access.manageFlows
+      : live && !access.publish && access.configure);
+  const editing: PeopleEditing = {
+    version,
+    editable,
+    save,
+    dirty: unsaved,
+    setDirty: reportDirty,
+  };
+  const steps = [...placedNodes(parsedFlow?.nodes ?? [])];
+  const stepOrder = ['start', ...steps.map((entry) => entry.node.key)];
+  const stepName = (key: string): string => {
+    if (key === 'start') return t('admin.start.who');
+    const node = steps.find((entry) => entry.node.key === key)?.node;
+    return node ? nodeName(t, node, text) : key;
+  };
+  // What keeps the version from being used is said right below, with links to it.
+  const unresolved = unresolvedSteps(version).length > 0;
 
   const tabs = TABS.filter((item) => item !== 'items' || access.documents);
   const name = info?.name ? text(info.name) : overview.name;
@@ -261,17 +473,31 @@ function CommunityVersionViewer({
     overview.inFlight > 0 ||
     Boolean(overview.currentVersion?.referenced) ||
     overview.otherVersions.some((item) => item.referenced);
+  const saveState = saving
+    ? 'saving'
+    : saveFailed
+      ? 'failed'
+      : dirty
+        ? 'unsaved'
+        : 'saved';
   const enablingCurrent = Boolean(version.current && !overview.enabled);
   const showPrimaryAction =
-    access.manageFlows && (!version.current || !overview.enabled);
+    access.publish && (!version.current || !overview.enabled);
 
   return (
     <div className='flex min-h-full flex-col gap-3 p-4 md:p-6'>
       <div className='flex flex-col gap-2'>
         <DesignerHeaderLayout
-          icon={<ApprovalMark name={name} icon={info?.icon} size='lg' />}
           title={<DesignerTitle>{name}</DesignerTitle>}
           badges={
+            editable ? (
+              <SaveStateIndicator
+                state={saveState}
+                label={t(`admin.environmentPeople.${SAVE_LABELS[saveState]}`)}
+              />
+            ) : null
+          }
+          meta={
             <>
               <VersionSwitcher
                 versions={allVersions}
@@ -279,21 +505,36 @@ function CommunityVersionViewer({
                 versionNo={version.no}
                 frozen={Boolean(version.frozen || version.firstUsedAt)}
                 approvalEnabled={overview.enabled}
-                onSelect={(no) =>
-                  void navigate(designerPath(flowKey, no, currentTab))
-                }
+                onSelect={(no) => void navigate(versionPath(no))}
               />
+              {category ? (
+                <span className='inline-flex h-6 items-center gap-1 text-xs text-muted-foreground'>
+                  <Tag aria-hidden className='size-3' />
+                  {category}
+                </span>
+              ) : null}
+            </>
+          }
+          actions={
+            <>
               {showPrimaryAction ? (
                 <Button
                   size='sm'
-                  disabled={activating || flowSwitch.busy}
+                  disabled={
+                    activating || flowSwitch.busy || unsaved || unresolved
+                  }
+                  title={
+                    dirty
+                      ? t('admin.environmentPeople.finishEditing')
+                      : undefined
+                  }
                   className='gap-1.5'
                   onClick={() => {
                     if (enablingCurrent) {
                       void flowSwitch.change(true);
                       return;
                     }
-                    void handleActivate(version);
+                    confirmation.ask(version);
                   }}
                 >
                   {activating || flowSwitch.busy ? (
@@ -308,26 +549,6 @@ function CommunityVersionViewer({
                   </span>
                 </Button>
               ) : null}
-            </>
-          }
-          meta={
-            category ? (
-              <span className='inline-flex h-6 items-center gap-1 text-xs text-muted-foreground'>
-                <Tag aria-hidden className='size-3' />
-                {category}
-              </span>
-            ) : null
-          }
-          actions={
-            <>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setDrawerOpen(true)}
-              >
-                <History aria-hidden />
-                {t('admin.versionPage.versions.history')}
-              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -344,17 +565,24 @@ function CommunityVersionViewer({
                   <DropdownMenuCheckboxItem
                     switchIndicator
                     checked={overview.enabled}
-                    disabled={!access.manageFlows || flowSwitch.busy}
-                    onCheckedChange={(checked) =>
-                      void flowSwitch.change(checked)
-                    }
+                    disabled={!access.publish || flowSwitch.busy || saving > 0}
+                    onCheckedChange={(checked) => {
+                      if (!checked || peopleFinished())
+                        void flowSwitch.change(checked);
+                    }}
                     closeOnClick={
                       !overview.enabled &&
-                      overview.currentVersion?.state === 'pendingActivation'
+                      (dirty ||
+                        overview.currentVersion?.state === 'pendingActivation')
                     }
                   >
                     {t('admin.versionPage.flowSwitch')}
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setDrawerOpen(true)}>
+                    <History aria-hidden />
+                    {t('admin.versionPage.versions.history')}
+                  </DropdownMenuItem>
                   {access.remove ? (
                     <>
                       <DropdownMenuSeparator />
@@ -378,6 +606,19 @@ function CommunityVersionViewer({
             </>
           }
         />
+        <PeopleNotices
+          version={version}
+          order={stepOrder}
+          stepName={stepName}
+          copying={copying}
+          onCopy={copyFirst ? () => void copyVersion() : undefined}
+          onStep={(key) =>
+            void navigate(
+              `${designerPath(flowKey, version.no, 'flow')}?node=${encodeURIComponent(key)}${currentTab === 'flow' && search.get('view') === 'list' ? '&view=list' : ''}`,
+              { state: { people: key } satisfies PeopleLinkState },
+            )
+          }
+        />
       </div>
       <Tabs
         value={currentTab}
@@ -394,45 +635,53 @@ function CommunityVersionViewer({
           ))}
         </TabsList>
       </Tabs>
-      <div className='flex flex-1 flex-col'>
-        {currentTab === 'basic' ? (
-          <VersionBasicTab
-            flowKey={flowKey}
-            version={version}
-            info={info}
-            flow={parsedFlow}
-            fallbackName={overview.name}
-            text={text}
-            language={i18n.language}
-            roleTitle={roleTitle}
-          />
-        ) : currentTab === 'fields' ? (
-          <FieldsTable
-            files={version.files}
-            text={text}
-            language={i18n.language}
-          />
-        ) : currentTab === 'flow' ? (
-          <VersionFlowTab
-            flow={parsedFlow}
-            files={version.files}
-            env={version.env}
-            text={text}
-            roleTitle={roleTitle}
-          />
-        ) : currentTab === 'notifications' ? (
-          <NotificationsOverview
-            approvalKey={flowKey}
-            approvalName={name}
-            versionNo={version.no}
-            files={version.files}
-            flow={parsedFlow}
-            text={text}
-          />
-        ) : access.documents ? (
-          <DocumentsTable approvalKey={flowKey} />
-        ) : null}
-      </div>
+      <PeopleEditingContext.Provider value={editing}>
+        <div className='flex flex-1 flex-col'>
+          {currentTab === 'basic' ? (
+            <VersionBasicTab
+              flowKey={flowKey}
+              version={version}
+              info={info}
+              timeZone={overview.timeZone}
+              flow={parsedFlow}
+              fallbackName={overview.name}
+              text={text}
+              language={i18n.language}
+              roleTitle={roleTitle}
+            />
+          ) : currentTab === 'fields' ? (
+            <FieldsTable
+              files={version.files}
+              text={text}
+              language={i18n.language}
+            />
+          ) : currentTab === 'flow' ? (
+            <VersionFlowTab
+              flow={parsedFlow}
+              files={version.files}
+              env={version.env}
+              text={text}
+              roleTitle={roleTitle}
+              fieldTitle={fieldTitle}
+              functionTitle={functionTitle}
+              hooks={hooks}
+            />
+          ) : currentTab === 'notifications' ? (
+            <NotificationsOverview
+              approvalKey={flowKey}
+              approvalName={name}
+              versionNo={version.no}
+              files={version.files}
+              flow={parsedFlow}
+              text={text}
+            />
+          ) : access.documents ? (
+            <DocumentsTable approvalKey={flowKey} />
+          ) : null}
+        </div>
+      </PeopleEditingContext.Provider>
+      {guard.dialog}
+      {confirmation.dialog}
       <VersionHistoryDrawer
         flowKey={flowKey}
         versions={allVersions}
@@ -447,8 +696,11 @@ function CommunityVersionViewer({
             });
           }
         }}
-        onView={(no) => void navigate(designerPath(flowKey, no, currentTab))}
-        onActivate={handleActivate}
+        onView={(no) => void navigate(versionPath(no))}
+        onActivate={(target) => {
+          if (target.no !== version.no || peopleFinished())
+            confirmation.ask(target);
+        }}
       />
       {access.remove ? (
         <DeleteDialog
@@ -463,7 +715,7 @@ function CommunityVersionViewer({
 
 /**
  * Coarse-grained `VersionWorkbenchSlot`: renders the registered Pro designer workbench when the commercial extension is
- * installed, or the community version page with the designer's tabs, read-only, otherwise.
+ * installed, or the community version page with the designer's tabs otherwise, where only people can be changed.
  */
 export default function VersionPageContent(): ReactElement {
   const approvalClientSlots = useApprovalSlots();

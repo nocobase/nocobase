@@ -9,14 +9,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     addHint:
       '通知テンプレートは、その業務イベントを担当するプラグインがコードで追加します。追加するには、次のプロンプトを開発エージェントに渡してください。',
     agentPrompt:
-      'この NocoBase アプリケーションに通知テンプレートを追加してください。まず {{skill}} Skill、特に {{reference}} を読んでください。\n\n業務イベントを担当するプラグインのサーバー側 service provider で、{{boot}} の中で {{module}} から {{registry}} を解決し、{{register}} を次の内容で呼び出します：{{id}} のような固定の id、contributor（パッケージ名）と contributorLabel、category・name・trigger・recipients・businessRule、locales と languagePolicy、説明付きの variables、{{policies}} のようなチャネルポリシー、副作用のない {{content}} ビルダー、架空のデータによる sample。{{register}} が返す解除コールバックを保持し、{{shutdown}} で呼び出してください。\n\n管理者向けの文言はすべて {{text}} の形で書き、defaultValue は英語にして、プラグインが対応するすべての言語のクライアントロケールファイルにキーを追加してください。\n\n業務コードから {{service}} を通じて送信します：{{notify}}。同じイベントが繰り返されても通知が一度だけ送られるよう、idempotencyKey は業務イベントから生成してください。\n\nプラグインの既存のサーバーテストと同じ場所に、テンプレートを登録して通知するテストを追加し、プラグインの lint・typecheck・test を実行してから、変更したファイルの一覧と、テンプレートが表示される場所（システム設定 › 通知 › 通知テンプレート）を報告してください。',
+      'この NocoBase アプリケーションに通知テンプレートを追加してください。まず {{skill}} Skill、特に {{reference}} を読んでください。\n\n業務イベントを担当するプラグインのサーバー側 service provider で、{{boot}} の中で {{module}} から {{service}} を解決し、{{register}} を次の内容で呼び出します：{{id}} のような固定の id、contributor（パッケージ名）と contributorLabel、category、name、trigger、recipients、businessRule、languagePolicy、説明付きの variables、{{policies}} のようなチャネルポリシー、各言語のタイトルと本文を含む {{defaults}}、架空のデータによる sample。{{register}} が返す解除コールバックを保持し、{{shutdown}} で呼び出してください。\n\n管理者向けの文言はすべて {{text}} の形で書き、defaultValue は英語にして、プラグインが対応するすべての言語のクライアントロケールファイルにキーを追加してください。\n\n業務コードから {{service}} を通じて送信します：{{send}}。同じイベントが繰り返されても通知が一度だけ送られるよう、idempotencyKey は業務イベントから生成してください。一度だけ使うリンクやコードの場合は {{directOnly}} を宣言し、代わりに {{sendDirect}} で送信してください。配信ログには記録されません。\n\nプラグインの既存のサーバーテストと同じ場所に、テンプレートを登録して通知するテストを追加し、プラグインの lint、typecheck、test を実行してから、変更したファイルの一覧と、テンプレートが表示される場所（システム設定 › 通知 › 通知テンプレート）を報告してください。',
     messageTitle: 'タイトル',
     messageBody: '本文',
     save: '保存',
     invalidTemplate:
       '不明な変数があるか、テンプレートの形式が正しくありません。',
-    templateChanged:
-      'このテンプレートは変更されています。再読み込みしてから保存してください。',
+    directOnly: '同期の直接送信のみ',
+    directOnlyHint: '同期の直接送信のみで、配信ログには記録されません。',
+    conflictTitle: 'ほかのユーザーがこの文面を変更しました',
+    conflictHint:
+      '保存されていません。残したい変更をコピーしてから、最新の文面を読み込んでください。',
+    loadLatest: '変更を破棄して最新の文面を読み込む',
     title: '通知テンプレート',
     filters: 'テンプレートを絞り込む',
     search: '通知テンプレートを検索',
@@ -76,7 +80,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       'チャネルが未設定です。「チャネル」タブで追加または有効化してください。',
     notEditable:
       'このテンプレートの文面はプラグインのコードで定義されており、ここでは変更できません。',
-    reload: '再読み込み',
     restore: '組み込みの文面に戻す',
     restoreDescription:
       '{{language}}のカスタムのタイトルと本文を削除し、組み込みの文面に戻します。',
@@ -87,9 +90,42 @@ const jaJP: LocaleResource<typeof enUS> = {
     text: '文面',
     unknownVariables:
       '不明な変数があります：{{variables}}。修正してから保存してください。',
+    fillDefault: 'デフォルトの文面を入力',
+    fillShared: '共通の文面を入力',
+    blankText:
+      '空白だけでは保存できません。文面を入力するか、空にしてデフォルトの文面を使用してください。',
+    unmatchedBraces:
+      '波かっこ {{braces}} が対になっていません。変数は {{example}} のように入力してください。',
+    searchVariables: '変数を検索',
+    noMatchingVariables: '一致する変数はありません',
+    lastChangedBy: '最終変更：{{name}}、{{time}}',
+    lastChanged: '最終変更：{{time}}',
     unsaved: '未保存の変更があります',
     emptyHint:
       'プラグインがコードでテンプレートを登録すると、ここに表示されます。',
+    statusFilter: 'テンプレート状態',
+    allTemplates: 'すべてのテンプレート',
+    customizedOnly: '変更済みのみ',
+    channelOverridesOnly: 'チャネル専用テンプレートあり',
+    templateMode: 'テンプレート構成',
+    sharedDefaultAll: '全チャネル共通テンプレート',
+    sharedDefaultLabel: '共通テンプレート',
+    modifiedBadge: '変更済み',
+    sharedDefaultTab: '共通（デフォルト）',
+    addChannelOverride: 'チャネル専用テンプレートを追加',
+    removeChannelOverride: 'このチャネルを削除',
+    removeChannelTitle: 'チャネル専用テンプレートを削除しますか？',
+    removeChannelDescription:
+      '{{language}}の「{{channel}}」専用テンプレートを削除し、共通テンプレートに戻します。',
+    channelOverrideRemoved: 'チャネル専用テンプレートを削除しました。',
+    channelOverrideHint:
+      '「{{channel}}」チャネルのみを上書きします。削除すると共通テンプレートに戻ります。',
+    policySummary:
+      'デフォルト方針とチャネル（ここでの変更は共通テンプレートを継承する通知に反映されます）',
+    showDetails: '展開',
+    hideDetails: '折りたたむ',
+    emailAutoLinkHint:
+      'メール本文にリンク変数が含まれない場合、送信時にリンクが自動追加されます。',
   },
   logs: {
     deliveryOperations: '配信状況',
@@ -232,7 +268,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       requestsPer_other: '回 /',
       window: '期間',
       seconds_one: '秒',
+      days_one: '日',
       seconds_other: '秒',
+      days_other: '日',
       saved: '実行設定を保存しました',
       saveFailed: '設定を保存できませんでした。',
       readonly: {
@@ -295,7 +333,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このチャネルに設定されたグループまたは宛先に、テストメッセージを1件送信します。結果は配信ログに表示されます。',
     testSend: 'テストを送信',
     testSent:
-      'テストを受け付けました · 記録 {{id}}。過去24時間の件数を更新しました。',
+      'テストを受け付けました（記録 {{id}}）。過去24時間の件数を更新しました。',
     testFailed: 'テストを送信できませんでした。',
     attention: '要確認',
     builtinBadge: '組み込み',
@@ -410,6 +448,34 @@ const jaJP: LocaleResource<typeof enUS> = {
       unknown: '結果不明',
       pending: '待機中',
       accepted: '受付済み',
+      skipped: 'スキップ',
+    },
+    skipped: {
+      search: '通知 ID、送信元の名前または ID（完全一致）',
+      reasonsColumn: 'スキップの理由',
+      back: '配信の詳細に戻る',
+      deliveriesColumn: '配信数',
+      view: 'スキップされた受信者を表示',
+      title: 'スキップされた受信者',
+      hint: 'この通知が送信されなかった人とその理由です。',
+      empty: 'この通知でスキップされた人はいません。',
+      limited: '全{{total}}件のうち最初の{{shown}}件を表示しています。',
+      emptyTitle: 'スキップされた通知はありません',
+      noResults: '条件に一致するスキップされた通知はありません',
+      nobody:
+        'すべての受信者がスキップされたため、この通知は誰にも届いていません。',
+      reasons: {
+        preference: '受信者がオフに設定',
+        no_channel: '利用できるチャネルなし',
+        no_recipient: 'チャネルの宛先なし',
+      },
+      reasonHints: {
+        preference: '受信者が自分の通知設定でこのチャネルをオフにしています。',
+        no_channel:
+          'この種類の有効なチャネルがありません。「チャネル」タブで追加するか有効にしてください。',
+        no_recipient:
+          '受信者のアカウントに、このチャネルで送信できる宛先やデバイスがありません。',
+      },
     },
     channel: 'チャネル',
     kind: '通知テンプレート',

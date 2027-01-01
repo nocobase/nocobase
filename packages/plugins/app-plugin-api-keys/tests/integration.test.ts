@@ -18,19 +18,13 @@ import { createTestJobExecutorService } from '@nocobase/jobs/testing';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
-import { i18nToken } from '@nocobase/app-server/i18n';
-import {
-  notificationServiceToken,
-  notificationUserLocalesToken,
-  type NotificationService,
-} from '@nocobase/app-plugin-notification/server';
-import { createTestI18nRuntime } from '@nocobase/i18n/testing';
+import { notificationServiceToken } from '@nocobase/notification';
+import { createTestNotificationRuntime } from '@nocobase/notification/testing';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { ApiKeysProvider } from '../server/providers/index.js';
 import { scopedApiKeysToken, idleApiKeysToken } from '../server/tokens.js';
 import { apiKey } from '../server/api-keys.js';
-import serverLocales from '../server/locales/index.js';
 
 const require = createRequire(import.meta.url);
 const BASE_URL = 'http://localhost/api/auth';
@@ -144,6 +138,34 @@ describe('API keys', () => {
     }
   });
 
+  it('skips delivery without a notification host', async () => {
+    await issueKey('offline');
+    await database
+      .connection()
+      .query.updateTable('apikey')
+      .set({ metadata: JSON.stringify({ idleDisableDays: 30 }) })
+      .where('name', '=', 'offline')
+      .execute();
+    const container = new ServiceContainer();
+    container.instance(authenticationToken, auth);
+    container.instance(databaseManagerToken, database);
+    const provider = new ApiKeysProvider({
+      container,
+      config: { get: () => undefined },
+    } as unknown as AppPluginApplication);
+    provider.register();
+    await provider.boot();
+    try {
+      expect(
+        await container
+          .resolve(idleApiKeysToken)
+          .sweep(new Date(Date.now() + 25 * 86400000)),
+      ).toMatchObject({ reminded: 1 });
+    } finally {
+      await provider.shutdown();
+    }
+  });
+
   it('reminds each person of an idle key in the language they chose', async () => {
     await issueKey('idle');
     const db = database.connection();
@@ -152,40 +174,50 @@ describe('API keys', () => {
       .set({ metadata: JSON.stringify({ idleDisableDays: 30 }) })
       .where('name', '=', 'idle')
       .execute();
-    const sent: Parameters<NotificationService['send']>[0][] = [];
+    const owner = await db
+      .repository('user')
+      .findOne({ filter: { email: OWNER.email } });
+    const runtime = createTestNotificationRuntime({
+      preset: 'default',
+      users: { [String(owner!.id)]: { locale: 'ja-JP' } },
+    });
     const container = new ServiceContainer();
     container.instance(authenticationToken, auth);
     container.instance(databaseManagerToken, database);
-    container.instance(
-      i18nToken,
-      await createTestI18nRuntime({
-        namespaces: { '@nocobase/app-plugin-api-keys': serverLocales },
-      }),
-    );
-    container.instance(notificationUserLocalesToken, {
-      resolve: async (userIds) =>
-        new Map(userIds.map((userId) => [userId, 'ja-JP'])),
-    });
-    container.instance(notificationServiceToken, {
-      send: async (input: (typeof sent)[number]) => {
-        sent.push(input);
-      },
-    } as unknown as NotificationService);
+    container.instance(notificationServiceToken, runtime);
     const provider = new ApiKeysProvider({
       container,
       config: { get: () => undefined },
     } as unknown as AppPluginApplication);
     provider.register();
-
+    await provider.boot();
+    for (const id of ['apiKeys.idle', 'apiKeys.expiring'])
+      expect(runtime.templates.kind(id)?.policies).toEqual([
+        { type: 'in-app', policy: 'required', adjustable: false },
+      ]);
+    for (const id of ['apiKeys.idle', 'apiKeys.expiring']) {
+      const view = runtime.templates.get(id)!;
+      for (const label of [
+        view.category,
+        view.name,
+        view.trigger,
+        view.recipients,
+        view.businessRule,
+        view.languagePolicy,
+        ...view.variables.map((v) => v.description),
+      ])
+        expect(label).toMatchObject({
+          ns: '@nocobase/app-plugin-api-keys',
+          key: expect.any(String),
+          defaultValue: expect.any(String),
+        });
+    }
     await container
       .resolve(idleApiKeysToken)
-      .sweep(new Date(Date.now() + 25 * 86_400_000));
-
-    expect(sent).toHaveLength(1);
-    const { title, body } = sent[0]!.messages.inbox as {
-      title: string;
-      body: string;
-    };
+      .sweep(new Date(Date.now() + 25 * 86400000));
+    expect(runtime.sent).toHaveLength(1);
+    const { title, body } = runtime.sent[0]!.content;
+    await provider.shutdown();
     expect(title).toBe('API キー「idle」はまもなく無効になります');
     // The date is written the way the language writes it, not as the ISO day.
     expect(body).toMatch(/「idle」.*\d{4}年\d{1,2}月\d{1,2}日/u);
@@ -283,10 +315,11 @@ describe('API keys', () => {
       });
       const { key } = (await created.json()) as { key: string };
       const headers = { 'x-api-key': key };
-      expect(
-        (await call('/update-user', { headers, body: { name: 'Before' } }))
-          .status,
-      ).toBe(200);
+      const active = await auth.handler(
+        new Request(`${BASE_URL}/get-session`, { headers }),
+      );
+      expect(active.status).toBe(200);
+      expect(await active.json()).toMatchObject({ user: { id: user.id } });
 
       await database
         .connection()
@@ -305,7 +338,7 @@ describe('API keys', () => {
         const response = await call(path, { headers, body });
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({
-          code: 'ACCOUNT_DISABLED',
+          code: 'SCOPED_KEY_FORBIDDEN',
         });
       }
       const session = await auth.handler(

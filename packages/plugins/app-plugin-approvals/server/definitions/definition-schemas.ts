@@ -4,6 +4,7 @@ import {
   type FlowSchemaOptions,
 } from '../../shared/schemas/flow.js';
 import { envSchema, type JsonSchema } from '../../shared/schemas/index.js';
+import { LEGACY_ENV_SCOPE } from '../../shared/user-scope.js';
 import type { ApprovalCheckContext } from './check.js';
 
 // Ajv supplies the failing parent schema in verbose mode. Identity distinguishes an
@@ -20,6 +21,7 @@ function markExtensionPoints(flow: JsonSchema, env: JsonSchema): void {
     settings,
     props(settings).onEmpty,
     props(defs.person).type,
+    props(defs.node).type,
     defs.approve,
     defs.handle,
     defs.cc,
@@ -43,6 +45,7 @@ export function definitionSchemas(context: ApprovalCheckContext): {
   const empty = new Set<string>();
   const people = new Set([
     'env',
+    LEGACY_ENV_SCOPE,
     'applicant',
     ...(context.userScopes?.list().map((t) => t.key) ?? ['role', 'users']),
   ]);

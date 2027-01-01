@@ -28,6 +28,7 @@ import authenticationPlugin, {
   defineAuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import { defineUsersConfig } from '../../../../server/config.js';
+import acceptInvitation from '../../../../server/routes/invitations/accept.js';
 import usersPlugin from '../../../../server/plugin.js';
 
 /**
@@ -108,7 +109,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
   }),
   plugins: defineServerPlugins([
     authenticationPlugin,
-    { ...usersPlugin, routes: [] },
+    { ...usersPlugin, routes: [acceptInvitation] },
   ]),
   serviceProviders: [MemoryConfigStoreProvider],
   routes: [],

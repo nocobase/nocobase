@@ -88,6 +88,21 @@ const requestHash = (value: unknown): string =>
   sha256(canonicalJson(z.json().parse(value)));
 const requireAction = (context: AuthorizationContext, action: string) =>
   context.require(actionAccess('kb.indexing', action));
+// Unknown provider errors can describe one document, including HTTP 413 and unrecognized 400 responses.
+const generationFailures = new Set([
+  'INDEXING_MODEL_AUTH_FAILED',
+  'INDEXING_MODEL_QUOTA_EXCEEDED',
+  'INDEXING_MODEL_CONFIG_INVALID',
+  'INDEXING_MODEL_UNKNOWN',
+  'INDEXING_MODEL_CHANGED',
+  'INDEXING_STORAGE_AUTH_FAILED',
+  'INDEXING_STORAGE_PERMISSION_DENIED',
+  'INDEXING_STORAGE_SCHEMA_UNAVAILABLE',
+  'INDEXING_VECTOR_EXTENSION_MISSING',
+  'INDEXING_INSTANCE_UNKNOWN',
+  'INDEXING_TARGET_OWNERSHIP_CONFLICT',
+]);
+
 /** Spaces per query of a search's capture, within every database's limit on listed values. */
 const CAPTURE_BATCH = 100;
 const spaceRows = z.array(z.object({ spaceId: z.string() }));
@@ -444,8 +459,14 @@ export function createKnowledgeIndexing(
     const cutoff = new Date(new Date(now()).getTime() - 300000).toISOString();
     const pending = await tx(async (conn, settings) => {
       const generations: string[] = [];
+      let stopped: string | undefined;
       if (settings.buildingGenerationId) {
         const g = await current(conn, settings, settings.buildingGenerationId);
+        if (
+          g?.state === 'failed' &&
+          targetOf(g).lifecycle.errorRetryable === false
+        )
+          stopped = g.id;
         if (g && canScan(g)) {
           const life = targetOf(g).lifecycle;
           if (
@@ -459,6 +480,7 @@ export function createKnowledgeIndexing(
       const work = await workRepo(conn).findMany({
         filter: (f) =>
           f.and([
+            ...(stopped ? [f.string('generationId').ne(stopped)] : []),
             f.string('state').eq('pending'),
             f.or([
               f.date('lastDispatchedAt').empty(),
@@ -858,11 +880,25 @@ export function createKnowledgeIndexing(
             updatedAt: now(),
           },
         });
-        if (!failure.retryable && settings.buildingGenerationId === g.id)
+        const data = targetOf(g);
+        if (
+          !failure.retryable &&
+          settings.buildingGenerationId === g.id &&
+          data.lifecycle.errorRetryable !== false &&
+          generationFailures.has(failure.reason)
+        )
           await generationsRepo(conn).updateMany({
             filter: { id: g.id },
             values: {
               state: 'failed',
+              target: {
+                ...data,
+                lifecycle: {
+                  ...data.lifecycle,
+                  lastActivityAt: now(),
+                  errorRetryable: false,
+                },
+              },
               errorReason: failure.reason,
               errorMessage: 'Knowledge indexing failed.',
               updatedAt: now(),
@@ -1106,7 +1142,7 @@ export function createKnowledgeIndexing(
       const failure = indexingFailure(error);
       await tx(async (conn, settings) => {
         const g = await current(conn, settings, payload.generationId);
-        if (!g || g.scanComplete) return;
+        if (!g || !canScan(g)) return;
         const data = targetOf(g);
         await generationsRepo(conn).updateMany({
           filter: { id: g.id },

@@ -672,7 +672,7 @@ describe('The default System settings menu', () => {
     const routes = resolveAppClientContributions(
       contributions(
         defineSystemSettingsRoutes([
-          // As @nocobase/app-plugin-organization declares its category.
+          // A category can group settings pages contributed by a plugin.
           {
             name: 'organization',
             category: true,

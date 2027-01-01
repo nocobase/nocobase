@@ -1,4 +1,4 @@
-import { fieldChanges } from '../documents/changes.js';
+import { fieldChanges, mergeFieldChanges } from '../documents/changes.js';
 import { checkPersonFields } from '../documents/relations.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import {
@@ -22,7 +22,7 @@ import type {
 import { numericDocumentValues } from '../documents/fields.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { chooseBranch, nodeAfter } from './flow.js';
+import { matchChildren, chooseBranch, nodeAfter } from './flow.js';
 import { type EventAction, type NodeRunRow, type TaskRow } from './rows.js';
 
 import { fail } from './errors.js';
@@ -43,12 +43,95 @@ import type { EngineContext } from './context.js';
 import type { ApprovalKernel } from './kernel.js';
 import type { ApprovalNodeContext, NodeResult } from '../node-types.js';
 export class Progression {
+  private async scope(op: Operation, stepKeys: readonly string[]) {
+    const keys = new Set(stepKeys);
+    const steps = new Map<
+      string,
+      { outcome: string | null; values?: unknown }
+    >();
+    for (const key of stepKeys) {
+      const place = op.model.places.get(key);
+      if (place?.container && place.parent) {
+        keys.add(place.parent.node);
+        steps.set(key, { outcome: null });
+      }
+    }
+    const record = JSON.parse(
+      (await this.ctx.transitions.documentOf(op)).data,
+    ) as JsonObject;
+    const applicant = await this.ctx.store.user(op.db, op.run.initiatorId);
+    const results = keys.size
+      ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+          filter: (f) =>
+            f.and([
+              f.number('runId').eq(op.run.id),
+              f.or([...keys].map((key) => f.string('nodeKey').eq(key))),
+            ]),
+          select: (s) => s.fields('status', 'nodeKey', 'outcome', 'ext'),
+          sort: (s) => s.field('id').asc(),
+        })
+      : [];
+
+    // Each new visit invalidates every child result, including children omitted this time.
+    for (const row of results) {
+      const node = op.model.places.get(row.nodeKey)?.node;
+      if (node?.type === 'plugin')
+        for (const branch of node.container?.branches ?? [])
+          steps.set(branch.key, { outcome: null });
+      if (row.status === 'completed')
+        steps.set(row.nodeKey, {
+          outcome: row.outcome,
+          values: row.ext?.values,
+        });
+    }
+    return {
+      values: numericDocumentValues(op.model, record),
+      relationKey: (field: string) =>
+        op.model.documentModel.properties[field]?.source?.targetKey,
+      steps,
+      ...(applicant ? { applicant } : {}),
+    };
+  }
+  /** The visits of `parent`'s child steps, in the order they were entered. */
+  public async children(
+    db: DatabaseConnection,
+    parent: NodeRunRow,
+  ): Promise<NodeRunRow[]> {
+    const rows = await db
+      .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+      .findMany({
+        filter: (f) =>
+          f.and([
+            f.number('runId').eq(parent.runId),
+            f.number('id').gt(parent.id),
+          ]),
+        sort: (s) => s.field('id').asc(),
+      });
+    return rows.filter((row) => row.ext?.containerRunId === String(parent.id));
+  }
+  private async cancelChildren(op: Operation, parent: NodeRunRow) {
+    for (const row of await this.children(op.db, parent)) {
+      if (row.status !== 'active') continue;
+      const node = op.model.places.get(row.nodeKey)?.node;
+      if (node?.type !== 'approve' && node?.type !== 'handle')
+        fail('INVALID_ARGUMENT', 'Unsupported child node.');
+      await this.ctx.store.cancelOpen(op, row);
+      await this.ctx.store.finishNodeRun(op, row, 'cancelled', null);
+      await this.ctx.hooks.afterLeave(op, node, row, 'cancelled');
+    }
+  }
   private async pluginContext(
     op: Operation,
     nodeRun: NodeRunRow,
     compiled: unknown,
   ): Promise<ApprovalNodeContext<unknown>> {
-    return {
+    const node = op.model.places.get(nodeRun.nodeKey)?.node;
+    const container =
+      node?.type === 'plugin' &&
+      this.ctx.options.extensions?.nodeTypes.get(node.pluginType)?.container
+        ? node.container
+        : undefined;
+    const context: ApprovalNodeContext<unknown> = {
       db: op.db,
       values: JSON.parse(
         (await this.ctx.transitions.documentOf(op)).data,
@@ -59,6 +142,63 @@ export class Progression {
       compiled,
       afterCommit: (callback) => op.tx.afterCommit(callback),
     };
+    if (container)
+      context.container = {
+        children: () => this.children(op.db, nodeRun),
+        matched: async () => {
+          const { keys, errors } = matchChildren(
+            container.branches,
+            await this.scope(op, container.stepKeys),
+          );
+          if (errors.length)
+            await this.ctx.store.event(
+              op,
+              'extension',
+              {
+                nodeType: nodeRun.nodeType,
+                nodeRunId: String(nodeRun.id),
+                // Evaluation diagnostics can contain the value of a hidden field.
+                errors: errors.map(({ branch, message }) => ({
+                  branch,
+                  message: message.includes('empty value')
+                    ? 'Empty value'
+                    : message === 'Division by zero'
+                      ? message
+                      : 'Condition evaluation failed',
+                })),
+              },
+              undefined,
+              nodeRun.nodeKey,
+              nodeRun,
+              null,
+            );
+          return keys;
+        },
+        enterChildren: async (keys, ext) => {
+          if (
+            new Set(keys).size !== keys.length ||
+            (await this.children(op.db, nodeRun)).length
+          )
+            fail('INVALID_ARGUMENT', 'Duplicate child entry.');
+          if (ext) {
+            await op.db
+              .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+              .updateMany({ filter: { id: nodeRun.id }, values: { ext } });
+            context.nodeRun = { ...nodeRun, ext };
+          }
+          for (const key of keys) {
+            const child = op.model.places.get(key);
+            if (
+              !child?.container ||
+              child.parent?.node !== nodeRun.nodeKey ||
+              (child.node.type !== 'approve' && child.node.type !== 'handle')
+            )
+              fail('INVALID_ARGUMENT', 'Invalid container child.');
+            await this.enterWork(op, child.node, String(nodeRun.id));
+          }
+        },
+      };
+    return context;
   }
   private async settlePlugin(
     op: Operation,
@@ -72,6 +212,7 @@ export class Progression {
         'FEATURE_UNAVAILABLE',
         'Missing approval node type: ' + nodeRun.nodeType,
       );
+    if (plugin.container) await this.cancelChildren(op, nodeRun);
     if (result.kind === 'complete') {
       if (!plugin.outcomes.includes(result.outcome))
         fail('INVALID_ARGUMENT', 'Undeclared approval node outcome.');
@@ -81,7 +222,7 @@ export class Progression {
       op.action = {
         type: result.kind,
         comment: result.cause ? null : op.conclusionComment,
-        actorId: null,
+        actorId: result.actorId ?? null,
       };
     }
     let changes: JsonObject | undefined;
@@ -96,13 +237,14 @@ export class Progression {
         op.model,
         document,
         nodeRun.nodeKey,
-        op.run.initiatorId,
+        { id: op.run.initiatorId },
         result.save,
         false,
         true,
       );
       await checkPersonFields(op.db, op.model, edited, snapshots);
       changes = fieldChanges(previous, edited);
+      op.changes = mergeFieldChanges(op.changes, changes);
       await this.ctx.data.storeEdits(op, document, edited, snapshots);
       context.values = edited;
     }
@@ -111,6 +253,7 @@ export class Progression {
     const ext =
       values || result.cause
         ? {
+            ...nodeRun.ext,
             ...(values ? { values } : {}),
             ...(result.cause ? { cause: result.cause } : {}),
           }
@@ -151,6 +294,18 @@ export class Progression {
     );
     if (!this.ctx.options.simulateNodes)
       await plugin.leave?.({ ...context, nodeRun: ended }, 'completed');
+    const node = op.model.places.get(nodeRun.nodeKey)?.node;
+    if (node?.type !== 'plugin') return;
+    if (result.kind === 'complete')
+      await this.ctx.hooks.afterLeave(op, node, ended, result.outcome);
+    else
+      op.leaving = {
+        node,
+        run: ended,
+        ...(result.kind === 'return'
+          ? { outcome: 'returned', target: 'applicant' }
+          : { outcome: result.kind === 'reject' ? 'rejected' : 'cancelled' }),
+      };
   }
   public async resume({
     nodeRunId,
@@ -274,7 +429,9 @@ export class Progression {
           row,
           null,
         );
-        if (!plugin || this.ctx.options.simulateNodes) return 'wait';
+        if (!plugin) return 'wait';
+        await this.ctx.hooks.afterEnter(op, node, row);
+        if (this.ctx.options.simulateNodes && !plugin.container) return 'wait';
         const context = await this.pluginContext(op, row, node.compiled);
         const result = await plugin.enter(context);
         if (result.kind === 'wait') return 'wait';
@@ -282,34 +439,7 @@ export class Progression {
         return { next: nodeAfter(op.model, node.key) };
       }
       case 'branch': {
-        const record = JSON.parse(
-          (await this.ctx.transitions.documentOf(op)).data,
-        ) as JsonObject;
-        const applicant = await this.ctx.store.user(op.db, op.run.initiatorId);
-        const results = node.stepKeys.length
-          ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
-              filter: (f) =>
-                f.and([
-                  f.number('runId').eq(op.run.id),
-                  f.string('status').eq('completed'),
-                  f.or(node.stepKeys.map((key) => f.string('nodeKey').eq(key))),
-                ]),
-              select: (s) => s.fields('nodeKey', 'outcome', 'ext'),
-              sort: (s) => s.field('id').asc(),
-            })
-          : [];
-        const choice = chooseBranch(node, {
-          values: numericDocumentValues(op.model, record),
-          relationKey: (field) =>
-            op.model.documentModel.properties[field]?.source?.targetKey,
-          steps: new Map(
-            results.map(({ nodeKey, outcome, ext }) => [
-              nodeKey,
-              { outcome, values: ext?.values },
-            ]),
-          ),
-          ...(applicant ? { applicant } : {}),
-        });
+        const choice = chooseBranch(node, await this.scope(op, node.stepKeys));
         const nodeRun = await this.ctx.store.createNodeRun(
           op,
           node,
@@ -367,12 +497,14 @@ export class Progression {
   private async enterWork(
     op: Operation,
     node: WorkNode,
+    containerRunId?: string,
   ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
     const nodeRun = await this.ctx.store.createNodeRun(
       op,
       node,
       'active',
       null,
+      containerRunId ? { containerRunId } : undefined,
     );
     const people = await this.arriving(op, node, nodeRun);
     if (people.length === 0) {
@@ -480,9 +612,20 @@ export class Progression {
         return true;
       }
       if (verdict.kind === 'fail') {
+        if (nodeRun.ext?.containerRunId) {
+          await this.ctx.store.cancelOpen(op, nodeRun);
+          await this.ctx.store.finishNodeRun(
+            op,
+            nodeRun,
+            'completed',
+            'rejected',
+          );
+          await this.ctx.hooks.afterLeave(op, node, nodeRun, 'rejected');
+          return true;
+        }
         op.conclusion = 'reject';
         op.conclusionComment = rejectionComment;
-        op.leaving = { node, run: nodeRun };
+        op.leaving = { node, run: nodeRun, outcome: 'rejected' };
         return false;
       }
       let changed = false;
@@ -643,9 +786,55 @@ export class Progression {
     node: WorkNode,
     rejectionComment: string | null = null,
   ): Promise<void> {
-    if (await this.autoProcess(op, nodeRun, node, rejectionComment))
-      return this.walk(op, nodeAfter(op.model, node.key));
-    op.position = node.key;
+    const settled = await this.autoProcess(op, nodeRun, node, rejectionComment);
+    if (!nodeRun.ext?.containerRunId) {
+      if (settled) return this.walk(op, nodeAfter(op.model, node.key));
+      op.position = node.key;
+      return;
+    }
+    if (settled) await this.finishChild(op, nodeRun);
+  }
+  public async finishChild(
+    op: Operation,
+    child: NodeRunRow,
+    /** Where the child returned the document, which closes the container. */
+    returnedTo?: string,
+  ): Promise<void> {
+    const id = child.ext?.containerRunId;
+    if (!id) return;
+    const parent = await this.ctx.store.nodeRun(op.db, id);
+    const node = op.model.places.get(parent.nodeKey)?.node;
+    const plugin = this.ctx.options.extensions?.nodeTypes.get(parent.nodeType);
+    if (
+      node?.type !== 'plugin' ||
+      !plugin?.container ||
+      parent.status !== 'active' ||
+      String(parent.runId) !== String(op.run.id)
+    )
+      fail('FEATURE_UNAVAILABLE', 'Missing active container.');
+    const context = await this.pluginContext(op, parent, node.compiled);
+    if (returnedTo !== undefined) {
+      await this.cancelChildren(op, parent);
+      await this.ctx.store.finishNodeRun(op, parent, 'cancelled', null);
+      if (!this.ctx.options.simulateNodes)
+        await plugin.leave?.(context, 'cancelled');
+      await this.ctx.hooks.afterLeave(
+        op,
+        node,
+        parent,
+        'cancelled',
+        returnedTo,
+      );
+      return;
+    }
+    const result = await plugin.container.onChildSettle(
+      context,
+      await this.ctx.store.nodeRun(op.db, child.id),
+    );
+    if (result.kind === 'wait') return;
+    await this.settlePlugin(op, context, result);
+    if (!op.conclusion)
+      await this.walk(op, nodeAfter(op.model, parent.nodeKey));
   }
 
   /** Replace the holder of a seat, retaining its position and reparenting dependent tasks atomically. */

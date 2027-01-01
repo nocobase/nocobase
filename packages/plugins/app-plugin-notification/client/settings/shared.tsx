@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
-import { isNotificationTarget } from '../../shared/target.js';
+import { isNotificationTarget } from '@nocobase/notification/shared';
 import { useNotificationText, type RequestFailure } from '../text.js';
 import {
   familyIcon,

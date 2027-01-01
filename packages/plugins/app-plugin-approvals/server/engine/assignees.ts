@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import type { ApprovalPeopleDirectory } from './people.js';
-import type { UsesScope, UserScopeCondition } from '../../shared/user-scope.js';
+import {
+  isPeopleField,
+  type EnvLists,
+  type PeopleField,
+  type UserScopeCondition,
+} from '../../shared/user-scope.js';
 import { placedNodes } from '../../shared/definition/node-paths.js';
 import type { Flow } from '../../shared/definition/types.js';
 
 export interface AssigneeResolver<T = unknown> {
   readonly key: string;
   readonly positions?: readonly Position[];
-  /** Bind the start or handling step to its environment scope, including on import and activation. */
-  readonly usesScope?: boolean;
   readonly fields?: import('../../shared/schemas/flow.js').DefinitionFields;
   readonly unavailable?: (
     context: import('../definitions/check.js').ApprovalCheckContext,
@@ -27,20 +30,20 @@ export interface AssigneeResolver<T = unknown> {
       db?: import('@nocobase/db').DatabaseConnection;
       nodeKey: string;
       initiatorId: string;
-      scope: readonly UserScopeCondition[];
     },
   ): Promise<readonly string[]>;
 }
 
-export function scopeLookup(
+export function environmentLists(
   extensions: readonly import('../spi.js').ApprovalCheckExtension[] | undefined,
-): UsesScope {
-  const envLists = extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [];
+): EnvLists {
+  const lists = extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [];
   const seen = new Set<string>();
-  for (const { owner, name } of envLists) {
+  for (const { owner, name } of lists) {
     const key = owner + '.' + name;
     if (
       !/^[a-z][a-zA-Z0-9_]*$/.test(name) ||
+      isPeopleField(name) ||
       ['users', 'scope', 'constructor'].includes(name) ||
       seen.has(key)
     )
@@ -49,14 +52,8 @@ export function scopeLookup(
   }
   for (const { runtime } of extensions ?? [])
     for (const { type, envUsers } of runtime.nodeTypes.values())
-      if (envUsers) envLists.push({ owner: type, name: 'users', ...envUsers });
-  return Object.assign(
-    (type: string) =>
-      extensions?.some(
-        ({ runtime }) => runtime.assignees.get(type)?.usesScope,
-      ) ?? false,
-    { envLists },
-  );
+      if (envUsers) lists.push({ owner: type, name: 'users', ...envUsers });
+  return lists;
 }
 
 export const applicant: AssigneeResolver = {
@@ -71,7 +68,10 @@ export interface ApprovalSelection {
   condition: UserScopeCondition;
   path: string;
   position: Position;
+  /** `start` or the key of the node. */
   key: string;
+  /** The people of the step itself, which an environment can replace; absent for the lists of an extension. */
+  field?: PeopleField;
 }
 export function* selections(
   flow: Flow,
@@ -85,6 +85,7 @@ export function* selections(
       path: '/start/initiators/' + i,
       position: 'initiator',
       key: 'start',
+      field: 'initiators',
     };
   for (const { node, pointer } of placedNodes(flow.nodes)) {
     if (node.type === 'cc') {
@@ -94,6 +95,7 @@ export function* selections(
           path: pointer + '/to/' + i,
           position: 'cc',
           key: node.key,
+          field: 'to',
         };
     } else if (node.type === 'approve' || node.type === 'handle')
       for (const [i, condition] of [node.assignee].flat().entries())
@@ -105,6 +107,7 @@ export function* selections(
             (Array.isArray(node.assignee) ? '/' + i : ''),
           position: 'assignee',
           key: node.key,
+          field: 'assignee',
         };
   }
 }

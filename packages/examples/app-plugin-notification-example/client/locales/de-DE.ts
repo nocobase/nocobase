@@ -77,6 +77,8 @@ const deDE: LocaleResource<typeof enUS> = {
     next: 'Weiter',
     page: 'Seite {{page}}',
     add: 'Neue Aufgabe',
+    createdWithoutNotification:
+      'Aufgabe erstellt, aber die Benachrichtigung konnte nicht gesendet werden.',
     drawerTitle: 'Neue Aufgabe',
     drawerDescription:
       'Beim Erstellen einer Aufgabe werden deren grundlegende Informationen an den Beauftragten gesendet.',

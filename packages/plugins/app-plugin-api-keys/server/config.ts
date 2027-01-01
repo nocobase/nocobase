@@ -2,7 +2,7 @@
  * `apiKeys` in the application's configuration. The four key rules an administrator changes in System settings › API
  * keys › Key rules are writable and read on every use, so a value saved from the page, `config.yml`, an environment
  * variable or `config.locked` decide them in the configuration's usual order. Which administration routes are mounted
- * and the reminder channel are the deployment's and need a restart.
+ * is decided at deployment and requires a restart.
  *
  * In the configuration `0` means "no limit" for `personalMaxDays` and "off" for `idleDisableDays`; a `null` or a
  * missing value in `config.yml` means the same. The HTTP API and the page show both as `null`.
@@ -23,8 +23,8 @@ export interface ApiKeysConfig {
   /** Mount the system key management HTTP API. Defaults to true. */
   readonly systemApiKeyRoutes?: boolean;
   /**
-   * Whether a person may create a key that is them in full ("same as me": `permissions: null`). Off unless set: such a
-   * key can do everything its owner can, account endpoints included. Keys that exist keep working either way.
+   * Allow personal keys to inherit the owner’s permissions ("same as me": `permissions: null`). Off by default.
+   * Account management still requires a signed-in session. Existing keys keep working either way.
    */
   readonly allowSameAsMe?: boolean | null;
   /** The longest a personal key with permissions may live, in days, from 1 to 365; `0` or `null` sets no limit. */
@@ -38,7 +38,7 @@ export interface ApiKeysConfig {
   readonly idleDisableDays?: number | null;
   /** @deprecated The former name of `personalMaxDays`, read while `personalMaxDays` is not set. */
   readonly maxScopedKeyDays?: number | null;
-  /** The in-app channel reminders about idle keys go to; `inbox` unless set. */
+  /** @deprecated Configure the in-app channel under notification.channels and remove this option. */
   readonly inboxChannel?: string;
 }
 
@@ -144,6 +144,11 @@ export function validateApiKeysConfig(
     (typeof value.inboxChannel !== 'string' || !value.inboxChannel.trim())
   )
     context.error('inboxChannel', 'must be a non-empty channel name.');
+  else if (value.inboxChannel !== undefined)
+    context.warning(
+      'inboxChannel',
+      'Remove deprecated apiKeys.inboxChannel. Configure the in-app channel under notification.channels instead.',
+    );
   if (
     value.allowSameAsMe !== undefined &&
     value.allowSameAsMe !== null &&
@@ -226,7 +231,6 @@ export function defineApiKeysConfig(): AppConfigFactory<ApiKeysConfig> {
     defaults: {
       keyAdministrationRoutes: true,
       systemApiKeyRoutes: true,
-      inboxChannel: 'inbox',
       allowSameAsMe: false,
       personalMaxDays: 0,
       personalDefaultDays: DEFAULT_EXPIRY_DAYS,
@@ -245,7 +249,8 @@ export function defineApiKeysConfig(): AppConfigFactory<ApiKeysConfig> {
       },
       inboxChannel: {
         secret: false,
-        description: 'The in-app channel reminders about idle keys go to.',
+        description:
+          'Deprecated. Configure the in-app channel under notification.channels.',
       },
       allowSameAsMe: {
         secret: false,

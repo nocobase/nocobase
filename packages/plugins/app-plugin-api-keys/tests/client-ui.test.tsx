@@ -4,13 +4,24 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { NavigationGuardProvider } from '@nocobase/app-client';
+import {
+  NavigationGuardProvider,
+  PageBreadcrumbProvider,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
 
 import enUS from '../client/locales/en-US.js';
 import locales from '../client/locales/index.js';
@@ -22,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   // The permission table shows its rows in the opposite order to the grants, as its grouping may.
   reverseRows: false,
   ignoreReveal: false,
+  systemKey: vi.fn(),
+  get: vi.fn(),
   rules: vi.fn(),
   saveRules: vi.fn(),
   toasts: [] as { readonly type: string; readonly title: string }[],
@@ -115,6 +128,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', async () => {
 
 const adminApi = vi.hoisted(() => ({
   events: async () => mocks.events,
+  systemKey: (...args: unknown[]) => mocks.systemKey(...args),
   rules: (...args: unknown[]) => mocks.rules(...args),
   saveRules: (...args: unknown[]) => mocks.saveRules(...args),
   createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
@@ -122,8 +136,20 @@ const adminApi = vi.hoisted(() => ({
     mocks.systemKeyQueries.push(query);
     return mocks.answerList(mocks.systemKeys, query.search);
   },
-  memberKeys: async (query: { search?: string; idleDays?: number }) =>
-    mocks.answerList(query.idleDays ? [] : mocks.memberKeys, query.search),
+  memberKeys: async (query: {
+    search?: string;
+    idleDays?: number;
+    page: number;
+  }) => {
+    const { data, total } = await mocks.answerList(
+      query.idleDays ? [] : mocks.memberKeys,
+      query.search,
+    );
+    return { data: data.slice((query.page - 1) * 20, query.page * 20), total };
+  },
+  revokeMemberKey: async (id: string) => {
+    mocks.memberKeys = mocks.memberKeys.filter((key) => key.id !== id);
+  },
 }));
 vi.mock('../client/lib/admin-api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../client/lib/admin-api.js')>()),
@@ -156,6 +182,7 @@ vi.mock('../client/lib/api.js', () => {
   const api = {
     grantable: async () => grantable,
     create: mocks.create,
+    get: mocks.get,
     list: async () => ({
       ...(await mocks.answerList(mocks.ownKeys)),
       meta: { mayCreate: true },
@@ -265,6 +292,8 @@ import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.j
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
 import PersonalKeyCreatePage from '../client/pages/personal-key-create.js';
 import SystemKeyCreatePage from '../client/pages/system-key-create.js';
+import PersonalKeyDetailPage from '../client/pages/personal-key-detail.js';
+import SystemKeyDetailPage from '../client/pages/system-key-detail.js';
 import {
   KeyOptionPicker,
   type KeyOption,
@@ -296,6 +325,15 @@ async function renderUi(
 function LocationProbe(): ReactElement {
   const { pathname } = useLocation();
   return <div data-testid='location'>{pathname}</div>;
+}
+
+/** The trail the page declares, as the shell's header reads it. */
+function TrailProbe(): ReactElement {
+  return (
+    <output data-testid='trail'>
+      {JSON.stringify(usePageBreadcrumbLevels())}
+    </output>
+  );
 }
 
 function serverError(reason: string): ApiClientError {
@@ -428,20 +466,23 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       </ApiKeysSettingsFrame>
     );
     await renderUi(
-      <Routes>
-        <Route
-          path='/settings/api-keys'
-          element={wrap('system', <div>system-body</div>)}
-        />
-        <Route
-          path='/settings/api-keys/members'
-          element={wrap('members', <div>members-body</div>)}
-        />
-        <Route
-          path='/settings/api-keys/rules'
-          element={wrap('rules', <div>rules-body</div>)}
-        />
-      </Routes>,
+      <PageBreadcrumbProvider>
+        <TrailProbe />
+        <Routes>
+          <Route
+            path='/settings/api-keys'
+            element={wrap('system', <div>system-body</div>)}
+          />
+          <Route
+            path='/settings/api-keys/members'
+            element={wrap('members', <div>members-body</div>)}
+          />
+          <Route
+            path='/settings/api-keys/rules'
+            element={wrap('rules', <div>rules-body</div>)}
+          />
+        </Routes>
+      </PageBreadcrumbProvider>,
       ['/settings/api-keys'],
     );
 
@@ -461,18 +502,86 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       '/settings/api-keys/rules',
     );
     expect(screen.getByText('rules-body')).toBeInTheDocument();
+    expect(screen.getByTestId('trail')).toHaveTextContent(
+      '[{"label":"API keys"}]',
+    );
 
     await user.click(screen.getByRole('tab', { name: 'Review member keys' }));
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys/members',
     );
     expect(screen.getByText('members-body')).toBeInTheDocument();
+    expect(screen.getByTestId('trail')).toHaveTextContent(
+      '[{"label":"API keys"}]',
+    );
 
     await user.click(screen.getByRole('tab', { name: 'System keys' }));
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys',
     );
+    // The list leaves the trail to its route, which names a page opened over it too.
+    expect(screen.getByTestId('trail')).toBeEmptyDOMElement();
   });
+
+  it.each([
+    {
+      kind: 'system',
+      base: '/settings/api-keys',
+      Page: SystemKeyDetailPage,
+      read: mocks.systemKey,
+      list: 'API keys',
+      fallback: 'System key',
+    },
+    {
+      kind: 'personal',
+      base: '/me/api-keys',
+      Page: PersonalKeyDetailPage,
+      read: mocks.get,
+      list: 'Personal API keys',
+      fallback: 'Key',
+    },
+  ])(
+    'names the open $kind key in the breadcrumb, under the list it returns to',
+    async ({ base, Page, read, list, fallback }) => {
+      let answer: (key: unknown) => void = () => undefined;
+      read.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await renderUi(
+        <PageBreadcrumbProvider>
+          <TrailProbe />
+          <Routes>
+            <Route path={base}>
+              <Route path=':identityId' element={<Page />} />
+            </Route>
+          </Routes>
+        </PageBreadcrumbProvider>,
+        [`${base}/k1`],
+      );
+      const trail = () =>
+        JSON.parse(screen.getByTestId('trail').textContent) as unknown;
+      expect(trail()).toEqual([{ label: list, to: base }, { label: fallback }]);
+      await act(async () =>
+        answer({
+          id: 'k1',
+          identityId: 'k1',
+          name: 'ERP sync',
+          enabled: true,
+          managedBy: null,
+          lapsed: [],
+          permissions: { grants: [] },
+        }),
+      );
+      await waitFor(() =>
+        expect(trail()).toEqual([
+          { label: list, to: base },
+          { label: 'ERP sync' },
+        ]),
+      );
+    },
+  );
 
   it('clears the system key search in one click and lists every key again', async () => {
     const user = userEvent.setup();
@@ -594,6 +703,35 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.queryByRole('button', { name: 'Retry' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('goes back to the last page with keys after revoking the only key on the page behind it', async () => {
+    const user = userEvent.setup();
+    mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+      can: true,
+      isPending: false,
+    });
+    mocks.memberKeys = Array.from({ length: 21 }, (_, index) => ({
+      ...memberKey,
+      id: `member-key-${index + 1}`,
+      name: `Script ${index + 1}`,
+    }));
+    await renderUi(<MemberKeysPage />, ['/settings/api-keys/members']);
+    expect(await screen.findByText('Script 1')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Script 21')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Revoke',
+      }),
+    );
+    expect(await screen.findByText('Script 20')).toBeVisible();
+    expect(screen.queryByText('Script 21')).not.toBeInTheDocument();
+    expect(screen.queryByText('No member keys yet')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Search keys or members' }),
+    ).toBeVisible();
   });
 
   it('keeps the search and filter when reading member keys fails, and Clear filters lists them again', async () => {

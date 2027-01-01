@@ -1,20 +1,47 @@
-import { listFields } from './env.js';
+import {
+  envSelections,
+  isReplaced,
+  listConfig,
+  listFields,
+  missingEnv,
+} from './env.js';
 import { z } from 'zod';
 import {
   applicant,
-  scopeLookup,
+  environmentLists,
   offlineRoleParams,
   offlineUserParams,
   selections,
   type ApprovalSelection,
   type AssigneeResolver,
 } from '../engine/assignees.js';
-import { flowCondition, type UsesScope } from '../../shared/user-scope.js';
+import {
+  envOverride,
+  flowCondition,
+  isEnvPlaceholder,
+  LEGACY_ENV_SCOPE,
+  peopleField,
+  type EnvFields,
+  type EnvLists,
+} from '../../shared/user-scope.js';
+import {
+  defaultPeople,
+  modernEnv,
+} from '../../shared/definition/environment.js';
 import {
   sharedDocumentFields,
   unsafeDocumentReferences,
+  isDocumentNo,
 } from './document-templates.js';
-import { placedNodes } from '../../shared/definition/node-paths.js';
+import {
+  containerBranches,
+  placedNodes,
+} from '../../shared/definition/node-paths.js';
+import {
+  MAX_NUMBERING_LENGTH,
+  parseNumbering,
+  type NumberingProblem,
+} from '../../shared/definition/numbering.js';
 import { checkNotifications } from './check-notifications.js';
 import { flattenMessages } from '../../shared/definition/locale.js';
 import {
@@ -34,11 +61,7 @@ import {
   parseExpression,
   type ValueType,
 } from '../../shared/expressions.js';
-import {
-  envApplies,
-  envRequired,
-  nodeType,
-} from '../../shared/definition/node-types.js';
+import { envApplies, nodeType } from '../../shared/definition/node-types.js';
 import type {
   ApprovalProblem,
   ApprovalProblemCode,
@@ -86,7 +109,17 @@ export type CheckFieldTypes = ReadonlyMap<string, string>;
 type ModelFieldTypes = ReadonlyMap<string, ValueType | 'relation'>;
 
 export interface ApprovalCheckContext {
-  readonly userScopes?: import('@nocobase/app-plugin-users/server/tokens').UserScopeService;
+  /**
+   * The condition types the application's plugins provide. Without `resolve`, as in checks that do not start the
+   * application, only the types and their parameters are checked, not whether what they name still exists.
+   */
+  readonly userScopes?: import('@nocobase/app-plugin-users/server/tokens').UserScopeValidator &
+    Partial<
+      Pick<
+        import('@nocobase/app-plugin-users/server/tokens').UserScopeService,
+        'resolve'
+      >
+    >;
   /** Version checks use stored IDs for unused-slot warnings without synthesizing a file. */
   readonly storedEnv?: StoredEnv;
   readonly actionExtensions?: readonly import('../../shared/actions.js').ActionOption[];
@@ -164,6 +197,14 @@ function firstAssigneeNodes(
       found.push({ node, pointer: at });
       return { found, passable: false };
     }
+    const children = containerBranches(node);
+    for (const child of children)
+      found.push({
+        node: child.node,
+        pointer: `${at}/config/branches/${child.index}/node`,
+      });
+    if (children.some((child) => child.when === undefined))
+      return { found, passable: false };
     if (node.type === 'branch') {
       const branches = node.branches ?? [];
       let passable = branches.length === 0;
@@ -265,11 +306,11 @@ function takeEnvValuesOutOfFlow(
           misplaced(item, `/start/initiators/${index}`, 'start.users');
       });
   }
-  const visit = (nodes: unknown, pointer: string): void => {
+  const visit = (nodes: unknown, pointer: string, single = false): void => {
     if (!Array.isArray(nodes)) return;
     nodes.forEach((node, index) => {
       if (!isObject(node)) return;
-      const at = `${pointer}/${index}`;
+      const at = single ? pointer : `${pointer}/${index}`;
       const key = typeof node['key'] === 'string' ? node['key'] : '<key>';
       const target = `nodes.${key}.users`;
       for (const { owner, name } of lists)
@@ -287,6 +328,8 @@ function takeEnvValuesOutOfFlow(
         node['to'].forEach((item, itemIndex) => {
           if (isObject(item)) misplaced(item, `${at}/to/${itemIndex}`, target);
         });
+      for (const child of containerBranches(node))
+        visit([child.node], `${at}/config/branches/${child.index}/node`, true);
       if (Array.isArray(node['branches']))
         node['branches'].forEach((branch, branchIndex) => {
           if (isObject(branch))
@@ -361,6 +404,16 @@ export function approvalKeyError(key: string): string | undefined {
   return undefined;
 }
 
+export function reservedCollections(
+  context: ApprovalCheckContext,
+): ReadonlySet<string> {
+  return new Set(
+    context.extensions?.flatMap(({ runtime }) => [
+      ...runtime.reservedHookCollections,
+    ]),
+  );
+}
+
 /** Checks one approval package. The problems come in file order, then in the order of the checks. */
 export function checkApprovalPackage(
   pkg: ApprovalPackage,
@@ -415,7 +468,7 @@ export function checkApprovalPackage(
       takeEnvValuesOutOfFlow(
         value,
         problems,
-        scopeLookup(context.extensions).envLists ?? [],
+        environmentLists(context.extensions),
       ),
   })?.value as Flow | undefined;
   const permissions = readJson(
@@ -436,6 +489,7 @@ export function checkApprovalPackage(
       (path, message) =>
         problems.add('error', 'MODEL_INVALID', MODEL_FILE, message, { path }),
       permissions,
+      reservedCollections(context),
     );
   const model: ApprovalModel | undefined = documentFields
     ? compileFieldModel({ fields: documentFields })
@@ -482,6 +536,7 @@ export function checkApprovalPackage(
     for (const [member, field] of unsafeDocumentReferences(
       approval,
       sharedDocumentFields(flow.nodes, permissions),
+      (name) => fields.has(name),
     )) {
       // Unknown references already have a more specific diagnostic.
       if (
@@ -532,6 +587,30 @@ export function checkApprovalPackage(
   return problems.items;
 }
 
+function numberingMessage({
+  reason,
+  position,
+  token,
+}: NumberingProblem): string {
+  const at = `"${token}" at position ${position} of numbering`;
+  switch (reason) {
+    case 'sequenceMissing':
+      return 'numbering has no sequence; add one, such as {{0000}}';
+    case 'sequenceMultiple':
+      return `${at} is a second sequence; keep exactly one`;
+    case 'yearMissing':
+      return `${at} needs a year; add YYYY or YY`;
+    case 'monthMissing':
+      return `${at} has a day without a month; add MM`;
+    case 'yearMonthMissing':
+      return `${at} has a day without a year and a month; add YYYY or YY, and MM`;
+    case 'placeholder':
+      return `${at} is not supported; use a sequence such as {{0000}}, or a date made of YYYY, YY, MM and DD, such as {{YYYY-MM}}`;
+    case 'tooLong':
+      return `numbering is longer than ${MAX_NUMBERING_LENGTH} characters`;
+  }
+}
+
 function checkApprovalInfo(
   approval: ApprovalInfo,
   fields: ModelFieldTypes,
@@ -555,7 +634,9 @@ function checkApprovalInfo(
       const known = applicant
         ? (context.applicantFields?.has(reference.slice('applicant.'.length)) ??
           true)
-        : fields.has(reference);
+        : fields.has(reference) ||
+          (member !== 'refKey' &&
+            isDocumentNo(reference, approval, (name) => fields.has(name)));
       if (!known)
         problems.add(
           'error',
@@ -566,6 +647,18 @@ function checkApprovalInfo(
         );
     }
   }
+  const numbering =
+    approval.numbering === undefined
+      ? undefined
+      : parseNumbering(approval.numbering).problem;
+  if (numbering)
+    problems.add(
+      'error',
+      'NUMBERING_INVALID',
+      'approval.json',
+      numberingMessage(numbering),
+      { path: '/numbering', params: { ...numbering } },
+    );
   if ((approval.summary?.length ?? 0) > MAX_SUMMARY_FIELDS)
     problems.add(
       'warning',
@@ -612,9 +705,20 @@ function checkFlow(
   checkBranches(flow.nodes, '/nodes', new Map(), fields, context, problems);
   checkHasAssigneeNode(nodes, context, problems);
   // 9: selection parameters, application dependencies and role references.
+  const stored = context.storedEnv && modernEnv(context.storedEnv, flow);
   for (const selection of selections(flow, context.extensions)) {
-    checkUserRelation(selection, flow, context, problems, model, permissions);
-    checkSelection(selection, flow, context, problems);
+    // Nobody reads the defaults this environment replaces, so whom they name does not matter.
+    const replaced = isReplaced(selection, stored);
+    if (!replaced)
+      checkUserRelation(selection, flow, context, problems, model, permissions);
+    checkSelection(
+      selection,
+      context,
+      problems,
+      { file: FLOW_FILE, code: 'SCHEMA' },
+      !replaced && !(selection.key === 'start' && flow.start?.allUsers),
+    );
+    checkPortable(selection, flow, problems);
   }
   for (const { runtime } of context.extensions ?? [])
     for (const check of runtime.flowChecks)
@@ -700,6 +804,18 @@ function checkBranches(
     const pointer = `${path}/${index}`;
     if (node.type === 'branch')
       checkBranch(node, pointer, fields, context, problems, available);
+    else {
+      const children = containerBranches(node);
+      checkConditions(
+        children,
+        pointer + '/config',
+        fields,
+        context,
+        problems,
+        available,
+      );
+      for (const child of children) available.set(child.node.key, child.node);
+    }
     available.set(node.key, node);
     if (node.type === 'branch')
       node.branches?.forEach((arm, i) =>
@@ -794,8 +910,8 @@ function selectionSchema(
   context: ApprovalCheckContext,
 ): z.ZodType | undefined {
   if (resolver?.params) return resolver.params;
-  if (type === 'env') return z.undefined();
-  // With the application at hand, the users plugin checks its own types.
+  if (isEnvPlaceholder(type)) return z.undefined();
+  // With the application's types at hand, the users plugin checks their parameters.
   if (context.userScopes) return undefined;
   return { role: offlineRoleParams, users: offlineUserParams }[type];
 }
@@ -803,34 +919,33 @@ function selectionSchema(
 /** One selection's type, position and parameters; the first thing wrong with it ends its checks. */
 function checkSelection(
   { condition, path, position, key }: ApprovalSelection,
-  flow: Flow,
   context: ApprovalCheckContext,
   problems: ProblemList,
+  source: { readonly file: string; readonly code: 'SCHEMA' | 'ENV_SCHEMA' },
+  inEffect = true,
 ): void {
   const { type, params } = flowCondition(condition);
   const refuse = (message: string, at: string) =>
-    problems.add('error', 'SCHEMA', FLOW_FILE, message, { path: at });
-  if (
-    (type === 'applicant' &&
-      position === 'assignee' &&
-      /\/assignee\/\d+$/.test(path)) ||
-    type === 'subjectId'
-  )
+    problems.add('error', source.code, source.file, message, { path: at });
+  // Older flows named the applicant this way.
+  if (type === 'subjectId')
     return refuse('Replace or remove the legacy applicant condition.', path);
   const resolver =
     context.extensions
       ?.map((ext) => ext.runtime.assignees.get(type))
       .find(Boolean) ?? (type === applicant.key ? applicant : undefined);
-  if (resolver && !(resolver.positions ?? ['assignee']).includes(position))
+  const positions =
+    type === LEGACY_ENV_SCOPE
+      ? ['initiator', 'assignee']
+      : resolver && (resolver.positions ?? ['assignee']);
+  if (positions && !positions.includes(position))
     return refuse(
       'Invalid ' + position + ' type "' + type + '".',
       path + '/type',
     );
   // The environment types take no parameters, which an empty object says as well.
   const omitted =
-    (type === 'env' || type === 'envScope') &&
-    isObject(params) &&
-    !Object.keys(params).length;
+    isEnvPlaceholder(type) && isObject(params) && !Object.keys(params).length;
   const result = selectionSchema(type, resolver, context)?.safeParse(
     omitted ? undefined : params,
   );
@@ -844,12 +959,53 @@ function checkSelection(
   }
   const unavailable = resolver?.unavailable?.(context);
   if (unavailable)
-    problems.add('error', unavailable.code, FLOW_FILE, unavailable.message, {
+    problems.add('error', unavailable.code, source.file, unavailable.message, {
       path,
       params: { key },
     });
-  if (type === 'role' && !(position === 'initiator' && flow.start?.allUsers))
-    checkRoles(params, path, context, problems);
+  if (type === 'role' && inEffect)
+    checkRoles(params, path, context, problems, source.file);
+}
+
+/** People and departments named by id exist only in the environment they were written for. */
+function checkPortable(
+  { condition, path, key, field }: ApprovalSelection,
+  flow: Flow,
+  problems: ProblemList,
+): void {
+  const { type } = condition;
+  if (!field || (key === 'start' && flow.start?.allUsers)) return;
+  const params = isObject(condition.params) ? condition.params : {};
+  const departments = params['departmentIds'];
+  if (
+    type !== 'users' &&
+    !(
+      (type === 'department.members' || type === 'department.leaders') &&
+      Array.isArray(departments) &&
+      departments.length
+    )
+  )
+    return;
+  problems.add(
+    'warning',
+    'PEOPLE_NOT_PORTABLE',
+    FLOW_FILE,
+    `"${type}" names ids of one environment. Use {"type":"env"} here and set the people in each environment`,
+    { path, params: { node: key, type } },
+  );
+}
+
+/** The roles of the application a role condition names that do not exist, with their positions in its list. */
+export function unknownRoles(
+  params: unknown,
+  context: ApprovalCheckContext,
+): readonly (readonly [index: number, name: string])[] {
+  const { roles } = context;
+  const parsed = offlineRoleParams.safeParse(params);
+  if (!roles || !parsed.success || parsed.data.scope !== 'app') return [];
+  return [...parsed.data.roles.entries()].filter(
+    ([, name]) => !roles.has(name),
+  );
 }
 
 /** The application's roles a selection names must exist. */
@@ -858,22 +1014,20 @@ function checkRoles(
   path: string,
   context: ApprovalCheckContext,
   problems: ProblemList,
+  file: string,
 ): void {
-  const parsed = offlineRoleParams.safeParse(params);
-  if (!context.roles || !parsed.success || parsed.data.scope !== 'app') return;
-  for (const [index, name] of parsed.data.roles.entries())
-    if (!context.roles.has(name))
-      problems.add(
-        'warning',
-        'ROLE_UNKNOWN',
-        FLOW_FILE,
-        `The application has no role "${name}"`,
-        {
-          check: 9,
-          path: `${path}/params/roles/${index}`,
-          params: { role: name },
-        },
-      );
+  for (const [index, name] of unknownRoles(params, context))
+    problems.add(
+      'warning',
+      'ROLE_UNKNOWN',
+      file,
+      `The application has no role "${name}"`,
+      {
+        check: 9,
+        path: `${path}/params/roles/${index}`,
+        params: { role: name },
+      },
+    );
 }
 
 /** 10: the first assignee node has nothing before it to return to. */
@@ -1011,8 +1165,26 @@ function checkBranch(
     keys.add(branch.key);
   });
 
+  checkConditions(
+    node.branches,
+    pointer,
+    fields,
+    context,
+    problems,
+    availableSteps,
+  );
+}
+function checkConditions(
+  branches: readonly { when?: string }[],
+  pointer: string,
+  fields: ModelFieldTypes | undefined,
+  context: ApprovalCheckContext,
+  problems: ProblemList,
+  availableSteps: ReadonlyMap<string, FlowNode>,
+): void {
+  const file = 'flow.json';
   // 4: each condition parses, and its fields exist with fitting types.
-  node.branches.forEach((branch, index) => {
+  branches.forEach((branch, index) => {
     if (branch.when === undefined) return;
     const path = `${pointer}/branches/${index}/when`;
     let tree;
@@ -1289,7 +1461,7 @@ interface EnvironmentCheck {
   readonly flow: Flow;
   readonly nodes: readonly LocatedNode[];
   readonly nodeByKey: ReadonlyMap<string, FlowNode>;
-  readonly usesScope: UsesScope;
+  readonly envLists: EnvLists;
   readonly problems: ProblemList;
 }
 
@@ -1307,7 +1479,7 @@ function checkEnvironments(
     .filter((file) => ENV_FILE.test(file))
     .sort();
   const values = new Map<string, StoredEnv>();
-  const usesScope = scopeLookup(context.extensions);
+  const envLists = environmentLists(context.extensions);
   for (const file of files) {
     // 22: the file matches env.schema.json.
     const read = readJson(pkg, file, envSchema, problems, {
@@ -1322,39 +1494,80 @@ function checkEnvironments(
     flow,
     nodes,
     nodeByKey,
-    usesScope,
+    envLists,
     problems,
   };
   if (context.storedEnv) values.set('env.json', context.storedEnv);
-  for (const [file, env] of values) {
-    checkUnusedScopes(check, file, env);
+  for (const [file, stored] of values) {
+    checkUnusedScopes(check, file, stored);
+    const env = modernEnv(stored, flow);
+    values.set(file, env);
     checkUnusedStart(check, file, env);
     checkEnvNodes(check, file, env, context.storedEnv !== undefined);
+    checkOverrides(check, file, env, context);
   }
   if (context.storedEnv) return;
 
   // 23: what this environment's file lacks. Importing keeps the current version's values, so this only warns.
   const env = values.get(current);
   if (!env && pkg.files.has(current)) return;
-  checkMissingScopes(check, current, env);
-  checkMissingStart(check, current, env);
-  checkMissingNodes(check, current, env);
+  checkMissing(check, current, env);
 }
 
-/** Whether a task node's assignees come from the environment's user scope. */
-function assignsScope(
-  node: FlowNode | undefined,
-  usesScope: UsesScope,
-): boolean {
-  return (
-    (node?.type === 'approve' || node?.type === 'handle') &&
-    [node.assignee].flat().some((entry) => usesScope(entry.type))
-  );
+/** The structure checks of the conditions `env` puts in place of the defaults: their types, positions and parameters. */
+export function checkEnvPeople(
+  flow: Flow,
+  env: StoredEnv,
+  context: ApprovalCheckContext,
+): readonly ApprovalProblem[] {
+  const problems = new ProblemList();
+  checkOverrides({ flow, problems }, 'env.json', env, context);
+  return problems.items;
 }
 
-/** What the start fields' conditions are about: who may start for `users`, the settings for the others. */
-function startConfig(flow: Flow, field: string): Flow['start' | 'settings'] {
-  return field === 'users' ? flow.start : flow.settings;
+/** 22: the conditions that replace the defaults follow the rules of flow.json at the same position, without env. */
+function checkOverrides(
+  { flow, problems }: Pick<EnvironmentCheck, 'flow' | 'problems'>,
+  file: string,
+  env: StoredEnv,
+  context: ApprovalCheckContext,
+): void {
+  const known = new Set([
+    ...(context.userScopes?.list().map((type) => type.key) ?? [
+      'role',
+      'users',
+    ]),
+    ...(context.extensions ?? []).flatMap(({ runtime }) => [
+      ...runtime.assignees.keys(),
+    ]),
+    applicant.key,
+  ]);
+  for (const selection of envSelections(flow, env)) {
+    const { type } = selection.condition;
+    if (isEnvPlaceholder(type) || !known.has(type))
+      problems.add(
+        'error',
+        'ENV_SCHEMA',
+        file,
+        isEnvPlaceholder(type)
+          ? `"${type}" is only a placeholder in flow.json. Name the people themselves here`
+          : `No installed plugin provides the condition type "${type}"`,
+        {
+          check: 22,
+          path: selection.path + '/type',
+          params: { node: selection.key, field: selection.field! },
+        },
+      );
+    else
+      // The users plugin reports roles that do not exist here, with everything else a condition names.
+      checkSelection(
+        selection,
+        context,
+        problems,
+        { file, code: 'ENV_SCHEMA' },
+        false,
+      );
+  }
 }
 
 /** 24: a value nothing uses. */
@@ -1374,15 +1587,14 @@ function addUnused(
 }
 
 function checkUnusedScopes(
-  { flow, nodeByKey, usesScope, problems }: EnvironmentCheck,
+  { flow, nodeByKey, problems }: EnvironmentCheck,
   file: string,
   env: StoredEnv,
 ): void {
   for (const [key, scope] of Object.entries(env.scopes ?? {})) {
-    const referenced =
-      key === 'start'
-        ? flow.start?.initiators?.some((entry) => usesScope(entry.type))
-        : assignsScope(nodeByKey.get(key), usesScope);
+    const referenced = defaultPeople(
+      key === 'start' ? flow.start : nodeByKey.get(key),
+    ).some((entry) => entry.type === LEGACY_ENV_SCOPE);
     if (!referenced && scope?.length)
       addUnused(
         problems,
@@ -1394,23 +1606,52 @@ function checkUnusedScopes(
   }
 }
 
+/** 24: whether a value has no effect, and what to say about it. */
+function unusedReason(
+  owner: 'start' | FlowNode,
+  field: string,
+  fields: EnvFields,
+  { flow, envLists }: EnvironmentCheck,
+): string | undefined {
+  if (!fields[field]?.length) return undefined;
+  const type = owner === 'start' ? 'start' : owner.type;
+  const at = owner === 'start' ? 'start' : `nodes.${owner.key}`;
+  const clear =
+    owner === 'start'
+      ? `"start": { "${field}": [] }`
+      : `"nodes": { "${owner.key}": { "${field}": [] } }`;
+  const people = peopleField(type);
+  if (field === people) return undefined;
+  if (field === 'users' && envOverride(fields, type))
+    return `${at}.users has no effect while ${at}.${people} is set. Remove it or clear it with ${clear}.`;
+  const declaration = listFields(envLists, type).find(
+    (candidate) => candidate.name === field,
+  );
+  const config = listConfig(
+    flow,
+    owner === 'start' ? flow.start : owner,
+    field,
+  );
+  return declaration && envApplies(declaration.env, config)
+    ? undefined
+    : `Remove unused ${at}.${field} or clear it with ${clear}.`;
+}
+
 function checkUnusedStart(
-  { flow, usesScope, problems }: EnvironmentCheck,
+  check: EnvironmentCheck,
   file: string,
   env: StoredEnv,
 ): void {
-  const declared = listFields(usesScope, 'start');
+  const declared = listFields(check.envLists, 'start');
   for (const field of Object.keys(env.start ?? {})) {
-    const declaration = declared.find((candidate) => candidate.name === field);
-    if (
-      declaration &&
-      env.start?.[field]?.length &&
-      !envApplies(declaration.env, startConfig(flow, field))
-    )
+    // The schema refuses fields nobody declares.
+    if (!declared.some((candidate) => candidate.name === field)) continue;
+    const reason = unusedReason('start', field, env.start!, check);
+    if (reason)
       addUnused(
-        problems,
+        check.problems,
         file,
-        `Remove unused start.${field} or clear it with "start": { "${field}": [] }.`,
+        reason,
         `/start/${pointerSegment(field)}`,
         { node: 'start', field },
       );
@@ -1419,11 +1660,12 @@ function checkUnusedStart(
 
 /** 22, 24: the values under `nodes`: of nodes that exist, declared by their type, and used. */
 function checkEnvNodes(
-  { nodeByKey, usesScope, problems }: EnvironmentCheck,
+  check: EnvironmentCheck,
   file: string,
   env: StoredEnv,
   stored: boolean,
 ): void {
+  const { nodeByKey, envLists, problems } = check;
   for (const [key, nodeEnv] of Object.entries(env.nodes ?? {})) {
     const path = `/nodes/${pointerSegment(key)}`;
     const node = nodeByKey.get(key);
@@ -1437,12 +1679,13 @@ function checkEnvNodes(
       );
       continue;
     }
-    const declared = listFields(usesScope, node.type);
     for (const field of Object.keys(nodeEnv)) {
-      const declaration = declared.find(
-        (candidate) => candidate.name === field,
-      );
-      if (!declaration && !stored)
+      const declared =
+        field === peopleField(node.type) ||
+        listFields(envLists, node.type).some(
+          (candidate) => candidate.name === field,
+        );
+      if (!declared && !stored) {
         problems.add(
           'error',
           'ENV_FIELD_UNDECLARED',
@@ -1455,103 +1698,43 @@ function checkEnvNodes(
             params: { node: key, field },
           },
         );
-      else if (
-        nodeEnv[field]?.length &&
-        (!declaration || !envApplies(declaration.env, node))
-      )
-        addUnused(
-          problems,
-          file,
-          `Remove unused nodes.${key}.${field} or clear it with "nodes": { "${key}": { "${field}": [] } }.`,
-          `${path}/${pointerSegment(field)}`,
-          { node: key, field },
-        );
+        continue;
+      }
+      const reason = unusedReason(node, field, nodeEnv, check);
+      if (reason)
+        addUnused(problems, file, reason, `${path}/${pointerSegment(field)}`, {
+          node: key,
+          field,
+        });
     }
   }
 }
 
-const isEmpty = (value: unknown): boolean =>
-  value === undefined || (Array.isArray(value) && value.length === 0);
-
-/** 23: a value the definition needs and the environment's file lacks. */
-function addMissing(
-  problems: ProblemList,
-  file: string,
-  message: string,
-  params: Readonly<Record<string, string>>,
-  path?: string,
-): void {
-  problems.add('warning', 'ENV_MISSING', file, message, {
-    check: 23,
-    ...(path ? { path } : {}),
-    params,
-  });
-}
-
-function checkMissingScopes(
-  { flow, nodes, usesScope, problems }: EnvironmentCheck,
+/** 23: the values the definition needs and the environment's file lacks. */
+function checkMissing(
+  { flow, envLists, problems }: EnvironmentCheck,
   file: string,
   env: StoredEnv | undefined,
 ): void {
-  const need = (key: string) => {
-    if (!env?.scopes?.[key]?.length)
-      addMissing(problems, file, `No user scope is configured for "${key}".`, {
-        node: key,
-        field: 'scope',
-      });
-  };
-  if (
-    !flow.start?.allUsers &&
-    flow.start?.initiators?.some((entry) => usesScope(entry.type))
-  )
-    need('start');
-  for (const { node } of nodes)
-    if (assignsScope(node, usesScope)) need(node.key);
-}
-
-function checkMissingStart(
-  { flow, usesScope, problems }: EnvironmentCheck,
-  file: string,
-  env: StoredEnv | undefined,
-): void {
-  const values: Readonly<Record<string, unknown>> | undefined = env?.start;
-  for (const { name, env: declaration } of listFields(usesScope, 'start')) {
-    if (name === 'users' && flow.start?.allUsers) continue;
-    if (
-      envRequired(declaration, startConfig(flow, name)) &&
-      isEmpty(values?.[name])
-    )
-      addMissing(
-        problems,
-        file,
-        name !== 'users'
-          ? `start.${name} is empty`
-          : `start.${name} is empty: start.initiators includes ${declaration.kind}`,
-        { node: 'start', field: name },
-        env && '/start',
-      );
-  }
-}
-
-function checkMissingNodes(
-  { nodes, usesScope, problems }: EnvironmentCheck,
-  file: string,
-  env: StoredEnv | undefined,
-): void {
-  for (const { node } of nodes) {
-    const nodeEnv = env?.nodes?.[node.key] as
-      Record<string, unknown> | undefined;
-    const path = nodeEnv ? `/nodes/${pointerSegment(node.key)}` : '/nodes';
-    for (const { name, env: declaration } of listFields(usesScope, node.type))
-      if (envRequired(declaration, node) && isEmpty(nodeEnv?.[name]))
-        addMissing(
-          problems,
-          file,
-          name !== 'users'
-            ? `nodes.${node.key}.${name} is empty`
-            : `nodes.${node.key}.${name} is empty: the node is assigned to specific people`,
-          { node: node.key, field: name },
-          env && path,
-        );
+  for (const { node, field } of missingEnv(flow, env ?? {}, envLists)) {
+    const owner = node === 'start' ? 'start' : `nodes.${node}`;
+    const nodePath = env?.nodes?.[node]
+      ? `/nodes/${pointerSegment(node)}`
+      : '/nodes';
+    problems.add(
+      'warning',
+      'ENV_MISSING',
+      file,
+      field !== 'users'
+        ? `${owner}.${field} is empty`
+        : node === 'start'
+          ? `${owner}.users is empty: start.initiators includes users`
+          : `${owner}.users is empty: the node is assigned to specific people`,
+      {
+        check: 23,
+        ...(env ? { path: node === 'start' ? '/start' : nodePath } : {}),
+        params: { node, field },
+      },
+    );
   }
 }

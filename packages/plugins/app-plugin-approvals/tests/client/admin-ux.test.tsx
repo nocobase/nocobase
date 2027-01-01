@@ -191,7 +191,42 @@ describe('approval management entry', () => {
 });
 
 describe('admin UX fixes', () => {
-  it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {
+  it('shows failed first imports and identifies the version still in use', async () => {
+    setupApp(
+      <PageBreadcrumbProvider>
+        <ApprovalFlowsListPage />
+      </PageBreadcrumbProvider>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('auth:me') || call.path.includes('permissions'))
+          return grants(['view']);
+        if (call.path === 'approvalFlows')
+          return {
+            data: [
+              { ...pendingFlow, enabled: true },
+              { ...pendingFlow, key: 'disabled', name: 'Expense report' },
+            ],
+            meta: {
+              importFailures: [
+                { key: 'leave', reason: 'Missing role' },
+                { key: 'purchase', reason: 'Missing collection' },
+                { key: 'disabled', reason: 'Missing supplier' },
+              ],
+            },
+          };
+        return { data: {} };
+      },
+    );
+    expect((await screen.findByText(/Missing role/)).textContent).toContain(
+      'Version 1 is still active',
+    );
+    expect(screen.getByText(/Could not import.*purchase/)).toBeTruthy();
+    expect(screen.getByText('Missing collection')).toBeTruthy();
+    expect(screen.getByText(/Could not import.*Expense report/)).toBeTruthy();
+    expect(screen.getByText('Missing supplier')).toBeTruthy();
+  });
+
+  it('activates a pendingActivation flow from the base list switch and leaves the breadcrumb to the module', async () => {
     const calls: ApiCall[] = [];
     let activated = false;
 
@@ -209,7 +244,7 @@ describe('admin UX fixes', () => {
       (call) => {
         calls.push(call);
         if (call.path.includes('auth:me') || call.path.includes('permissions'))
-          return grants(['view', 'manage'], ['view']);
+          return grants(['view', 'publish', 'manage'], ['view']);
         if (call.path === 'approvalFlows' && call.method === 'GET')
           return {
             meta: { editable: true },
@@ -245,7 +280,7 @@ describe('admin UX fixes', () => {
     const switchEl = await screen.findByRole('switch', {
       name: /Leave request/i,
     });
-    expect(screen.getByLabelText('Breadcrumb').textContent).toContain(' / ');
+    expect(screen.getByLabelText('Breadcrumb')).toBeEmptyDOMElement();
 
     fireEvent.click(switchEl);
 
@@ -277,7 +312,7 @@ describe('admin UX fixes', () => {
       '/settings/approvals/flows?q=nothing',
       (call) => {
         if (call.path.includes('permissions'))
-          return grants(['view', 'manage'], ['view']);
+          return grants(['view', 'publish', 'manage'], ['view']);
         if (call.path === 'approvalFlows')
           return fail
             ? Response.json({}, { status: 503 })
@@ -315,7 +350,7 @@ describe('admin UX fixes', () => {
     }
     setupApp(<WithDeleteDialog />, '/settings/approvals/flows', (call) => {
       if (call.path.includes('permissions'))
-        return grants(['view', 'manage', 'delete'], ['view']);
+        return grants(['view', 'publish', 'manage', 'delete'], ['view']);
       if (call.path === 'approvalFlows')
         return { meta: { editable: true }, data: [pendingFlow] };
       return { data: {} };

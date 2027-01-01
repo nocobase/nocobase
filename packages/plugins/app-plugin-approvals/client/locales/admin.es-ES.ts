@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.es-ES.js';
+import environmentPeople from './environment-people.es-ES.js';
 import flowView from './flow-view.es-ES.js';
+import hookEvents from './hook-events.es-ES.js';
 import versionPage from './version-page.es-ES.js';
 
 const adminEsES: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: 'Asignar clave de referencia',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Activado',
     disabled: 'Desactivado',
@@ -22,6 +23,8 @@ const adminEsES: LocaleResource<typeof admin> = {
       'Pide a un administrador el permiso «Ver flujos de aprobación» o «Ver todas las solicitudes».',
   },
   list: {
+    importFailed: 'No se pudo importar la nueva versión de «{{name}}»',
+    stillActive: 'La versión {{no}} sigue activa.',
     open: 'Abrir',
     denied: 'No puedes ver los flujos de aprobación',
     deniedHint:
@@ -333,6 +336,22 @@ const adminEsES: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Aún no hay campos de resumen',
     notifyTitle: 'Nueva aprobación: {{name}}',
+    numbering: {
+      title: 'Número de la solicitud',
+      hint: 'Cada aprobación numera sus solicitudes al enviarse por primera vez. Deje el formato vacío para mostrar el ID de la solicitud.',
+      off: 'Sin definir. Las solicitudes muestran su ID.',
+      sequence: 'Número secuencial',
+      date: { YYYY: 'Año', YYYYMM: 'Año y mes', YYYYMMDD: 'Fecha' },
+      dateHint:
+        'Las fechas pueden combinar YYYY o YY, MM y DD en cualquier orden, como {{date}}.',
+      reset: {
+        year: 'El número secuencial vuelve a 1 cada año.',
+        month: 'El número secuencial vuelve a 1 cada mes.',
+        day: 'El número secuencial vuelve a 1 cada día.',
+        never: 'El número secuencial nunca se reinicia.',
+      },
+      timeZone: 'Las fechas usan la zona horaria {{timeZone}}.',
+    },
     originalTitle: 'Título original',
     pending: 'Pendiente',
     preview: 'Vista previa de la lista de tareas',
@@ -478,6 +497,20 @@ const adminEsES: LocaleResource<typeof admin> = {
     switch: 'Cambiar de versión',
     conflictBadge: 'Revisar conflictos migrados',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Añada un número secuencial, como {{sequence}}.',
+        sequenceMultiple:
+          'Carácter {{position}}: «{{token}}» es un segundo número secuencial. Deje solo uno.',
+        yearMissing:
+          'Carácter {{position}}: a «{{token}}» le falta el año. Añada YYYY o YY.',
+        monthMissing:
+          'Carácter {{position}}: «{{token}}» tiene día, pero falta el mes. Añada MM.',
+        yearMonthMissing:
+          'Carácter {{position}}: «{{token}}» tiene día, pero faltan el año y el mes. Añada YYYY o YY, y MM.',
+        placeholder:
+          'Carácter {{position}}: «{{token}}» no es compatible. Use un número secuencial como {{sequence}}, o una fecha formada por YYYY, YY, MM y DD, como {{date}}.',
+        tooLong: 'El formato puede tener {{max}} caracteres como máximo.',
+      },
       summaryTooMany:
         'El resumen incluye {{count}} campos; una tarjeta de aprobación solo muestra los primeros {{max}}.',
     },
@@ -583,6 +616,7 @@ const adminEsES: LocaleResource<typeof admin> = {
       document: {
         url: 'Enlace de la aprobación',
         id: 'ID de la aprobación',
+        documentNo: 'Número de la solicitud',
         title: 'Título de la aprobación',
         refKey: 'Clave de referencia',
         status: 'Estado de la aprobación',
@@ -625,6 +659,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     invalid: 'Revisa {{file}} en la vista de código.',
     missingTranslation:
       'Aún no hay traducción para {{language}}. Quienes usan {{language}} reciben el texto en {{source}} que se muestra aquí; edítalo para traducirlo.',
+    missingTranslationReadOnly:
+      'Aún no hay traducción para {{language}}. Quienes usan {{language}} reciben el texto en {{source}} que se muestra aquí.',
     inheritedFile:
       'Los valores predeterminados de la aprobación heredan las plantillas de la aplicación.',
     recipients: {
@@ -644,6 +680,144 @@ const adminEsES: LocaleResource<typeof admin> = {
       rejected: 'Rechazada',
       returned: 'Devuelta para corregir',
       terminated: 'Finalizada',
+    },
+    fillInherited: 'Usar texto heredado',
+    searchVariables: 'Buscar variables',
+    noMatchingVariables: 'No hay variables coincidentes',
+    manageGlobalTemplates: 'Administrar plantillas globales',
+    policySection: 'Canales de entrega',
+    modeDefaultTitle: 'Usar valores predeterminados de la aplicación',
+    modeDefaultDesc: 'Seguir los canales predeterminados del sistema',
+    modeCustomTitle: 'Especificar canales para esta aprobación',
+    modeCustomDesc: 'Elegir canales para todos los eventos aquí',
+    modeMuteTitle: 'Desactivar todas las notificaciones',
+    modeMuteDesc: 'Pausar los recordatorios de todos los eventos',
+    channelNotConfigured: 'No configurado',
+    defaultChannelsHint:
+      'Valores predeterminados de la aplicación (solo lectura). Cambie a «Especificar canales para esta aprobación» para modificarlos.',
+    defaultChannelsReadOnlyHint:
+      'Usa los canales predeterminados de la aplicación y las plantillas globales. Para cambiar el texto predeterminado, vaya a «Administrar plantillas globales».',
+    customChannelsLastHint:
+      'Mantenga al menos un canal o elija «Desactivar todas las notificaciones».',
+    customChannelsHint:
+      'Se aplica a todos los eventos sin anulación de canal; el texto sigue heredando las plantillas globales.',
+    muteBanner:
+      'Todas las notificaciones están desactivadas para esta aprobación. Los responsables y solicitantes deben revisar el centro de aprobaciones directamente.',
+    muteSavedRulesHint:
+      'Las reglas personalizadas existentes ({{count}}) se conservan y volverán a aplicarse al reactivar las notificaciones.',
+    muteSavedRulesReadOnlyHint:
+      'Las reglas personalizadas existentes ({{count}}) se conservan, pero no se aplican.',
+    activeEventsHint:
+      'Eventos activos (haga clic en cualquier evento para previsualizar la plantilla predeterminada o añadir una regla personalizada)',
+    activeEventsReadOnlyHint:
+      'Eventos activos (haga clic en cualquier evento para previsualizar el texto global predeterminado)',
+    nodeRuleCount: '(+{{count}} nodos)',
+    customRulesSection: 'Reglas personalizadas',
+    addCustomRule: 'Añadir regla personalizada',
+    scopeColumn: 'Ámbito',
+    copyColumn: 'Texto del mensaje',
+    enabledColumn: 'Activado',
+    scopeFlow: 'Toda la aprobación',
+    scopeNode: 'Nodo: {{name}}',
+    deliveryOff: 'No enviar',
+    deliveryOverrideBadge: 'Anulación',
+    deliveryFollowApproval: 'Seguir aprobación ({{channels}})',
+    copyCustomBadge: 'Personalizado',
+    copyFollowApproval: 'Seguir texto de aprobación',
+    copyGlobalDefault: 'Predeterminado global',
+    emptyRulesTitle: 'Aún no hay reglas personalizadas',
+    emptyRulesDesc:
+      'Todos los eventos usan los canales de entrega anteriores y las plantillas globales predeterminadas.',
+    redundantBadge: 'Coincide con la política predeterminada',
+    redundantHint:
+      'Tanto los canales como el texto siguen los valores predeterminados. Haga clic en la fila para personalizar o',
+    redundantReadOnlyHint:
+      'Tanto los canales como el texto siguen los valores predeterminados.',
+    removeRule: 'Eliminar regla',
+    ruleRemoved:
+      'Regla personalizada eliminada y valores predeterminados restaurados.',
+    ruleEnabledToast: 'Notificaciones activadas para {{name}} ({{scope}}).',
+    ruleDisabledToast: 'Notificaciones desactivadas para {{name}} ({{scope}}).',
+    ruleEnabledRedundantToast:
+      'Se activó {{name}}. Ahora coincide con los valores predeterminados; haga clic en la fila para personalizar o eliminar esta regla.',
+    previewBanner:
+      'Aún sin personalizar. Usa los canales anteriores ({{channels}}) y la plantilla global de la aplicación.',
+    previewReadOnlyBanner:
+      'Se envía por {{channels}}, con la plantilla global de la aplicación.',
+    previewDefaultHeading: 'Vista previa del texto predeterminado actual',
+    editGlobalDefault: 'Editar predeterminado global',
+    addRuleForEvent: 'Añadir regla personalizada para este evento',
+    addRuleTitle: 'Añadir regla personalizada',
+    editRuleTitle: 'Editar regla personalizada',
+    viewRuleTitle: 'Regla personalizada',
+    ruleDrawerDesc:
+      'Configure los canales de entrega y el texto del mensaje de forma independiente; las partes sin cambios siguen heredando los valores predeterminados.',
+    scopeTaken: ' (ya tiene regla)',
+    duplicateRuleWarning:
+      'Ya existe una regla personalizada para {{event}} ({{scope}}).',
+    openExistingRule: 'Abrir regla existente',
+    ruleDeliveryInherit: 'Seguir canales de la aprobación',
+    ruleDeliveryCustom: 'Especificar canales',
+    ruleDeliveryCustomDesc: 'Anular los canales para este ámbito',
+    ruleDeliveryOff: 'No enviar',
+    ruleDeliveryOffDesc: 'Desactivar los recordatorios para este ámbito',
+    ruleDeliveryPaused: 'En pausa',
+    customCopyToggle: 'Personalizar texto del mensaje',
+    customCopyFollowGlobal: 'Déjelo sin marcar para seguir la plantilla global',
+    customCopyFollowApproval:
+      'Déjelo sin marcar para seguir el texto de la aprobación',
+    sharedCopyTab: 'Compartido (todos los canales)',
+    addChannelCopy: 'Texto específico del canal',
+    removeChannelCopy: 'Quitar anulación de canal',
+    channelCopyHint:
+      'Anula solo {{channel}}. Quítelo para seguir el texto compartido.',
+    channelCopyPreviewNote:
+      'Nota: {{channel}} tiene un texto personalizado que prevalece al enviar.',
+    emailAutoLinkPreview:
+      'Se añade automáticamente cuando no hay variable de enlace en el cuerpo del correo',
+    noOpAddWarning:
+      'Personalice al menos los canales o el texto: elija «Especificar canales», «No enviar» o marque «Personalizar texto del mensaje».',
+    noOpEditWarning:
+      'Tanto los canales como el texto coinciden con los valores predeterminados, lo cual equivale a no tener regla. Elimínela o personalice el texto.',
+    deleteAndRestore: 'Eliminar y restaurar predeterminado',
+    deleteRule: 'Eliminar regla',
+    saveRule: 'Guardar regla',
+    ruleAddedToast: 'Regla personalizada añadida para {{event}} ({{scope}}).',
+    ruleSavedToast: 'Cambios de la regla guardados.',
+    closeDrawer: 'Cerrar',
+    cancel: 'Cancelar',
+    enableRuleAria: 'Activar notificaciones de {{name}}',
+    nodeSummaryTitle: 'Configuración de notificaciones',
+    nodeSummaryDefaultChannels:
+      'Canales predeterminados de la aprobación: {{channels}}',
+    nodeSummaryMuted:
+      'Todas las notificaciones están desactivadas para esta aprobación',
+    nodeSummaryFollowAll:
+      'Todos los eventos de este nodo siguen la configuración de la aprobación.',
+    nodeSummaryAddRule: 'Añadir regla para este nodo',
+    nodeSummaryAllConfigured: 'Todos los eventos configurados',
+    nodeSummaryGoToPage: 'Abrir pestaña Notificaciones',
+    nodeSummaryEdit: 'Editar',
+    nodeSummaryView: 'Ver',
+    discardTitle: '¿Descartar los cambios?',
+    discardHint: 'Si sales sin guardar, se perderán los cambios de esta regla.',
+    nodeSummaryChannels: 'Canales: {{channels}}',
+    nodeSummaryCustomCopy: 'Texto personalizado',
+    nodeSummaryFollowDefault: 'Sigue valores predeterminados',
+    offHints: {
+      todo: 'Los responsables no recibirán recordatorios de tareas y deberán consultar el centro de aprobaciones; el flujo podría detenerse.',
+      unassigned:
+        'Los administradores de aprobaciones no recibirán aviso cuando un paso no tenga responsable.',
+      cc: 'Las personas en copia no recibirán avisos y deberán consultar el centro de aprobaciones.',
+      approved:
+        'Los solicitantes no recibirán aviso cuando finalice la aprobación.',
+      rejected:
+        'Los solicitantes no recibirán aviso cuando se rechace la aprobación.',
+      returned:
+        'Los solicitantes no recibirán aviso cuando la aprobación se devuelva para cambios.',
+      terminated:
+        'Los solicitantes no recibirán aviso cuando un administrador finalice la aprobación.',
+      default: 'Los destinatarios no recibirán recordatorios para este evento.',
     },
     triggers: {
       todo: 'Cuando una tarea puede atenderse, avisar a la persona asignada.',

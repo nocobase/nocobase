@@ -3,6 +3,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
+  fileUsage: 'Mail attachments',
   content: {
     memberSyncPending:
       'The body has not finished downloading. It can be read after the member’s next synchronization.',
@@ -94,6 +95,9 @@ const ownEnUS = {
 
     deleteImage: 'Delete image',
     scheduledSaved: 'Scheduled. View or cancel it in Drafts.',
+    scheduledBatchCancelled: 'Pending sends cancelled for “{{subject}}”.',
+    scheduledAlreadyAccepted:
+      'Provider already accepted “{{subject}}” for some recipients. Pending sends cancelled.',
     scheduledCancelFailed:
       'Sending has started or the status has changed. Refresh to check the sending status.',
     scheduledPending: 'Scheduled',
@@ -290,6 +294,8 @@ const ownEnUS = {
     notePlaceholder: 'Add a private note…',
     more: 'More actions',
     saveNote: 'Save note',
+    savingNote: 'Saving…',
+    noteSaved: 'Note saved',
     todo: 'To do',
     hasAttachments: 'Has attachments',
     hasNote: 'Has note',

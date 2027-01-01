@@ -1,10 +1,18 @@
 /**
- * The top of a version's page (ui.md 5.3): the approval's mark and name, the version shown with its state and a menu
- * to switch versions, what the page lets this person do, the category, and the page's actions; under it, the note on
- * a locked version. Approvals Pro fills the same places with its editors and actions.
+ * The top of a version's page (ui.md 5.3): the approval's name with its save indicator on the first row beside the page
+ * actions, and the version switcher, category and lightweight status on the second row; under it, the note on a locked
+ * version. Approvals Pro fills the same layout with its editors and actions.
  */
 import { cn } from 'cn';
-import { Check, ChevronDown, Lock, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Cloud,
+  CloudAlert,
+  Loader,
+  Lock,
+  TriangleAlert,
+} from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Badge } from '#components/ui/badge';
@@ -17,16 +25,22 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import { versionStatusLabel } from './version-status.js';
 import type { ApprovalVersionView } from '../../shared/management-views.js';
 
 export interface DesignerHeaderLayoutProps {
-  readonly icon: ReactNode;
+  readonly icon?: ReactNode;
   readonly title: ReactNode;
-  /** Beside the title: the version, and what the page lets this person do. */
+  /** Optional inline badges beside the title. */
   readonly badges?: ReactNode;
-  /** Under the title, such as the category. Without it the title is centered on the icon. */
+  /** Under the title: the version switcher, category and lightweight status. */
   readonly meta?: ReactNode;
   readonly actions?: ReactNode;
 }
@@ -39,27 +53,22 @@ export function DesignerHeaderLayout({
   actions,
 }: DesignerHeaderLayoutProps): ReactElement {
   return (
-    <header
-      className={cn(
-        'flex flex-wrap gap-x-4 gap-y-3',
-        meta ? 'items-start' : 'items-center',
-      )}
-    >
-      {icon}
-      <div className='min-w-0 flex-1'>
-        <div className='flex flex-wrap items-center gap-2'>
+    <header className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 md:gap-x-4'>
+      <div className='flex min-w-0 items-center gap-3'>
+        {icon}
+        <div className='flex min-w-0 flex-1 items-center gap-1.5'>
           {title}
           {badges}
         </div>
-        {meta ? (
-          <div className='mt-1 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
-            {meta}
-          </div>
-        ) : null}
       </div>
       {actions ? (
-        <div className='flex flex-wrap items-center justify-end gap-2 max-md:w-full'>
+        <div className='flex shrink-0 flex-wrap items-center justify-end gap-1.5 pt-0.5 md:gap-2'>
           {actions}
+        </div>
+      ) : null}
+      {meta ? (
+        <div className='col-span-2 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+          {meta}
         </div>
       ) : null}
     </header>
@@ -73,9 +82,65 @@ export function DesignerTitle({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <h1 className='truncate py-0.5 text-2xl font-semibold tracking-tight max-md:text-xl'>
+    <h1 className='font-heading truncate py-0.5 text-2xl font-semibold tracking-[-0.035em] max-md:text-xl'>
       {children}
     </h1>
+  );
+}
+
+export interface SaveStateIndicatorProps {
+  /** Saved shows a quiet cloud icon with a tooltip; other states expand inline on wider screens. */
+  readonly state: 'saved' | 'saving' | 'unsaved' | 'failed';
+  readonly label: string;
+}
+
+/**
+ * Lightweight save status beside the approval title. Keeps one stable `aria-live` container across transitions so
+ * assistive technology announces every change, and collapses expanded text to an icon with a tooltip on narrow phones
+ * so the title stays readable beside the primary action.
+ */
+export function SaveStateIndicator({
+  state,
+  label,
+}: SaveStateIndicatorProps): ReactElement {
+  const quiet = state === 'saved';
+  const Icon =
+    state === 'saving' ? Loader : state === 'saved' ? Cloud : CloudAlert;
+  const toneClass =
+    state === 'failed'
+      ? 'text-destructive'
+      : state === 'unsaved'
+        ? 'text-(--status-warning)'
+        : 'text-muted-foreground';
+
+  return (
+    <span aria-live='polite' className='inline-flex shrink-0 items-center'>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                tabIndex={0}
+                className={cn(
+                  'inline-flex h-6 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
+                  quiet ? 'w-6' : 'gap-1 whitespace-nowrap text-xs max-sm:w-6',
+                  toneClass,
+                )}
+              />
+            }
+          >
+            <Icon
+              aria-hidden
+              className={cn('size-3.5', state === 'saving' && 'animate-spin')}
+            />
+            <span className={quiet ? 'sr-only' : 'max-sm:sr-only'}>
+              {label}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side='bottom'>{label}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </span>
   );
 }
 
@@ -110,10 +175,10 @@ export function VersionSwitcher({
       <DropdownMenuTrigger
         render={
           <Button
-            variant='outline'
+            variant='ghost'
             size='sm'
             aria-label={t('admin.review.switch')}
-            className='h-7 gap-1.5 rounded-full px-2.5 text-xs font-medium'
+            className='-ms-1.5 h-6 gap-1.5 rounded-md px-1.5 text-xs font-normal text-foreground hover:bg-muted'
           />
         }
       >
@@ -126,8 +191,7 @@ export function VersionSwitcher({
             status.tone === 'frozen' && 'bg-muted-foreground/60',
           )}
         />
-        <span>V{versionNo}</span>
-        <span className='text-muted-foreground'>—</span>
+        <span className='font-medium tabular-nums'>V{versionNo}</span>
         <span
           className={cn(
             status.tone === 'active' && 'text-(--status-success)',
@@ -140,7 +204,7 @@ export function VersionSwitcher({
         {frozen && status.tone !== 'frozen' ? (
           <Lock aria-hidden className='size-3 text-muted-foreground' />
         ) : null}
-        <ChevronDown aria-hidden className='size-3.5 text-muted-foreground' />
+        <ChevronDown aria-hidden className='size-3 text-muted-foreground/80' />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='start'
@@ -219,18 +283,10 @@ export function LockedNotice({
   return (
     <div
       role='status'
-      className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-1.5 text-xs',
-        warning
-          ? 'border-(--status-warning)/30 bg-(--status-warning-background)/60 text-foreground'
-          : 'border-border/70 bg-muted/50 text-muted-foreground',
-      )}
+      className='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-1.5 text-xs text-(--status-warning)'
     >
       {warning ? (
-        <TriangleAlert
-          aria-hidden
-          className='size-3.5 shrink-0 text-(--status-warning)'
-        />
+        <TriangleAlert aria-hidden className='size-3.5 shrink-0' />
       ) : (
         <Lock aria-hidden className='size-3.5 shrink-0' />
       )}

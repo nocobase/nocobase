@@ -290,6 +290,32 @@ export interface AppClientRouteSidebarLink {
   readonly title?: MenuTitle;
   /** Overrides the target page's own `navigation.icon`. */
   readonly icon?: MenuIcon;
+  /** Lower values appear first among the sidebar's footer shortcuts; defaults to 0, with ties in declaration order. */
+  readonly order?: number;
+  /**
+   * Translation namespace of `title` when contributed from another package (`sidebarFooter`). Left unset for entries
+   * declared on the sidebar route itself, whose titles use that sidebar route's package.
+   */
+  readonly namespace?: string;
+}
+
+/**
+ * Declares a page as a footer shortcut of an independent route sidebar (`sidebar.footerItems`), allowing an extension
+ * plugin to pin its own page (such as rules or settings) alongside the host module's shortcuts.
+ */
+export interface AppClientRouteSidebarFooterEntry {
+  /**
+   * The route whose independent sidebar gets this shortcut: left out on a descendant of a route with `sidebar`, which
+   * pins to that ancestor; otherwise a bare route `name` of the declaring package, `<packageName>:<name>` for another
+   * package, or `app:<name>` for an application route.
+   */
+  readonly sidebarRouteId?: string;
+  /** Lower values appear first among the sidebar's footer shortcuts; defaults to 0, with ties in declaration order. */
+  readonly order?: number;
+  /** Overrides this page's own `navigation.title`. */
+  readonly title?: MenuTitle;
+  /** Overrides this page's own `navigation.icon`. */
+  readonly icon?: MenuIcon;
 }
 
 /** What a route sidebar action does now, as its `useAction` hook answers on each render. */
@@ -381,6 +407,12 @@ export interface AppClientRoutePageDefinition {
    * menu then shows the route alone, without its children, and a descendant cannot declare another one.
    */
   readonly sidebar?: true | AppClientRouteSidebar;
+  /**
+   * Pins this page to a route sidebar's footer (`sidebar.footerItems`). `true` or `{ order?, title?, icon? }` pins a
+   * descendant page to its enclosing route sidebar; pass `{ sidebarRouteId }` to pin a page declared outside that
+   * subtree (such as a system settings page).
+   */
+  readonly sidebarFooter?: true | AppClientRouteSidebarFooterEntry;
   /**
    * The page that opens in place of this route's own address, such as a center's first list: a bare route `name` of
    * this package, `<packageName>:<name>` or `app:<name>`. It must name a descendant page with a static path other
@@ -1231,7 +1263,11 @@ export function resolveAppClientContributions(
         );
     }
   }
-  const routes = Object.freeze([
+  const applicationPackageName = contributions
+    .find(({ source }) => normalizeContributionSource(source) === 'application')
+    ?.packageName.trim();
+  const sidebarFooterContributions: SidebarFooterContribution[] = [];
+  const rawRoutes = Object.freeze([
     ...resolveRouteTree(
       roots.filter((node) => node.surface === 'app'),
       {
@@ -1239,12 +1275,8 @@ export function resolveAppClientContributions(
         surface: 'app',
         ids: routeIds,
         claimed: claimedPaths,
-        applicationPackageName: contributions
-          .find(
-            ({ source }) =>
-              normalizeContributionSource(source) === 'application',
-          )
-          ?.packageName.trim(),
+        applicationPackageName,
+        sidebarFooterContributions,
       },
     ),
     ...(['systemSettings', 'personalSettings'] as const).flatMap((surface) =>
@@ -1255,6 +1287,8 @@ export function resolveAppClientContributions(
           surface,
           ids: routeIds,
           claimed: claimedPaths,
+          applicationPackageName,
+          sidebarFooterContributions,
         },
       ),
     ),
@@ -1262,6 +1296,11 @@ export function resolveAppClientContributions(
 
   // A visible page can reuse the ID of a disabled contribution, such as an application page replacing a disabled one.
   for (const id of routeIds.keys()) excludedRoutes.delete(id);
+  const routes = attachSidebarFooterContributions(
+    rawRoutes,
+    sidebarFooterContributions,
+    excludedRoutes,
+  );
   return Object.freeze({
     routes,
     ...(excludedRoutes.size ? { excludedRoutes } : {}),
@@ -2010,6 +2049,11 @@ function normalizeNavigation(
   });
 }
 
+interface SidebarFooterContribution {
+  readonly targetSidebarId: string;
+  readonly link: AppClientRouteSidebarLink;
+}
+
 interface RouteResolveContext {
   parentPath: string;
   surface: AppClientRouteSurface;
@@ -2022,6 +2066,7 @@ interface RouteResolveContext {
   ancestorSidebar?: string;
   /** The application's package name, which `app:` in a sidebar link's `routeId` stands for. */
   applicationPackageName?: string;
+  sidebarFooterContributions: SidebarFooterContribution[];
   ids: Map<string, string>;
   claimed: Map<string, ClaimedPath>;
 }
@@ -2169,6 +2214,13 @@ function resolveRouteTree(
       context,
       auth,
       layout,
+    );
+    collectRouteSidebarFooter(
+      'sidebarFooter' in route ? route.sidebarFooter : undefined,
+      id,
+      packageName,
+      isPage,
+      context,
     );
     const children = node.children
       ? resolveRouteTree(node.children, {
@@ -2340,6 +2392,13 @@ function normalizeRouteSidebar(
       throw new Error(
         `Client route "${id}" sidebar ${label} must name a routeId.`,
       );
+    if (
+      entry.order !== undefined &&
+      (typeof entry.order !== 'number' || !Number.isFinite(entry.order))
+    )
+      throw new Error(
+        `Client route "${id}" sidebar ${label} order must be a finite number.`,
+      );
     const routeId = qualifyRouteId(raw, packageName, context);
     return Object.freeze({ ...entry, routeId });
   };
@@ -2387,6 +2446,146 @@ function normalizeRouteSidebar(
     ...(value.backLabel !== undefined ? { backLabel: value.backLabel } : {}),
     ...(contentLoader !== undefined ? { contentLoader } : {}),
   });
+}
+
+function collectRouteSidebarFooter(
+  declared: unknown,
+  id: string,
+  packageName: string,
+  isPage: boolean,
+  context: RouteResolveContext,
+): void {
+  if (declared === undefined) return;
+  if (!isPage)
+    throw new Error(`Client route group "${id}" cannot declare sidebarFooter.`);
+  if (
+    declared !== true &&
+    (typeof declared !== 'object' ||
+      declared === null ||
+      Array.isArray(declared))
+  )
+    throw new Error(
+      `Client route "${id}" must declare sidebarFooter as true or an object.`,
+    );
+  const entry = (
+    declared === true ? {} : declared
+  ) as AppClientRouteSidebarFooterEntry;
+  if (
+    entry.order !== undefined &&
+    (typeof entry.order !== 'number' || !Number.isFinite(entry.order))
+  )
+    throw new Error(
+      `Client route "${id}" sidebarFooter order must be a finite number.`,
+    );
+  let targetSidebarId: string;
+  if (entry.sidebarRouteId !== undefined) {
+    const raw =
+      typeof entry.sidebarRouteId === 'string'
+        ? entry.sidebarRouteId.trim()
+        : '';
+    if (!raw)
+      throw new Error(
+        `Client route "${id}" sidebarFooter sidebarRouteId must be a non-empty route ID.`,
+      );
+    targetSidebarId = qualifyRouteId(raw, packageName, context);
+  } else if (context.ancestorSidebar) {
+    targetSidebarId = context.ancestorSidebar;
+  } else {
+    throw new Error(
+      `Client route "${id}" cannot declare sidebarFooter without sidebarRouteId outside a route sidebar.`,
+    );
+  }
+  const link: AppClientRouteSidebarLink = Object.freeze({
+    routeId: id,
+    ...(entry.title !== undefined
+      ? { title: entry.title, namespace: packageName }
+      : {}),
+    ...(entry.icon !== undefined ? { icon: entry.icon } : {}),
+    ...(entry.order !== undefined ? { order: entry.order } : {}),
+  });
+  context.sidebarFooterContributions.push({ targetSidebarId, link });
+}
+
+function attachSidebarFooterContributions(
+  routes: readonly AppClientRegisteredRoute[],
+  contributions: readonly SidebarFooterContribution[],
+  excludedRoutes: ReadonlyMap<string, 'page' | 'group'>,
+): readonly AppClientRegisteredRoute[] {
+  const routesById = new Map<string, AppClientRegisteredRoute>();
+  const index = (nodes: readonly AppClientRegisteredRoute[]): void => {
+    for (const route of nodes) {
+      routesById.set(route.id, route);
+      if (route.children) index(route.children);
+    }
+  };
+  index(routes);
+
+  const byTarget = new Map<string, AppClientRouteSidebarLink[]>();
+  for (const { targetSidebarId, link } of contributions) {
+    const target = routesById.get(targetSidebarId);
+    if (!target) {
+      if (excludedRoutes.has(targetSidebarId)) continue;
+      throw new Error(
+        `Client route "${link.routeId}" sidebarFooter references missing route "${targetSidebarId}".`,
+      );
+    }
+    if (!target.sidebar)
+      throw new Error(
+        `Client route "${link.routeId}" sidebarFooter target "${targetSidebarId}" does not declare sidebar.`,
+      );
+    const list = byTarget.get(targetSidebarId);
+    if (list) list.push(link);
+    else byTarget.set(targetSidebarId, [link]);
+  }
+
+  const update = (
+    nodes: readonly AppClientRegisteredRoute[],
+  ): readonly AppClientRegisteredRoute[] => {
+    let changed = false;
+    const next = nodes.map((route) => {
+      const children = route.children ? update(route.children) : undefined;
+      const contributed = byTarget.get(route.id);
+      let sidebar = route.sidebar;
+      if (sidebar) {
+        const existing = sidebar.footerItems ?? [];
+        const combined = contributed ? [...existing, ...contributed] : existing;
+        if (combined.length > 0) {
+          const seen = new Set<string>();
+          for (const item of combined) {
+            if (seen.has(item.routeId))
+              throw new Error(
+                `Client route "${route.id}" sidebar footerItems cannot include "${item.routeId}" more than once.`,
+              );
+            seen.add(item.routeId);
+          }
+          const needsSort =
+            combined.length > 1 &&
+            combined.some((item) => item.order !== undefined);
+          if (contributed || needsSort) {
+            const sorted = needsSort
+              ? [...combined].sort(
+                  (left, right) => (left.order ?? 0) - (right.order ?? 0),
+                )
+              : combined;
+            sidebar = Object.freeze({
+              ...sidebar,
+              footerItems: Object.freeze(sorted),
+            });
+          }
+        }
+      }
+      if (children === route.children && sidebar === route.sidebar)
+        return route;
+      changed = true;
+      return Object.freeze({
+        ...route,
+        ...(sidebar !== undefined ? { sidebar } : {}),
+        ...(children !== undefined ? { children } : {}),
+      });
+    });
+    return changed ? Object.freeze(next) : nodes;
+  };
+  return update(routes);
 }
 
 function normalizeRouteLayout(

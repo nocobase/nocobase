@@ -26,6 +26,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     RESET_PASSWORD_DISABLED:
       'A redefinição de senha de autoatendimento não está habilitada. Entre em contato com um administrador para redefinir sua senha.',
     PASSWORD_TOO_LONG: 'Esta senha é muito longa.',
+    verificationEmailSent:
+      'Verifique seu e-mail antes de entrar. Um e-mail de verificação foi enviado; confira sua caixa de entrada.',
+    verificationEmailResent:
+      'O e-mail de verificação foi enviado novamente. Confira sua caixa de entrada.',
     EMAIL_NOT_VERIFIED:
       'Verifique seu endereço de e-mail antes de fazer login.',
     INVALID_TOKEN: 'Este link é inválido ou expirou.',
@@ -66,6 +70,18 @@ const ptBR: LocaleResource<typeof enUS> = {
       'A autenticação em duas etapas não está configurada para esta conta.',
     TOTP_ALREADY_ENABLED:
       'A autenticação em duas etapas já está configurada. Recarregue a página.',
+  },
+  accountMail: {
+    category: 'Contas',
+    reset: 'Redefinição de senha',
+    verify: 'Verificação de e-mail',
+    request: 'Um usuário solicita a redefinição de senha.',
+    signup: 'Um usuário se cadastra ou solicita um link de verificação.',
+    recipient: 'E-mail da conta',
+    rule: 'Envio direto quando o serviço integrado está ativo.',
+    language: 'Idioma da solicitação ou inglês se não houver tradução.',
+    app: 'Nome do aplicativo',
+    url: 'Link de uso único',
   },
   settings: {
     title: 'Autenticação',
@@ -114,7 +130,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: 'Falta {{settings}} em {{provider}}',
-      migration: 'Migração de banco de dados',
       password: {
         title: 'Senha',
         descriptionEmail: 'E-mail e senha',
@@ -280,147 +295,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: 'Passar para um agente',
-    promptHint:
-      'Preenchido com a configuração deste aplicativo; edite antes de copiar, se necessário.',
-    publicOriginMissing:
-      'app.publicOrigin não está definido, então o prompt usa o endereço que você está acessando ({{origin}}). Confirme que é o endereço público.',
-    notes: 'Observações',
-    after: 'Após a implantação',
-    passkey: {
-      title: 'Ativar passkeys',
-      description:
-        'Depois de ativadas, as pessoas adicionam uma passkey (impressão digital, rosto ou chave de segurança) em Conta e segurança, e a página de login oferece “Entrar com uma passkey”. Exige uma alteração de código, uma migração do banco de dados e uma reimplantação: passe o prompt abaixo ao seu agente de desenvolvimento (Claude Code, Codex e similares, no repositório do aplicativo). Esta página não salva nada.',
-      note1:
-        'As passkeys só funcionam por HTTPS (exceto em localhost); caso contrário, o navegador as recusa.',
-      note2:
-        'Mudar o domínio após a implantação invalida todas as passkeys já adicionadas.',
-      after:
-        'A página de login oferece “Entrar com uma passkey”, e Conta e segurança mostra uma seção de Passkeys.',
-    },
-  },
-  prompt: {
-    title: 'Prompt',
-    copy: 'Copiar prompt',
-    label: 'Prompt para o seu agente de desenvolvimento',
-    followSignIn:
-      'Siga a referência “Adding sign-in methods” da Skill nocobase-app-plugin-authentication:',
-    followPlugin:
-      'Siga a referência “Enabling an official Better Auth plugin” da Skill nocobase-app-plugin-authentication:',
-    discoveryUnknown:
-      '(a URL de descoberta OIDC que {{name}} publica, terminando em /.well-known/openid-configuration)',
-    sso: {
-      intro:
-        'Ative o login único com {{name}} neste aplicativo NocoBase (auth.authenticators, type: oidc).',
-      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: oidc e discoveryUrl {{discovery}}, mantendo as entradas que já estão lá.',
-    },
-    application: 'O aplicativo é {{appName}}, acessado em {{origin}}.',
-    oauth: {
-      intro:
-        'Ative o login com {{name}} neste aplicativo NocoBase. type: social não inclui {{name}}, então conecte-o em auth.authenticators com type: oidc, que também aceita os endpoints de um provedor OAuth 2.0.',
-      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: oidc, mantendo as entradas que já estão lá. Se {{name}} publica descoberta OIDC, defina o discoveryUrl. Caso contrário, defina authorizationUrl, tokenUrl e userInfoUrl a partir da documentação de {{name}}; as informações do usuário precisam então retornar o id da conta como sub ou id, e um e-mail. Se {{name}} funciona de outra forma, registre um tipo de autenticador para ele como descreve “Provide a type from the application” na referência authenticators da Skill.',
-    },
-    social: {
-      intro:
-        'Ative o login com {{name}} neste aplicativo NocoBase (auth.authenticators, type: social).',
-      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: social e provider: {{id}}, mantendo as entradas que já estão lá.',
-    },
-    custom: {
-      intro:
-        'Ative o login único com {{name}} neste aplicativo NocoBase. O login do {{name}} não segue o padrão OIDC, então type: oidc não consegue conectá-lo: registre um tipo de autenticador para ele e configure-o em auth.authenticators.',
-      add: 'Como descreve “Provide a type from the application” na referência authenticators da Skill, registre o tipo {{type}} por meio de authenticatorTypesToken em server/providers/{{id}}-sign-in.ts e adicione esse provider a server/providers/index.ts. Depois adicione {{id}} com esse tipo a authenticators em server/config/auth.ts, mantendo as entradas que já estão lá.',
-      feishu:
-        'O ID do cliente é o App ID do aplicativo Feishu e o segredo do cliente, o App Secret; as contas são identificadas por union_id. Para receber o e-mail, ative a permissão contact:user.email:readonly no aplicativo Feishu e solicite-a em scopes.',
-      dingtalk:
-        'O ID e o segredo do cliente são os do aplicativo DingTalk, que precisa da permissão Contact.User.Read; as contas são identificadas por unionId. Para admitir apenas a sua organização, solicite os escopos openid e corpid e recuse tokens com outro corpId.',
-      wecom:
-        'O ID do cliente é o CorpID da empresa, o segredo do cliente é o Secret do aplicativo e agentId é o AgentId dele; as contas são identificadas por userid. No console de administração do WeCom, defina o domínio de {{origin}} como domínio de retorno do aplicativo para o login web e adicione o IP de saída do servidor aos IPs confiáveis.',
-    },
-    credentials:
-      'Mapeie clientId e clientSecret em env a partir das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca os escreva no código.',
-    firstSignIn: {
-      create:
-        'Primeiro login: crie uma conta automaticamente, com os mesmos papéis do autocadastro (signUp: create).',
-      existing:
-        'Primeiro login: somente contas existentes (signUp: existing). As pessoas são convidadas primeiro em Usuários e vinculam {{name}} em Conta e segurança antes de entrar com ele.',
-    },
-    matching:
-      'authenticators associa as contas pela identidade do provedor e nunca as mescla a um usuário existente pelo e-mail, então deixe account.accountLinking como está.',
-    callback:
-      'A URL de retorno é {{callback}}. Garanta que app.publicOrigin seja {{origin}}.',
-    checkProvider:
-      'Verifique se a página de login mostra “Entrar com {{name}}” e se Conta e segurança consegue vincular e desvincular {{name}}. Ambas o exibem por conta própria, então client/plugins.ts não muda; somente uma página de login que ainda não chama useAuthenticatorSignInButtons() precisa adicioná-lo.',
-    testsProvider:
-      'Adicione um teste do fluxo de login e execute lint, typecheck, test e build. Nenhuma migração do banco de dados é necessária.',
-    configIntro: 'Configuração para começar:',
-    config: {
-      merge:
-        'mescle ao defineAuthConfig() existente e mantenha as entradas que já estão lá',
-      discovery: 'A. O provedor publica o discovery OIDC.',
-      endpoints:
-        'B. OAuth 2.0 simples: use esta entrada no lugar. As informações do usuário precisam retornar sub ou id, e email.',
-      placeholderEmail:
-        'O Better Auth exige um endereço de e-mail; os que terminam em .invalid nunca recebem mensagens.',
-      authCode:
-        'O DingTalk devolve o código como authCode; o Better Auth lê code.',
-      corpToken:
-        'Nunca retorne o token de acesso da empresa: o Better Auth o armazenaria como se fosse desta pessoa.',
-    },
-    doneProvider:
-      'Quando terminar, diga-me quais arquivos você alterou e quais variáveis de ambiente a implantação deve definir.',
-    passkey: {
-      intro:
-        'Ative as passkeys neste aplicativo NocoBase (o plugin oficial do Better Auth passkey, do pacote @better-auth/passkey).',
-      add: "Instale @better-auth/passkey na mesma versão do better-auth. Em server/config/auth.ts, adicione passkey de @better-auth/passkey aos plugins com rpName {{appName}}, lendo rpID (o nome do host) e origin de app.publicOrigin em vez de fixá-los no código; o endereço público é {{origin}}, então defina app.publicOrigin com ele. Passe schema: { passkey: { fields: { credentialID: 'credentialId' } } }, porque nomes de coluna em snake_case não conseguem reproduzir credentialID. Em client/config/auth.ts, adicione passkeyClient de @better-auth/passkey/client, mantendo os plugins que já estão lá.",
-      migration:
-        'Adicione uma migração em database/main/migrations/ que siga o esquema passkey da versão instalada (a Skill traz o da 1.7.21), armazenando credentialID como credentialId: crie a tabela passkey, com um down. Não execute o migrate nem a geração de esquema do próprio better-auth.',
-      account:
-        'Adicione uma seção de Passkeys a Conta e segurança (estenda a página ou substitua-a com authentication({ accountSecurityComponentLoader })) em que as pessoas adicionem, renomeiem e excluam suas passkeys.',
-      signIn:
-        'Adicione “Entrar com uma passkey” à página de login (signIn.passkey).',
-      tests:
-        'Confirme que Conta e segurança mostra a seção de Passkeys e que a página de login mostra o botão de passkey. Adicione um teste de migração e execute lint, typecheck, test e build.',
-    },
-    doneMethod:
-      'Quando terminar, diga-me quais arquivos você alterou e o que observar ao implantar.',
-  },
-  sso: {
-    breadcrumb: 'Ativar login único ou login social',
-    title: 'Ativar login único (OIDC)',
-    socialTitle: 'Ativar login social',
-    description:
-      'Crie um aplicativo no provedor de identidade e passe o prompt abaixo ao seu agente de desenvolvimento (Claude Code, Codex e similares, no repositório do aplicativo). O segredo do cliente fica nas variáveis de ambiente da implantação e nunca é digitado aqui. Esta página não salva nada.',
-    provider: 'Provedor de identidade',
-    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
-    other: 'Outro',
-    id: 'Identificador',
-    idLocked:
-      'O id de {{name}}, que faz parte da URL de retorno. Para outro provedor, escolha Outro.',
-    idHint:
-      'Faz parte da URL de retorno. Não o altere após a implantação, ou as contas vinculadas deixam de funcionar.',
-    createApp: '1. Crie o aplicativo em {{name}}',
-    copy: 'Copiar',
-    copied: 'Copiado',
-    callbackHint:
-      'Informe esta URL de retorno como URL de redirecionamento no console de desenvolvedor de {{name}} e anote o ID do cliente e o segredo do cliente.',
-    publicOriginMissing:
-      'app.publicOrigin não está definido, então a URL de retorno usa o endereço que você está acessando. Confirme que é o endereço público.',
-    firstSignIn: '2. Primeiro login',
-    create: 'Criar uma conta automaticamente',
-    createHint:
-      'O primeiro login com {{name}} cria um novo usuário, com os mesmos papéis do autocadastro.',
-    existing: 'Somente contas existentes',
-    existingHint:
-      'Convide as pessoas primeiro em Usuários; elas vinculam {{name}} em Conta e segurança antes de entrar com ele.',
-    handOver: '3. Passar para um agente',
-    promptHint:
-      'Atualiza com as escolhas acima; edite antes de copiar, se necessário.',
-    deploy: '4. Implantar',
-    deployDescription:
-      'Defina {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET na implantação e reimplante. Em Métodos de login, a linha mostra Ativado, e a página de login mostra “Entrar com {{name}}”.',
-    back: 'Voltar',
-  },
   authenticatorUi: {
     listFailed: 'Não foi possível carregar os métodos.',
     loadFailed: 'Não foi possível carregar esta parte da página.',
@@ -434,6 +308,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       config: 'Configurado em {{path}}',
     },
     signIn: {
+      verificationLink:
+        'Este link de verificação é inválido ou expirou. Entre com sua senha para receber um novo.',
       failed: 'Não foi possível entrar. Tente novamente.',
       notLinked:
         'Esta conta ainda não está vinculada a um usuário. Entre de outra forma e vincule-a em Conta e segurança.',
@@ -510,10 +386,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       description:
         'Pede um código de uso único após a senha. Ninguém é obrigado a usá-la: cada pessoa a configura em {{link}}.',
     },
-    activation: {
-      title: 'Ativar {{name}}',
-      hint: 'Entregue esta linha ao seu agente de desenvolvimento. Depois de reimplantar a aplicação, este tipo poderá ser adicionado aqui.',
-    },
     remove: {
       title: 'Excluir {{name}}?',
       description:
@@ -523,6 +395,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       action: 'Excluir',
       done: '{{name}}: excluído',
       failed: 'Não foi possível excluir {{name}}. Tente novamente.',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: 'Passkey',
+      prompt:
+        'Execute pnpm nocobase plugin register auth-passkey para ativar o plugin de passkeys.',
     },
   },
   twoFactorSignIn: {

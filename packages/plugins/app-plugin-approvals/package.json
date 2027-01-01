@@ -88,6 +88,7 @@
         "approvalFlowsListFields": "server/routes/management/list-fields.ts",
         "approvalFlowsGetFlow": "server/routes/management/get-flow.ts",
         "approvalFlowsDeleteFlow": "server/routes/management/delete-flow.ts",
+        "approvalFlowsCopyVersion": "server/routes/management/copy-version.ts",
         "approvalFlowsEditVersionEnv": "server/routes/management/edit-version-env.ts",
         "approvalFlowsListDeliveries": "server/routes/management/list-deliveries.ts",
         "approvalFlowsListVersions": "server/routes/management/list-versions.ts",
@@ -102,7 +103,7 @@
       }
     }
   },
-  "version": "3.0.0-beta.5",
+  "version": "3.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -334,7 +335,6 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-file": "workspace:^",
-    "@nocobase/app-plugin-notification": "workspace:^",
     "@nocobase/app-plugin-users": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/audit": "workspace:^",
@@ -342,6 +342,7 @@
     "@nocobase/db-sqlite": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/lifecycle": "workspace:^",
+    "@nocobase/notification": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "@oclif/core": "^4.14.0",
     "@tanstack/react-query": "catalog:",
@@ -357,7 +358,9 @@
     "@babel/types": "catalog:",
     "typescript6": "catalog:",
     "@base-ui/react": "catalog:",
+    "@nocobase/app-cli-client": "workspace:*",
     "@nocobase/app-plugin-authentication": "workspace:*",
+    "@nocobase/app-plugin-department": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",
     "@nocobase/app-plugin-notification-in-app": "workspace:*",
     "@nocobase/app-plugin-notification-providers": "workspace:*",
@@ -369,6 +372,7 @@
     "@tanstack/react-query": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -392,9 +396,6 @@
       "optional": true
     },
     "@nocobase/app-plugin-concurrency": {
-      "optional": true
-    },
-    "@nocobase/app-plugin-notification": {
       "optional": true
     },
     "@nocobase/db-sqlite": {

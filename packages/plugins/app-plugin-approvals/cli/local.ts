@@ -24,6 +24,9 @@ export function requireDevelopment(
       `approvals ${command} writes the application's database without checking any permission, so it only runs in development (NODE_ENV is ${nodeEnv ?? 'unset'}). Change a deployed environment by importing the approvals directory or in the designer.`,
       {
         code: 'NOT_DEVELOPMENT',
+        suggestions: [
+          'Use a local development database or manage deployed approvals through the application.',
+        ],
         exit: 1,
         details: { nodeEnv: nodeEnv ?? null },
       },

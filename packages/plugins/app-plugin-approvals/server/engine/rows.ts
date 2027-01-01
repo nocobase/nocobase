@@ -25,6 +25,8 @@ export interface RunRow {
   /** The keys from the top of the flow down to the current node: `[branch, branchKey, node]` inside a branch. */
   readonly cursor: readonly string[];
   readonly currentNodeKey: string | null;
+  /** Its document's number, kept here for lists and searches. */
+  readonly documentNo?: string | null;
   readonly title: string;
   readonly localizedTitles?: Readonly<Record<string, string>> | null;
   readonly initialData: string;
@@ -41,11 +43,14 @@ export interface NodeRunRow {
   readonly id: string | number;
   readonly runId: string | number;
   readonly nodeKey: string;
-  readonly ext?: {
-    values?: JsonObject;
-    cause?: JsonObject;
-    missingAtEntry?: boolean;
-  } | null;
+  readonly ext?:
+    | (JsonObject & {
+        containerRunId?: string;
+        values?: JsonObject;
+        cause?: JsonObject;
+        missingAtEntry?: boolean;
+      })
+    | null;
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;

@@ -267,7 +267,6 @@ const koKR: LocaleResource<typeof enUS> = {
   notificationTemplates: {
     invitation: {
       contributor: '사용자',
-      category: '계정',
       name: '사용자 초대',
       trigger:
         '관리자가 이메일 발송을 선택해 사용자를 초대하거나 초대를 다시 보낼 때.',
@@ -392,6 +391,11 @@ const koKR: LocaleResource<typeof enUS> = {
     alreadyHaveAccount: '이미 계정이 있나요? 로그인',
     goToLogin: '로그인하러 가기',
     signOutAndSignIn: '로그아웃하고 로그인하러 가기',
+    verifyEmail:
+      '계정이 생성되었고 {{email}}(으)로 인증 메일을 보냈습니다. 메일의 링크를 연 다음 로그인하세요.',
+    resendVerification: '인증 메일 다시 보내기',
+    verificationResent:
+      '{{email}}(으)로 인증 메일을 다시 보냈습니다. 메일의 링크를 연 다음 로그인하세요.',
     accountCreated: '계정을 만들었습니다. 계속하려면 로그인하세요.',
     errors: {
       notFound: '올바르지 않은 초대 링크입니다.',

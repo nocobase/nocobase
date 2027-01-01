@@ -2,16 +2,17 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type admin from './admin.en-US.js';
 import designerView from './designer-view.ru-RU.js';
+import environmentPeople from './environment-people.ru-RU.js';
 import flowView from './flow-view.ru-RU.js';
+import hookEvents from './hook-events.ru-RU.js';
 import versionPage from './version-page.ru-RU.js';
 
 const adminRuRU: LocaleResource<typeof admin> = {
   flowView,
   designerView,
+  environmentPeople,
   versionPage,
-  events: {
-    refKey: 'Указать номер документа',
-  },
+  events: hookEvents,
   status: {
     enabled: 'Включено',
     disabled: 'Отключено',
@@ -22,6 +23,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
       'Попросите у администратора право «Просмотр маршрутов согласования» или «Просмотр всех заявок».',
   },
   list: {
+    importFailed: 'Не удалось импортировать новую версию «{{name}}»',
+    stillActive: 'Версия {{no}} по-прежнему активна.',
     open: 'Открыть',
     denied: 'У вас нет доступа к маршрутам согласования',
     deniedHint:
@@ -340,6 +343,22 @@ const adminRuRU: LocaleResource<typeof admin> = {
     meta: '{{step}}, {{applicant}}',
     noSummary: 'Полей для сводки пока нет',
     notifyTitle: 'Новая заявка: {{name}}',
+    numbering: {
+      title: 'Номер заявки',
+      hint: 'Каждое согласование нумерует свои заявки при первой отправке. Если формат не задан, отображается ID заявки.',
+      off: 'Не задано. Для заявок отображается ID.',
+      sequence: 'Порядковый номер',
+      date: { YYYY: 'Год', YYYYMM: 'Год и месяц', YYYYMMDD: 'Дата' },
+      dateHint:
+        'В датах можно в любом порядке сочетать YYYY или YY, MM и DD, например {{date}}.',
+      reset: {
+        year: 'Порядковый номер каждый год снова начинается с 1.',
+        month: 'Порядковый номер каждый месяц снова начинается с 1.',
+        day: 'Порядковый номер каждый день снова начинается с 1.',
+        never: 'Порядковый номер не сбрасывается.',
+      },
+      timeZone: 'Для дат используется часовой пояс {{timeZone}}.',
+    },
     originalTitle: 'Исходный заголовок',
     pending: 'Ожидает действий',
     preview: 'Предпросмотр списка задач',
@@ -489,6 +508,20 @@ const adminRuRU: LocaleResource<typeof admin> = {
     switch: 'Сменить версию',
     conflictBadge: 'Проверить конфликты переноса',
     problemReason: {
+      numbering: {
+        sequenceMissing: 'Добавьте порядковый номер, например {{sequence}}.',
+        sequenceMultiple:
+          'Символ {{position}}: «{{token}}» — второй порядковый номер. Оставьте только один.',
+        yearMissing:
+          'Символ {{position}}: для «{{token}}» нужен год. Добавьте YYYY или YY.',
+        monthMissing:
+          'Символ {{position}}: в «{{token}}» указан день без месяца. Добавьте MM.',
+        yearMonthMissing:
+          'Символ {{position}}: в «{{token}}» указан день без года и месяца. Добавьте YYYY или YY, а также MM.',
+        placeholder:
+          'Символ {{position}}: «{{token}}» не поддерживается. Используйте порядковый номер, например {{sequence}}, или дату из YYYY, YY, MM и DD, например {{date}}.',
+        tooLong: 'Максимальная длина формата: {{max}} симв.',
+      },
       summaryTooMany:
         'Полей в сводке: {{count}}. В карточке заявки видны только первые {{max}}.',
     },
@@ -595,6 +628,7 @@ const adminRuRU: LocaleResource<typeof admin> = {
       document: {
         url: 'Ссылка на заявку',
         id: 'ID заявки',
+        documentNo: 'Номер заявки',
         title: 'Заголовок заявки',
         refKey: 'Номер документа',
         status: 'Статус заявки',
@@ -637,6 +671,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
     invalid: 'Проверьте {{file}} в режиме кода.',
     missingTranslation:
       'Для языка «{{language}}» перевода пока нет. Получатели, у которых выбран язык «{{language}}», увидят показанный здесь текст ({{source}}). Чтобы добавить перевод, отредактируйте этот текст.',
+    missingTranslationReadOnly:
+      'Для языка «{{language}}» перевода пока нет. Получатели, у которых выбран язык «{{language}}», увидят показанный здесь текст ({{source}}).',
     inheritedFile: 'Общие настройки маршрута наследуют шаблоны приложения.',
     recipients: {
       todo: 'Исполнитель',
@@ -655,6 +691,142 @@ const adminRuRU: LocaleResource<typeof admin> = {
       rejected: 'Отклонена',
       returned: 'Возвращена на доработку',
       terminated: 'Принудительно завершена',
+    },
+    fillInherited: 'Вставить унаследованный текст',
+    searchVariables: 'Поиск переменных',
+    noMatchingVariables: 'Нет подходящих переменных',
+    manageGlobalTemplates: 'Управление общими шаблонами',
+    policySection: 'Каналы доставки',
+    modeDefaultTitle: 'Использовать настройки приложения по умолчанию',
+    modeDefaultDesc: 'Следовать системным каналам по умолчанию',
+    modeCustomTitle: 'Указать каналы для этого согласования',
+    modeCustomDesc: 'Выбрать каналы для всех событий здесь',
+    modeMuteTitle: 'Отключить все уведомления',
+    modeMuteDesc: 'Приостановить напоминания для всех событий',
+    channelNotConfigured: 'Не настроен',
+    defaultChannelsHint:
+      'Настройки приложения по умолчанию (только чтение). Переключитесь на «Указать каналы для этого согласования» для изменения.',
+    defaultChannelsReadOnlyHint:
+      'Используются каналы приложения по умолчанию и общие шаблоны. Чтобы изменить текст по умолчанию, откройте «Управление общими шаблонами».',
+    customChannelsLastHint:
+      'Оставьте хотя бы один канал или выберите «Отключить все уведомления».',
+    customChannelsHint:
+      'Применяется ко всем событиям без переопределения каналов; текст сообщений продолжает наследовать общие шаблоны.',
+    muteBanner:
+      'Все уведомления для этого согласования отключены. Исполнители и заявители должны проверять центр согласований напрямую.',
+    muteSavedRulesHint:
+      'Существующие пользовательские правила ({{count}}) сохранены и снова вступят в силу после включения уведомлений.',
+    muteSavedRulesReadOnlyHint:
+      'Существующие пользовательские правила ({{count}}) сохранены, но не действуют.',
+    activeEventsHint:
+      'Активные события (нажмите на событие, чтобы просмотреть шаблон по умолчанию или добавить правило)',
+    activeEventsReadOnlyHint:
+      'Активные события (нажмите на событие, чтобы просмотреть общий текст по умолчанию)',
+    nodeRuleCount: '(+{{count}} узл.)',
+    customRulesSection: 'Пользовательские правила',
+    addCustomRule: 'Добавить правило',
+    scopeColumn: 'Область действия',
+    copyColumn: 'Текст сообщения',
+    enabledColumn: 'Включено',
+    scopeFlow: 'Всё согласование',
+    scopeNode: 'Узел: {{name}}',
+    deliveryOff: 'Не отправлять',
+    deliveryOverrideBadge: 'Переопределено',
+    deliveryFollowApproval: 'Как в согласовании ({{channels}})',
+    copyCustomBadge: 'Свой текст',
+    copyFollowApproval: 'Как в согласовании',
+    copyGlobalDefault: 'Общий шаблон',
+    emptyRulesTitle: 'Пользовательских правил пока нет',
+    emptyRulesDesc:
+      'Все события используют указанные выше каналы доставки и общие шаблоны по умолчанию.',
+    redundantBadge: 'Совпадает с политикой по умолчанию',
+    redundantHint:
+      'И каналы, и текст совпадают с настройками по умолчанию. Нажмите на строку для настройки или',
+    redundantReadOnlyHint:
+      'И каналы, и текст совпадают с настройками по умолчанию.',
+    removeRule: 'Удалить правило',
+    ruleRemoved:
+      'Пользовательское правило удалено, восстановлены настройки по умолчанию.',
+    ruleEnabledToast: 'Уведомления для {{name}} ({{scope}}) включены.',
+    ruleDisabledToast: 'Уведомления для {{name}} ({{scope}}) отключены.',
+    ruleEnabledRedundantToast:
+      'Уведомления «{{name}}» включены. Теперь правило совпадает с настройками по умолчанию; нажмите на строку для настройки или удалите его.',
+    previewBanner:
+      'Ещё не настроено. Используются каналы выше ({{channels}}) и общий шаблон приложения.',
+    previewReadOnlyBanner:
+      'Каналы отправки: {{channels}}. Используется общий шаблон приложения.',
+    previewDefaultHeading: 'Предпросмотр текущего текста по умолчанию',
+    editGlobalDefault: 'Редактировать общий шаблон',
+    addRuleForEvent: 'Добавить правило для этого события',
+    addRuleTitle: 'Добавить пользовательское правило',
+    editRuleTitle: 'Редактировать пользовательское правило',
+    viewRuleTitle: 'Пользовательское правило',
+    ruleDrawerDesc:
+      'Настраивайте каналы доставки и текст сообщения независимо; неизменённые части продолжают наследовать настройки по умолчанию.',
+    scopeTaken: ' (правило уже есть)',
+    duplicateRuleWarning:
+      'Пользовательское правило для {{event}} ({{scope}}) уже существует.',
+    openExistingRule: 'Открыть существующее правило',
+    ruleDeliveryInherit: 'Как в согласовании',
+    ruleDeliveryCustom: 'Указать каналы',
+    ruleDeliveryCustomDesc: 'Переопределить каналы для этой области',
+    ruleDeliveryOff: 'Не отправлять',
+    ruleDeliveryOffDesc: 'Отключить напоминания для этой области',
+    ruleDeliveryPaused: 'Приостановлено',
+    customCopyToggle: 'Настроить текст сообщения',
+    customCopyFollowGlobal: 'Оставьте снятым, чтобы использовать общий шаблон',
+    customCopyFollowApproval:
+      'Оставьте снятым, чтобы использовать текст согласования',
+    sharedCopyTab: 'Общий (все каналы)',
+    addChannelCopy: 'Текст для канала',
+    removeChannelCopy: 'Удалить переопределение канала',
+    channelCopyHint:
+      'Переопределяет только {{channel}}. Удалите, чтобы использовать общий текст.',
+    channelCopyPreviewNote:
+      'Примечание: для {{channel}} задан свой текст, он имеет приоритет при отправке.',
+    emailAutoLinkPreview:
+      'Добавляется автоматически, если в теле письма нет переменной ссылки',
+    noOpAddWarning:
+      'Настройте хотя бы каналы или текст: выберите «Указать каналы», «Не отправлять» или отметьте «Настроить текст сообщения».',
+    noOpEditWarning:
+      'И каналы, и текст совпадают с настройками по умолчанию — это равносильно отсутствию правила. Удалите правило или измените текст.',
+    deleteAndRestore: 'Удалить и вернуть по умолчанию',
+    deleteRule: 'Удалить правило',
+    saveRule: 'Сохранить правило',
+    ruleAddedToast: 'Добавлено правило для {{event}} ({{scope}}).',
+    ruleSavedToast: 'Изменения правила сохранены.',
+    closeDrawer: 'Закрыть',
+    cancel: 'Отмена',
+    enableRuleAria: 'Включить уведомления «{{name}}»',
+    nodeSummaryTitle: 'Настройки уведомлений',
+    nodeSummaryDefaultChannels:
+      'Каналы согласования по умолчанию: {{channels}}',
+    nodeSummaryMuted: 'Все уведомления для этого согласования отключены',
+    nodeSummaryFollowAll:
+      'Все события этого узла следуют настройкам согласования.',
+    nodeSummaryAddRule: 'Добавить правило для узла',
+    nodeSummaryAllConfigured: 'Все события настроены',
+    nodeSummaryGoToPage: 'Открыть вкладку «Уведомления»',
+    nodeSummaryEdit: 'Изменить',
+    nodeSummaryView: 'Просмотреть',
+    discardTitle: 'Отменить изменения?',
+    discardHint:
+      'Если выйти без сохранения, изменения этого правила будут потеряны.',
+    nodeSummaryChannels: 'Каналы: {{channels}}',
+    nodeSummaryCustomCopy: 'Свой текст',
+    nodeSummaryFollowDefault: 'По умолчанию',
+    offHints: {
+      todo: 'Исполнители не получат напоминаний о задачах и должны проверять центр согласований; процесс может остановиться.',
+      unassigned:
+        'Администраторы согласований не получат уведомление, если у шага нет исполнителя.',
+      cc: 'Получатели копии не будут уведомлены и должны проверять центр согласований.',
+      approved: 'Заявители не получат уведомление о завершении согласования.',
+      rejected: 'Заявители не получат уведомление при отклонении согласования.',
+      returned:
+        'Заявители не получат уведомление при возврате согласования на доработку.',
+      terminated:
+        'Заявители не получат уведомление, если администратор прервёт согласование.',
+      default: 'Получатели не получат напоминаний об этом событии.',
     },
     triggers: {
       todo: 'Уведомить исполнителя, когда задачу можно выполнять.',

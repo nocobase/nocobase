@@ -2,7 +2,7 @@ import {
   apiKey as betterAuthApiKey,
   type ApiKeyConfigurationOptions,
 } from '@better-auth/api-key';
-import { isServiceAccount } from '@nocobase/app-plugin-authentication/server';
+
 import {
   APIError,
   createAuthEndpoint,
@@ -11,7 +11,11 @@ import {
 } from 'better-auth/api';
 import type { ApiKey } from '@better-auth/api-key';
 
-import { isDeviceApprovalPath, isKeyManagementPath } from './key-sessions.js';
+import {
+  isDeviceApprovalPath,
+  isKeyManagementPath,
+  isPasskeyPath,
+} from './key-sessions.js';
 import { MAX_KEY_NAME } from './constants.js';
 type ServerEndpoint<
   Options extends Parameters<typeof createAuthEndpoint.serverOnly>[0],
@@ -126,14 +130,9 @@ function createApiKeysPlugin(
       ),
     ),
   ];
+  const hasKey = (requestHeaders?: Headers) =>
+    headers.some((header) => Boolean(requestHeaders?.get(header)));
   const policy: OwnKeyPolicySlot = { current: null };
-  const presentedKey = (requestHeaders: Headers | undefined) => {
-    for (const header of headers) {
-      const value = requestHeaders?.get(header);
-      if (value) return value;
-    }
-    return null;
-  };
   const result = {
     ...plugin,
     options: { configurations },
@@ -175,16 +174,17 @@ function createApiKeysPlugin(
       before: [
         ...plugin.hooks.before,
         {
-          // Runs after Better Auth has turned the key into a session. No key manages keys: every `/api-key/*`
-          // endpoint takes a sign-in, and so does approving a device's sign-in (`/device/*`), which issues a session. A scoped key, and any key of a service account, reaches no account endpoint at
-          // all: it cannot change the profile, list sessions or sign out either. Only `/get-session` answers, before
-          // this hook runs.
-          matcher: (ctx: { headers?: Headers }) =>
-            presentedKey(ctx.headers) !== null,
+          // Only get-session may use a key. Even an unrestricted key is not a sign-in session.
+          matcher: (ctx: { headers?: Headers }) => hasKey(ctx.headers),
           handler: createAuthMiddleware(async (ctx) => {
-            const key = presentedKey(ctx.headers);
             const session = ctx.context.session;
-            if (!key || !session || session.session.token !== key) return;
+            if (
+              !session ||
+              !headers.some(
+                (header) => ctx.headers?.get(header) === session.session.token,
+              )
+            )
+              return;
             if (isKeyManagementPath(ctx.path))
               throw APIError.from('FORBIDDEN', {
                 code: 'API_KEY_SESSION_FORBIDDEN',
@@ -196,21 +196,15 @@ function createApiKeysPlugin(
                 message:
                   'A device sign-in is approved only from a signed-in session.',
               });
-            let scoped = isServiceAccount(session.user);
-            if (!scoped) {
-              const row = await ctx.context.adapter.findOne<{
-                permissions: unknown;
-              }>({
-                model: 'apikey',
-                where: [{ field: 'id', value: session.session.id }],
+            if (isPasskeyPath(ctx.path))
+              throw APIError.from('FORBIDDEN', {
+                code: 'API_KEY_SESSION_FORBIDDEN',
+                message: 'Passkeys are managed only from a signed-in session.',
               });
-              scoped = row?.permissions != null;
-            }
-            if (scoped)
+            if (ctx.path !== '/get-session')
               throw APIError.from('FORBIDDEN', {
                 code: 'SCOPED_KEY_FORBIDDEN',
-                message:
-                  'A scoped API key or a service-account key cannot use account endpoints.',
+                message: 'An API key cannot use account endpoints.',
               });
           }),
         },
@@ -221,8 +215,7 @@ function createApiKeysPlugin(
           handler: createAuthMiddleware(async (ctx) => {
             const check = policy.current;
             const sameAsMe = policy.sameAsMe;
-            if ((!check && !sameAsMe) || presentedKey(ctx.headers) !== null)
-              return;
+            if ((!check && !sameAsMe) || hasKey(ctx.headers)) return;
             const session = await getSessionFromCtx(ctx);
             if (!session) return;
             if (check && !(await check(session.user.id)))

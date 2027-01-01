@@ -1,3 +1,5 @@
+import { placedNodes } from '../../shared/definition/node-paths.js';
+import { nodeHookPhases } from '../../shared/definition/node-types.js';
 import { hasCompiler } from './typescript.js';
 import { mergeAccess } from './hook-access.js';
 import type { HookSource } from './hook-source.js';
@@ -12,7 +14,6 @@ import {
   START_HOOK_PHASES,
   END_HOOK_PHASES,
   NODE_HOOK_PHASES,
-  CC_HOOK_PHASES,
   type HookManifestItem,
 } from '../../shared/hook-manifest.js';
 import { hookProbes, hookSites, probeActor } from './hook-probe.js';
@@ -67,7 +68,6 @@ export const isHooksLibFile = (path: string): boolean =>
 /** The flat names of section 3. */
 const FLOW_HOOKS = new Set<string>([...START_HOOK_PHASES, ...END_HOOK_PHASES]);
 const NODE_HOOKS = new Set<string>(NODE_HOOK_PHASES);
-const CC_HOOKS = new Set<string>(CC_HOOK_PHASES);
 
 /** What the sandbox reads of the default export: the type of each value, by its place. */
 interface HooksOutline {
@@ -328,6 +328,19 @@ export function compileHooks(
   return script;
 }
 
+function isTimeout(error: unknown): boolean {
+  return error instanceof SandboxError && error.kind === 'timeout';
+}
+
+async function retryTimeout<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isTimeout(error)) throw error;
+    return run();
+  }
+}
+
 const outlines = new WeakMap<Promise<string>, Promise<HooksOutline>>();
 
 function outlineOf(files: ReadonlyMap<string, string>): Promise<HooksOutline> {
@@ -336,15 +349,18 @@ function outlineOf(files: ReadonlyMap<string, string>): Promise<HooksOutline> {
   if (!outline) {
     outline = script.then(
       async (code) =>
-        (await evaluateInSandbox(
-          code,
-          HOOKS_GLOBAL,
-          'outline',
-          [],
-          new Date(0).toISOString(),
+        (await retryTimeout(() =>
+          evaluateInSandbox(
+            code,
+            HOOKS_GLOBAL,
+            'outline',
+            [],
+            new Date(0).toISOString(),
+          ),
         )) as HooksOutline,
     );
     outlines.set(script, outline);
+    void outline.catch(() => outlines.delete(script));
   }
   return outline;
 }
@@ -381,6 +397,7 @@ export function validateHookDeclarations(
     if (invalid) throw new Error(invalid.message);
   });
   runtimeValidation.set(files, validation);
+  void validation.catch(() => runtimeValidation.delete(files));
   return validation;
 }
 
@@ -442,6 +459,7 @@ export async function hookDataAccess(
 export async function checkApprovalHooks(
   pkg: ApprovalPackage,
   context: ApprovalCheckContext,
+  verifiedBuild = false,
 ): Promise<ApprovalProblem[]> {
   const problems: ApprovalProblem[] = [];
   if (pkg.files.has(UNSUPPORTED_HOOK_FILE))
@@ -457,13 +475,67 @@ export async function checkApprovalHooks(
   if (problems.length) return problems;
   if (![...pkg.files.keys()].some(isHookFile)) return problems;
   const flow = parse<Flow>(pkg.files.get('flow.json'));
-  const sites = hookSites(flow?.nodes);
-  const nodes = new Map(sites.map(({ node }) => [node.key, node.type]));
+  const nodes = new Map<string, string>();
+  for (const { node } of placedNodes(flow?.nodes ?? []))
+    if (typeof node.key === 'string') nodes.set(node.key, node.type);
+  const actions = extensionHookActions(context.extensions);
+  const source = hooksSource(pkg.files);
+  const position = (moment: string): Partial<CodeDiagnostic> => {
+    const file = source.eventFiles.get(moment);
+    return file ? { file, line: 1 } : {};
+  };
+  for (const name of source.eventFiles.keys()) {
+    if (FLOW_HOOKS.has(name)) continue;
+    const node = parseNodeHookName(name);
+    if (!node || !NODE_HOOKS.has(node.moment)) {
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          `"${name}" is not a hook: use beforeStart, afterStart, afterEnd or node.<key>.<moment>`,
+          position(name),
+        ),
+      );
+      continue;
+    }
+    const { key, moment } = node;
+    const type = nodes.get(key);
+    if (type === undefined) {
+      problems.push(
+        problem(
+          'HOOKS_UNKNOWN_NODE',
+          `${name}: flow.json has no node "${key}"`,
+          position(name),
+          { key },
+        ),
+      );
+      continue;
+    }
+    const phases = nodeHookPhases(type, actions.nodeTypes);
+    if (!phases.some((phase) => phase === moment))
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          phases.length
+            ? `${name}: node "${key}" (${type}) supports only ${phases.join(', ')}.`
+            : `${name}: node "${key}" (${type}) does not support node hooks. Use afterEnter on the next approve or handle node, or afterEnd on the approval.`,
+          position(name),
+        ),
+      );
+  }
+  if (problems.length) return problems;
   const model = parseDocumentModel(pkg.files.get(MODEL_FILE));
   if (model?.type !== 'object' || !model.properties) return problems;
   const env = approvalEnv({
     model,
-    nodeKeys: [...nodes.keys()],
+    // Keep the compiled environment fingerprint stable, including plugin keys but excluding branches.
+    nodeKeys: [...nodes]
+      .filter(([, type]) => type !== 'branch')
+      .map(([key]) => key),
+    pluginTypes: new Map(
+      [...(actions.nodeTypes ?? [])]
+        .filter(([type]) => [...nodes.values()].includes(type))
+        .map(([type, { outcomes }]) => [type, outcomes]),
+    ),
     ...(context.functions ? { functions: context.functions } : {}),
   });
   const extensionTypes =
@@ -482,7 +554,6 @@ export async function checkApprovalHooks(
         { rebuild: 'required' },
       ),
     ];
-  const source = hooksSource(pkg.files);
   let script: string;
   try {
     script = await compileHooks(pkg.files);
@@ -517,49 +588,22 @@ export async function checkApprovalHooks(
     if (!(error instanceof SandboxError)) throw error;
     problems.push(
       problem(
-        'HOOKS_SHAPE',
+        isTimeout(error) ? 'HOOKS_LOAD_TIMEOUT' : 'HOOKS_SHAPE',
         `Hook code fails when it is loaded: ${error.message}`,
       ),
     );
     return problems;
   }
 
-  const position = (moment: string): Partial<CodeDiagnostic> => {
-    const file = source.eventFiles.get(moment);
-    return file ? { file, line: 1 } : {};
-  };
-  const shape = (message: string, key?: string) =>
-    problems.push(problem('HOOKS_SHAPE', message, key ? position(key) : {}));
   for (const [name, type] of Object.entries(outline.keys)) {
-    if (!FLOW_HOOKS.has(name)) {
-      const node = parseNodeHookName(name);
-      if (!node || !NODE_HOOKS.has(node.moment)) {
-        shape(
-          `"${name}" is not a hook: use beforeStart, afterStart, afterEnd or node.<key>.<moment>`,
-          name,
-        );
-        continue;
-      }
-      const { key, moment } = node;
-      const nodeType = nodes.get(key);
-      if (nodeType === undefined) {
-        problems.push(
-          problem(
-            'HOOKS_UNKNOWN_NODE',
-            `${name}: flow.json has no approve, handle or cc node "${key}"`,
-            position(name),
-            { key },
-          ),
-        );
-        continue;
-      }
-      if (nodeType === 'cc' && !CC_HOOKS.has(moment)) {
-        shape(`${name}: a cc node only has afterEnter and afterLeave`, name);
-        continue;
-      }
-    }
     if (type !== 'event')
-      shape(name + ' must default-export one defineHook declaration.', name);
+      problems.push(
+        problem(
+          'HOOKS_SHAPE',
+          name + ' must default-export one defineHook declaration.',
+          position(name),
+        ),
+      );
   }
   const locale = context.defaultLocale ?? 'en-US';
   const messages = parse<object>(pkg.files.get(`locales/${locale}.json`)) ?? {};
@@ -575,7 +619,7 @@ export async function checkApprovalHooks(
     messages: flattenMessages(messages),
     nodes,
     eventFiles: source.eventFiles,
-    actions: extensionHookActions(context.extensions),
+    actions,
   });
   problems.push(...projection.problems);
   const permissions = parse<FieldPermissions>(
@@ -601,6 +645,9 @@ export async function checkApprovalHooks(
   );
   if (problems.some(({ level }) => level === 'error')) return problems;
 
+  // Only a verified startup artifact was already probed against these types at build time.
+  if (verifiedBuild && artifact?.checked === checked) return problems;
+
   const interceptors = new Map(
     projection.items
       .filter((item) => item.blocking)
@@ -608,6 +655,7 @@ export async function checkApprovalHooks(
   );
   if (!interceptors.size) return problems;
   const translations = flattenMessages(messages);
+  const sites = hookSites(flow?.nodes);
   for (const probe of hookProbes(sites, translations, context.extensions)) {
     const name = probe.event;
     const item = interceptors.get(name);
@@ -625,77 +673,80 @@ export async function checkApprovalHooks(
           ? ' (resubmit)'
           : '');
     try {
-      const { failures, set } = (await executeHook(
-        script,
-        HOOKS_GLOBAL,
-        {
-          name,
-          before: true,
-          probe: {
-            column: probe.column,
-            setFields: probe.canSet
-              ? Object.keys(model.properties).filter((field) =>
-                  hookCanSetField(
-                    model,
-                    field,
-                    permissions?.fields?.[field]?.[probe.column],
-                  ),
-                )
-              : [],
-          },
-          context: {
-            event: probe.event,
-            values: {},
-            previous: {},
-            initialValues: {},
-            changes: {},
-            messages: translations,
-            document: {
-              id: '0',
-              title: '',
-              refKey: null,
-              status: probe.action
-                ? 'running'
-                : probe.column === 'resubmit'
-                  ? 'returned'
-                  : 'draft',
-              applicant: probeActor,
-              version: 1,
-              run: probe.column === 'resubmit' ? 2 : 1,
+      const { failures, set } = (await retryTimeout(() =>
+        executeHook(
+          script,
+          HOOKS_GLOBAL,
+          {
+            name,
+            before: true,
+            probe: {
+              column: probe.column,
+              setFields: probe.canSet
+                ? Object.keys(model.properties).filter((field) =>
+                    hookCanSetField(
+                      model,
+                      field,
+                      permissions?.fields?.[field]?.[probe.column],
+                    ),
+                  )
+                : [],
             },
-            actor: probeActor,
-            locale,
-            now: '1970-01-01T00:00:00.000Z',
-            idempotencyKey: JSON.stringify([
-              'check',
-              probe.event,
-              name,
-              probe.action ?? probe.column,
-            ]),
-            ...probe.extra,
+            context: {
+              event: probe.event,
+              values: {},
+              previous: {},
+              initialValues: {},
+              changes: {},
+              messages: translations,
+              document: {
+                id: '0',
+                title: '',
+                refKey: null,
+                documentNo: null,
+                status: probe.action
+                  ? 'running'
+                  : probe.column === 'resubmit'
+                    ? 'returned'
+                    : 'draft',
+                applicant: probeActor,
+                version: 1,
+                run: probe.column === 'resubmit' ? 2 : 1,
+              },
+              actor: probeActor,
+              locale,
+              now: '1970-01-01T00:00:00.000Z',
+              idempotencyKey: JSON.stringify([
+                'check',
+                probe.event,
+                name,
+                probe.action ?? probe.column,
+              ]),
+              ...probe.extra,
+            },
           },
-        },
-        (method, args) => {
-          const action = method === 'repository' ? args[1] : args[2];
-          if (
-            (method === 'repository' || method === 'external') &&
-            typeof action === 'string' &&
-            readMethods.has(action)
-          ) {
-            if (action === 'findMany') return [];
-            if (action === 'count') return 0;
-            if (action === 'exists') return false;
-            return null;
-          }
-          if (method === 'log') return null;
-          if (method === 'fn')
-            return {
-              result: exampleReturn(
-                context.functions?.find((fn) => fn.name === args[0])?.result,
-              ),
-            };
-          throw new Error('The capability is unavailable to an interceptor.');
-        },
+          (method, args) => {
+            const action = method === 'repository' ? args[1] : args[2];
+            if (
+              (method === 'repository' || method === 'external') &&
+              typeof action === 'string' &&
+              readMethods.has(action)
+            ) {
+              if (action === 'findMany') return [];
+              if (action === 'count') return 0;
+              if (action === 'exists') return false;
+              return null;
+            }
+            if (method === 'log') return null;
+            if (method === 'fn')
+              return {
+                result: exampleReturn(
+                  context.functions?.find((fn) => fn.name === args[0])?.result,
+                ),
+              };
+            throw new Error('The capability is unavailable to an interceptor.');
+          },
+        ),
       )) as { failures: { id: string; message: string }[]; set?: JsonObject };
       for (const failure of failures) {
         problems.push(
@@ -720,7 +771,7 @@ export async function checkApprovalHooks(
     } catch (error) {
       problems.push(
         problem(
-          'HOOKS_EMPTY_RUN',
+          isTimeout(error) ? 'HOOKS_EMPTY_RUN_TIMEOUT' : 'HOOKS_EMPTY_RUN',
           `${label} failed with empty values: ${error instanceof Error ? error.message : String(error)}`,
           position(name),
         ),

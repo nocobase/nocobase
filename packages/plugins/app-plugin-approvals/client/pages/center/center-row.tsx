@@ -8,7 +8,12 @@ import { Badge } from '#components/ui/badge';
 import { Checkbox } from '#components/ui/checkbox';
 import type { TaskTime } from '#extensions/nocobase-task-center-ui/index';
 import { approvalIcon } from '#lib/approval-icons';
-import { formatPeople, formatShownValue, formatValue } from '#lib/format';
+import {
+  documentReference,
+  formatPeople,
+  formatShownValue,
+  formatValue,
+} from '#lib/format';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import { documentStatusKey } from '../../../shared/document-status.js';
 import type { CenterRowData } from './row-data.js';
@@ -20,6 +25,8 @@ function summaryLine(t: Translate, locale: string, row: CenterRowData): string {
   const add = (label: string, value: string): void => {
     if (value) parts.push(t('center.list.field', { label, value }));
   };
+  // First, because the line is cut off at its end.
+  if (row.step) add(t('center.list.step'), row.step);
   if (!row.mine && document.initiator)
     add(t('center.list.applicant'), formatPeople(t, [document.initiator]).text);
   for (const [name, value] of Object.entries(document.summary)) {
@@ -138,7 +145,9 @@ export function CenterRow({
               <span className='truncate'>{document.name}</span>
             </span>
             {/* Not monospaced: that font would sit higher than its neighbors. */}
-            <span className='shrink-0 tabular-nums'>#{document.id}</span>
+            <span className='max-w-1/2 shrink-0 truncate tabular-nums'>
+              {documentReference(document)}
+            </span>
             {row.actingFor ? (
               <span className='truncate text-primary'>
                 · {t('center.list.actingFor', { name: row.actingFor })}

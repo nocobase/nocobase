@@ -1,6 +1,7 @@
 import type { ConfigClientResource } from './en-US.js';
 
 const ptBR: ConfigClientResource = {
+  fileUsage: 'Imagens da marca',
   access: {
     settings: { appearance: 'Aparência' },
     actions: { read: 'Ver', manage: 'Alterar' },

@@ -17,13 +17,13 @@ import {
 import { ApprovalFlowsError } from '../errors.js';
 import { approvalExtensionsToken } from '../tokens.js';
 
-import type { ApprovalFlowsEnv } from './http.js';
+import { requireAction, type ApprovalFlowsEnv } from './http.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 const JSON_LIMIT = 256 * 1024;
 
 /**
- * The business action each operation needs, except that publishing decisions also require a person. The others — starting,
+ * The business action each operation needs. The others — starting,
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
@@ -40,8 +40,9 @@ export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
     approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
     approvalFlowsListRoles: 'approvalFlows.flows/view',
     approvalFlowsListVersions: 'approvalFlows.flows/view',
-    approvalFlowsEnableVersion: 'approvalFlows.flows/manage',
-    approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
+    approvalFlowsCopyVersion: 'approvalFlows.flows/view',
+    approvalFlowsEnableVersion: 'approvalFlows.flows/publish',
+    approvalFlowsPatchSettings: 'approvalFlows.flows/publish',
     approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
     approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
     approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
@@ -60,25 +61,72 @@ export const OPERATION_ALTERNATIVES: Readonly<
     'approvalFlows.flows/configure',
     'approvalFlows.documents/manage',
   ],
+  // Definitions can be read-only here, so configuring people is enough to copy a version for new ones.
+  approvalFlowsCopyVersion: [
+    'approvalFlows.flows/configure',
+    'approvalFlows.flows/manage',
+  ],
 };
 
 const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
+  approvalFlowsListFunctions: {
+    command: 'approvals functions list',
+    examples: ['approvals functions list'],
+    columns: ['name', 'title', 'readOnly'],
+  },
+  approvalFlowsListRoles: {
+    command: 'approvals roles list',
+    examples: ['approvals roles list'],
+    columns: ['key', 'title'],
+  },
+  approvalFlowsListTasks: {
+    command: 'approvals tasks list',
+    examples: ['approvals tasks list --box pending'],
+    columns: ['task.id', 'document.title', 'task.nodeName', 'task.status'],
+  },
   approvalFlowsListFlows: {
     command: 'approvals list',
+    examples: ['approvals list'],
     columns: ['key', 'name', 'category'],
   },
-  approvalFlowsGetFlow: { command: 'approvals get' },
+  approvalFlowsEnableVersion: {
+    command: 'approvals versions enable',
+    examples: ['approvals versions enable expense 1 --revision 1'],
+    confirm: 'Use this approval version?',
+  },
+  approvalFlowsPatchSettings: {
+    command: 'approvals settings update',
+    examples: [
+      'approvals settings update expense --revision 1 --enabled=false',
+    ],
+    confirm: 'Update approval settings?',
+  },
+  approvalFlowsGetFlow: {
+    command: 'approvals get',
+    examples: ['approvals get expense'],
+  },
   approvalFlowsDeleteFlow: {
     command: 'approvals delete',
     confirm: 'Delete this approval?',
   },
   approvalFlowsListVersions: {
     command: 'approvals versions list',
+    examples: ['approvals versions list expense'],
     columns: ['no', 'source', 'state', 'current', 'createdAt'],
   },
-  approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsGetVersion: {
+    command: 'approvals versions get',
+    examples: [
+      'approvals versions get expense 1 --names-only',
+      'approvals versions get expense 1 --paths flow.json,model.json',
+    ],
+  },
+  approvalFlowsCopyVersion: { command: 'approvals versions copy' },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',
+    examples: [
+      'approvals versions env set expense 1 --file people.json --names-only',
+    ],
     bodyFile: 'file',
   },
   approvalFlowsDeleteVersion: {
@@ -91,9 +139,13 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListDocuments: {
     command: 'approvals documents list',
+    examples: ['approvals documents list'],
     columns: ['id', 'title', 'status', 'currentNodeName'],
   },
-  approvalFlowsGetDocument: { command: 'approvals documents get' },
+  approvalFlowsGetDocument: {
+    command: 'approvals documents get',
+    examples: ['approvals documents get 42'],
+  },
   approvalFlowsListDocumentEvents: {
     command: 'approvals documents events list',
     columns: ['id', 'action', 'nodeName', 'at'],
@@ -104,6 +156,7 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   },
   approvalFlowsListPeople: {
     command: 'approvals people list',
+    examples: ['approvals people list --q alex'],
     columns: ['id', 'nickname', 'username', 'email'],
   },
 };
@@ -117,25 +170,22 @@ export function communityRouteMetadata(operationId: string): {
   'x-cli': CliRouteOptions;
 } {
   const requiresAny = OPERATION_ALTERNATIVES[operationId];
+  const action = OPERATION_ACTIONS[operationId];
   if (requiresAny)
     return {
       security: credentialRouteSecurity,
       'x-cli': {
         ...(COMMANDS[operationId] ?? { hidden: true }),
+        ...(action ? { action } : {}),
         requiresAny,
       },
     };
-  const action = OPERATION_ACTIONS[operationId];
-  const personOnly =
-    operationId === 'approvalFlowsEnableVersion' ||
-    operationId === 'approvalFlowsPatchSettings';
-  if (!action || personOnly)
+  if (!action)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
       'x-cli': {
-        hidden: true,
+        ...(COMMANDS[operationId] ?? { hidden: true }),
         identities: ['person'],
-        ...(action ? { action, requiresAll: IMPLIED_KEYS[action] } : {}),
       },
     };
   const requiresAll = IMPLIED_KEYS[action];
@@ -178,46 +228,46 @@ async function credentialActions(
   return given;
 }
 
-/** Applies sign-in, the approval agent gate, and authorization to each endpoint. */
-export function approvalRouteMiddleware(
-  app: AppPluginApplication,
-  { personOnly = false }: { personOnly?: boolean } = {},
-): {
+/** Applies sign-in and authorization to each endpoint. */
+export function approvalRouteMiddleware(app: AppPluginApplication): {
   operation: (operationId: string) => {
     operationId: string;
     security: Record<string, string[]>[];
     'x-cli': CliRouteOptions | false;
   };
+  personalAuth: MiddlewareHandler<ApprovalFlowsEnv>;
   auth: MiddlewareHandler<ApprovalFlowsEnv>;
   authz: MiddlewareHandler<ApprovalFlowsEnv>;
 } {
   const { container } = app;
   const authentication = container.resolve(authenticationToken);
-  const authenticate = (personOnly
-    ? authentication.required()
-    : authentication.required({
-        scopedKeys: true,
-      })) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
+  const authenticate = authentication.required({
+    scopedKeys: true,
+  }) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
   const extensions = container.has(approvalExtensionsToken)
     ? container.resolve(approvalExtensionsToken)
     : undefined;
-  const gate: MiddlewareHandler<ApprovalFlowsEnv> =
-    extensions?.requestGate ?? (async (_c, next) => next());
+  const personalAuth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) => {
+    if (extensions) c.set('approvalExtensions', extensions);
+    return (
+      authentication.required() as unknown as MiddlewareHandler<ApprovalFlowsEnv>
+    )(c, next);
+  };
   const auth: MiddlewareHandler<ApprovalFlowsEnv> = (c, next) =>
     authenticate(c, async () => {
-      await gate(c, async () => {
-        if (extensions) c.set('approvalExtensions', extensions);
-        const allowed = await extensions?.requestScope?.(c.get('auth'));
-        const credential = c.get('auth')?.credential;
-        if (allowed) c.set('approvalRunActions', allowed);
-        else if (credential)
-          c.set('approvalRunActions', await credentialActions(c, credential));
-        // Whoever bounds the request, an extension included, the history says an agent made it.
-        if (credential) c.set('viaAgent', true);
-        await next();
-      });
+      if (extensions) c.set('approvalExtensions', extensions);
+      const session = c.get('auth')!;
+      const credential = session.credential;
+      if (credential) {
+        c.set('approvalRunActions', await credentialActions(c, credential));
+        if (credential.scheme === 'runToken') c.set('viaAgent', true);
+      } else if (await authentication.isScopedSession(session, c.req.raw)) {
+        // Same-as-me keys also carry keyScope, but retain their owner's personal access.
+        c.set('approvalScopedKey', true);
+      }
+      await next();
     });
-  const authz: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
+  const authorize: MiddlewareHandler<ApprovalFlowsEnv> = container.has(
     authorizationToken,
   )
     ? (container
@@ -226,7 +276,22 @@ export function approvalRouteMiddleware(
     : async (_c, next) => next();
   return {
     auth,
-    authz,
+    personalAuth,
+    authz: (c, next) =>
+      authorize(c, async () => {
+        if (c.get('approvalScopedKey') && !c.get('authz')?.identity.keyScope)
+          throw new ApprovalFlowsError(
+            'PERMISSION_DENIED',
+            'The key scope is unavailable.',
+          );
+        // A route may also allow a participant in person. An issued credential
+        // must hold the declared management action on both sides of its scope.
+        if (c.get('approvalRunActions')) {
+          const { action, requiresAll } = declaredRouteActionsOf(c);
+          if (action) await requireAction(c, action, ...(requiresAll ?? []));
+        }
+        await next();
+      }),
     operation: (operationId) => ({
       operationId,
       ...(extensions?.routeMetadata?.(operationId) ??

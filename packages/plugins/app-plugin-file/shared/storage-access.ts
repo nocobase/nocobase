@@ -15,3 +15,8 @@ export const FILE_STORAGE_CHECK: AccessCheck<'resource'> = actionAccess(
   FILE_STORAGE_SETTINGS_ID,
   'check',
 );
+/** Adding, changing, restoring and deleting disks, and choosing the default disk. */
+export const FILE_STORAGE_CONFIGURE: AccessCheck<'resource'> = actionAccess(
+  FILE_STORAGE_SETTINGS_ID,
+  'configure',
+);

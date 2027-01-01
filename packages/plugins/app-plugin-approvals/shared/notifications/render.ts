@@ -13,12 +13,18 @@ import {
   renderNotice,
   translation,
   type ApplicationNoticeTemplates,
+  type ChannelOptions,
   type NoticeExtension,
   type RegisteredNoticeDefaults,
   type TemplateParts,
   type Messages,
   type NoticeEvent,
 } from './templates.js';
+import {
+  hasDocumentLink,
+  withDocumentLink,
+  withoutDocumentLink,
+} from './defaults-v1.js';
 
 export interface NoticeFact {
   readonly document: {
@@ -26,6 +32,7 @@ export interface NoticeFact {
     url?: string | undefined;
     title: string;
     refKey: string | null;
+    documentNo?: string | null;
     status: DisplayStatus;
   };
   readonly approval: { key: string; name: string };
@@ -57,7 +64,7 @@ export function createMessageRenderer(
   bodySuffix?: string,
   /** Defaults of the built-in events whose texts another package supplies. */
   builtins?: RegisteredNoticeDefaults,
-): (rule: TemplateParts, channel: string) => Required<TemplateParts> {
+): (rule: ChannelOptions, channel: string) => Required<TemplateParts> {
   const labels = documentDisplay(locale);
   const text = (key: string) => translation(messages, key, locale, fallback);
   const name = (key: string) =>
@@ -66,6 +73,8 @@ export function createMessageRenderer(
     ...extraValues,
     'document.url': fact.document.url,
     'document.id': fact.document.id,
+    // A template may show the number without knowing which approvals have one.
+    'document.documentNo': fact.document.documentNo ?? `#${fact.document.id}`,
     'document.refKey': fact.document.refKey,
     'document.title': fact.document.title,
     'document.status': labels.status[fact.document.status],
@@ -138,6 +147,15 @@ export function createMessageRenderer(
         channel,
         builtins,
       );
+      if (
+        part === 'body' &&
+        key &&
+        rule.sharedBody &&
+        channel === 'email' &&
+        !hasDocumentLink(source)
+      ) {
+        source = withDocumentLink(source, 'email');
+      }
       // Node cancellations share the final notice channels, but do not imply an administrator intervened.
       if (
         event === 'terminated' &&
@@ -169,9 +187,8 @@ export function createMessageRenderer(
       }
       // Remove empty link paragraphs before substitution, so field values are never re-parsed or trimmed.
       const template =
-        !fact.document.url && source.includes('{{document.url}}')
-          ? source
-              .replaceAll('{{document.url}}', '')
+        !fact.document.url && hasDocumentLink(source)
+          ? withoutDocumentLink(source)
               .replace(/\r?\n(?:[ \t]*\r?\n){2,}/g, '\n\n')
               .trim()
           : source;

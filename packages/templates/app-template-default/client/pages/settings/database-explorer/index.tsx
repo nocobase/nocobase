@@ -252,10 +252,6 @@ function Explorer({
     table && showsFields
       ? [
           {
-            label: t('settings.title', { defaultValue: 'System settings' }),
-            to: pathname.replace(/\/[^/]+\/?$/u, '') || '/',
-          },
-          {
             label: t('databaseExplorer.title'),
             to: {
               pathname,

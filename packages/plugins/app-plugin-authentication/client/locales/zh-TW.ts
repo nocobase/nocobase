@@ -23,6 +23,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     PASSWORD_TOO_SHORT: '該密碼太短。',
     RESET_PASSWORD_DISABLED: '自助密碼重設未啟用。請聯絡管理員重設您的密碼。',
     PASSWORD_TOO_LONG: '該密碼太長。',
+    verificationEmailSent: '登入前需要先驗證電子郵件。驗證郵件已寄出，請查收。',
+    verificationEmailResent: '驗證郵件已重新寄出，請查收。',
     EMAIL_NOT_VERIFIED: '登入前驗證您的電子郵件地址。',
     INVALID_TOKEN: '此連結無效或已過期。',
     TOKEN_EXPIRED: '此連結已過期。',
@@ -50,6 +52,18 @@ const zhTW: LocaleResource<typeof enUS> = {
     INVALID_TWO_FACTOR_COOKIE: '等待時間過長，請重新輸入密碼登入。',
     TWO_FACTOR_NOT_ENABLED: '此帳號沒有啟用兩步驟驗證。',
     TOTP_ALREADY_ENABLED: '兩步驟驗證已經啟用，請重新整理頁面。',
+  },
+  accountMail: {
+    category: '帳號',
+    reset: '重設密碼',
+    verify: '驗證電子郵件',
+    request: '使用者申請重設密碼。',
+    signup: '使用者註冊或申請驗證連結。',
+    recipient: '帳號電子郵件地址',
+    rule: '啟用內建寄信服務時直接寄送。',
+    language: '使用請求語言，缺少譯文時使用英語。',
+    app: '應用程式名稱',
+    url: '一次性連結',
   },
   settings: {
     title: '身分驗證',
@@ -92,7 +106,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     methods: {
       missingSettings: '{{provider}} 缺少 {{settings}}',
-      migration: '資料庫遷移',
       password: {
         title: '密碼',
         descriptionEmail: '電子郵件和密碼',
@@ -245,137 +258,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
   },
-  guide: {
-    handOver: '交給 Agent',
-    promptHint: '已根據此應用程式的設定填入；如有需要，複製前可以修改。',
-    publicOriginMissing:
-      '未設定 app.publicOrigin，因此提示詞使用您目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
-    notes: '注意事項',
-    after: '部署後',
-    passkey: {
-      title: '開啟通行金鑰',
-      description:
-        '開啟後，使用者可以在帳號與安全中新增通行金鑰（指紋、臉部或安全金鑰），登入頁面會提供「使用通行金鑰登入」。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
-      note1:
-        '通行金鑰只能在 HTTPS 下使用（localhost 除外），否則瀏覽器會拒絕。',
-      note2: '部署後更換網域，會使已新增的所有通行金鑰失效。',
-      after:
-        '登入頁面提供「使用通行金鑰登入」，帳號與安全中會出現通行金鑰區塊。',
-    },
-  },
-  prompt: {
-    title: '提示詞',
-    copy: '複製提示詞',
-    label: '給開發 Agent 的提示詞',
-    followSignIn:
-      '請遵循 nocobase-app-plugin-authentication Skill 中的「Adding sign-in methods」參考文件：',
-    followPlugin:
-      '請遵循 nocobase-app-plugin-authentication Skill 中的「Enabling an official Better Auth plugin」參考文件：',
-    discoveryUnknown:
-      '（{{name}} 發布的 OIDC discovery 網址，以 /.well-known/openid-configuration 結尾）',
-    sso: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入（auth.authenticators，type: oidc）。',
-      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，discoveryUrl 為 {{discovery}}，保留已有的項目。',
-    },
-    application: '應用程式是 {{appName}}，存取網址為 {{origin}}。',
-    oauth: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入。type: social 不支援 {{name}}，請在 auth.authenticators 中使用 type: oidc 連接，它也支援填寫 OAuth 2.0 提供者的各個端點。',
-      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，保留已有的項目。如果 {{name}} 發布了 OIDC discovery，就設定它的 discoveryUrl；否則請根據 {{name}} 的文件設定 authorizationUrl、tokenUrl 和 userInfoUrl，此時使用者資訊必須以 sub 或 id 傳回帳號 id，並傳回電子郵件。如果 {{name}} 的介面不是這樣，請依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節為它註冊驗證器類型。',
-    },
-    social: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入（auth.authenticators，type: social）。',
-      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 social，provider 為 {{id}}，保留已有的項目。',
-    },
-    custom: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入。{{name}} 的登入介面不符合 OIDC 標準，無法使用 type: oidc 連接：請為它註冊一個驗證器類型，再於 auth.authenticators 中設定。',
-      add: '依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節，在 server/providers/{{id}}-sign-in.ts 中透過 authenticatorTypesToken 註冊類型 {{type}}，並將這個 provider 加入 server/providers/index.ts。接著在 server/config/auth.ts 的 authenticators 中加入使用此類型的 {{id}}，保留已有的項目。',
-      feishu:
-        '用戶端 ID 是飛書應用程式的 App ID，用戶端密鑰是 App Secret；帳號以 union_id 識別。需要電子郵件時，請在飛書應用程式中開通權限 contact:user.email:readonly，並在 scopes 中申請。',
-      dingtalk:
-        '用戶端 ID 和用戶端密鑰使用釘釘應用程式的，該應用程式需要權限 Contact.User.Read；帳號以 unionId 識別。如果只允許自己組織的人登入，請在 scopes 中申請 openid 和 corpid，並拒絕 corpId 不同的 token。',
-      wecom:
-        '用戶端 ID 是企業 ID（CorpID），用戶端密鑰是應用程式的 Secret，agentId 是應用程式的 AgentId；帳號以 userid 識別。在企業微信管理後台，將 {{origin}} 的網域設為應用程式網頁授權登入的回呼網域，並將伺服器的對外 IP 加入可信 IP。',
-    },
-    credentials:
-      '在 env 中從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 對應 clientId 和 clientSecret，絕不要寫進程式碼。',
-    firstSignIn: {
-      create: '首次登入：自動建立帳號，角色與自行註冊相同（signUp: create）。',
-      existing:
-        '首次登入：僅限已有帳號（signUp: existing）。先在使用者頁面邀請使用者，他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
-    },
-    matching:
-      '驗證器依提供者的身分比對帳號，不會依電子郵件合併到已有使用者，因此不必修改 account.accountLinking。',
-    callback:
-      '回呼網址是 {{callback}}。請確認 app.publicOrigin 為 {{origin}}。',
-    checkProvider:
-      '確認登入頁面顯示「使用 {{name}} 登入」，並確認帳號與安全可以連結和解除連結 {{name}}。兩處都會自動列出驗證器，因此不必修改 client/plugins.ts；只有登入頁面尚未呼叫 useAuthenticatorSignInButtons() 時才需要加入。',
-    testsProvider:
-      '新增登入流程測試，並執行 lint、typecheck、test、build。不需要資料庫遷移。',
-    configIntro: '可作為起點的設定：',
-    config: {
-      merge: '合併到現有的 defineAuthConfig()，保留已有的項目',
-      discovery: 'A. 提供者發布了 OIDC discovery。',
-      endpoints:
-        'B. 一般 OAuth 2.0：改用這個項目。使用者資訊必須傳回 sub 或 id，以及 email。',
-      placeholderEmail:
-        'Better Auth 要求有電子郵件；以 .invalid 結尾的地址不會收到郵件。',
-      authCode: '釘釘以 authCode 傳回授權碼，Better Auth 讀取的是 code。',
-      corpToken:
-        '不要傳回企業的 access token：Better Auth 會把它當成這個人自己的 token 儲存。',
-    },
-    doneProvider:
-      '完成後，告訴我你修改了哪些檔案，以及部署時必須設定哪些環境變數。',
-    passkey: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟通行金鑰（Better Auth 官方外掛 passkey，來自 @better-auth/passkey 套件）。',
-      add: "安裝與 better-auth 相同版本的 @better-auth/passkey。在 server/config/auth.ts 中，將 @better-auth/passkey 的 passkey 加入 plugins，rpName 為 {{appName}}，rpID（主機名稱）和 origin 從 app.publicOrigin 讀取，不要寫死；公開網址是 {{origin}}，因此請把 app.publicOrigin 設為它。傳入 schema: { passkey: { fields: { credentialID: 'credentialId' } } }，因為 snake_case 的欄位名稱無法還原 credentialID。在 client/config/auth.ts 中加入 @better-auth/passkey/client 的 passkeyClient，保留已有的外掛。",
-      migration:
-        '在 database/main/migrations/ 中新增遷移，遵循已安裝版本的 passkey 結構（Skill 中有 1.7.21 的版本），將 credentialID 存為 credentialId：建立 passkey 資料表，同時寫好 down。不要執行 better-auth 自己的 migrate 或結構產生。',
-      account:
-        '在帳號與安全中新增通行金鑰區塊（擴充該頁面，或用 authentication({ accountSecurityComponentLoader }) 取代），讓使用者新增、重新命名和刪除自己的通行金鑰。',
-      signIn: '在登入頁面新增「使用通行金鑰登入」（signIn.passkey）。',
-      tests:
-        '確認帳號與安全顯示通行金鑰區塊，且登入頁面顯示通行金鑰按鈕。新增遷移測試，並執行 lint、typecheck、test、build。',
-    },
-    doneMethod: '完成後，告訴我你修改了哪些檔案，以及部署時需要注意什麼。',
-  },
-  sso: {
-    breadcrumb: '開啟單一登入或社群登入',
-    title: '開啟單一登入（OIDC）',
-    socialTitle: '開啟社群登入',
-    description:
-      '先在身分提供者端建立應用程式，再把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。用戶端密鑰會儲存在部署環境的環境變數中，不會在這裡輸入。本頁不會儲存任何內容。',
-    provider: '身分提供者',
-    presets: { feishu: '飛書', dingtalk: '釘釘', wecom: '企業微信' },
-    other: '其他',
-    id: '識別碼',
-    idLocked:
-      '這是 {{name}} 的 id，會出現在回呼網址中。其他提供者請選擇「其他」。',
-    idHint: '是回呼網址的一部分。部署後不要修改，否則已連結的帳號將無法使用。',
-    createApp: '1. 在 {{name}} 中建立應用程式',
-    copy: '複製',
-    copied: '已複製',
-    callbackHint:
-      '把這個回呼網址填入 {{name}} 開發者主控台的重新導向網址，並記下用戶端 ID 和用戶端密鑰。',
-    publicOriginMissing:
-      '未設定 app.publicOrigin，因此回呼網址使用您目前瀏覽的網址。請確認它是公開網址。',
-    firstSignIn: '2. 首次登入',
-    create: '自動建立帳號',
-    createHint: '首次使用 {{name}} 登入時會建立新使用者，角色與自行註冊相同。',
-    existing: '僅限已有帳號',
-    existingHint:
-      '先在使用者頁面邀請使用者；他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
-    handOver: '3. 交給 Agent',
-    promptHint: '會隨上面的選擇更新；如有需要，複製前可以修改。',
-    deploy: '4. 部署',
-    deployDescription:
-      '在部署環境中設定 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 並重新部署。在驗證器中，該列顯示為已開啟，登入頁面會顯示「使用 {{name}} 登入」。',
-    back: '返回',
-  },
   authenticatorUi: {
     listFailed: '無法載入驗證器。',
     loadFailed: '無法載入頁面的這個部分。',
@@ -388,6 +270,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       config: '設定於 {{path}}',
     },
     signIn: {
+      verificationLink:
+        '驗證連結無效或已過期。使用密碼登入即可重新收到驗證郵件。',
       failed: '登入失敗，請重試。',
       notLinked:
         '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全」中綁定。',
@@ -459,10 +343,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       description:
         '輸入密碼後再輸入一次性驗證碼。不強制任何人使用，使用者在「{{link}}」中自行設定。',
     },
-    activation: {
-      title: '啟用「{{name}}」',
-      hint: '將這行內容交給你的開發代理程式。應用重新部署後，即可在此新增這個類型。',
-    },
     remove: {
       title: '刪除「{{name}}」？',
       description: '刪除後立即無法再用它登入，它的設定也會被刪除。',
@@ -471,6 +351,13 @@ const zhTW: LocaleResource<typeof enUS> = {
       action: '刪除',
       done: '已刪除「{{name}}」',
       failed: '無法刪除「{{name}}」，請重試。',
+    },
+  },
+  placeholders: {
+    passkey: {
+      title: '通行金鑰（Passkey）',
+      prompt:
+        '執行 pnpm nocobase plugin register auth-passkey 啟用通行金鑰外掛。',
     },
   },
   twoFactorSignIn: {

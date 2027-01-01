@@ -75,14 +75,14 @@ describeIntegrationDatabases('collection alteration', (context) => {
       );
     }
 
-    await context
-      .db(context.table('orders'))
-      .insert({ amount: 1, paid_at: '2026-08-13 10:00:00' });
-    await expectUniqueViolation(
-      context
-        .db(context.table('orders'))
-        .insert({ amount: 2, paid_at: '2026-08-13 10:00:00' }),
-    );
+    const insertOrder = (amount: number) =>
+      context.database
+        .query()
+        .insertInto('orders')
+        .values({ amount, paidAt: '2026-08-13T10:00:00' })
+        .execute();
+    await insertOrder(1);
+    await expectUniqueViolation(insertOrder(2));
 
     await context.builder.dropIndex('orders', paidAtIndexName);
     const remainingIndexNames = (
@@ -98,11 +98,6 @@ describeIntegrationDatabases('collection alteration', (context) => {
     }
 
     await context.builder.dropConstraint('orders', paidAtUniqueName);
-    await expect(
-      context.db(context.table('orders')).insert({
-        amount: 3,
-        paid_at: '2026-08-13 10:00:00',
-      }),
-    ).resolves.toBeDefined();
+    await expect(insertOrder(3)).resolves.toBeDefined();
   });
 });

@@ -21,7 +21,11 @@ import {
 const approvalFlowsCountTasks: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
-    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const {
+      personalAuth: auth,
+      authz,
+      operation,
+    } = approvalRouteMiddleware(app);
     const views = () => container.resolve(approvalViewsToken);
     const { CountsSchema } = centerSchemas(app);
     const router = approvalRouter();
