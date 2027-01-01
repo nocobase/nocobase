@@ -5,6 +5,7 @@ import {
 } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity, useState, type ReactNode } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -166,6 +167,19 @@ const address = () =>
   new URL(screen.getByLabelText('Address').textContent ?? '', 'http://app');
 const query = () => Object.fromEntries(address().searchParams);
 
+/** Hides what it holds and keeps its state, as the application does while it checks the permissions again. */
+function Concealable({ children }: { readonly children: ReactNode }) {
+  const [hidden, setHidden] = useState(false);
+  return (
+    <>
+      <button onClick={() => setHidden(!hidden)}>
+        {hidden ? 'Show page' : 'Hide page'}
+      </button>
+      <Activity mode={hidden ? 'hidden' : 'visible'}>{children}</Activity>
+    </>
+  );
+}
+
 async function open(
   route: string,
   {
@@ -186,7 +200,14 @@ async function open(
     <>
       <Routes>
         <Route path={`${BASE}/sources`} element={<SourcesPage />}>
-          <Route path=':sourceId/sync' element={<SyncPage />} />
+          <Route
+            path=':sourceId/sync'
+            element={
+              <Concealable>
+                <SyncPage />
+              </Concealable>
+            }
+          />
         </Route>
         <Route path={`${BASE}/records`} element={<RecordsPage />}>
           <Route path=':runId' element={<RecordPage />} />
@@ -560,6 +581,73 @@ describe('Current sync', () => {
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
     expect(screen.queryByText(/^Sync cancelled/u)).toBeNull();
     expect(sent('runs/r1/cancel')).toHaveLength(cancelled);
+  });
+
+  it('goes on with its sync and the choices after the page was hidden', async () => {
+    let view = run({ reviewCount: 3 });
+    const { sent } = await open(SYNC, {
+      run: () => view,
+      users: duplicates,
+      answer: ({ path }) => {
+        if (path.endsWith('/confirm'))
+          view = finished({ counts: counts({ created: 1 }) });
+        return undefined;
+      },
+    });
+    const recheck = async () => {
+      await click('Hide page');
+      await click('Show page');
+      // Starting waits for a timer.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    };
+    await act('Ann', /^Link by email/u);
+    await recheck();
+    expect(
+      await screen.findByRole('combobox', { name: 'Action for "Ann"' }),
+    ).toHaveTextContent('Link by email');
+    await click('Next');
+    await screen.findByText('Dee');
+    await recheck();
+    await click('Confirm and write');
+    await screen.findByRole('heading', { name: 'Sync finished' });
+    expect(sent('sources/s1/startSync')).toHaveLength(1);
+    expect(sent('runs/r1/cancel')).toEqual([]);
+    expect(sent('runs/r1/preview')).toEqual([
+      {
+        departments: [],
+        users: [{ item: 0, action: 'link', targetId: 'a2' }],
+      },
+    ]);
+  });
+
+  it('waits for the sync it asked for when it is hidden meanwhile, and starts over when that was cancelled', async () => {
+    const answers: (() => void)[] = [];
+    const { sent } = await open(SYNC, {
+      answer: ({ path }) =>
+        path.endsWith('/startSync')
+          ? new Promise((resolve) => {
+              const runId = `r${answers.length}`;
+              answers.push(() => resolve({ data: { runId } }));
+            })
+          : undefined,
+    });
+    const started = () => sent('sources/s1/startSync').length;
+    await waitFor(() => expect(started()).toBe(1));
+    // Shown again before the answer: that sync is still the one of the page.
+    await click('Hide page');
+    await click('Show page');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(started()).toBe(1);
+    // Answered while hidden, which looks like having left: the sync is cancelled, and showing the page starts another.
+    await click('Hide page');
+    answers[0]!();
+    await waitFor(() => expect(sent('runs/r0/cancel')).toHaveLength(1));
+    await click('Show page');
+    await waitFor(() => expect(started()).toBe(2));
+    answers[1]!();
+    await screen.findByText('Dee');
+    expect(started()).toBe(2);
+    expect(sent('runs/r1/cancel')).toEqual([]);
   });
 
   it('says why it could not start', async () => {
