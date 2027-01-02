@@ -10,8 +10,6 @@ const centerEsES: LocaleResource<typeof center> = {
     markRead: 'Marcar como leído',
     markUnread: 'Marcar como no leído',
     round: 'Envío {{seq}}',
-    unreadHint:
-      'Esta copia no está leída. Abrirla no la marca como leída; use el botón de arriba al terminar.',
   },
   tabs: {
     pending: 'Pendientes de mí',

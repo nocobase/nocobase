@@ -10,8 +10,6 @@ const centerPtBR: LocaleResource<typeof center> = {
     markRead: 'Marcar como lida',
     markUnread: 'Marcar como não lida',
     round: 'Envio {{seq}}',
-    unreadHint:
-      'Esta cópia não foi lida. Abri-la não a marca como lida; use o botão acima ao terminar.',
   },
   tabs: {
     pending: 'Pendentes comigo',

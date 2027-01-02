@@ -24,14 +24,13 @@ import {
   CircleSlash,
   CornerUpLeft,
   Link2,
-  Mail,
   Undo2,
   MoreHorizontal,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useHref, useLocation, useNavigate, useParams } from 'react-router';
 
-import { CopyStatus, CopyToggle } from './copy-status.js';
+import { CopyMarkLabel, CopyStatus } from './copy-status.js';
 import {
   actionLabel,
   buttons as actionRegistry,
@@ -117,6 +116,7 @@ import {
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import type { ApprovalFormState } from '../../components/form-context.js';
 import type {
+  ApprovalCopy,
   ApprovalDocument,
   ApprovalEventView,
   ApprovalFieldView,
@@ -140,6 +140,7 @@ import {
   useBoxLabel,
 } from './shared.js';
 import { StartForm } from './start-form-content.js';
+import { useCopyMark } from './use-copy-mark.js';
 
 import { ADMIN_DOCUMENTS_PATH, ADMIN_PATH } from '../admin/paths.js';
 
@@ -216,6 +217,11 @@ function DocumentPage({ id }: { id: string }): ReactElement {
 export interface DocumentDetailProps {
   readonly id: string;
   readonly source: Partial<DocumentLinkState> | null;
+  /**
+   * Which opening by the viewer shows the document: each one marks its unread copy as read, once. Null while a list
+   * shows it on its own, before anyone chose it.
+   */
+  readonly opening?: number | null;
   /** Where a document on a page of its own leads once it is handled or cannot be shown. */
   readonly back?: string;
   /** Told each version of the document the page shows, such as for a page that names it in its breadcrumb. */
@@ -270,6 +276,7 @@ interface Shown {
 export function DocumentDetail({
   id,
   source,
+  opening = 0,
   back = tasksPath('pending'),
   onDocumentLoaded,
   onBack,
@@ -365,6 +372,24 @@ export function DocumentDetail({
   useEffect(() => {
     if (data) onDocumentLoaded?.(data);
   }, [data, onDocumentLoaded]);
+  // The copy the row stands for; a link names none, so the first one still unread, then the latest. It stays the same
+  // one once it is read, rather than giving way to the next unread copy.
+  const [copyId, setCopyId] = useState<string>();
+  const copies = data?.myCopies ?? [];
+  const copy =
+    copies.find((item) => item.taskId === source?.taskId) ??
+    copies.find((item) => item.taskId === copyId) ??
+    copies.find((item) => item.status === 'unread') ??
+    copies.at(-1);
+  if (copy && copy.taskId !== copyId) setCopyId(copy.taskId);
+  const { marking, mark } = useCopyMark(id);
+  // Only the opening itself marks the copy: one marked unread afterwards stays so through any later reading.
+  const marked = useRef<number>(undefined);
+  useEffect(() => {
+    if (opening === null || !data || marked.current === opening) return;
+    marked.current = opening;
+    if (copy?.status === 'unread') void mark(copy);
+  });
   const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.
@@ -467,6 +492,9 @@ export function DocumentDetail({
       back={back}
       onHandled={onHandled}
       source={source}
+      copy={copy}
+      marking={marking}
+      onMark={(item) => void mark(item)}
       onSettled={settle}
       onSwitch={async (taskId) => show(await load(taskId, taskId))}
       updated={updated}
@@ -622,6 +650,9 @@ function DocumentView({
   back,
   onHandled,
   source,
+  copy,
+  marking,
+  onMark,
   onSettled,
   onSwitch,
   updated,
@@ -633,6 +664,11 @@ function DocumentView({
   back: string;
   onHandled: (() => void) | undefined;
   source: Partial<DocumentLinkState> | null;
+  /** The viewer's copy the page is about, if any. */
+  copy: ApprovalCopy | undefined;
+  marking: boolean;
+  /** Marks the copy read, or unread again. */
+  onMark: (copy: ApprovalCopy) => void;
   /** Shows the document an action answered with. */
   onSettled: (next: ApprovalDocument) => Promise<void>;
   /** Loads and shows the document as another step's task sees it. */
@@ -1411,11 +1447,6 @@ function DocumentView({
       : null;
 
   const copies = document.myCopies ?? [];
-  // The copy the row stands for; a link names none, so the first one still unread, then the latest.
-  const copy =
-    copies.find((item) => item.taskId === source?.taskId) ??
-    copies.find((item) => item.status === 'unread') ??
-    copies.at(-1);
   const documentHref = useHref(documentPagePath(document.id));
   const Print = approvalClientSlots.documentPrint ?? PrintDocument;
   const slotProps = {
@@ -1425,166 +1456,173 @@ function DocumentView({
     setBusy,
     toast: (title: string) => toaster.show({ type: 'error', title }),
   };
+  const extensionActions =
+    document.run && approvalClientSlots.documentHeaderActions.length
+      ? approvalClientSlots.documentHeaderActions.map((Action) => (
+          <Action {...slotProps} key={Action.displayName || Action.name} />
+        ))
+      : null;
 
   return (
     <article ref={pageRef} className='@container/detail w-full'>
-      <header className='flex flex-col gap-2 border-b bg-background px-4 py-4 md:px-6'>
-        <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
-          <div className='flex min-w-[min(12rem,100%)] flex-1 flex-wrap items-center gap-2'>
+      {/* The title and the facts below it are one block, so actions that wrap go under both, never between them. On a
+          phone the document's tools stay beside the title and the facts take the full width. */}
+      <header className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b bg-background px-4 py-4 md:flex md:flex-wrap md:px-6'>
+        <div
+          data-slot='approval-document-heading'
+          className='contents md:flex md:min-w-[min(20rem,100%)] md:flex-1 md:flex-col md:gap-2'
+        >
+          <div className='col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-2'>
             <h1 className='min-w-0 text-lg leading-snug font-semibold break-words sm:text-xl'>
               {document.title}
             </h1>
             <StatusBadge status={documentStatusKey(document)} />
           </div>
-          <div className='ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
-            {copy ? (
-              <CopyToggle
-                key={copy.taskId + copy.status}
-                copy={copy}
-                documentId={document.id}
-                variant={copy.status === 'unread' ? 'default' : 'outline'}
-              />
-            ) : null}
-            {!mobile ? (
-              <ActionButtons
-                buttons={headerButtons}
-                busy={busy}
-                size='sm'
-                onRun={run}
-              />
-            ) : null}
-            {document.run ? (
-              <>
-                <Print {...slotProps} />
-                {approvalClientSlots.documentHeaderActions.map((Action) => (
-                  <Action
-                    {...slotProps}
-                    key={Action.displayName || Action.name}
-                  />
-                ))}
-              </>
-            ) : null}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('center.detail.moreActions')}
-                  />
-                }
+          {/* Each divider belongs to the group after it, so one that starts a wrapped line is clipped with it. */}
+          <div className='col-span-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 overflow-x-clip text-xs text-muted-foreground sm:gap-x-5'>
+            <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
+              <span
+                className='inline-flex h-5 min-w-0 items-center rounded border border-border px-1.5 text-xs font-normal text-foreground'
+                title={document.name}
               >
-                <MoreHorizontal aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align='end'
-                className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
-              >
-                <DropdownMenuItem
-                  onClick={() => {
-                    // The document's own address works for everyone who may see it, whichever list it is open in.
-                    void copyText(
-                      new URL(documentHref, window.location.href).href,
-                    ).then((ok) => {
-                      if (ok)
-                        toaster.show({
-                          type: 'success',
-                          title: t('center.detail.linkCopied'),
-                        });
-                    });
-                  }}
-                >
-                  <Link2 aria-hidden />
-                  <span>{t('center.detail.copyLink')}</span>
-                </DropdownMenuItem>
-                {document.run
-                  ? approvalClientSlots.documentDetailActions.map((Action) => (
-                      <Action
-                        {...slotProps}
-                        key={Action.displayName || Action.name}
-                      />
-                    ))
-                  : null}
-                {tuckedButtons.length ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    {tuckedButtons.map((button) => (
-                      <DropdownMenuItem
-                        key={button.id}
-                        disabled={busy !== null}
-                        variant={
-                          button.variant === 'destructive'
-                            ? 'destructive'
-                            : 'default'
-                        }
-                        onClick={() => run(button.id)}
-                      >
-                        <span className='truncate'>{button.label}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </>
+                <span className='truncate'>{document.name}</span>
+              </span>
+              <span className='shrink-0 font-mono'>
+                {documentReference(document)}
+              </span>
+            </span>
+            {document.initiator || document.run ? (
+              <div className={META_GROUP}>
+                {document.initiator ? (
+                  <span className='inline-flex items-center gap-1.5 text-foreground'>
+                    <Avatar person={document.initiator} />
+                    <People people={[document.initiator]} />
+                  </span>
                 ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {document.run ? (
+                  <span>
+                    {t('center.detail.submittedAt', {
+                      time: formatTime(document.run.startedAt, i18n.language)
+                        .text,
+                    })}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {currentNode || waitingSince ? (
+              <div className={META_GROUP}>
+                {currentNode ? (
+                  <span>
+                    {t('center.list.field', {
+                      label: t('center.info.current'),
+                      value: currentNode.name,
+                    })}
+                    {unassigned ? (
+                      <span className='text-(--status-warning)'>
+                        {t('center.flow.separator') +
+                          t('center.status.unassigned')}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+                {waitingSince ? (
+                  <span className='text-(--status-warning)'>
+                    {t('center.wait.label', {
+                      duration: formatWaited(t, waitingSince),
+                    })}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
-        {/* Each divider belongs to the group after it, so one that starts a wrapped line is clipped with it. */}
-        <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 overflow-x-clip text-xs text-muted-foreground sm:gap-x-5'>
-          <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
-            <span
-              className='inline-flex h-5 min-w-0 items-center rounded border border-border px-1.5 text-xs font-normal text-foreground'
-              title={document.name}
+        <div className='col-start-2 row-start-1 flex items-center justify-end gap-1.5 md:ml-auto md:max-w-full md:flex-wrap md:gap-2'>
+          {!mobile ? (
+            <ActionButtons
+              buttons={headerButtons}
+              busy={busy}
+              size='sm'
+              onRun={run}
+            />
+          ) : null}
+          {document.run ? <Print {...slotProps} /> : null}
+          {!mobile ? extensionActions : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label={t('center.detail.moreActions')}
+                />
+              }
             >
-              <span className='truncate'>{document.name}</span>
-            </span>
-            <span className='shrink-0 font-mono'>
-              {documentReference(document)}
-            </span>
-          </span>
-          {document.initiator || document.run ? (
-            <div className={META_GROUP}>
-              {document.initiator ? (
-                <span className='inline-flex items-center gap-1.5 text-foreground'>
-                  <Avatar person={document.initiator} />
-                  <People people={[document.initiator]} />
-                </span>
+              <MoreHorizontal aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
+            >
+              <DropdownMenuItem
+                onClick={() => {
+                  // The document's own address works for everyone who may see it, whichever list it is open in.
+                  void copyText(
+                    new URL(documentHref, window.location.href).href,
+                  ).then((ok) => {
+                    if (ok)
+                      toaster.show({
+                        type: 'success',
+                        title: t('center.detail.linkCopied'),
+                      });
+                  });
+                }}
+              >
+                <Link2 aria-hidden />
+                <span>{t('center.detail.copyLink')}</span>
+              </DropdownMenuItem>
+              {document.run
+                ? approvalClientSlots.documentDetailActions.map((Action) => (
+                    <Action
+                      {...slotProps}
+                      key={Action.displayName || Action.name}
+                    />
+                  ))
+                : null}
+              {copy ? (
+                <DropdownMenuItem
+                  disabled={marking}
+                  onClick={() => onMark(copy)}
+                >
+                  <CopyMarkLabel copy={copy} />
+                </DropdownMenuItem>
               ) : null}
-              {document.run ? (
-                <span>
-                  {t('center.detail.submittedAt', {
-                    time: formatTime(document.run.startedAt, i18n.language)
-                      .text,
-                  })}
-                </span>
+              {tuckedButtons.length ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {tuckedButtons.map((button) => (
+                    <DropdownMenuItem
+                      key={button.id}
+                      disabled={busy !== null}
+                      variant={
+                        button.variant === 'destructive'
+                          ? 'destructive'
+                          : 'default'
+                      }
+                      onClick={() => run(button.id)}
+                    >
+                      <span className='truncate'>{button.label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </>
               ) : null}
-            </div>
-          ) : null}
-          {currentNode || waitingSince ? (
-            <div className={META_GROUP}>
-              {currentNode ? (
-                <span>
-                  {t('center.list.field', {
-                    label: t('center.info.current'),
-                    value: currentNode.name,
-                  })}
-                  {unassigned ? (
-                    <span className='text-(--status-warning)'>
-                      {t('center.flow.separator') +
-                        t('center.status.unassigned')}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-              {waitingSince ? (
-                <span className='text-(--status-warning)'>
-                  {t('center.wait.label', {
-                    duration: formatWaited(t, waitingSince),
-                  })}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+        {mobile && extensionActions ? (
+          <div className='col-span-2 flex flex-wrap items-center gap-1.5'>
+            {extensionActions}
+          </div>
+        ) : null}
       </header>
       <div
         className={cn(
@@ -1641,12 +1679,6 @@ function DocumentView({
           </Alert>
         ) : null}
         {!task ? extra?.readOnlyNotice : null}
-        {copy?.status === 'unread' ? (
-          <Alert data-slot='approval-copy-unread'>
-            <Mail aria-hidden />
-            <AlertDescription>{t('center.copy.unreadHint')}</AlertDescription>
-          </Alert>
-        ) : null}
         <Outcome document={document} returned={returned} />
         <div className='grid grid-cols-1 items-start gap-4 lg:@[860px]/detail:grid-cols-[minmax(0,1fr)_20rem] lg:@[1100px]/detail:grid-cols-[minmax(0,1fr)_22.5rem]'>
           <div className='flex min-w-0 flex-col gap-4'>

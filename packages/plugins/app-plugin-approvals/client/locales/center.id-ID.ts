@@ -9,8 +9,6 @@ const centerIdID: LocaleResource<typeof center> = {
     markRead: 'Tandai sudah dibaca',
     markUnread: 'Tandai belum dibaca',
     round: 'Pengajuan {{seq}}',
-    unreadHint:
-      'Salinan ini belum dibaca. Membukanya tidak menandainya sudah dibaca; gunakan tombol di atas setelah selesai.',
   },
   tabs: {
     pending: 'Menunggu saya',

@@ -7,8 +7,6 @@ const centerZhCN: typeof center = {
     markRead: '标记为已读',
     markUnread: '标为未读',
     round: '第 {{seq}} 轮',
-    unreadHint:
-      '此抄送单据当前为未读状态，浏览详情不会自动标记已读，看完后请点击“标记为已读”。',
   },
   tabs: {
     pending: '待我处理',

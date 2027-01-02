@@ -114,7 +114,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.document-header",
     "title": "A person sees where an approval stands from its header",
-    "expected": "The header shows the title and a plain status such as In approval on its first row beside the actions, and below it the approval's name and number, the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. A step nobody can handle says Needs an assignee beside its name, not in the status. Copy link inside More actions copies the approval's address."
+    "expected": "The header shows the title and a plain status such as In approval on its first row beside the actions, and directly below it the approval's name and number, the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. However long the title is, no action stands between it and these details, on a wide window or on a phone. A step nobody can handle says Needs an assignee beside its name, not in the status. Copy link inside More actions copies the approval's address."
   },
   {
     "key": "approvals.print",
@@ -180,8 +180,8 @@ function: Approval requests and tasks
   },
   {
     "key": "approval.copy-read",
-    "title": "A copied colleague marks a copy as read",
-    "expected": "Opening a copy under Copied to me shows no vote buttons and leaves it unread. Mark as read moves it to Read and lowers the unread number; Mark as unread restores both. Only the recipient can change their copy, and neither action affects the approval decision.",
+    "title": "A copied colleague reads a copy and keeps it unread for later",
+    "expected": "Opening a copy from Copied to me or from a link shows no vote buttons, moves the copy to Read and lowers the unread number. On a wide window, the copy shown beside the list before the person chooses one stays unread until they click its row. Mark as unread in More actions restores the unread state and number, which stay until the copy is opened again or marked as read from the same menu. Only the recipient can change their copy, and reading it does not affect the approval decision.",
     "permission": true
   },
   {

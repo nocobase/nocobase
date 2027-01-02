@@ -371,6 +371,8 @@ function BoxWorkspace({
   );
   useSingleListEntry(showsDetail);
   const [operation, setOperation] = useState<CenterRowData['open']>();
+  // How often the document on show was chosen again. One the address names was opened too; the preselected one was not.
+  const [reopened, setReopened] = useState(0);
 
   const select = (row: CenterRowData, open?: CenterRowData['open']): void => {
     setOperation(open);
@@ -378,8 +380,10 @@ function BoxWorkspace({
     if (
       row.document.id === documentId &&
       (row.taskId ?? null) === (taskId ?? null)
-    )
+    ) {
+      setReopened((count) => count + 1);
       refreshApprovals(queryClient);
+    }
     // Moving along the list is not a step back through it; on a phone the document is a page of its own.
     update(
       { item: row.document.id, task: row.taskId ?? '' },
@@ -723,6 +727,7 @@ function BoxWorkspace({
             key={`${documentId}|${taskId ?? ''}`}
             id={documentId}
             source={{ box, ...(taskId ? { taskId } : {}), ...operation }}
+            opening={chosenId ? reopened : null}
             onDocumentLoaded={setLoaded}
             onBack={close}
             onHandled={handled}

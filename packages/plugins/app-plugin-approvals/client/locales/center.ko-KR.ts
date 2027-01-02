@@ -10,8 +10,6 @@ const centerKoKR: LocaleResource<typeof center> = {
     markRead: '읽음으로 표시',
     markUnread: '읽지 않음으로 표시',
     round: '{{seq}}차 제출',
-    unreadHint:
-      '이 참조 문서는 읽지 않은 상태입니다. 열어도 읽음으로 표시되지 않으니 확인 후 위 버튼을 사용하세요.',
   },
   tabs: {
     pending: '처리할 문서',

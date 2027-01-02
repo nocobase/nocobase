@@ -609,52 +609,78 @@ describe('the todo center', () => {
     expect(calls.some((c) => c.path.endsWith('/markRead'))).toBe(false);
   });
 
-  it('opens copies without marking them and retries only an explicit change with its original id', async () => {
+  it('marks an opened copy read once, and only the menu changes it afterwards', async () => {
     const calls: ApiCall[] = [];
-    const copy = {
-      taskId: '502',
-      runSeq: 1,
-      nodeName: 'Operations',
+    const copies = [
+      { taskId: '502', runSeq: 1, nodeName: 'Operations' },
+      { taskId: '503', runSeq: 2, nodeName: 'Finance' },
+    ].map((copy) => ({
+      ...copy,
       createdAt: task().createdAt,
-      status: 'unread' as const,
-    };
-    let read = false;
+      status: 'unread' as 'unread' | 'read',
+    }));
     const current = () =>
       document({
-        myTasks: [task({ kind: 'cc', status: 'unread' })],
-        myCopies: [read ? { ...copy, status: 'read' } : copy],
+        myTasks: [],
+        actions: { ...document().actions, terminate: true },
+        myCopies: copies.map((copy) => ({ ...copy })),
       });
-    await open('/approvals/7', (call) => {
-      if (call.path.endsWith('/documents/7')) return { data: current() };
-      if (call.path.endsWith('/events')) return { data: [], meta: {} };
-      if (call.path.endsWith('/markRead')) {
-        calls.push(call);
-        if (calls.length === 1) return error(500, 'UNKNOWN');
-        read = Boolean((call.json as { read: boolean }).read);
-        return {
-          data: {
-            document: current(),
-            task: task({
-              id: '502',
-              kind: 'cc',
-              status: read ? 'read' : 'unread',
-            }),
-            next: null,
-          },
-        };
-      }
-      return error(404, 'NOT_FOUND');
-    });
-    await screen.findByText('Trip to Berlin');
-    expect(calls).toHaveLength(0);
-    const button = await screen.findByRole('button', { name: 'Mark as read' });
-    fireEvent.click(button);
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Mark as unread' }),
+    let client!: QueryClient;
+    const rendered = await open(
+      '/approvals/7',
+      (call) => {
+        if (call.path.endsWith('/documents/7')) return { data: current() };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        const id = /tasks\/(\d+)\/markRead$/.exec(call.path)?.[1];
+        if (id) {
+          calls.push(call);
+          if (calls.length === 1) return error(500, 'UNKNOWN');
+          const { read } = call.json as { read: boolean };
+          copies.find((copy) => copy.taskId === id)!.status = read
+            ? 'read'
+            : 'unread';
+          return {
+            data: {
+              document: current(),
+              task: task({ id, kind: 'cc', status: read ? 'read' : 'unread' }),
+              next: null,
+            },
+          };
+        }
+        return error(404, 'NOT_FOUND');
+      },
+      (value) => {
+        client = value;
+      },
     );
-    await screen.findByRole('button', { name: 'Mark as read' });
+    const choose = async (name: string) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'More actions' }),
+      );
+      const item = await screen.findByRole('menuitem', { name });
+      expect(
+        screen.getAllByRole('menuitem').map((entry) => entry.textContent),
+      ).toEqual(['Copy link', name, 'Terminate']);
+      fireEvent.click(item);
+    };
+    const header = (await screen.findByText('Trip to Berlin')).closest(
+      'header',
+    )!;
+    // The opening failed to mark it: it says so, and the menu repeats the same request.
+    await waitFor(() => expect(rendered.toasts()).toHaveLength(1));
+    await choose('Mark as read');
+    await waitFor(() => expect(copies[0]!.status).toBe('read'));
+    // The menu stays with the copy that was opened, rather than offering the next unread one.
+    await choose('Mark as unread');
+    await waitFor(() => expect(copies[0]!.status).toBe('unread'));
+    for (let time = 0; time < 2; time++)
+      await act(() =>
+        client.invalidateQueries({ queryKey: DOCUMENT_QUERY_KEY }),
+      );
+    expect(calls).toHaveLength(3);
+    await choose('Mark as read');
+    await waitFor(() => expect(copies[0]!.status).toBe('read'));
+    expect(copies[1]!.status).toBe('unread');
     expect(calls).toMatchObject([
       {
         path: 'approvalFlows/tasks/502/markRead',
@@ -662,8 +688,15 @@ describe('the todo center', () => {
       },
       { json: calls[0]!.json },
       { json: { read: false, requestId: expect.any(String) } },
+      { json: { read: true, requestId: expect.any(String) } },
     ]);
-    expect(calls[2]!.json.requestId).not.toBe(calls[0]!.json.requestId);
+    expect(new Set(calls.map((call) => call.json.requestId)).size).toBe(3);
+    expect(
+      within(header).queryByRole('button', { name: /Mark as/ }),
+    ).toBeNull();
+    // Each of several copies still has its own button on the card.
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
+    await waitFor(() => expect(copies[1]!.status).toBe('read'));
   });
 
   it('leaves what came back to Started by me, with its own tab', async () => {
@@ -1314,6 +1347,93 @@ describe('the list beside its document', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('leaves the preselected copy unread until the viewer chooses it', async () => {
+    wide();
+    onTestFinished(() => vi.unstubAllGlobals());
+    const status = new Map([
+      ['501', 'unread'],
+      ['502', 'unread'],
+    ]);
+    const marks: string[] = [];
+    const rows = () =>
+      [first, second].map((row) => ({
+        ...row,
+        task: { ...row.task, kind: 'cc', status: status.get(row.task.id) },
+      }));
+    await open(
+      '/approvals/cc',
+      answer(rows, (call) => {
+        if (call.path === 'approvalFlows/tasks/counts')
+          return {
+            data: {
+              pending: 0,
+              ccUnread: [...status.values()].filter((v) => v === 'unread')
+                .length,
+            },
+          };
+        const marked = /tasks\/(\d+)\/markRead$/.exec(call.path)?.[1];
+        if (marked) {
+          const { read } = call.json as { read: boolean };
+          status.set(marked, read ? 'read' : 'unread');
+          marks.push(`${marked} ${status.get(marked)}`);
+          return { data: {} };
+        }
+        const id = /documents\/(\d+)$/.exec(call.path)?.[1];
+        const row = rows().find((item) => item.document.id === id);
+        return row
+          ? {
+              data: document({
+                id,
+                title: row.document.title,
+                myTasks: [],
+                myCopies: [
+                  {
+                    taskId: row.task.id,
+                    runSeq: 1,
+                    nodeName: 'Operations',
+                    createdAt: task().createdAt,
+                    status: row.task.status as 'unread' | 'read',
+                  },
+                ],
+              }),
+            }
+          : undefined;
+      }),
+    );
+    const unread = (count: number) =>
+      waitFor(() =>
+        expect(screen.queryAllByRole('img', { name: 'Unread' })).toHaveLength(
+          count,
+        ),
+      );
+    await shown('Trip to Berlin');
+    await unread(2);
+    fireEvent(window, new Event('focus'));
+    await unread(2);
+    expect(marks).toEqual([]);
+
+    // Its row is already the selected one.
+    fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+    await unread(1);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Mark as unread' }),
+    );
+    await unread(2);
+    fireEvent(window, new Event('focus'));
+    await unread(2);
+    expect(marks).toEqual(['501 read', '501 unread']);
+
+    fireEvent.keyDown(document_().body, { key: 'j' });
+    await shown('Trip to Rome');
+    await unread(1);
+    // Coming back opens the first one anew.
+    fireEvent.keyDown(document_().body, { key: 'k' });
+    await shown('Trip to Berlin');
+    await unread(0);
+    expect(marks).toEqual(['501 read', '501 unread', '502 read', '501 read']);
   });
 
   describe('while others act on the open document', () => {
@@ -3066,7 +3186,9 @@ describe("a document's page", () => {
     expect(
       title.parentElement!.querySelector('[data-status]'),
     ).toHaveTextContent(/^In approval$/);
-    expect(title.closest('header')).toHaveTextContent(
+    expect(
+      title.closest('[data-slot=approval-document-heading]'),
+    ).toHaveTextContent(
       /Alice.*Current step: Manager, Needs an assignee.*waiting 3 hours$/,
     );
   });
@@ -3617,6 +3739,43 @@ describe('document header actions', () => {
       await screen.findByRole('menuitem', { name: 'Export records' }),
     ).toBeTruthy();
   });
+
+  it.each([
+    ['a desktop', 1440],
+    ['a phone', 375],
+  ])(
+    'keeps the title and the facts below it together, apart from every action, on %s',
+    async (_name, width) => {
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        matches: media === '(max-width: 767px)' && width < 768,
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      onTestFinished(() => vi.unstubAllGlobals());
+      const title = 'A request with a long title '.repeat(6).trim();
+      renderDocument(
+        document({
+          title,
+          actions: { ...document().actions, withdraw: { allowed: true } },
+        }),
+      );
+      const heading = (
+        await screen.findByRole('heading', { name: title })
+      ).closest<HTMLElement>('[data-slot=approval-document-heading]')!;
+      expect(within(heading).getByText('#7')).toBeVisible();
+      expect(within(heading).queryAllByRole('button')).toEqual([]);
+      // Whatever wraps comes after the whole block.
+      const header = within(heading.closest('header')!);
+      for (const name of ['Share 7', 'More actions', 'Print with a template'])
+        expect(
+          heading.compareDocumentPosition(
+            header.getByRole('button', { name }),
+          ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    },
+  );
 
   it('leaves the header control out while the document has no run', async () => {
     renderDocument(document({ run: null }));

@@ -9,8 +9,6 @@ const centerZhTW: LocaleResource<typeof center> = {
     markRead: '標為已讀',
     markUnread: '標為未讀',
     round: '第 {{seq}} 次提交',
-    unreadHint:
-      '此抄送單據目前為未讀狀態，瀏覽詳情不會自動標記已讀，看完後請點選「標為已讀」。',
   },
   tabs: {
     pending: '待我處理',

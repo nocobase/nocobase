@@ -6,8 +6,6 @@ const messages = {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
     round: 'Submission {{seq}}',
-    unreadHint:
-      'This copy is unread. Opening it does not mark it as read; use “Mark as read” when you are done.',
   },
   tabs: {
     pending: 'Waiting for me',

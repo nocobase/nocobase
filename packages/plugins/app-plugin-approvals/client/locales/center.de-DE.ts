@@ -10,8 +10,6 @@ const centerDeDE: LocaleResource<typeof center> = {
     markRead: 'Als gelesen markieren',
     markUnread: 'Als ungelesen markieren',
     round: 'Einreichung {{seq}}',
-    unreadHint:
-      'Diese Kopie ist ungelesen. Das Öffnen markiert sie nicht als gelesen; verwenden Sie dafür die Schaltfläche oben.',
   },
   tabs: {
     pending: 'Wartet auf mich',
