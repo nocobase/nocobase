@@ -5,6 +5,7 @@
  * node list. The node and the view are kept in the link (`?node=`, `?view=list`, `?view=events`) the way the designer
  * keeps them.
  */
+import { useQuery } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { Info, List, Repeat, Workflow, Zap } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ import { useApprovalSlots } from '#extensions/slots';
 import { errorMessage } from '#lib/errors';
 import { FlowDiagram } from '#components/flow-diagram/flow-diagram';
 import { useIsMobile } from '#hooks/use-mobile';
+import { useManagementApi } from '#hooks/use-management-api';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { versionPermissions } from '#lib/flow-describe';
 import type { PackageText } from '#lib/package-text';
@@ -49,7 +51,53 @@ import { isSheetEntry, SHEET_ENTRY } from './paths.js';
 
 type View = 'graph' | 'list' | 'events';
 
+function StartInitiatorCount({
+  flowKey,
+  versionNo,
+  versionRevision,
+  flow,
+  env,
+}: {
+  readonly flowKey: string;
+  readonly versionNo: number;
+  readonly versionRevision: number;
+  readonly flow: Flow;
+  readonly env: ApprovalEnvView | undefined;
+}): ReactElement | null {
+  const { t } = useApprovalFlowsTranslation();
+  const api = useManagementApi();
+  const step = stepPeople(flow, env, 'start');
+  const all = Boolean(step?.everyone);
+  const empty = !all && !(step?.current.length ?? 0);
+  const count = useQuery({
+    queryKey: [
+      'approvalFlows',
+      'initiators',
+      flowKey,
+      versionNo,
+      versionRevision,
+    ],
+    queryFn: () => api.initiators(flowKey, versionNo),
+    enabled: !all && !empty,
+  });
+  if (all || empty) return null;
+  return (
+    <p
+      className='rounded-lg bg-muted px-2.5 py-2 text-sm'
+      aria-live='polite'
+      data-slot='start-initiator-count'
+    >
+      {count.data
+        ? t('admin.start.canStart', { count: count.data.meta.total })
+        : t('admin.start.canStartPending')}
+    </p>
+  );
+}
+
 export function VersionFlowTab({
+  flowKey,
+  versionNo,
+  versionRevision,
   flow,
   files,
   env,
@@ -60,6 +108,9 @@ export function VersionFlowTab({
   hooks,
   onSheet,
 }: {
+  readonly flowKey?: string;
+  readonly versionNo?: number;
+  readonly versionRevision?: number;
   readonly flow: Flow | undefined;
   readonly files: Readonly<Record<string, string>>;
   readonly env: ApprovalEnvView | undefined;
@@ -176,6 +227,20 @@ export function VersionFlowTab({
         variant={inSheet && mobile ? 'sheet' : 'embedded'}
         showClose={inSheet}
         onClose={close}
+        initiatorCount={
+          selected === 'start' &&
+          flowKey !== undefined &&
+          versionNo !== undefined &&
+          versionRevision !== undefined ? (
+            <StartInitiatorCount
+              flowKey={flowKey}
+              versionNo={versionNo}
+              versionRevision={versionRevision}
+              flow={flow}
+              env={env}
+            />
+          ) : undefined
+        }
       />
     ) : undefined;
 

@@ -19,6 +19,7 @@ export const DESIGNER_TABS = [
   'basic',
   'fields',
   'flow',
+  'settings',
   'notifications',
   'events',
   'people',
@@ -29,6 +30,10 @@ export const DESIGNER_TABS = [
   'versions',
 ] as const;
 export type DesignerTab = (typeof DESIGNER_TABS)[number];
+
+/** Sub-sections under the More settings tab. */
+export const SETTINGS_SECTIONS = ['display', 'notifications', 'print'] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** The tab a designer opens on when its link names none. */
 export const DEFAULT_DESIGNER_TAB: DesignerTab = 'flow';
@@ -47,6 +52,14 @@ export const designerPath = (
   versionNo === undefined
     ? `${ADMIN_FLOWS_PATH}/${encodeURIComponent(key)}`
     : `${ADMIN_FLOWS_PATH}/${encodeURIComponent(key)}/${versionNo}/${tab}`;
+
+/** A section under More settings (`/flows/:key/:version/settings?section=...`). */
+export const settingsPath = (
+  key: string,
+  versionNo: number,
+  section: SettingsSection = 'display',
+): string =>
+  `${designerPath(key, versionNo, 'settings')}?section=${encodeURIComponent(section)}`;
 
 /** Marks a history entry added over the same view without a node, which closing the sheet goes back to. */
 export const SHEET_ENTRY = { flowNodeSheet: true };

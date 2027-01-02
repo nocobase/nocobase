@@ -111,8 +111,15 @@ const adminEsES: LocaleResource<typeof admin> = {
     items: 'Solicitudes',
     layout: 'Diseño de la interfaz',
     notifications: 'Notificaciones',
+    settings: 'Más ajustes',
     people: 'Personas',
     permissions: 'Permisos de campos',
+  },
+  settings: {
+    navLabel: 'Secciones de más ajustes',
+    display: 'Visualización del documento',
+    notifications: 'Notificaciones',
+    print: 'Impresión',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -373,6 +380,22 @@ const adminEsES: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Entrada de inicio',
+    entryTitle: 'Información y entrada de inicio',
+    entryDescription:
+      'Administre el icono, el nombre, la categoría y las instrucciones mostradas en el Centro de aprobaciones.',
+    readOnly: 'Solo lectura',
+    categoryValue: 'Categoría: {{category}}',
+    initiatorsSummary: 'Quién puede iniciarla: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Quién puede iniciarla: {{scope}} ({{count}} persona)',
+    initiatorsSummaryWithCount_other:
+      'Quién puede iniciarla: {{scope}} ({{count}} personas)',
+    initiatorsSummaryAll: 'Quién puede iniciarla: Todos los usuarios',
+    initiatorsSummaryEmpty:
+      'Aún no hay iniciadores configurados. Nadie puede ver esta entrada.',
+    initiatorsEditInFlow: 'Editar en Diseño de flujo',
+    initiatorsSetInFlow: 'Configurar en Diseño de flujo',
+    initiatorsViewInFlow: 'Ver en Diseño de flujo',
     documentDisplay: 'Presentación de la aprobación',
     viewProblems: 'Ver problemas',
     deleteReferenced:

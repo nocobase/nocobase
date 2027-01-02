@@ -579,7 +579,7 @@ describe('community version page', () => {
       'Basic information',
       'Form fields',
       'Flow design',
-      'Notifications',
+      'More settings',
     ]);
     expect(screen.queryByText('Read only')).toBeNull();
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
@@ -1077,8 +1077,18 @@ describe('community version page', () => {
       within(fields).queryByRole('button', { name: /add|edit|delete|import/i }),
     ).toBeNull();
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Notifications' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'More settings' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'More settings' }));
+    const settingsNav = await screen.findByRole('navigation', {
+      name: 'More settings sections',
+    });
+    // Community edition shows Document display and Notifications only, without Print.
+    expect(
+      within(settingsNav).queryByRole('button', { name: 'Print' }),
+    ).toBeNull();
+    fireEvent.click(
+      within(settingsNav).getByRole('button', { name: 'Notifications' }),
+    );
     expect(
       await screen.findByText(/This version sets its own channels/),
     ).toBeVisible();
@@ -1989,7 +1999,7 @@ describe('community version page', () => {
     }
   });
 
-  it('shows the basic information as the designer does, with only who can start to change', async () => {
+  it('shows basic information read-only with an initiator link to Flow design, and moves document display under More settings', async () => {
     const server: Server = {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
@@ -2001,35 +2011,39 @@ describe('community version page', () => {
     // The start entry as applicants see it.
     expect(screen.getByText('Shown in the “Travel” group')).toBeVisible();
 
-    const initiators = document.getElementById('approval-initiators')!;
-    expect(initiators).toHaveAccessibleName('Who can start');
-    expect(await within(initiators).findByText('Members')).toBeVisible();
+    // Basic info no longer duplicates the initiator picker; it shows a read-only summary linking to Flow design.
+    expect(document.getElementById('approval-initiators')).toBeNull();
     expect(
-      await within(initiators).findByText('Can start it now: 4 people'),
+      await screen.findByText('Who can start: Members (4 people)'),
     ).toBeVisible();
+    const editLink = screen.getByRole('button', {
+      name: 'Edit in Flow design',
+    });
+    expect(editLink).toBeVisible();
 
-    const display = screen.getByRole('region', { name: 'Approval display' });
-    // The title as the example and the todo preview show it.
-    expect(within(display).getAllByText('Trip [Amount]')[0]).toBeVisible();
-    expect(
-      within(display).getByRole('list', { name: 'Summary' }),
-    ).toHaveTextContent('Amount');
-    // What cannot be changed here reads as text, not as controls that do nothing.
-    expect(
-      within(display).queryByRole('button', { name: /Add a field/ }),
-    ).toBeNull();
-    expect(within(display).queryByRole('textbox')).toBeNull();
-    // Its number format is set in `approval.json`, so the page has no section for it.
-    expect(
-      within(display).queryByRole('heading', { name: 'Document number' }),
-    ).toBeNull();
-    expect(within(display).queryByText('BT-{{YYYY}}-{{000}}')).toBeNull();
-
-    // Nothing changes the definition here, and the basic information takes no write request.
+    // Nothing changes the definition here, and basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByText('Read only')).toBeNull();
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
+
+    // Clicking the link opens Flow design directly on the Applicant node with the initiator count.
+    fireEvent.click(editLink);
+    expect(await screen.findByText('Can start it now: 4 people')).toBeVisible();
+
+    // Document display (including read-only Document number) now lives under More settings.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'More settings' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'More settings' }));
+    expect((await screen.findAllByText('Trip [Amount]'))[0]).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Summary' })).toHaveTextContent(
+      'Amount',
+    );
+    expect(screen.queryByRole('button', { name: /Add a field/ })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Document number' }),
+    ).toBeVisible();
+    expect(screen.getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
   });
 
   it('shows the document number format read-only in the designer of a locked version', async () => {
@@ -2135,7 +2149,7 @@ describe('community version page', () => {
       contract: ['Linked record', { type: 'hasOne', target: 'contracts' }],
     } as const;
     const version = detail(V1, { nodes: {} });
-    await open('/settings/approvals/flows/trip/1/basic', {
+    await open('/settings/approvals/flows/trip/1/settings?section=display', {
       flows: ['view'],
       calls: [],
       details: {
@@ -3552,7 +3566,7 @@ describe('people of a version in this environment', () => {
 
   it('limits an approval everyone could start, and opens it again', async () => {
     const open = detail(V2, { nodes: {} });
-    const { user, saved } = await people('2/basic', {
+    const { user, saved } = await people('2/flow?node=start', {
       flows: configurer,
       details: {
         2: {
@@ -3564,7 +3578,7 @@ describe('people of a version in this environment', () => {
         },
       },
     });
-    const start = await screen.findByRole('group', { name: 'Who can start' });
+    const start = await panel('Applicant');
     await user.click(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     );
@@ -3999,5 +4013,44 @@ describe('designer header layout and shared slots', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Version history' }),
     ).toBeVisible();
+  });
+
+  it('redirects legacy notifications and basic-tab anchor routes on the community version page', async () => {
+    const server: Server = {
+      flows: ['view', 'publish', 'manage', 'configure'],
+      calls: [],
+    };
+    const notificationsView = await open(
+      '/settings/approvals/flows/trip/2/notifications',
+      server,
+    );
+    expect(
+      await screen.findByRole('tab', { name: 'More settings', selected: true }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('region', { name: 'Delivery channels' }),
+    ).toBeVisible();
+    notificationsView.unmount();
+
+    const displayView = await open(
+      '/settings/approvals/flows/trip/2/basic#approval-display',
+      server,
+    );
+    expect(
+      await screen.findByRole('tab', { name: 'More settings', selected: true }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Document number' }),
+    ).toBeVisible();
+    displayView.unmount();
+
+    await open(
+      '/settings/approvals/flows/trip/2/basic#approval-initiators',
+      server,
+    );
+    expect(
+      await screen.findByRole('tab', { name: 'Flow design', selected: true }),
+    ).toBeVisible();
+    expect(await screen.findByText('Can start it now: 4 people')).toBeVisible();
   });
 });

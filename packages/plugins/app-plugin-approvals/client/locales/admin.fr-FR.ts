@@ -113,8 +113,15 @@ const adminFrFR: LocaleResource<typeof admin> = {
     items: 'Demandes',
     layout: 'Conception de l’interface',
     notifications: 'Notifications',
+    settings: 'Plus de paramètres',
     people: 'Personnes',
     permissions: 'Autorisations des champs',
+  },
+  settings: {
+    navLabel: 'Sections de plus de paramètres',
+    display: 'Affichage du document',
+    notifications: 'Notifications',
+    print: 'Impression',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -375,6 +382,22 @@ const adminFrFR: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Point de lancement',
+    entryTitle: 'Informations et point de lancement',
+    entryDescription:
+      'Gérez l’icône, le nom, la catégorie et les consignes affichées dans le centre d’approbation.',
+    readOnly: 'Lecture seule',
+    categoryValue: 'Catégorie : {{category}}',
+    initiatorsSummary: 'Qui peut la lancer : {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Qui peut la lancer : {{scope}} ({{count}} personne)',
+    initiatorsSummaryWithCount_other:
+      'Qui peut la lancer : {{scope}} ({{count}} personnes)',
+    initiatorsSummaryAll: 'Qui peut la lancer : Tous les utilisateurs',
+    initiatorsSummaryEmpty:
+      'Aucun initiateur défini. Personne ne peut voir cette entrée.',
+    initiatorsEditInFlow: 'Modifier dans la conception du flux',
+    initiatorsSetInFlow: 'Configurer dans la conception du flux',
+    initiatorsViewInFlow: 'Voir dans la conception du flux',
     documentDisplay: 'Affichage de l’approbation',
     viewProblems: 'Voir les problèmes',
     deleteReferenced:

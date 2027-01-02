@@ -140,7 +140,21 @@ export {
   ruleKey,
   scopeNodeKey,
 } from './notice-rules-view.js';
-export { ApplicantGuide, BasicInformationLayout } from './start-entry.js';
+export {
+  ApplicantGuide,
+  BasicInformationLayout,
+  DESCRIPTION_LIMIT,
+  InitiatorSummaryFooter,
+  StartEntryPreview,
+  type BasicInformationLayoutProps,
+  type InitiatorSummaryFooterProps,
+  type StartEntryPreviewProps,
+} from './start-entry.js';
+export {
+  SettingsLayout,
+  type SettingsLayoutProps,
+  type SettingsNavItem,
+} from './settings-layout.js';
 export { ApprovalDisplay } from './approval-display.js';
 export {
   DeleteApprovalDialog,

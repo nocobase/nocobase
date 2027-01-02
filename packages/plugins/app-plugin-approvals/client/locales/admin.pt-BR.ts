@@ -110,8 +110,15 @@ const adminPtBR: LocaleResource<typeof admin> = {
     items: 'Solicitações',
     layout: 'Desenho da interface',
     notifications: 'Notificações',
+    settings: 'Mais configurações',
     people: 'Pessoas',
     permissions: 'Permissões de campos',
+  },
+  settings: {
+    navLabel: 'Seções de mais configurações',
+    display: 'Exibição do documento',
+    notifications: 'Notificações',
+    print: 'Impressão',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -370,6 +377,22 @@ const adminPtBR: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Entrada de início',
+    entryTitle: 'Detalhes e entrada de início',
+    entryDescription:
+      'Gerencie o ícone, o nome, a categoria e as instruções exibidas na Central de aprovações.',
+    readOnly: 'Somente leitura',
+    categoryValue: 'Categoria: {{category}}',
+    initiatorsSummary: 'Quem pode iniciar: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Quem pode iniciar: {{scope}} ({{count}} pessoa)',
+    initiatorsSummaryWithCount_other:
+      'Quem pode iniciar: {{scope}} ({{count}} pessoas)',
+    initiatorsSummaryAll: 'Quem pode iniciar: Todos os usuários',
+    initiatorsSummaryEmpty:
+      'Nenhum iniciador definido ainda. Ninguém pode ver esta entrada.',
+    initiatorsEditInFlow: 'Editar no Design de fluxo',
+    initiatorsSetInFlow: 'Configurar no Design de fluxo',
+    initiatorsViewInFlow: 'Ver no Design de fluxo',
     documentDisplay: 'Exibição da aprovação',
     viewProblems: 'Ver problemas',
     deleteReferenced:

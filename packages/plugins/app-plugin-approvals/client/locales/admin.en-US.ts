@@ -460,8 +460,15 @@ const admin = {
     items: 'Items',
     layout: 'Interface design',
     notifications: 'Notifications',
+    settings: 'More settings',
     people: 'People',
     permissions: 'Field permissions',
+  },
+  settings: {
+    navLabel: 'More settings sections',
+    display: 'Document display',
+    notifications: 'Notifications',
+    print: 'Print',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -709,6 +716,21 @@ const admin = {
   },
   basic: {
     entry: 'Start entry',
+    entryTitle: 'Approval details and start entry',
+    entryDescription:
+      'Manage the icon, name, category and applicant instructions shown in the Approval Center.',
+    readOnly: 'Read-only',
+    categoryValue: 'Category: {{category}}',
+    initiatorsSummary: 'Who can start: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Who can start: {{scope}} ({{count}} person)',
+    initiatorsSummaryWithCount_other:
+      'Who can start: {{scope}} ({{count}} people)',
+    initiatorsSummaryAll: 'Who can start: All users',
+    initiatorsSummaryEmpty: 'No initiators set yet. Nobody can see this entry.',
+    initiatorsEditInFlow: 'Edit in Flow design',
+    initiatorsSetInFlow: 'Set in Flow design',
+    initiatorsViewInFlow: 'View in Flow design',
     documentDisplay: 'Approval display',
     viewProblems: 'View problems',
     deleteReferenced:

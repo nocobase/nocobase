@@ -403,7 +403,7 @@ function Initiators({
     ...(flow.initiators.conditionTypes ?? []).map((type) => scopeTitle(type)),
   ];
   if (!items.length) {
-    const path = `${designerPath(flow.key, flow.currentVersion.no, 'basic')}#approval-initiators`;
+    const path = `${designerPath(flow.key, flow.currentVersion.no, 'flow')}?node=start`;
     return (
       <a
         href={path}
@@ -952,7 +952,7 @@ function FlowCard({
     flow.category && initiatorNames
       ? `${flow.category} (${initiatorNames})`
       : flow.category || initiatorNames || flow.description || '';
-  const initiatorsPath = `${designerPath(flow.key, flow.currentVersion.no, 'basic')}#approval-initiators`;
+  const initiatorsPath = `${designerPath(flow.key, flow.currentVersion.no, 'flow')}?node=start`;
 
   return (
     <li

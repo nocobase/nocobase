@@ -108,8 +108,15 @@ const adminIdID: LocaleResource<typeof admin> = {
     items: 'Pengajuan',
     layout: 'Desain antarmuka',
     notifications: 'Notifikasi',
+    settings: 'Pengaturan lainnya',
     people: 'Orang',
     permissions: 'Izin bidang',
+  },
+  settings: {
+    navLabel: 'Bagian pengaturan lainnya',
+    display: 'Tampilan dokumen',
+    notifications: 'Notifikasi',
+    print: 'Cetak',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -358,6 +365,22 @@ const adminIdID: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Pintu masuk',
+    entryTitle: 'Detail persetujuan dan pintu masuk',
+    entryDescription:
+      'Kelola ikon, nama, kategori, dan panduan pengaju yang tampil di Pusat Persetujuan.',
+    readOnly: 'Hanya baca',
+    categoryValue: 'Kategori: {{category}}',
+    initiatorsSummary: 'Yang dapat memulai: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Yang dapat memulai: {{scope}} ({{count}} orang)',
+    initiatorsSummaryWithCount_other:
+      'Yang dapat memulai: {{scope}} ({{count}} orang)',
+    initiatorsSummaryAll: 'Yang dapat memulai: Semua pengguna',
+    initiatorsSummaryEmpty:
+      'Belum ada pengaju yang diatur. Tidak ada yang dapat melihat pintu masuk ini.',
+    initiatorsEditInFlow: 'Ubah di Desain alur',
+    initiatorsSetInFlow: 'Atur di Desain alur',
+    initiatorsViewInFlow: 'Lihat di Desain alur',
     documentDisplay: 'Tampilan persetujuan',
     viewProblems: 'Lihat masalah',
     deleteReferenced:

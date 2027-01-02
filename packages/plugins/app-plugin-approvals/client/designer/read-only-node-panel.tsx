@@ -3,7 +3,7 @@
  * rules, field permissions and events are facts here, because flow.json decides them; its people can be changed for
  * this environment (`PeopleEditor`).
  */
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { nodeName } from '../lib/flow-describe.js';
@@ -79,6 +79,8 @@ export interface ReadOnlyNodePanelProps {
   /** Offers closing the panel, which a sheet needs; beside the flow it always stays. */
   readonly showClose?: boolean;
   readonly onClose?: () => void;
+  /** Optional initiator count summary shown beneath `PeopleEditor` on the `start` node. */
+  readonly initiatorCount?: ReactNode;
 }
 
 function StartSettings({
@@ -379,9 +381,16 @@ export function ReadOnlyNodeSettings({
   fieldTitle,
   text,
   roleTitle,
+  initiatorCount,
 }: Pick<
   ReadOnlyNodePanelProps,
-  'flow' | 'nodeKey' | 'env' | 'fieldTitle' | 'text' | 'roleTitle'
+  | 'flow'
+  | 'nodeKey'
+  | 'env'
+  | 'fieldTitle'
+  | 'text'
+  | 'roleTitle'
+  | 'initiatorCount'
 > & {
   /** The step's name. */
   readonly title: string;
@@ -414,6 +423,7 @@ export function ReadOnlyNodeSettings({
         roleTitle={roleTitle}
         fieldTitle={fieldTitle}
       />
+      {!node ? initiatorCount : null}
       {!node ? (
         <StartSettings flow={flow} />
       ) : isHandling(node) ? (
@@ -449,6 +459,7 @@ export function ReadOnlyNodePanel({
   variant = 'embedded',
   showClose = false,
   onClose = ignore,
+  initiatorCount,
 }: ReadOnlyNodePanelProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [tab, setTab] = useState<ReadOnlyTab>('settings');
@@ -542,6 +553,7 @@ export function ReadOnlyNodePanel({
           fieldTitle={fieldTitle}
           text={text}
           roleTitle={roleTitle}
+          initiatorCount={initiatorCount}
         />
       </div>
     </NodePanelFrame>

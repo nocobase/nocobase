@@ -114,8 +114,15 @@ const adminRuRU: LocaleResource<typeof admin> = {
     items: 'Заявки',
     layout: 'Интерфейс',
     notifications: 'Уведомления',
+    settings: 'Дополнительные настройки',
     people: 'Участники',
     permissions: 'Права на поля',
+  },
+  settings: {
+    navLabel: 'Разделы дополнительных настроек',
+    display: 'Отображение документа',
+    notifications: 'Уведомления',
+    print: 'Печать',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -380,6 +387,22 @@ const adminRuRU: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Подача заявки',
+    entryTitle: 'Сведения и точка подачи',
+    entryDescription:
+      'Управляйте значком, названием, категорией и инструкцией для заявителя в центре согласований.',
+    readOnly: 'Только чтение',
+    categoryValue: 'Категория: {{category}}',
+    initiatorsSummary: 'Кто может подать: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_other:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryAll: 'Кто может подать: Все пользователи',
+    initiatorsSummaryEmpty:
+      'Инициаторы еще не указаны. Сейчас никто не видит эту форму.',
+    initiatorsEditInFlow: 'Изменить в схеме процесса',
+    initiatorsSetInFlow: 'Настроить в схеме процесса',
+    initiatorsViewInFlow: 'Открыть в схеме процесса',
     documentDisplay: 'Вид заявки в списке',
     viewProblems: 'Показать проблемы',
     deleteReferenced:

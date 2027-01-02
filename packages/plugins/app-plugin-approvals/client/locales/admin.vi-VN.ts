@@ -107,8 +107,15 @@ const adminViVN: LocaleResource<typeof admin> = {
     items: 'Yêu cầu phê duyệt',
     layout: 'Thiết kế giao diện',
     notifications: 'Thông báo',
+    settings: 'Cài đặt khác',
     people: 'Người tham gia',
     permissions: 'Quyền trường',
+  },
+  settings: {
+    navLabel: 'Mục cài đặt khác',
+    display: 'Hiển thị chứng từ',
+    notifications: 'Thông báo',
+    print: 'In ấn',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -356,6 +363,22 @@ const adminViVN: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Lối vào khởi tạo',
+    entryTitle: 'Thông tin phê duyệt và lối vào khởi tạo',
+    entryDescription:
+      'Quản lý biểu tượng, tên, danh mục và hướng dẫn gửi hiển thị trong Trung tâm phê duyệt.',
+    readOnly: 'Chỉ đọc',
+    categoryValue: 'Danh mục: {{category}}',
+    initiatorsSummary: 'Người có thể khởi tạo: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Người có thể khởi tạo: {{scope}} ({{count}} người)',
+    initiatorsSummaryWithCount_other:
+      'Người có thể khởi tạo: {{scope}} ({{count}} người)',
+    initiatorsSummaryAll: 'Người có thể khởi tạo: Tất cả người dùng',
+    initiatorsSummaryEmpty:
+      'Chưa thiết lập người khởi tạo. Hiện chưa ai nhìn thấy mục này.',
+    initiatorsEditInFlow: 'Sửa trong Thiết kế quy trình',
+    initiatorsSetInFlow: 'Thiết lập trong Thiết kế quy trình',
+    initiatorsViewInFlow: 'Xem trong Thiết kế quy trình',
     documentDisplay: 'Hiển thị phê duyệt',
     viewProblems: 'Xem vấn đề',
     deleteReferenced:

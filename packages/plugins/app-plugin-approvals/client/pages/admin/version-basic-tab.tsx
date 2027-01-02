@@ -1,58 +1,57 @@
 /**
- * The basic tab of the community version page (ui.md 5.8–5.9): the same sections as the Approvals Pro designer, the
- * start entry, who can start, which can be changed for this environment, and the approval display.
+ * Basic information tab of the community version page: read-only approval identity and start entry instructions
+ * alongside the Approval Center entry preview and a compact read-only initiator summary linking to Flow design.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
-import { useManagementApi } from '#hooks/use-management-api';
-import { useApprovalFlowsTranslation } from '#lib/i18n';
-import type { PackageText } from '#lib/package-text';
+import { Badge } from '#components/ui/badge';
+import { ApprovalMark } from '../../components/approval-mark.js';
 import {
-  ApplicantGuide,
-  ApprovalDisplay,
   BasicInformationLayout,
-  documentFieldTitle,
-  fieldInterface,
-  PeopleEditor,
+  InitiatorSummaryFooter,
+  StartEntryPreview,
   stepPeople,
 } from '../../designer/index.js';
-import type { ApprovalDisplayField } from '../../designer/approval-display.js';
-import {
-  readDocumentModel,
-  type ApprovalInfo,
-  type FieldPermissions,
-  type Flow,
-} from '../../../shared/definition.js';
+import { useFlowDescribers } from '../../hooks/use-flow-describers.js';
+import { useManagementApi } from '../../hooks/use-management-api.js';
+import { scopeSummary } from '../../lib/flow-describe.js';
+import { useApprovalFlowsTranslation } from '../../lib/i18n.js';
+import type { PackageText } from '../../lib/package-text.js';
+import type { ApprovalInfo, Flow } from '../../../shared/definition.js';
 import type { ApprovalVersionDetail } from '../../../shared/management-views.js';
 
-const LOCALE_FILE = /^locales\/([^/]+)\.json$/;
-
-function readPermissions(
-  text: string | undefined,
-): FieldPermissions | undefined {
-  try {
-    const value = JSON.parse(text ?? '') as FieldPermissions | null;
-    return value && typeof value.fields === 'object' ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function Initiators({
+export function VersionBasicTab({
   flowKey,
   version,
+  info,
   flow,
+  fallbackName,
+  text,
   roleTitle,
+  canEditPeople,
+  onOpenInitiators,
 }: {
   readonly flowKey: string;
   readonly version: ApprovalVersionDetail;
+  /** `approval.json`, undefined when it cannot be read. */
+  readonly info: ApprovalInfo | undefined;
   readonly flow: Flow | undefined;
+  /** The name the list shows when `approval.json` names none. */
+  readonly fallbackName: string;
+  readonly text: PackageText;
   readonly roleTitle: (key: string) => string;
+  /** Whether initiators can currently be edited for this environment in Flow design. */
+  readonly canEditPeople: boolean;
+  /** Opens Flow design directly on the Applicant (`start`) node. */
+  readonly onOpenInitiators: () => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
-  const all = flow && stepPeople(flow, version.env, 'start')?.everyone;
+  const flowDescribers = useFlowDescribers();
+  const start = flow && stepPeople(flow, version.env, 'start');
+  const all = Boolean(start?.everyone);
+  const empty = Boolean(flow && !all && !start?.current.length);
   const count = useQuery({
     queryKey: [
       'approvalFlows',
@@ -62,127 +61,107 @@ function Initiators({
       version.revision,
     ],
     queryFn: () => api.initiators(flowKey, version.no),
-    enabled: !!flow && !all,
+    enabled: Boolean(flow) && !all && !empty,
   });
-  if (!flow)
-    return (
-      <p className='text-destructive'>{t('admin.designerView.unreadable')}</p>
-    );
-  return (
-    <div
-      className='grid w-full min-w-0 max-w-xl gap-3'
-      data-slot='approval-initiators'
-    >
-      <PeopleEditor
-        flow={flow}
-        env={version.env}
-        stepKey='start'
-        name={t('admin.start.who')}
-        roleTitle={roleTitle}
-      />
-      {all ? null : (
-        <p className='text-xs text-muted-foreground' aria-live='polite'>
-          {count.data
-            ? t('admin.start.canStart', { count: count.data.meta.total })
-            : t('admin.start.canStartPending')}
-        </p>
-      )}
-    </div>
-  );
-}
 
-export function VersionBasicTab({
-  flowKey,
-  version,
-  info,
-  flow,
-  fallbackName,
-  text,
-  language,
-  roleTitle,
-  timeZone,
-}: {
-  readonly flowKey: string;
-  readonly version: ApprovalVersionDetail;
-  /** The application's zone for the dates in document numbers. */
-  readonly timeZone: string | undefined;
-  /** `approval.json`, undefined when it cannot be read. */
-  readonly info: ApprovalInfo | undefined;
-  readonly flow: Flow | undefined;
-  /** The name the list shows when `approval.json` names none. */
-  readonly fallbackName: string;
-  readonly text: PackageText;
-  /** The interface language, offered first among the title's languages. */
-  readonly language: string;
-  readonly roleTitle: (key: string) => string;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
-  const { files } = version;
-  const fields = useMemo(
-    (): ApprovalDisplayField[] =>
-      (readDocumentModel(files['model.json'])?.fields ?? [])
-        .filter((field) => typeof field?.name === 'string')
-        .map((field) => ({
-          name: field.name,
-          title: documentFieldTitle(text, field),
-          type: field.type,
-          kind: fieldInterface(field),
-          relation: field.type === 'json' || !!field.target,
-          system: false,
-        })),
-    [files, text],
-  );
-  const languages = useMemo(
-    () => [
-      ...new Set([
-        language,
-        ...Object.keys(files).flatMap(
-          (file) => LOCALE_FILE.exec(file)?.[1] ?? [],
-        ),
-        'en-US',
-      ]),
-    ],
-    [files, language],
-  );
-  const permissions = useMemo(
-    () => readPermissions(files['permissions.json']),
-    [files],
-  );
-  const category = info?.category?.trim();
+  if (!info) {
+    return (
+      <BasicInformationLayout>
+        <p className='text-sm text-destructive'>
+          {t('admin.basic.unreadable')}
+        </p>
+      </BasicInformationLayout>
+    );
+  }
+
+  const name = info.name ? text(info.name) : fallbackName;
+  const rawCategory = info.category?.trim() ?? '';
+  const category = rawCategory ? text(rawCategory) : '';
+  const description = info.description ? text(info.description) : '';
+
+  const initiatorFooter = flow ? (
+    <InitiatorSummaryFooter
+      empty={empty}
+      summary={
+        all
+          ? t('admin.basic.initiatorsSummaryAll')
+          : empty
+            ? t('admin.basic.initiatorsSummaryEmpty')
+            : (() => {
+                const scopeText = scopeSummary(
+                  t,
+                  version.env,
+                  'start',
+                  roleTitle,
+                  start?.current ?? [],
+                  flowDescribers,
+                );
+                return count.data
+                  ? t('admin.basic.initiatorsSummaryWithCount', {
+                      scope: scopeText,
+                      count: count.data.meta.total,
+                    })
+                  : t('admin.basic.initiatorsSummary', { scope: scopeText });
+              })()
+      }
+      actionLabel={
+        !canEditPeople
+          ? t('admin.basic.initiatorsViewInFlow')
+          : empty
+            ? t('admin.basic.initiatorsSetInFlow')
+            : t('admin.basic.initiatorsEditInFlow')
+      }
+      onAction={onOpenInitiators}
+    />
+  ) : undefined;
+
   return (
     <BasicInformationLayout
-      guide={
-        info ? (
-          <ApplicantGuide
-            name={info.name ? text(info.name) : fallbackName}
-            icon={info.icon}
-            category={category ? text(category) : ''}
-            value={info.description ? text(info.description) : ''}
-          />
-        ) : (
-          <p className='text-destructive'>{t('admin.basic.unreadable')}</p>
-        )
+      headerAction={
+        <Badge variant='secondary'>{t('admin.basic.readOnly')}</Badge>
       }
-      initiators={
-        <Initiators
-          flowKey={flowKey}
-          version={version}
-          flow={flow}
-          roleTitle={roleTitle}
+      preview={
+        <StartEntryPreview
+          name={name}
+          icon={info.icon}
+          description={description.trim()}
+          category={category}
+          footer={initiatorFooter}
         />
       }
-      display={
-        <ApprovalDisplay
-          info={info}
-          flow={flow}
-          permissions={permissions}
-          fields={fields}
-          languages={languages}
-          text={text}
-          timeZone={timeZone}
-          canDesign={false}
-        />
-      }
-    />
+    >
+      <div className='grid gap-4'>
+        <div className='flex items-center gap-3'>
+          <ApprovalMark name={name} icon={info.icon} />
+          <div className='min-w-0'>
+            <div className='truncate text-sm font-semibold'>{name}</div>
+            <div className='text-xs text-muted-foreground'>
+              {category
+                ? t('admin.basic.categoryValue', { category })
+                : t('admin.basic.previewUncategorized')}
+            </div>
+          </div>
+        </div>
+        <div className='grid gap-1.5'>
+          <h3
+            id='approval-guide-heading'
+            className='text-xs font-medium text-muted-foreground'
+          >
+            {t('admin.basic.applicantGuide')}
+          </h3>
+          <div
+            role='group'
+            aria-labelledby='approval-guide-heading'
+            className={
+              description.trim()
+                ? 'text-sm break-words whitespace-pre-wrap'
+                : 'text-sm text-muted-foreground'
+            }
+          >
+            {description.trim() || t('admin.basic.noDescription')}
+          </div>
+        </div>
+      </div>
+    </BasicInformationLayout>
   );
 }

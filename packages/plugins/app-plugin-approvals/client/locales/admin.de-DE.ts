@@ -112,8 +112,15 @@ const adminDeDE: LocaleResource<typeof admin> = {
     items: 'Anträge',
     layout: 'Oberflächendesign',
     notifications: 'Benachrichtigungen',
+    settings: 'Weitere Einstellungen',
     people: 'Personen',
     permissions: 'Feldberechtigungen',
+  },
+  settings: {
+    navLabel: 'Bereiche für weitere Einstellungen',
+    display: 'Beleganzeige',
+    notifications: 'Benachrichtigungen',
+    print: 'Drucken',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -369,6 +376,22 @@ const adminDeDE: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Starteinstieg',
+    entryTitle: 'Genehmigungsdetails und Starteinstieg',
+    entryDescription:
+      'Verwalten Sie Symbol, Name, Kategorie und Hinweise für Antragstellende im Genehmigungszentrum.',
+    readOnly: 'Schreibgeschützt',
+    categoryValue: 'Kategorie: {{category}}',
+    initiatorsSummary: 'Wer starten kann: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Wer starten kann: {{scope}} ({{count}} Person)',
+    initiatorsSummaryWithCount_other:
+      'Wer starten kann: {{scope}} ({{count}} Personen)',
+    initiatorsSummaryAll: 'Wer starten kann: Alle Benutzer',
+    initiatorsSummaryEmpty:
+      'Noch niemand berechtigt. Dieser Einstieg ist derzeit für niemanden sichtbar.',
+    initiatorsEditInFlow: 'Im Ablaufdesign bearbeiten',
+    initiatorsSetInFlow: 'Im Ablaufdesign festlegen',
+    initiatorsViewInFlow: 'Im Ablaufdesign ansehen',
     documentDisplay: 'Anzeige der Genehmigung',
     viewProblems: 'Probleme ansehen',
     deleteReferenced:
