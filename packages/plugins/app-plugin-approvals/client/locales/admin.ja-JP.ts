@@ -375,9 +375,9 @@ const adminJaJP: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: '申請できる人：すべてのユーザー',
     initiatorsSummaryEmpty:
       '申請できる人が未設定のため、現在この入口は誰にも表示されません。',
-    initiatorsEditInFlow: 'フロー設計で変更',
-    initiatorsSetInFlow: 'フロー設計で設定',
-    initiatorsViewInFlow: 'フロー設計で確認',
+    initiatorsEditInFlow: 'フローの設計で変更',
+    initiatorsSetInFlow: 'フローの設計で設定',
+    initiatorsViewInFlow: 'フローの設計で確認',
     documentDisplay: '申請の表示',
     viewProblems: '問題を確認',
     deleteReferenced:

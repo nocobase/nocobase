@@ -392,9 +392,9 @@ const adminPtBR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Quem pode iniciar: Todos os usuários',
     initiatorsSummaryEmpty:
       'Nenhum iniciador definido ainda. Ninguém pode ver esta entrada.',
-    initiatorsEditInFlow: 'Editar no Design de fluxo',
-    initiatorsSetInFlow: 'Configurar no Design de fluxo',
-    initiatorsViewInFlow: 'Ver no Design de fluxo',
+    initiatorsEditInFlow: 'Editar em Desenho do fluxo',
+    initiatorsSetInFlow: 'Configurar em Desenho do fluxo',
+    initiatorsViewInFlow: 'Ver em Desenho do fluxo',
     documentDisplay: 'Exibição da aprovação',
     viewProblems: 'Ver problemas',
     deleteReferenced:

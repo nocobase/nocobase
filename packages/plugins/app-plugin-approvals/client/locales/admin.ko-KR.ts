@@ -374,9 +374,9 @@ const adminKoKR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: '기안 가능 대상: 모든 사용자',
     initiatorsSummaryEmpty:
       '기안 가능 대상이 설정되지 않아 현재 아무도 이 항목을 볼 수 없습니다.',
-    initiatorsEditInFlow: '흐름 설계에서 수정',
-    initiatorsSetInFlow: '흐름 설계에서 설정',
-    initiatorsViewInFlow: '흐름 설계에서 보기',
+    initiatorsEditInFlow: '프로세스 설계에서 수정',
+    initiatorsSetInFlow: '프로세스 설계에서 설정',
+    initiatorsViewInFlow: '프로세스 설계에서 보기',
     documentDisplay: '결재 표시 방식',
     viewProblems: '문제 보기',
     deleteReferenced:

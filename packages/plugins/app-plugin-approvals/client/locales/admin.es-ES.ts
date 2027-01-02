@@ -395,9 +395,9 @@ const adminEsES: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Quién puede iniciarla: Todos los usuarios',
     initiatorsSummaryEmpty:
       'Aún no hay iniciadores configurados. Nadie puede ver esta entrada.',
-    initiatorsEditInFlow: 'Editar en Diseño de flujo',
-    initiatorsSetInFlow: 'Configurar en Diseño de flujo',
-    initiatorsViewInFlow: 'Ver en Diseño de flujo',
+    initiatorsEditInFlow: 'Editar en Diseño del flujo',
+    initiatorsSetInFlow: 'Configurar en Diseño del flujo',
+    initiatorsViewInFlow: 'Ver en Diseño del flujo',
     documentDisplay: 'Presentación de la aprobación',
     viewProblems: 'Ver problemas',
     deleteReferenced:

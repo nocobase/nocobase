@@ -397,9 +397,9 @@ const adminFrFR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Qui peut la lancer : Tous les utilisateurs',
     initiatorsSummaryEmpty:
       'Aucun initiateur défini. Personne ne peut voir cette entrée.',
-    initiatorsEditInFlow: 'Modifier dans la conception du flux',
-    initiatorsSetInFlow: 'Configurer dans la conception du flux',
-    initiatorsViewInFlow: 'Voir dans la conception du flux',
+    initiatorsEditInFlow: 'Modifier dans Conception du circuit',
+    initiatorsSetInFlow: 'Configurer dans Conception du circuit',
+    initiatorsViewInFlow: 'Voir dans Conception du circuit',
     documentDisplay: 'Affichage de l’approbation',
     viewProblems: 'Voir les problèmes',
     deleteReferenced:

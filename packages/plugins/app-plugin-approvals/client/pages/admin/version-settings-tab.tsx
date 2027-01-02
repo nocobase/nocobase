@@ -107,6 +107,7 @@ export function VersionSettingsTab({
         if (next !== 'notifications') {
           for (const key of [
             'event',
+            'action',
             'channel',
             'part',
             'node',

@@ -404,9 +404,9 @@ const adminRuRU: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Кто может подать: Все пользователи',
     initiatorsSummaryEmpty:
       'Инициаторы еще не указаны. Сейчас никто не видит эту форму.',
-    initiatorsEditInFlow: 'Изменить в схеме процесса',
-    initiatorsSetInFlow: 'Настроить в схеме процесса',
-    initiatorsViewInFlow: 'Открыть в схеме процесса',
+    initiatorsEditInFlow: 'Изменить на вкладке «Маршрут»',
+    initiatorsSetInFlow: 'Настроить на вкладке «Маршрут»',
+    initiatorsViewInFlow: 'Открыть на вкладке «Маршрут»',
     documentDisplay: 'Вид заявки в списке',
     viewProblems: 'Показать проблемы',
     deleteReferenced:
