@@ -1,0 +1,23 @@
+{
+  "name": "@nocobase/plugin-sql-manager",
+  "version": "2.2.68",
+  "main": "dist/server/index.js",
+  "displayName": "SQL manager",
+  "displayName.zh-CN": "SQL 管理",
+  "description": "Browse saved queries and maintain RunJS SQL. Execution permissions are managed separately in Roles & Permissions.",
+  "description.zh-CN": "查看已保存的查询、维护 RunJS SQL。执行权限由角色管理单独配置。",
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "@nocobase/actions": "2.x",
+    "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
+    "@nocobase/database": "2.x",
+    "@nocobase/flow-engine": "2.x",
+    "@nocobase/plugin-flow-engine": "2.x",
+    "@nocobase/server": "2.x",
+    "@nocobase/test": "2.x"
+  },
+  "keywords": [
+    "System management"
+  ]
+}
