@@ -516,6 +516,29 @@ if [ -f "${dir}/fail" ]; then exit 2; fi`,
   },
 );
 
+it.skipIf(process.platform === 'win32').each([true, false])(
+  'returns the original names for entries escaped in the listing (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    // GNU tar escapes backslashes and unassigned code points such as U+0378 on
+    // every system. Whether it escapes newer emoji depends on the C library.
+    const names = ['a\\b', 'a\\360', 'x\u0378', 'фото 🫩.png'];
+    const link = { path: 'link\\1', linkpath: 'x\u0378' };
+    await writeHeaders(
+      ...names.map((name) => new Header({ path: name, type: 'File', size: 0 })),
+      new Header({ ...link, type: 'Link', size: 0 }),
+    );
+    const expected = [...names.map((name) => ({ path: name })), link];
+    expect(await listArchive(file)).toMatchObject(expected);
+    const seen: unknown[] = [];
+    await extractArchive(file, out, {
+      validateEntry: (entry) => seen.push(entry),
+    });
+    expect(seen).toMatchObject(expected);
+    expect((await readdir(out)).sort()).toEqual([...names, link.path].sort());
+  },
+);
+
 it.each([true, false])(
   'only permits legacy links and repeated directories for opt-in inspection (fallback %s)',
   async (fallback) => {
