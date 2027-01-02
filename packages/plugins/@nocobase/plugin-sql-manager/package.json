@@ -7,6 +7,9 @@
   "description": "View saved SQL, edit query names and delete unused queries. Manage execution permissions in Roles & Permissions.",
   "description.zh-CN": "查看已保存的 SQL、修改名称和删除未使用的查询。执行权限在角色和权限中配置。",
   "license": "Apache-2.0",
+  "devDependencies": {
+    "react-syntax-highlighter": "^15.6.1"
+  },
   "peerDependencies": {
     "@nocobase/actions": "2.x",
     "@nocobase/client": "2.x",

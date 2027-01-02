@@ -12,6 +12,7 @@ import React, { useState } from 'react';
 import { SQL_TITLE_MAX_LENGTH, type SavedSql, type SqlOptions } from '../../common/types';
 import { useSqlApi } from '../api';
 import { useT, useTitle } from '../locale';
+import { SqlCodeBlock } from './SqlCodeBlock';
 
 type Props = {
   item: SavedSql;
@@ -76,15 +77,7 @@ export function SqlDrawer({ item, options, onClose, onSaved }: Props) {
           <Typography.Text copyable>{item.uid}</Typography.Text>
         </Form.Item>
         <Form.Item label={t('Data source')}>{source ? toTitle(source.label) : item.dataSourceKey ?? '—'}</Form.Item>
-        <Form.Item label="SQL">
-          <Input.TextArea
-            readOnly
-            value={item.sql}
-            aria-label="SQL"
-            autoSize={{ minRows: 6, maxRows: 20 }}
-            style={{ fontFamily: 'monospace' }}
-          />
-        </Form.Item>
+        <SqlCodeBlock sql={item.sql} />
       </Form>
     </Drawer>
   );

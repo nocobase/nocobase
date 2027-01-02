@@ -6,7 +6,9 @@ This optional plugin lists saved queries under **Settings → SQL manager** in b
 
 Search by name, UID or SQL text. The SQL manager and the SQL tab in Roles & Permissions use the same name from `flowSql.title`. An unnamed query displays its UID. Queries can share a name and keep separate permissions.
 
-You can change only the name of a chart or RunJS query. The UID, SQL text, data source and role grants are read-only. SQL manager cannot create or run queries. Use the chart editor or the original script to save SQL.
+You can change only the name of a chart or RunJS query. The UID, SQL text, data source and role grants are read-only. Open a query to see its SQL with syntax highlighting. Select **Copy SQL** to copy the entire statement, including indentation and line breaks.
+
+SQL manager cannot create or run queries. Use the chart editor or the original script to save SQL.
 
 Saving chart SQL again with a configured card title can replace the name. Scripts can pass `title` to `ctx.sql.save()`. Omitting it keeps the current name. An empty string clears the name.
 
