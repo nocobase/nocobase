@@ -35,7 +35,8 @@ export default function ApprovalTasksPage(): ReactElement {
   usePageBreadcrumb(
     box
       ? [
-          { label: t('nav.center'), to: tasksPath('pending') },
+          // The lists stand side by side, so none of them leads back to another.
+          { label: t('nav.center') },
           { label: t(`center.tabs.${box}`) },
         ]
       : undefined,

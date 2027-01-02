@@ -127,7 +127,6 @@ const centerPtBR: LocaleResource<typeof center> = {
     uncategorized: 'Outros',
     hint: 'Aprovações que você pode iniciar: {{count}}. Escolha uma para preencher o formulário.',
     categories: 'Categorias',
-    back: 'Voltar à escolha da aprovação',
   },
   form: {
     reviewCurrent:

@@ -27,7 +27,13 @@ import {
 } from '@testing-library/react';
 import { Link } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import {
+  Link as RouterLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
@@ -44,6 +50,7 @@ import { PathPreview } from '../../client/components/path-preview.js';
 import { ActionDialog } from '../../client/components/action-dialog.js';
 import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
+import ApprovalStartPage from '../../client/pages/center/start.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
 import { COUNTS_QUERY_KEY } from '../../client/hooks/use-task-counts.js';
@@ -106,16 +113,28 @@ function Go({ to, state }: { to: string; state: unknown }): null {
   return null;
 }
 
-/** The menu entry the page selects and its breadcrumb, as the shell reads them. */
+/**
+ * The menu entry the page selects and its breadcrumb, as the shell reads them: the nearest level that links is the
+ * back arrow on a phone, which replaces the entry, and a link in the trail on a wider screen.
+ */
 function Shell(): ReactElement {
   const selection = useNavigationSelectionValue();
   const levels = usePageBreadcrumbLevels();
+  const parent = levels?.slice(0, -1).findLast((level) => level.to);
   return (
     <>
       <output aria-label='Selection'>{selection ?? ''}</output>
       <output aria-label='Breadcrumb'>
         {(levels ?? []).map((level) => level.label).join(' / ')}
       </output>
+      {parent ? (
+        <>
+          <RouterLink replace to={parent.to!}>
+            Header arrow
+          </RouterLink>
+          <RouterLink to={parent.to!}>Header: {parent.label}</RouterLink>
+        </>
+      ) : null}
     </>
   );
 }
@@ -143,6 +162,7 @@ function Pages({
           }
         />
       ))}
+      <Route path='/approvals/new' element={<ApprovalStartPage />} />
       <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
       <Route
         path='/approvals/:id'
@@ -1112,7 +1132,7 @@ describe('the todo center', () => {
 
   it('keeps the list as it was behind a document on a narrow screen', async () => {
     const searches: unknown[] = [];
-    await open('/approvals/mine', (call) => {
+    const handler = (call: ApiCall) => {
       if (call.path === 'approvalFlows/tasks/counts')
         return { data: { pending: 0, ccUnread: 0 } };
       if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
@@ -1126,6 +1146,13 @@ describe('the todo center', () => {
       if (call.path === 'approvalFlows/documents/7')
         return { data: document() };
       return { data: [], meta: {} };
+    };
+    await open('/go', handler, undefined, {
+      to: '/approvals/mine?approval=trip',
+      state: null,
+    });
+    const breadcrumb = await screen.findByRole('status', {
+      name: 'Breadcrumb',
     });
     fireEvent.change(await screen.findByRole('searchbox'), {
       target: { value: 'Berlin' },
@@ -1134,12 +1161,19 @@ describe('the todo center', () => {
     await waitFor(() => expect(searches).toContain('Berlin'));
     fireEvent.click(await screen.findByRole('button', { name: /Next/ }));
     await screen.findByText('Page 2 of 3, 41 approvals');
+    // The lists are peers, so the header of one offers no way back to another.
+    expect(breadcrumb).toHaveTextContent(/^Approvals \/ Started by me$/);
+    expect(screen.queryByRole('link', { name: /^Header/ })).toBeNull();
     expect(
       screen.queryByRole('heading', { name: 'Trip to Berlin' }),
     ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
     await screen.findByRole('heading', { name: 'Trip to Berlin' });
-    fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
+    expect(breadcrumb).toHaveTextContent(
+      /^Approvals \/ Started by me \/ Trip to Berlin$/,
+    );
+    expect(screen.queryByText('Back to list')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Header arrow' }));
     await waitFor(() =>
       expect(
         screen.queryByRole('heading', { name: 'Trip to Berlin' }),
@@ -1148,7 +1182,7 @@ describe('the todo center', () => {
     expect(screen.getByText('Page 2 of 3, 41 approvals')).toBeVisible();
     expect(screen.getByRole('searchbox')).toHaveValue('Berlin');
     expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent(
-      /^\/approvals\/mine$/,
+      /^\/approvals\/mine\?approval=trip$/,
     );
   });
 
@@ -1436,6 +1470,8 @@ describe('the list beside its document', () => {
 
   describe('on a phone', () => {
     const path = () => screen.getByLabelText('Location').textContent;
+    const follow = (name: string) =>
+      fireEvent.click(screen.getByRole('link', { name }));
     const press = (name: string) =>
       // Behind an open dialog the page's buttons are hidden, while the browser's Back still works.
       fireEvent.click(screen.getByRole('button', { name, hidden: true }));
@@ -1460,8 +1496,10 @@ describe('the list beside its document', () => {
         Reflect.deleteProperty(navigator, 'userActivation');
       });
       await open(
-        '/approvals/cc',
+        '/go',
         answer(() => [first, second], act),
+        undefined,
+        { to: '/approvals/cc', state: null },
       );
       await screen.findByText('Trip to Berlin');
       press('Go to tasks');
@@ -1486,11 +1524,15 @@ describe('the list beside its document', () => {
       await waitFor(() => expect(path()).toBe('/approvals/cc'));
     }
 
-    it.each(['Back to list', 'Go back'])(
+    it.each([
+      ['the header arrow', () => follow('Header arrow')],
+      ['the list in the trail', () => follow('Header: Waiting for me')],
+      ['Back', () => press('Go back')],
+    ])(
       'returns to the scrolled list and leaves no second one behind (%s)',
-      async (way) => {
+      async (_way, goBack) => {
         await openFromList();
-        press(way);
+        goBack();
         await expectListLeftAsItWas();
       },
     );
@@ -1499,11 +1541,14 @@ describe('the list beside its document', () => {
       await openFromList();
       const comment = screen.getByLabelText('Approval comment');
       fireEvent.change(comment, { target: { value: 'Check the budget' } });
-      press('Back to list');
+      follow('Header arrow');
       fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(comment).toHaveValue('Check the budget');
       expect(path()).toBe('/approvals/pending?item=7&task=501');
+      follow('Header arrow');
+      fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+      await expectListLeftAsItWas();
     });
 
     it('closes the action dialog before the document, but not while it submits', async () => {
@@ -1571,15 +1616,35 @@ describe('the list beside its document', () => {
 
     it('shows the list for a document opened by its address', async () => {
       await open(
-        '/approvals/pending?item=7&task=501',
+        '/go',
         answer(() => [first, second]),
+        undefined,
+        { to: '/approvals/pending?item=7&task=501', state: null },
       );
       await shown('Trip to Berlin');
-      press('Back to list');
+      follow('Header arrow');
       await waitFor(() => expect(path()).toBe('/approvals/pending'));
       expect(
         screen.queryByRole('heading', { name: 'Trip to Berlin' }),
       ).toBeNull();
+    });
+
+    it('keeps a way back in the page for a document that is gone', async () => {
+      await openFromList((call) =>
+        call.path === 'approvalFlows/documents/8'
+          ? error(404, 'DOCUMENT_NOT_FOUND')
+          : undefined,
+      );
+      press('Go back');
+      await waitFor(() => expect(path()).toBe('/approvals/pending'));
+      scroller().scrollTop = 240;
+      fireEvent.scroll(scroller());
+      press('Trip to Rome');
+      press(
+        (await screen.findByRole('button', { name: 'Back to list' }))
+          .textContent,
+      );
+      await expectListLeftAsItWas();
     });
   });
 
@@ -1772,7 +1837,7 @@ describe('the list beside its document', () => {
             centerNavItems: [
               {
                 key: 'delegated',
-                labelKey: 'nav.center',
+                labelKey: 'center.tabs.cc',
                 path: '/host',
                 tabs: [
                   { value: 'all', labelKey: 'center.statusTabs.all' },
@@ -1794,7 +1859,10 @@ describe('the list beside its document', () => {
             ],
           }}
         >
-          <ApprovalTaskBoxView box='delegated' />
+          <PageBreadcrumbProvider>
+            <ApprovalTaskBoxView box='delegated' />
+            <Shell />
+          </PageBreadcrumbProvider>
         </ApprovalSlotContext.Provider>
       );
     }
@@ -1831,6 +1899,18 @@ describe('the list beside its document', () => {
         calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
           ?.query,
       ).toMatchObject({ box: 'delegated', status: 'unassigned' }),
+    );
+    // An open document names the list as the extension registered it, and leads back to the same tab.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Trip to Berlin' }),
+    );
+    await shown('Trip to Berlin');
+    expect(
+      screen.getByRole('status', { name: 'Breadcrumb' }),
+    ).toHaveTextContent(/^Approvals \/ Copied to me \/ Trip to Berlin$/);
+    expect(screen.getByRole('link', { name: 'Header arrow' })).toHaveAttribute(
+      'href',
+      '/host?status=unassigned',
     );
   });
 });
@@ -2201,6 +2281,8 @@ describe('starting an approval', () => {
       return { data: [], meta: {} };
     });
     const submit = await screen.findByRole('button', { name: 'Submit' });
+    // The header's breadcrumb leads back, so the page repeats no link to it.
+    expect(screen.queryByRole('link', { name: /Back/ })).toBeNull();
     fireEvent.click(submit);
     expect(
       await screen.findByText('This field is required'),
@@ -3063,8 +3145,10 @@ describe("a document's page", () => {
     await waitFor(() =>
       expect(selection).toHaveTextContent('@example/extension:delegated'),
     );
-    expect(breadcrumb).toHaveTextContent(
-      'Approvals / Delegated tasks / Approval',
+    await waitFor(() =>
+      expect(breadcrumb).toHaveTextContent(
+        'Approvals / Delegated tasks / Trip to Berlin',
+      ),
     );
     fireEvent.change(await screen.findByLabelText(/Amount/), {
       target: { value: '1250' },
@@ -3121,7 +3205,7 @@ describe("a document's page", () => {
     // The next document keeps where the list came from: its menu entry and its name.
     await waitFor(() =>
       expect(breadcrumb).toHaveTextContent(
-        'Approvals / Delegated tasks / Approval',
+        'Approvals / Delegated tasks / Trip to Berlin',
       ),
     );
     expect(selection).toHaveTextContent('@example/extension:delegated');

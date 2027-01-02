@@ -122,7 +122,6 @@ const centerZhCN: typeof center = {
     uncategorized: '其他',
     hint: '共 {{count}} 个可发起流程，按业务分类展示；选择流程后填写申请单。',
     categories: '业务分类',
-    back: '返回选择审批流程',
   },
   form: {
     reviewCurrent: '无法核验原内容，请核对审批的当前内容。',

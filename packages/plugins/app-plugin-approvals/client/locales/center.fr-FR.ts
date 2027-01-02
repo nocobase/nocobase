@@ -127,7 +127,6 @@ const centerFrFR: LocaleResource<typeof center> = {
     uncategorized: 'Autres',
     hint: 'Demandes que vous pouvez lancer : {{count}}. Choisissez-en une pour remplir son formulaire.',
     categories: 'Catégories',
-    back: 'Retour au choix de la demande',
   },
   form: {
     reviewCurrent:

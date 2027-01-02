@@ -124,7 +124,6 @@ const centerZhTW: LocaleResource<typeof center> = {
     uncategorized: '其他',
     hint: '共 {{count}} 個可發起流程，按業務分類顯示；選擇流程後填寫申請單。',
     categories: '業務分類',
-    back: '返回選擇審批流程',
   },
   form: {
     reviewCurrent: '無法驗證原本的內容，請核對目前的簽核。',

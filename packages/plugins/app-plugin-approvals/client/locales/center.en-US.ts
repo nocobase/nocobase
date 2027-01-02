@@ -123,7 +123,6 @@ const messages = {
     uncategorized: 'Other',
     hint: 'Approvals you can start: {{count}}. Choose one to fill in its form.',
     categories: 'Categories',
-    back: 'Back to approvals you can start',
   },
   form: {
     reviewCurrent:

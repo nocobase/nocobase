@@ -1,8 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { NavigationAttempt } from '@nocobase/app-client';
-import { useCallback, useEffect, useLayoutEffect } from 'react';
-import { useLocation } from 'react-router';
+import {
+  overlayEntryDepth,
+  type NavigationAttempt,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router';
 
+import { useApprovalSlots } from '#extensions/slots';
+import { useApprovalFlowsTranslation } from '#lib/i18n';
+import type { ApprovalDocument } from '../../../shared/views.js';
+import { CENTER_BOXES } from '../../paths.js';
 import {
   COUNTS_QUERY_KEY,
   DOCUMENT_QUERY_KEY,
@@ -33,6 +46,31 @@ export interface DocumentLinkState {
   readonly taskId?: string;
 }
 
+/** What the breadcrumb calls a document: its title, or the approval a draft is for. */
+export function documentName(
+  document: ApprovalDocument | undefined,
+): string | undefined {
+  if (!document) return undefined;
+  return document.status === 'draft'
+    ? document.name
+    : document.title.trim() || document.name;
+}
+
+/** A list's name: the center's own, or what its extension registered; `undefined` for a box nobody names. */
+export function useBoxLabel(box: string | undefined): string | undefined {
+  const { t } = useApprovalFlowsTranslation();
+  const { t: tGlobal } = useTranslation();
+  const { centerNavItems } = useApprovalSlots();
+  if (!box) return undefined;
+  if ((CENTER_BOXES as readonly string[]).includes(box))
+    return t(`center.tabs.${box}`);
+  const extension = centerNavItems.find((item) => item.key === box);
+  if (!extension) return undefined;
+  return extension.namespace
+    ? tGlobal(extension.labelKey, { ns: extension.namespace })
+    : t(extension.labelKey);
+}
+
 /** The history state of a document opened from its list, so the entry before it is that list. */
 export const OPENED_FROM_LIST = { approvalOpenedFromList: true } as const;
 
@@ -43,6 +81,31 @@ export function openedFromList(state: unknown): boolean {
     'approvalOpenedFromList' in state &&
     state.approvalOpenedFromList === true
   );
+}
+
+/**
+ * A link back to the list, such as the breadcrumb's, adds a second entry of it over the one the document was opened
+ * from. This returns to that first entry, so one more Back leaves the list.
+ */
+export function useSingleListEntry(showsDocument: boolean): void {
+  const location = useLocation();
+  const action = useNavigationType();
+  const navigate = useNavigate();
+  const previous = useRef({ showsDocument, state: location.state as unknown });
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = { showsDocument, state: location.state };
+    if (
+      showsDocument ||
+      !from.showsDocument ||
+      action === NavigationType.Pop ||
+      !openedFromList(from.state)
+    )
+      return;
+    // The document's entry is right after the list's, under those of the overlays open on it.
+    const entries = overlayEntryDepth(from.state) + 1;
+    void navigate(-(action === NavigationType.Push ? entries + 1 : entries));
+  }, [showsDocument, location, action, navigate]);
 }
 
 // Query's focus manager observes tab visibility. Two side-by-side windows can both stay visible.

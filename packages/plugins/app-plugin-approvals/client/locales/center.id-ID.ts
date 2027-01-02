@@ -126,7 +126,6 @@ const centerIdID: LocaleResource<typeof center> = {
     uncategorized: 'Lainnya',
     hint: 'Persetujuan yang dapat dimulai: {{count}}. Pilih salah satu untuk mengisi formulirnya.',
     categories: 'Kategori',
-    back: 'Kembali memilih persetujuan',
   },
   form: {
     reviewCurrent:

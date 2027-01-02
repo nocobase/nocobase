@@ -460,7 +460,7 @@ describe('an administrator on a document', () => {
     );
   });
 
-  it('omits the duplicate Back to list header link under System settings and puts Copy link inside More actions', async () => {
+  it('leaves the way back to the breadcrumb, under System settings and on its own page, and puts Copy link inside More actions', async () => {
     const serve = (call: ApiCall) => {
       if (call.path === 'approvalFlows/documents/7')
         return { data: document({ myTasks: [] }) };
@@ -493,9 +493,10 @@ describe('an administrator on a document', () => {
 
     await open('/approvals/7', serve);
     await screen.findByRole('heading', { name: 'Trip to Berlin' });
-    expect(
-      screen.getByRole('link', { name: 'Back to list' }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to list' })).toBeNull();
+    expect(screen.getByLabelText('Breadcrumb')).toHaveTextContent(
+      /^Approvals \/ Trip to Berlin$/u,
+    );
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(
