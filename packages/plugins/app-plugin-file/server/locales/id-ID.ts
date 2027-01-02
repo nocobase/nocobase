@@ -83,6 +83,7 @@ const idID: LocaleResource<typeof enUS> = {
     min: 'Masukkan {{min}} atau lebih.',
     max: 'Masukkan {{max}} atau kurang.',
     immutable: 'Ini tidak dapat diubah setelah disk dibuat.',
+    addressChanged: 'Alamat berubah. Masukkan kembali nilai ini.',
     deployment:
       'Nilai ini diatur oleh deployment sehingga hanya dapat diubah di sana.',
     builtin:

@@ -1,5 +1,12 @@
 import type { DiskFieldValue, DiskFieldValues } from './storage.js';
 
+/** The service address to which the driver sends authenticated requests. */
+export function serviceAddressField(driver: string): string | undefined {
+  if (driver === 's3') return 'endpoint';
+  if (driver === 'oss') return 'domain';
+  return undefined;
+}
+
 interface ConditionalField {
   readonly path: string;
   readonly when?: {

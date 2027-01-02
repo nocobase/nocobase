@@ -321,6 +321,7 @@ const frFR: LocaleResource<typeof enUS> = {
         'Ce stockage est intégré : seule la taille maximale de fichier peut être modifiée.',
       defaultPrivate:
         'Le stockage par défaut doit être privé. Pour rendre celui-ci public, définissez d’abord un autre stockage par défaut.',
+      addressChanged: 'L’adresse a changé. Saisissez à nouveau cette valeur.',
       secretSet: 'Défini. Laissez vide pour le conserver.',
       secretRemoved: 'Retiré à l’enregistrement',
       removeSecret: 'Retirer',

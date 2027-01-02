@@ -86,6 +86,8 @@ const deDE: LocaleResource<typeof enUS> = {
     max: 'Geben Sie {{max}} oder weniger ein.',
     immutable:
       'Dies kann nach dem Anlegen des Datenträgers nicht mehr geändert werden.',
+    addressChanged:
+      'Die Adresse wurde geändert. Geben Sie diesen Wert erneut ein.',
     deployment:
       'Dieser Wert wird im Deployment festgelegt und kann nur dort geändert werden.',
     builtin:

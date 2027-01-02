@@ -300,6 +300,7 @@ export default {
         'This storage is built in, so only its maximum size per file can change.',
       defaultPrivate:
         'The default storage must be private. To make this one public, set another storage as the default first.',
+      addressChanged: 'The address changed. Re-enter this value.',
       secretSet: 'Set. Leave empty to keep it.',
       secretRemoved: 'Removed when you save',
       removeSecret: 'Remove',

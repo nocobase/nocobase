@@ -26,6 +26,7 @@ import {
 } from '@nocobase/drive';
 import type { Context, ErrorHandler } from 'hono';
 
+import { serviceAddressField } from '../shared/disk-fields.js';
 import type {
   CheckResult,
   CreateDiskValues,
@@ -527,12 +528,8 @@ function planUpdate(
           },
           translate: text,
         });
-  const values = resolveValues(
-    driver,
-    input,
-    text,
-    diskDefinition(app, name) as Fields,
-  );
+  const current = diskDefinition(app, name) as Fields;
+  const values = resolveValues(driver, input, text, current);
   const deployed = (field: string, description: string) =>
     invalidField(field, description, {
       reason: 'DISK_FIELD_READONLY',
@@ -565,6 +562,26 @@ function planUpdate(
         field,
         `The deployment sets "${field}"; it cannot be cleared here.`,
       );
+  const address = serviceAddressField(disk.driver);
+  if (address && current[address] !== valueAt(merged, address)) {
+    for (const field of entryFields(driver)) {
+      if (!field.secret) continue;
+      const credential = valueAt(merged, field.path);
+      if (credential && credential !== values[field.path])
+        throw invalidField(
+          field.path,
+          'Re-enter credentials after changing the storage address.',
+          {
+            text: {
+              ns: '@nocobase/app-plugin-file',
+              key: 'errors.addressChanged',
+              defaultValue: 'The address changed. Re-enter this value.',
+            },
+            translate: text,
+          },
+        );
+    }
+  }
   return keptPrivate(disk, plannedChange(app, name, plan, text));
 }
 

@@ -72,6 +72,7 @@ import {
 } from './data.js';
 import { DiskFeedback } from './disk-feedback.js';
 import { DiskField } from './disk-field.js';
+import { serviceAddressField } from '../../../shared/disk-fields.js';
 import {
   changedValues,
   placedErrors,
@@ -157,6 +158,11 @@ export function DiskFormDialog({
   const { initial, form } = state;
   const driver = drivers.find((item) => item.driver === form.driver);
   const secrets = disk?.management.secrets ?? {};
+  const address = serviceAddressField(form.driver);
+  const addressChanged =
+    !!address &&
+    !creating &&
+    String(form.values[address] ?? '').trim() !== initial.values[address];
   const fixedByDeployment = new Set(disk?.management.readonlyFields ?? []);
   const shown = shownFields(driver, form.values);
   const [submitted, setSubmitted] = useState(false);
@@ -182,6 +188,7 @@ export function DiskFormDialog({
       form.values,
       secrets,
       t,
+      addressChanged,
     ),
   };
   if (creating) {
@@ -342,8 +349,11 @@ export function DiskFormDialog({
       onChange={(value) => setValue(field.path, value)}
       disabled={isDisabled(field)}
       note={fixedNote(field)}
-      error={errors[field.path]}
-      secretSet={secrets[field.path] === true}
+      error={
+        errors[field.path] ??
+        (addressChanged && field.secret ? invalid[field.path] : undefined)
+      }
+      secretSet={!addressChanged && secrets[field.path] === true}
       t={t}
     />
   );

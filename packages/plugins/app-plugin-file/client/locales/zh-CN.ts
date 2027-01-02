@@ -278,6 +278,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       builtin: '该存储为系统内置，只能修改单文件上限。',
       defaultPrivate:
         '默认存储必须为私有；如需改为公开，请先将其他存储设为默认',
+      addressChanged: '地址已修改，请重新填写密钥。',
       secretSet: '已设置，留空则保持不变。',
       secretRemoved: '保存后移除',
       removeSecret: '移除',

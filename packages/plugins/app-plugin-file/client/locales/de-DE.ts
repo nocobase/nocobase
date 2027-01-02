@@ -325,6 +325,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Dieser Speicher ist integriert, daher kann nur die maximale Dateigröße geändert werden.',
       defaultPrivate:
         'Der Standardspeicher muss privat sein. Um diesen öffentlich zu machen, legen Sie zuerst einen anderen Speicher als Standard fest.',
+      addressChanged:
+        'Die Adresse wurde geändert. Geben Sie diesen Wert erneut ein.',
       secretSet: 'Festgelegt. Leer lassen, um den Wert beizubehalten.',
       secretRemoved: 'Wird beim Speichern entfernt',
       removeSecret: 'Entfernen',

@@ -125,6 +125,7 @@ const OSS = driver('oss', 'Alibaba Cloud OSS', [
 ]);
 const S3 = driver('s3', 'S3-compatible storage', [
   field('bucket', { label: 'Bucket', required: true, immutable: true }),
+  field('endpoint', { label: 'Endpoint' }),
   field('credentialSource', {
     label: 'Credentials',
     formOnly: { otherwise: 'server' },
@@ -1150,6 +1151,41 @@ describe('disk settings', () => {
       ]);
     },
   );
+
+  it('requires both keys only while the service address differs', async () => {
+    const api = settingsServer(() => {
+      const view = configurable({
+        values: { bucket: 'files', endpoint: 'https://original.test' },
+        secrets: {
+          'credentials.accessKeyId': true,
+          'credentials.secretAccessKey': true,
+        },
+      });
+      return {
+        ...view,
+        disks: view.disks.map((item) =>
+          item.name === 'attic' ? { ...item, driver: 's3' } : item,
+        ),
+      };
+    });
+    await renderPage('/', api.fetch);
+    await screen.findByRole('link', { name: 'attic' });
+    await rowAction('attic', 'Edit');
+    const key = await screen.findByLabelText(/^secretAccessKey/);
+    type(/^Endpoint/, '');
+    expect(key).toHaveAccessibleDescription(
+      'The address changed. Re-enter this value.',
+    );
+    press('Test connection');
+    type(/^Endpoint/, 'https://other.test');
+    type(/^accessKeyId/, 'id');
+    press('Save');
+    expect(key).toHaveFocus();
+    expect(api.requests).toHaveLength(0);
+    type(/^Endpoint/, 'https://original.test');
+    expect(key).toHaveAttribute('placeholder', 'Set. Leave empty to keep it.');
+    expect(key).not.toHaveAttribute('aria-invalid');
+  });
 
   it('says at the credentials that keys of the deployment cannot be removed here', async () => {
     const message = 'The deployment sets this value.';

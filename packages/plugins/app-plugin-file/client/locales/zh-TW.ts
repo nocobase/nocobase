@@ -279,6 +279,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       builtin: '此儲存空間為系統內建，只能變更單檔上限。',
       defaultPrivate:
         '預設儲存空間必須為私有；如需改為公開，請先將其他儲存空間設為預設',
+      addressChanged: '地址已修改，請重新填寫金鑰。',
       secretSet: '已設定，留空則維持不變。',
       secretRemoved: '儲存後移除',
       removeSecret: '移除',

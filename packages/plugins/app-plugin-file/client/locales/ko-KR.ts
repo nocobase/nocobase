@@ -297,6 +297,7 @@ const koKR: LocaleResource<typeof enUS> = {
       builtin: '내장 스토리지이므로 최대 파일 크기만 변경할 수 있습니다.',
       defaultPrivate:
         '기본 스토리지는 비공개여야 합니다. 공개로 변경하려면 먼저 다른 스토리지를 기본값으로 설정하세요.',
+      addressChanged: '주소가 변경되었습니다. 키를 다시 입력하세요.',
       secretSet: '설정됨. 비워 두면 그대로 유지됩니다.',
       secretRemoved: '저장하면 제거됩니다',
       removeSecret: '제거',

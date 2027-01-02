@@ -83,6 +83,7 @@ const viVN: LocaleResource<typeof enUS> = {
     min: 'Nhập giá trị từ {{min}} trở lên.',
     max: 'Nhập giá trị từ {{max}} trở xuống.',
     immutable: 'Không thể thay đổi mục này sau khi đĩa được tạo.',
+    addressChanged: 'Địa chỉ đã thay đổi. Vui lòng nhập lại giá trị này.',
     deployment:
       'Giá trị này do cấu hình triển khai đặt nên chỉ có thể thay đổi ở đó.',
     builtin:

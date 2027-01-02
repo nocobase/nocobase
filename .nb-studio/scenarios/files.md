@@ -119,8 +119,18 @@ function: File upload and storage
   },
   {
     "key": "files.storage-edit",
-    "title": "An administrator changes a disk without entering its keys again",
+    "title": "An administrator changes disk settings without changing the service address",
     "expected": "The type and the fields fixed at creation cannot be changed, a saved key reads as set, and after saving with the key left empty the disk still passes its check."
+  },
+  {
+    "key": "files.storage-address",
+    "title": "An administrator changes an S3 endpoint or OSS custom domain",
+    "expected": "Adding, replacing, or clearing the address requires both access key fields before testing or saving. After the administrator re-enters them and saves, the disk shows the new settings and a successful check."
+  },
+  {
+    "key": "files.storage-address-revert",
+    "title": "An administrator reverts an unsaved storage address change",
+    "expected": "Restoring the original address or discarding the edit and reopening the disk lets the administrator test the original connection with the saved keys."
   },
   {
     "key": "files.storage-visibility",
