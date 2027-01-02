@@ -570,6 +570,10 @@ interface Button {
   readonly disabledReason?: string;
 }
 
+/** Header facts kept together from `sm` up, with a divider before them; on a phone they flow one by one. */
+const META_GROUP =
+  'contents sm:relative sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1.5 sm:before:absolute sm:before:top-1 sm:before:-left-2.5 sm:before:h-3 sm:before:w-px sm:before:bg-border';
+
 /** Terminating asks for the reason, which the applicant reads (ui.md 4.4). */
 const TERMINATE: Operation = {
   kind: 'terminate',
@@ -1450,13 +1454,13 @@ function DocumentView({
       <header className='flex flex-col gap-2 border-b bg-background px-4 py-4 md:px-6'>
         {showBack || onBack ? <Back to={back} onBack={onBack} /> : null}
         <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
-          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+          <div className='flex min-w-[min(12rem,100%)] flex-1 flex-wrap items-center gap-2'>
             <h1 className='min-w-0 text-lg leading-snug font-semibold break-words sm:text-xl'>
               {document.title}
             </h1>
             <StatusBadge status={documentStatusKey(document)} />
           </div>
-          <div className='flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
+          <div className='ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {copy ? (
               <CopyToggle
                 key={copy.taskId + copy.status}
@@ -1548,57 +1552,61 @@ function DocumentView({
             </DropdownMenu>
           </div>
         </div>
-        <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground'>
-          <span className='inline-flex items-center gap-1.5'>
-            <span className='inline-flex h-5 items-center rounded border border-border px-1.5 text-xs font-normal whitespace-nowrap text-foreground'>
-              {document.name}
+        {/* Each divider belongs to the group after it, so one that starts a wrapped line is clipped with it. */}
+        <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 overflow-x-clip text-xs text-muted-foreground sm:gap-x-5'>
+          <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
+            <span
+              className='inline-flex h-5 min-w-0 items-center rounded border border-border px-1.5 text-xs font-normal text-foreground'
+              title={document.name}
+            >
+              <span className='truncate'>{document.name}</span>
             </span>
-            <span className='font-mono'>{documentReference(document)}</span>
+            <span className='shrink-0 font-mono'>
+              {documentReference(document)}
+            </span>
           </span>
           {document.initiator || document.run ? (
-            <span
-              aria-hidden
-              className='hidden h-3 w-px bg-border sm:inline-block'
-            />
-          ) : null}
-          {document.initiator ? (
-            <span className='inline-flex items-center gap-1.5 text-foreground'>
-              <Avatar person={document.initiator} />
-              <People people={[document.initiator]} />
-            </span>
-          ) : null}
-          {document.run ? (
-            <span>
-              {t('center.detail.submittedAt', {
-                time: formatTime(document.run.startedAt, i18n.language).text,
-              })}
-            </span>
-          ) : null}
-          {currentNode || waitingSince ? (
-            <span
-              aria-hidden
-              className='hidden h-3 w-px bg-border sm:inline-block'
-            />
-          ) : null}
-          {currentNode ? (
-            <span>
-              {t('center.list.field', {
-                label: t('center.info.current'),
-                value: currentNode.name,
-              })}
-              {unassigned ? (
-                <span className='text-(--status-warning)'>
-                  {t('center.flow.separator') + t('center.status.unassigned')}
+            <div className={META_GROUP}>
+              {document.initiator ? (
+                <span className='inline-flex items-center gap-1.5 text-foreground'>
+                  <Avatar person={document.initiator} />
+                  <People people={[document.initiator]} />
                 </span>
               ) : null}
-            </span>
+              {document.run ? (
+                <span>
+                  {t('center.detail.submittedAt', {
+                    time: formatTime(document.run.startedAt, i18n.language)
+                      .text,
+                  })}
+                </span>
+              ) : null}
+            </div>
           ) : null}
-          {waitingSince ? (
-            <span className='text-(--status-warning)'>
-              {t('center.wait.label', {
-                duration: formatWaited(t, waitingSince),
-              })}
-            </span>
+          {currentNode || waitingSince ? (
+            <div className={META_GROUP}>
+              {currentNode ? (
+                <span>
+                  {t('center.list.field', {
+                    label: t('center.info.current'),
+                    value: currentNode.name,
+                  })}
+                  {unassigned ? (
+                    <span className='text-(--status-warning)'>
+                      {t('center.flow.separator') +
+                        t('center.status.unassigned')}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+              {waitingSince ? (
+                <span className='text-(--status-warning)'>
+                  {t('center.wait.label', {
+                    duration: formatWaited(t, waitingSince),
+                  })}
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </header>
