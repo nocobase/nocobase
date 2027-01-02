@@ -9,8 +9,6 @@ const centerViVN: LocaleResource<typeof center> = {
     markRead: 'Đánh dấu đã đọc',
     markUnread: 'Đánh dấu chưa đọc',
     round: 'Lần gửi {{seq}}',
-    unreadHint:
-      'Bản sao này chưa đọc. Mở ra không đánh dấu đã đọc; hãy dùng nút phía trên khi xem xong.',
   },
   tabs: {
     pending: 'Chờ tôi xử lý',

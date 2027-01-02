@@ -10,8 +10,6 @@ const centerJaJP: LocaleResource<typeof center> = {
     markRead: '既読にする',
     markUnread: '未読にする',
     round: '{{seq}}回目の申請',
-    unreadHint:
-      'この写しは未読です。開いても既読にはなりません。確認後に上のボタンで既読にしてください。',
   },
   tabs: {
     pending: '対応待ち',

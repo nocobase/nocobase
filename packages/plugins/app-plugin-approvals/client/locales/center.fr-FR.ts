@@ -9,8 +9,6 @@ const centerFrFR: LocaleResource<typeof center> = {
     markRead: 'Marquer comme lu',
     markUnread: 'Marquer comme non lu',
     round: 'Envoi {{seq}}',
-    unreadHint:
-      'Cette copie est non lue. L’ouvrir ne la marque pas comme lue ; utilisez le bouton ci-dessus une fois terminé.',
   },
   tabs: {
     pending: 'À traiter',

@@ -9,8 +9,6 @@ const centerRuRU: LocaleResource<typeof center> = {
     markRead: 'Отметить как прочитанное',
     markUnread: 'Отметить как непрочитанное',
     round: 'Подача № {{seq}}',
-    unreadHint:
-      'Эта копия не прочитана. Открытие не помечает её прочитанной; нажмите кнопку выше, когда закончите.',
   },
   tabs: {
     pending: 'Ждут меня',
