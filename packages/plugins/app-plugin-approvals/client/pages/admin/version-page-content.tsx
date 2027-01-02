@@ -81,16 +81,18 @@ import {
 } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
+import { VersionDisplayTab } from './version-display-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
 import { VersionHistoryDrawer } from './version-history-drawer.js';
-import { VersionSettingsTab } from './version-settings-tab.js';
+import { NotificationsOverview } from './version-overviews.js';
 
 /** The tabs of the Approvals Pro designer, without anything that changes a definition; people can be changed. */
 const TABS = [
   'basic',
   'fields',
   'flow',
-  'settings',
+  'display',
+  'notifications',
   'items',
 ] as const satisfies readonly DesignerTab[];
 type Tab = (typeof TABS)[number];
@@ -116,6 +118,36 @@ function parseVersion(param: string | undefined): number | undefined {
 /** A missing approval or version stays missing: only a failure that may pass is tried again. */
 const retryUnlessMissing = (count: number, error: unknown): boolean =>
   errorStatus(error) !== 404 && count < 3;
+
+/** Where a link to a tab or a basic information section that has moved leads now. */
+function movedTab(
+  tab: string | undefined,
+  search: URLSearchParams,
+  hash: string,
+): { readonly tab: Tab; readonly search: URLSearchParams } | undefined {
+  const params = new URLSearchParams(search);
+  if (tab === 'events') {
+    params.set('view', 'events');
+    return { tab: 'flow', search: params };
+  }
+  if (tab === 'settings') {
+    const section = params.get('section');
+    params.delete('section');
+    return {
+      tab: section === 'notifications' ? 'notifications' : 'display',
+      search: params,
+    };
+  }
+  if (tab !== 'basic') return undefined;
+  if (hash === '#approval-initiators') {
+    params.set('node', 'start');
+    return { tab: 'flow', search: params };
+  }
+  // Community has no print templates, so their section leads to the display as well.
+  if (hash === '#approval-display' || hash === '#approval-prints')
+    return { tab: 'display', search: params };
+  return undefined;
+}
 
 function PageMessage({
   title,
@@ -307,90 +339,21 @@ function CommunityVersionViewer({
     ? (tabParam as Tab)
     : 'flow';
   const onEvents = currentTab === 'flow' && search.get('view') === 'events';
-  const settingsSection =
-    currentTab === 'settings' ? search.get('section') : null;
   /** The page of another version, on what this one shows. */
   const versionPath = (no: number): string =>
-    `${designerPath(flowKey, no, currentTab)}${
-      onEvents
-        ? '?view=events'
-        : settingsSection
-          ? `?section=${encodeURIComponent(settingsSection)}`
-          : ''
-    }`;
+    `${designerPath(flowKey, no, currentTab)}${onEvents ? '?view=events' : ''}`;
 
-  // Legacy redirects for moved tabs and basic-tab anchors.
-  if (validTarget) {
-    if (tabParam === 'events') {
-      const params = new URLSearchParams(search);
-      params.set('view', 'events');
-      return (
-        <Navigate
-          replace
-          to={{
-            pathname: designerPath(flowKey, targetNo, 'flow'),
-            search: params.toString(),
-          }}
-        />
-      );
-    }
-    if (tabParam === 'notifications') {
-      const params = new URLSearchParams(search);
-      params.set('section', 'notifications');
-      return (
-        <Navigate
-          replace
-          to={{
-            pathname: designerPath(flowKey, targetNo, 'settings'),
-            search: params.toString(),
-          }}
-        />
-      );
-    }
-    if (tabParam === 'display') {
-      const params = new URLSearchParams(search);
-      params.set('section', 'display');
-      return (
-        <Navigate
-          replace
-          to={{
-            pathname: designerPath(flowKey, targetNo, 'settings'),
-            search: params.toString(),
-          }}
-        />
-      );
-    }
-    if (tabParam === 'basic' && location.hash === '#approval-initiators') {
-      const params = new URLSearchParams(search);
-      params.set('node', 'start');
-      return (
-        <Navigate
-          replace
-          to={{
-            pathname: designerPath(flowKey, targetNo, 'flow'),
-            search: params.toString(),
-          }}
-        />
-      );
-    }
-    if (
-      tabParam === 'basic' &&
-      (location.hash === '#approval-display' ||
-        location.hash === '#approval-prints')
-    ) {
-      const params = new URLSearchParams(search);
-      params.set('section', 'display');
-      return (
-        <Navigate
-          replace
-          to={{
-            pathname: designerPath(flowKey, targetNo, 'settings'),
-            search: params.toString(),
-          }}
-        />
-      );
-    }
-  }
+  const moved = movedTab(tabParam, search, location.hash);
+  if (validTarget && moved)
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: designerPath(flowKey, targetNo, moved.tab),
+          search: moved.search.toString(),
+        }}
+      />
+    );
   if (overviewQuery.error)
     return (
       <PageMessage
@@ -498,11 +461,9 @@ function CommunityVersionViewer({
         title: t('admin.environmentPeople.copied', { no: copy.no }),
       });
       const step =
-        currentTab === 'basic'
-          ? 'start'
-          : currentTab === 'flow' && !onEvents
-            ? (search.get('node') ?? 'start')
-            : undefined;
+        currentTab === 'flow' && !onEvents
+          ? (search.get('node') ?? 'start')
+          : undefined;
       await navigate(
         {
           pathname: designerPath(flowKey, copy.no, currentTab),
@@ -772,16 +733,23 @@ function CommunityVersionViewer({
               hooks={hooks}
               onSheet={setSheetOpen}
             />
-          ) : currentTab === 'settings' ? (
-            <VersionSettingsTab
-              flowKey={flowKey}
-              approvalName={name}
-              version={version}
+          ) : currentTab === 'display' ? (
+            <VersionDisplayTab
+              files={version.files}
               info={info}
               flow={parsedFlow}
               text={text}
               language={i18n.language}
               timeZone={overview.timeZone}
+            />
+          ) : currentTab === 'notifications' ? (
+            <NotificationsOverview
+              approvalKey={flowKey}
+              approvalName={name}
+              versionNo={version.no}
+              files={version.files}
+              flow={parsedFlow}
+              text={text}
             />
           ) : access.documents ? (
             <DocumentsTable approvalKey={flowKey} />

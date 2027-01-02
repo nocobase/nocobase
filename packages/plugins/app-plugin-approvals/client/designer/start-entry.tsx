@@ -30,7 +30,7 @@ export interface InitiatorSummaryFooterProps {
   readonly summary: string;
   /** Highlights the line in warning color when nobody can start yet. */
   readonly empty?: boolean;
-  /** Action link text, such as “Edit in Flow design” or “View in Flow design”. */
+  /** Action link text, such as “Edit in Flow” or “View in Flow”. */
   readonly actionLabel: string;
   readonly onAction: () => void;
 }
@@ -213,6 +213,8 @@ export function ApplicantGuide({
 }
 
 export interface BasicInformationLayoutProps {
+  /** What the card is for; by default that the information is managed here, which a read-only page replaces. */
+  readonly description?: ReactNode;
   /** What still needs doing before the approval can be published, above the card. */
   readonly notice?: ReactNode;
   /** Optional status badge or action shown in the card header. */
@@ -225,6 +227,7 @@ export interface BasicInformationLayoutProps {
 
 /** Focused Basic information layout shared by Community and Approvals Pro. */
 export function BasicInformationLayout({
+  description,
   notice,
   headerAction,
   children,
@@ -249,7 +252,7 @@ export function BasicInformationLayout({
               </h2>
             </CardTitle>
             <CardDescription>
-              {t('admin.basic.entryDescription')}
+              {description ?? t('admin.basic.entryDescription')}
             </CardDescription>
             {headerAction ? <CardAction>{headerAction}</CardAction> : null}
           </CardHeader>

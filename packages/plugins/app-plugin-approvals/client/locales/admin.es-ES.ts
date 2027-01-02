@@ -102,24 +102,17 @@ const adminEsES: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} en curso',
   },
   tabs: {
-    basic: 'Información básica',
+    basic: 'Datos básicos',
     config: 'Configuración de la aprobación',
-    display: 'Título y resumen',
+    display: 'Visualización',
     events: 'Eventos',
-    fields: 'Campos del formulario',
-    flow: 'Diseño del flujo',
+    fields: 'Campos',
+    flow: 'Flujo',
     items: 'Solicitudes',
     layout: 'Diseño de la interfaz',
     notifications: 'Notificaciones',
-    settings: 'Más ajustes',
     people: 'Personas',
     permissions: 'Permisos de campos',
-  },
-  settings: {
-    navLabel: 'Secciones de más ajustes',
-    display: 'Visualización del documento',
-    notifications: 'Notificaciones',
-    print: 'Impresión',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -383,6 +376,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     entryTitle: 'Información y entrada de inicio',
     entryDescription:
       'Administre el icono, el nombre, la categoría y las instrucciones mostradas en el Centro de aprobaciones.',
+    entryDescriptionReadOnly:
+      'Consulte el icono, el nombre, la categoría y las instrucciones mostradas en el Centro de aprobaciones.',
     readOnly: 'Solo lectura',
     categoryValue: 'Categoría: {{category}}',
     initiatorsSummary: 'Quién puede iniciarla: {{scope}}',
@@ -395,9 +390,9 @@ const adminEsES: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Quién puede iniciarla: Todos los usuarios',
     initiatorsSummaryEmpty:
       'Aún no hay iniciadores configurados. Nadie puede ver esta entrada.',
-    initiatorsEditInFlow: 'Editar en Diseño del flujo',
-    initiatorsSetInFlow: 'Configurar en Diseño del flujo',
-    initiatorsViewInFlow: 'Ver en Diseño del flujo',
+    initiatorsEditInFlow: 'Editar en la pestaña Flujo',
+    initiatorsSetInFlow: 'Configurar en la pestaña Flujo',
+    initiatorsViewInFlow: 'Ver en la pestaña Flujo',
     documentDisplay: 'Presentación de la aprobación',
     viewProblems: 'Ver problemas',
     deleteReferenced:

@@ -105,24 +105,17 @@ const adminRuRU: LocaleResource<typeof admin> = {
     inFlight_other: 'В работе: {{count}}',
   },
   tabs: {
-    basic: 'Основные сведения',
+    basic: 'Основное',
     config: 'Настройка согласования',
-    display: 'Заголовок и сводка',
+    display: 'Отображение',
     events: 'События',
-    fields: 'Поля формы',
+    fields: 'Поля',
     flow: 'Маршрут',
     items: 'Заявки',
     layout: 'Интерфейс',
     notifications: 'Уведомления',
-    settings: 'Дополнительные настройки',
     people: 'Участники',
     permissions: 'Права на поля',
-  },
-  settings: {
-    navLabel: 'Разделы дополнительных настроек',
-    display: 'Отображение документа',
-    notifications: 'Уведомления',
-    print: 'Печать',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -390,6 +383,8 @@ const adminRuRU: LocaleResource<typeof admin> = {
     entryTitle: 'Сведения и точка подачи',
     entryDescription:
       'Управляйте значком, названием, категорией и инструкцией для заявителя в центре согласований.',
+    entryDescriptionReadOnly:
+      'Просмотр значка, названия, категории и инструкции для заявителя в центре согласований.',
     readOnly: 'Только чтение',
     categoryValue: 'Категория: {{category}}',
     initiatorsSummary: 'Кто может подать: {{scope}}',

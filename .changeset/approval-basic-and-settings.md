@@ -2,4 +2,4 @@
 '@nocobase/app-plugin-approvals': patch
 ---
 
-Reorganize approval version settings with a focused Basic information tab, More settings sub-navigation (Document display and Notifications), and initiator configuration consolidated in Flow design.
+Show approval version settings in six top-level tabs (Basic info, Fields, Flow, Display, Notifications and Items), keep Basic info read-only, and set who can start an approval in the Applicant node of the Flow tab.

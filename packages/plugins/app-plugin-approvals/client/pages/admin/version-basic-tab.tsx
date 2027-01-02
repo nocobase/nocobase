@@ -1,6 +1,6 @@
 /**
- * Basic information tab of the community version page: read-only approval identity and start entry instructions
- * alongside the Approval Center entry preview and a compact read-only initiator summary linking to Flow design.
+ * Basic info tab of the community version page: read-only approval identity and start entry instructions
+ * alongside the Approval Center entry preview and a compact read-only initiator summary linking to the Flow tab.
  */
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -41,9 +41,9 @@ export function VersionBasicTab({
   readonly fallbackName: string;
   readonly text: PackageText;
   readonly roleTitle: (key: string) => string;
-  /** Whether initiators can currently be edited for this environment in Flow design. */
+  /** Whether initiators can currently be edited for this environment in the Flow tab. */
   readonly canEditPeople: boolean;
-  /** Opens Flow design directly on the Applicant (`start`) node. */
+  /** Opens the Flow tab directly on the Applicant (`start`) node. */
   readonly onOpenInitiators: () => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
@@ -66,7 +66,9 @@ export function VersionBasicTab({
 
   if (!info) {
     return (
-      <BasicInformationLayout>
+      <BasicInformationLayout
+        description={t('admin.basic.entryDescriptionReadOnly')}
+      >
         <p className='text-sm text-destructive'>
           {t('admin.basic.unreadable')}
         </p>
@@ -117,6 +119,7 @@ export function VersionBasicTab({
 
   return (
     <BasicInformationLayout
+      description={t('admin.basic.entryDescriptionReadOnly')}
       headerAction={
         <Badge variant='secondary'>{t('admin.basic.readOnly')}</Badge>
       }

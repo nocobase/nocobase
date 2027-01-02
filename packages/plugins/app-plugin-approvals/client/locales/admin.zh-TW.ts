@@ -97,22 +97,15 @@ const adminZhTW: LocaleResource<typeof admin> = {
   tabs: {
     basic: '基本資訊',
     config: '簽核設定',
-    display: '標題與摘要',
+    display: '簽核單顯示',
     events: '事件',
     fields: '表單欄位',
     flow: '流程設計',
     items: '簽核單',
     layout: '介面設計',
     notifications: '通知',
-    settings: '更多設定',
     people: '人員',
     permissions: '欄位權限',
-  },
-  settings: {
-    navLabel: '更多設定分類',
-    display: '單據展示',
-    notifications: '通知',
-    print: '列印',
   },
   fieldDesigner: {
     generatedStartForm: '預設表單，根據表單欄位和發起關卡的欄位權限自動產生。',
@@ -352,6 +345,8 @@ const adminZhTW: LocaleResource<typeof admin> = {
     entryTitle: '簽核資訊與發起入口',
     entryDescription:
       '管理名稱、圖示、分類與發起說明，即時預覽簽核中心入口效果。',
+    entryDescriptionReadOnly:
+      '檢視名稱、圖示、分類與發起說明，即時預覽簽核中心入口效果。',
     readOnly: '唯讀',
     categoryValue: '分類：{{category}}',
     initiatorsSummary: '可發起範圍：{{scope}}',

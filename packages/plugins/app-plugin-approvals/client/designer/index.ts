@@ -150,11 +150,6 @@ export {
   type InitiatorSummaryFooterProps,
   type StartEntryPreviewProps,
 } from './start-entry.js';
-export {
-  SettingsLayout,
-  type SettingsLayoutProps,
-  type SettingsNavItem,
-} from './settings-layout.js';
 export { ApprovalDisplay } from './approval-display.js';
 export {
   DeleteApprovalDialog,

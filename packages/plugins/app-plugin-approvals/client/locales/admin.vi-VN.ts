@@ -98,24 +98,17 @@ const adminViVN: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} đang xử lý',
   },
   tabs: {
-    basic: 'Thông tin cơ bản',
+    basic: 'Thông tin',
     config: 'Cấu hình phê duyệt',
-    display: 'Tiêu đề và tóm tắt',
+    display: 'Hiển thị',
     events: 'Sự kiện',
-    fields: 'Trường biểu mẫu',
-    flow: 'Thiết kế quy trình',
-    items: 'Yêu cầu phê duyệt',
+    fields: 'Trường',
+    flow: 'Quy trình',
+    items: 'Yêu cầu',
     layout: 'Thiết kế giao diện',
     notifications: 'Thông báo',
-    settings: 'Cài đặt khác',
     people: 'Người tham gia',
     permissions: 'Quyền trường',
-  },
-  settings: {
-    navLabel: 'Mục cài đặt khác',
-    display: 'Hiển thị chứng từ',
-    notifications: 'Thông báo',
-    print: 'In ấn',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -366,6 +359,8 @@ const adminViVN: LocaleResource<typeof admin> = {
     entryTitle: 'Thông tin phê duyệt và lối vào khởi tạo',
     entryDescription:
       'Quản lý biểu tượng, tên, danh mục và hướng dẫn gửi hiển thị trong Trung tâm phê duyệt.',
+    entryDescriptionReadOnly:
+      'Xem biểu tượng, tên, danh mục và hướng dẫn gửi hiển thị trong Trung tâm phê duyệt.',
     readOnly: 'Chỉ đọc',
     categoryValue: 'Danh mục: {{category}}',
     initiatorsSummary: 'Người có thể khởi tạo: {{scope}}',
@@ -376,9 +371,9 @@ const adminViVN: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Người có thể khởi tạo: Tất cả người dùng',
     initiatorsSummaryEmpty:
       'Chưa thiết lập người khởi tạo. Hiện chưa ai nhìn thấy mục này.',
-    initiatorsEditInFlow: 'Sửa trong Thiết kế quy trình',
-    initiatorsSetInFlow: 'Thiết lập trong Thiết kế quy trình',
-    initiatorsViewInFlow: 'Xem trong Thiết kế quy trình',
+    initiatorsEditInFlow: 'Sửa trong tab Quy trình',
+    initiatorsSetInFlow: 'Thiết lập trong tab Quy trình',
+    initiatorsViewInFlow: 'Xem trong tab Quy trình',
     documentDisplay: 'Hiển thị phê duyệt',
     viewProblems: 'Xem vấn đề',
     deleteReferenced:

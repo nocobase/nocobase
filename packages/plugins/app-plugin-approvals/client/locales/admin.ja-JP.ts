@@ -99,22 +99,15 @@ const adminJaJP: LocaleResource<typeof admin> = {
   tabs: {
     basic: '基本情報',
     config: '承認の設定',
-    display: 'タイトルと概要',
+    display: '表示',
     events: 'イベント',
-    fields: 'フォームの項目',
-    flow: 'フローの設計',
+    fields: '項目',
+    flow: 'フロー',
     items: '申請',
     layout: '画面の設計',
     notifications: '通知',
-    settings: 'その他の設定',
     people: '担当者',
     permissions: '項目の権限',
-  },
-  settings: {
-    navLabel: 'その他の設定カテゴリ',
-    display: '承認表示',
-    notifications: '通知',
-    print: '印刷',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -367,6 +360,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
     entryTitle: '承認情報と申請入口',
     entryDescription:
       '名称、アイコン、カテゴリ、申請ガイドを管理し、承認センターでの表示を確認します。',
+    entryDescriptionReadOnly:
+      '承認センターに表示される名称、アイコン、カテゴリ、申請ガイドを確認できます。',
     readOnly: '読み取り専用',
     categoryValue: 'カテゴリ：{{category}}',
     initiatorsSummary: '申請できる人：{{scope}}',
@@ -375,9 +370,9 @@ const adminJaJP: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: '申請できる人：すべてのユーザー',
     initiatorsSummaryEmpty:
       '申請できる人が未設定のため、現在この入口は誰にも表示されません。',
-    initiatorsEditInFlow: 'フローの設計で変更',
-    initiatorsSetInFlow: 'フローの設計で設定',
-    initiatorsViewInFlow: 'フローの設計で確認',
+    initiatorsEditInFlow: '「フロー」で変更',
+    initiatorsSetInFlow: '「フロー」で設定',
+    initiatorsViewInFlow: '「フロー」で確認',
     documentDisplay: '申請の表示',
     viewProblems: '問題を確認',
     deleteReferenced:

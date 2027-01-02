@@ -99,22 +99,15 @@ const adminKoKR: LocaleResource<typeof admin> = {
   tabs: {
     basic: '기본 정보',
     config: '결재 설정',
-    display: '제목 및 요약',
+    display: '표시',
     events: '이벤트',
-    fields: '양식 필드',
-    flow: '프로세스 설계',
+    fields: '필드',
+    flow: '프로세스',
     items: '결재 문서',
     layout: '화면 설계',
     notifications: '알림',
-    settings: '추가 설정',
     people: '담당자',
     permissions: '필드 권한',
-  },
-  settings: {
-    navLabel: '추가 설정 항목',
-    display: '문서 표시',
-    notifications: '알림',
-    print: '인쇄',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -366,6 +359,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
     entryTitle: '결재 정보 및 기안 진입점',
     entryDescription:
       '결재 센터에 표시되는 이름, 아이콘, 분류 및 안내 문구를 관리합니다.',
+    entryDescriptionReadOnly:
+      '결재 센터에 표시되는 이름, 아이콘, 분류 및 안내 문구를 확인합니다.',
     readOnly: '읽기 전용',
     categoryValue: '분류: {{category}}',
     initiatorsSummary: '기안 가능 대상: {{scope}}',
@@ -374,9 +369,9 @@ const adminKoKR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: '기안 가능 대상: 모든 사용자',
     initiatorsSummaryEmpty:
       '기안 가능 대상이 설정되지 않아 현재 아무도 이 항목을 볼 수 없습니다.',
-    initiatorsEditInFlow: '프로세스 설계에서 수정',
-    initiatorsSetInFlow: '프로세스 설계에서 설정',
-    initiatorsViewInFlow: '프로세스 설계에서 보기',
+    initiatorsEditInFlow: '프로세스에서 수정',
+    initiatorsSetInFlow: '프로세스에서 설정',
+    initiatorsViewInFlow: '프로세스에서 보기',
     documentDisplay: '결재 표시 방식',
     viewProblems: '문제 보기',
     deleteReferenced:

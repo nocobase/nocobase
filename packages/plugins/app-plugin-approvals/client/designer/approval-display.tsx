@@ -258,7 +258,7 @@ export function ApprovalDisplay({
       : t('admin.display.defaultTitle', { name: text(info.name) }));
   const shownNode = nodes.find((node) => node.key === step) ?? nodes[0];
   return (
-    <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'>
+    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]'>
       <div className='space-y-4'>
         <Card>
           <CardHeader>

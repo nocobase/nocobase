@@ -99,24 +99,17 @@ const adminIdID: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} sedang berjalan',
   },
   tabs: {
-    basic: 'Informasi dasar',
+    basic: 'Info dasar',
     config: 'Konfigurasi persetujuan',
-    display: 'Judul dan ringkasan',
+    display: 'Tampilan',
     events: 'Peristiwa',
-    fields: 'Bidang formulir',
-    flow: 'Desain alur',
+    fields: 'Bidang',
+    flow: 'Alur',
     items: 'Pengajuan',
     layout: 'Desain antarmuka',
     notifications: 'Notifikasi',
-    settings: 'Pengaturan lainnya',
     people: 'Orang',
     permissions: 'Izin bidang',
-  },
-  settings: {
-    navLabel: 'Bagian pengaturan lainnya',
-    display: 'Tampilan dokumen',
-    notifications: 'Notifikasi',
-    print: 'Cetak',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -368,6 +361,8 @@ const adminIdID: LocaleResource<typeof admin> = {
     entryTitle: 'Detail persetujuan dan pintu masuk',
     entryDescription:
       'Kelola ikon, nama, kategori, dan panduan pengaju yang tampil di Pusat Persetujuan.',
+    entryDescriptionReadOnly:
+      'Lihat ikon, nama, kategori, dan panduan pengaju yang tampil di Pusat Persetujuan.',
     readOnly: 'Hanya baca',
     categoryValue: 'Kategori: {{category}}',
     initiatorsSummary: 'Yang dapat memulai: {{scope}}',
@@ -378,9 +373,9 @@ const adminIdID: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Yang dapat memulai: Semua pengguna',
     initiatorsSummaryEmpty:
       'Belum ada pengaju yang diatur. Tidak ada yang dapat melihat pintu masuk ini.',
-    initiatorsEditInFlow: 'Ubah di Desain alur',
-    initiatorsSetInFlow: 'Atur di Desain alur',
-    initiatorsViewInFlow: 'Lihat di Desain alur',
+    initiatorsEditInFlow: 'Ubah di tab Alur',
+    initiatorsSetInFlow: 'Atur di tab Alur',
+    initiatorsViewInFlow: 'Lihat di tab Alur',
     documentDisplay: 'Tampilan persetujuan',
     viewProblems: 'Lihat masalah',
     deleteReferenced:

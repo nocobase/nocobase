@@ -26,8 +26,8 @@ function: Approval document numbers
   },
   {
     "key": "approvals.numbering-community-basic",
-    "title": "An administrator opens an approval's basic information without Approvals Pro",
-    "expected": "Basic information has no Document number section, whether or not the approval numbers its documents. The title, summary and other sections are there as before."
+    "title": "An administrator checks how an approval numbers its documents without Approvals Pro",
+    "expected": "The Display tab has a Document number section that shows the approval's number format as text, or says that none is set and documents show their ID, without a control that changes it. Basic info has no such section."
   }
 ]
 ```

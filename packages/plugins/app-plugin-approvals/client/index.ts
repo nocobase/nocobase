@@ -72,10 +72,7 @@ export {
   DEFAULT_DESIGNER_TAB,
   DESIGNER_TABS,
   designerPath,
-  SETTINGS_SECTIONS,
-  settingsPath,
   type DesignerTab,
-  type SettingsSection,
 } from './pages/admin/paths.js';
 export {
   useApprovalEnabled,

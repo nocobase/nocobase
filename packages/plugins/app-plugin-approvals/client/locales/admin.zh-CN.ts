@@ -95,22 +95,15 @@ const adminZhCN: typeof admin = {
   tabs: {
     basic: '基本信息',
     config: '审批配置',
-    display: '标题与摘要',
+    display: '单据展示',
     events: '事件',
     fields: '表单字段',
     flow: '流程设计',
     items: '单据',
     layout: '界面设计',
     notifications: '通知',
-    settings: '更多设置',
     people: '人员配置',
     permissions: '字段权限',
-  },
-  settings: {
-    navLabel: '更多设置分类',
-    display: '单据展示',
-    notifications: '通知',
-    print: '打印',
   },
   fieldDesigner: {
     generatedStartForm: '默认表单，根据表单字段和发起节点的字段权限自动生成。',
@@ -349,6 +342,8 @@ const adminZhCN: typeof admin = {
     entryTitle: '审批信息与发起入口',
     entryDescription:
       '管理名称、图标、分类与发起说明，实时预览审批中心入口效果。',
+    entryDescriptionReadOnly:
+      '查看名称、图标、分类与发起说明，实时预览审批中心入口效果。',
     readOnly: '只读',
     categoryValue: '分类：{{category}}',
     initiatorsSummary: '可发起范围：{{scope}}',

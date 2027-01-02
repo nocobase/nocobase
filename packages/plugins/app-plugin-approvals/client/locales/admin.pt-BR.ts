@@ -101,24 +101,17 @@ const adminPtBR: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} em andamento',
   },
   tabs: {
-    basic: 'Informações básicas',
+    basic: 'Dados básicos',
     config: 'Configuração da aprovação',
-    display: 'Título e resumo',
+    display: 'Exibição',
     events: 'Eventos',
-    fields: 'Campos do formulário',
-    flow: 'Desenho do fluxo',
+    fields: 'Campos',
+    flow: 'Fluxo',
     items: 'Solicitações',
     layout: 'Desenho da interface',
     notifications: 'Notificações',
-    settings: 'Mais configurações',
     people: 'Pessoas',
     permissions: 'Permissões de campos',
-  },
-  settings: {
-    navLabel: 'Seções de mais configurações',
-    display: 'Exibição do documento',
-    notifications: 'Notificações',
-    print: 'Impressão',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -380,6 +373,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
     entryTitle: 'Detalhes e entrada de início',
     entryDescription:
       'Gerencie o ícone, o nome, a categoria e as instruções exibidas na Central de aprovações.',
+    entryDescriptionReadOnly:
+      'Veja o ícone, o nome, a categoria e as instruções exibidas na Central de aprovações.',
     readOnly: 'Somente leitura',
     categoryValue: 'Categoria: {{category}}',
     initiatorsSummary: 'Quem pode iniciar: {{scope}}',
@@ -392,9 +387,9 @@ const adminPtBR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Quem pode iniciar: Todos os usuários',
     initiatorsSummaryEmpty:
       'Nenhum iniciador definido ainda. Ninguém pode ver esta entrada.',
-    initiatorsEditInFlow: 'Editar em Desenho do fluxo',
-    initiatorsSetInFlow: 'Configurar em Desenho do fluxo',
-    initiatorsViewInFlow: 'Ver em Desenho do fluxo',
+    initiatorsEditInFlow: 'Editar na aba Fluxo',
+    initiatorsSetInFlow: 'Configurar na aba Fluxo',
+    initiatorsViewInFlow: 'Ver na aba Fluxo',
     documentDisplay: 'Exibição da aprovação',
     viewProblems: 'Ver problemas',
     deleteReferenced:

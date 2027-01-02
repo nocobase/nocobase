@@ -451,24 +451,17 @@ const admin = {
     inFlight_other: '{{count}} in progress',
   },
   tabs: {
-    basic: 'Basic information',
+    basic: 'Basic info',
     config: 'Approval configuration',
-    display: 'Title and summary',
+    display: 'Display',
     events: 'Events',
-    fields: 'Form fields',
-    flow: 'Flow design',
+    fields: 'Fields',
+    flow: 'Flow',
     items: 'Items',
     layout: 'Interface design',
     notifications: 'Notifications',
-    settings: 'More settings',
     people: 'People',
     permissions: 'Field permissions',
-  },
-  settings: {
-    navLabel: 'More settings sections',
-    display: 'Document display',
-    notifications: 'Notifications',
-    print: 'Print',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -719,6 +712,8 @@ const admin = {
     entryTitle: 'Approval details and start entry',
     entryDescription:
       'Manage the icon, name, category and applicant instructions shown in the Approval Center.',
+    entryDescriptionReadOnly:
+      'View the icon, name, category and applicant instructions shown in the Approval Center.',
     readOnly: 'Read-only',
     categoryValue: 'Category: {{category}}',
     initiatorsSummary: 'Who can start: {{scope}}',
@@ -728,9 +723,9 @@ const admin = {
       'Who can start: {{scope}} ({{count}} people)',
     initiatorsSummaryAll: 'Who can start: All users',
     initiatorsSummaryEmpty: 'No initiators set yet. Nobody can see this entry.',
-    initiatorsEditInFlow: 'Edit in Flow design',
-    initiatorsSetInFlow: 'Set in Flow design',
-    initiatorsViewInFlow: 'View in Flow design',
+    initiatorsEditInFlow: 'Edit in Flow',
+    initiatorsSetInFlow: 'Set in Flow',
+    initiatorsViewInFlow: 'View in Flow',
     documentDisplay: 'Approval display',
     viewProblems: 'View problems',
     deleteReferenced:

@@ -104,24 +104,17 @@ const adminFrFR: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} en cours',
   },
   tabs: {
-    basic: 'Informations générales',
+    basic: 'Informations',
     config: 'Configuration de l’approbation',
-    display: 'Titre et résumé',
+    display: 'Affichage',
     events: 'Événements',
-    fields: 'Champs du formulaire',
-    flow: 'Conception du circuit',
+    fields: 'Champs',
+    flow: 'Circuit',
     items: 'Demandes',
     layout: 'Conception de l’interface',
     notifications: 'Notifications',
-    settings: 'Plus de paramètres',
     people: 'Personnes',
     permissions: 'Autorisations des champs',
-  },
-  settings: {
-    navLabel: 'Sections de plus de paramètres',
-    display: 'Affichage du document',
-    notifications: 'Notifications',
-    print: 'Impression',
   },
   fieldDesigner: {
     generatedStartForm:
@@ -385,6 +378,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     entryTitle: 'Informations et point de lancement',
     entryDescription:
       'Gérez l’icône, le nom, la catégorie et les consignes affichées dans le centre d’approbation.',
+    entryDescriptionReadOnly:
+      'Consultez l’icône, le nom, la catégorie et les consignes affichées dans le centre d’approbation.',
     readOnly: 'Lecture seule',
     categoryValue: 'Catégorie : {{category}}',
     initiatorsSummary: 'Qui peut la lancer : {{scope}}',
@@ -397,9 +392,9 @@ const adminFrFR: LocaleResource<typeof admin> = {
     initiatorsSummaryAll: 'Qui peut la lancer : Tous les utilisateurs',
     initiatorsSummaryEmpty:
       'Aucun initiateur défini. Personne ne peut voir cette entrée.',
-    initiatorsEditInFlow: 'Modifier dans Conception du circuit',
-    initiatorsSetInFlow: 'Configurer dans Conception du circuit',
-    initiatorsViewInFlow: 'Voir dans Conception du circuit',
+    initiatorsEditInFlow: 'Modifier dans l’onglet Circuit',
+    initiatorsSetInFlow: 'Configurer dans l’onglet Circuit',
+    initiatorsViewInFlow: 'Voir dans l’onglet Circuit',
     documentDisplay: 'Affichage de l’approbation',
     viewProblems: 'Voir les problèmes',
     deleteReferenced:
