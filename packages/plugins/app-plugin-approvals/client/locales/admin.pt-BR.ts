@@ -385,6 +385,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
     initiatorsSummary: 'Quem pode iniciar: {{scope}}',
     initiatorsSummaryWithCount_one:
       'Quem pode iniciar: {{scope}} ({{count}} pessoa)',
+    initiatorsSummaryWithCount_many:
+      'Quem pode iniciar: {{scope}} ({{count}} pessoas)',
     initiatorsSummaryWithCount_other:
       'Quem pode iniciar: {{scope}} ({{count}} pessoas)',
     initiatorsSummaryAll: 'Quem pode iniciar: Todos os usuários',

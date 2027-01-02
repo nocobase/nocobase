@@ -388,6 +388,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     initiatorsSummary: 'Quién puede iniciarla: {{scope}}',
     initiatorsSummaryWithCount_one:
       'Quién puede iniciarla: {{scope}} ({{count}} persona)',
+    initiatorsSummaryWithCount_many:
+      'Quién puede iniciarla: {{scope}} ({{count}} personas)',
     initiatorsSummaryWithCount_other:
       'Quién puede iniciarla: {{scope}} ({{count}} personas)',
     initiatorsSummaryAll: 'Quién puede iniciarla: Todos los usuarios',

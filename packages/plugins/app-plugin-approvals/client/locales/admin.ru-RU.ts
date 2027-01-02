@@ -395,6 +395,10 @@ const adminRuRU: LocaleResource<typeof admin> = {
     initiatorsSummary: 'Кто может подать: {{scope}}',
     initiatorsSummaryWithCount_one:
       'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_few:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_many:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
     initiatorsSummaryWithCount_other:
       'Кто может подать: {{scope}} ({{count}} чел.)',
     initiatorsSummaryAll: 'Кто может подать: Все пользователи',
