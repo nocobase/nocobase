@@ -12,8 +12,8 @@ import {
   useNavigationType,
 } from 'react-router';
 
-import { useApprovalSlots } from '#extensions/slots';
-import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { useApprovalSlots } from '../../extensions/slots.js';
+import { useApprovalFlowsTranslation } from '../../lib/i18n.js';
 import type { ApprovalDocument } from '../../../shared/views.js';
 import { CENTER_BOXES } from '../../paths.js';
 import {
