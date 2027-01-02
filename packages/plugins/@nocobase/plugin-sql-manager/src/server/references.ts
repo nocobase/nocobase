@@ -14,7 +14,11 @@ import { FlowModelRepository } from '@nocobase/plugin-flow-engine/server';
 const scriptMarkers = ['runById', 'SQLResource', 'flowSql:', 'ctx.sql'];
 const uidFields = ['sqlUid', 'sqlId'];
 const initSqlResource = /\bctx\s*\.\s*(?:initResource|useResource)\s*\(\s*(['"`])SQLResource\1\s*,?\s*\)/;
-const setResourceUid = /\bctx\s*\.\s*resource\s*\.\s*setFilterByTk\s*\(\s*(['"`])([\w-]+)\1\s*,?\s*\)/g;
+const resourceAlias = /\b(?:const|let|var)\s+([\w$]+)\s*=\s*ctx\s*\.\s*resource\b/g;
+const localUid = /\b(?:const|let|var)\s+([\w$]+)\s*=\s*(['"`])([\w-]+)\2\s*(?=[,;]|$)/gm;
+// Match the receiver and a single literal or identifier, allowing chained setters before setFilterByTk.
+const setResourceUid =
+  /(?:\bctx\s*\.\s*resource|(?<![\w$])([\w$]+))(?:\s*\.\s*set\w+\s*\([^()]*\))*?\s*\.\s*setFilterByTk\s*\(\s*([\w$'"`-]+)\s*,?\s*\)/g;
 
 type ScriptParams = { code?: string };
 type SavedStep = { use?: string; sort?: number; params?: ScriptParams; defaultParams?: ScriptParams };
@@ -36,8 +40,14 @@ function eventSqlUid(options: SavedFlows, targets: Set<string>) {
         hasSqlResource = initSqlResource.test(code);
         continue;
       }
-      for (const [, , uid] of code.matchAll(setResourceUid)) {
-        if (targets.has(uid)) return uid;
+      if (!code.includes('setFilterByTk')) continue;
+      // Aliases and literal assignments are local to this RunJS step.
+      const aliases = new Set(Array.from(code.matchAll(resourceAlias), (match) => match[1]));
+      const literals = new Map(Array.from(code.matchAll(localUid), (match) => [match[1], match[3]] as const));
+      for (const [, alias, arg] of code.matchAll(setResourceUid)) {
+        if (alias && !aliases.has(alias)) continue;
+        const uid = arg.match(/^(['"`])([\w-]+)\1$/)?.[2] ?? literals.get(arg);
+        if (uid && targets.has(uid)) return uid;
       }
     }
   }

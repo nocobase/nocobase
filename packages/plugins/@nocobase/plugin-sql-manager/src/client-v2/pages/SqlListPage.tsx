@@ -27,7 +27,13 @@ export default function SqlListPage() {
   const [params, setParams] = useState<ListParams>({ page: 1, pageSize: 20 });
   const [selected, setSelected] = useState<SavedSql[]>([]);
   const [editing, setEditing] = useState<SavedSql>();
-  const { data, loading, refresh } = useRequest(() => api.list(params), { refreshDeps: [params] });
+  const { data, loading, refresh } = useRequest(() => api.list(params), {
+    refreshDeps: [params],
+    onSuccess: ({ total }) => {
+      const lastPage = Math.max(1, Math.ceil(total / params.pageSize));
+      if (params.page > lastPage) setParams({ ...params, page: lastPage });
+    },
+  });
   const { data: options } = useRequest(api.options);
   const deletable = selected.filter((item) => !item.isChart);
 

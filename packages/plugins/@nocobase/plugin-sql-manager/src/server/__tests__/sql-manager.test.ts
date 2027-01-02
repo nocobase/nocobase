@@ -307,13 +307,17 @@ describe('SQL manager', () => {
     expect(await find('runtime-2027')).toBeUndefined();
   });
 
-  it('protects a literal SQL UID in a later RunJS step of the same event flow', async () => {
-    const uid = 'regional-sales';
-    const unused = 'unrelated-record';
+  it.each([
+    ['regional-sales', 'ctx.resource.setFilterByTk("regional-sales");'],
+    ['chained-sales', "ctx.resource.setDataSourceKey('main').setFilterByTk('chained-sales');"],
+    ['aliased-sales', "const r = ctx.resource; r.setFilterByTk('aliased-sales');"],
+    ['constant-sales', "const id = 'constant-sales'; ctx.resource.setFilterByTk(id);"],
+  ])('protects fixed SQL UID %s in a later RunJS step of the same event flow', async (uid, code) => {
+    const unused = 'unrelated-' + uid;
     for (const id of [uid, unused]) await save(id);
     await grant(uid, true);
     const model = {
-      uid: 'sales-board',
+      uid: 'board-' + uid,
       use: 'JSBlockModel',
       flowRegistry: {
         sales: { on: 'beforeRender', steps: { load: { use: 'runjs', sort: 2 }, init: { use: 'runjs', sort: 1 } } },
@@ -322,7 +326,11 @@ describe('SQL manager', () => {
       stepParams: {
         sales: {
           init: { code: "ctx.initResource('SQLResource');" },
-          load: { code: `ctx.resource.setFilterByTk("${uid}"); await ctx.resource.refresh();` },
+          load: {
+            code: `${code} await ctx.resource.refresh();
+              const records = ctx.makeResource('SingleRecordResource');
+              records.setFilterByTk('${unused}');`,
+          },
         },
         other: { load: { code: `ctx.resource.setFilterByTk('${unused}');` } },
       },
@@ -333,6 +341,7 @@ describe('SQL manager', () => {
     expect(result.message).toContain(uid);
     expect(result.message).toContain(model.uid);
     expect(await find(uid)).toMatchObject({ roles: ['m'] });
+    expect(await statusOf(member, uid)).toBe(200);
     expect((await remove(unused)).status).toBe(200);
   });
 
