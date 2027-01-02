@@ -13,6 +13,7 @@ import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
+import { canRunSavedSql, registerSqlPermissions } from './sql-permissions';
 import { sqlTitleValues } from './helper';
 import { JSONValue } from './template/resolver';
 import type { AnalyzedTemplate, ResolvePathPolicy } from './template/variable-expression';
@@ -62,6 +63,22 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     return await cm.db.runSQL(sql, options);
   }
 
+  private async getSqlForExecution(ctx: ResourcerContext, uid: unknown) {
+    if (typeof uid !== 'string') return ctx.throw(400);
+    const allowed = await canRunSavedSql(ctx, uid);
+    // Only look up the UID when checking whether a denied query still exists.
+    const record = await this.db.getRepository('flowSql').findOne({
+      filter: { uid },
+      fields: allowed ? undefined : ['uid'],
+    });
+    const params = { ns: ['acl', 'client'], uid };
+    if (!record) return ctx.throw(404, ctx.t('SQL (UID: {{uid}}) does not exist.', params));
+    if (!allowed) {
+      return ctx.throw(403, ctx.t('Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.', params));
+    }
+    return record;
+  }
+
   async resolveFlowModelVariablesTemplate(
     ctx: ResourcerContext,
     options: {
@@ -83,6 +100,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     await super.load();
     this.registerRecordSlotResolvers();
     registerFlowSurfacesResource(this);
+    registerSqlPermissions(this.app);
     this.app.auditManager.registerAction('flowSql:save');
     this.app.auditManager.registerAction('flowModels:save');
     this.app.auditManager.registerAction('flowModels:duplicate');
@@ -213,10 +231,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
         const { uid, type, filter, bind, liquidContext, dataSourceKey = 'main' } = ctx.action.params.values;
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
+        const record = await this.getSqlForExecution(ctx, uid);
         const result = await transformSQL(record.sql);
         const sql = await parseLiquidContext(result.sql, liquidContext);
         ctx.body = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
@@ -228,10 +243,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
       },
       'flowSql:getBind': async (ctx, next) => {
         const { uid } = ctx.action.params;
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
+        const record = await this.getSqlForExecution(ctx, uid);
         const { bind, liquidContext } = await transformSQL(record.sql);
         ctx.body = {
           bind,

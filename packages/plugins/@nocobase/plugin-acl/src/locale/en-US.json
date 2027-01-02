@@ -1,4 +1,12 @@
 {
+  "SQL": "SQL",
+  "SQL name / UID": "SQL name / UID",
+  "Data source": "Data source",
+  "Search by SQL name or UID": "Search by SQL name or UID",
+  "Select the saved SQL queries this role can run in charts and scripts. Menu permissions only control page access.": "Select the saved SQL queries this role can run in charts and scripts. Menu permissions only control page access.",
+  "Roles with permission to run raw SQL can run all saved queries.": "Roles with permission to run raw SQL can run all saved queries.",
+  "Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.": "Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.",
+  "SQL (UID: {{uid}}) does not exist.": "SQL (UID: {{uid}}) does not exist.",
   "Plugin permissions have changed. Please try again.": "Plugin permissions have changed. Please try again.",
   "Invalid system permission": "Invalid system permission",
   "Role not found": "Role not found",

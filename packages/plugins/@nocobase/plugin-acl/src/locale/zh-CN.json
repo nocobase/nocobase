@@ -1,4 +1,12 @@
 {
+  "SQL": "SQL",
+  "SQL name / UID": "SQL 名称 / UID",
+  "Data source": "数据源",
+  "Search by SQL name or UID": "按 SQL 名称或 UID 搜索",
+  "Select the saved SQL queries this role can run in charts and scripts. Menu permissions only control page access.": "勾选此角色可在图表和脚本中执行的已保存 SQL。菜单权限仅控制页面访问。",
+  "Roles with permission to run raw SQL can run all saved queries.": "拥有直接执行 SQL 权限的角色可执行全部已保存 SQL。",
+  "Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.": "当前角色无权执行 SQL（UID：{{uid}}），请联系管理员授权。",
+  "SQL (UID: {{uid}}) does not exist.": "SQL（UID：{{uid}}）不存在。",
   "Plugin permissions have changed. Please try again.": "插件权限已变更，请重试。",
   "Invalid system permission": "无效的系统权限",
   "Role not found": "角色不存在",
