@@ -8,10 +8,9 @@
  */
 
 import type { Context, Next } from '@nocobase/actions';
-import { type Model, Op } from '@nocobase/database';
+import { type Model, Op, type Transaction } from '@nocobase/database';
 import type { Application } from '@nocobase/server';
 import { FlowModelRepository } from '@nocobase/plugin-flow-engine/server';
-import { findSqlReference } from './references';
 import { NAMESPACE, SQL_TITLE_MAX_LENGTH, type Option, type SavedSql } from '../common/types';
 
 export function createActions(app: Application) {
@@ -21,8 +20,12 @@ export function createActions(app: Application) {
   const canEdit = (ctx: Context) => !!ctx.can({ resource: 'flowSql', action: 'save' });
 
   // Chart queries are owned by chart models with the same UID.
-  async function chartUids(uids: string[]) {
-    const models = await db.getModel('flowModels').findAll({ attributes: ['uid', 'options'], where: { uid: uids } });
+  async function chartUids(uids: string[], transaction?: Transaction) {
+    const models = await db.getModel('flowModels').findAll({
+      attributes: ['uid', 'options'],
+      where: { uid: uids },
+      transaction,
+    });
     const charts = new Set<string>();
     for (const model of models) {
       const options = FlowModelRepository.optionsToJson(model.get('options') || {});
@@ -117,7 +120,8 @@ export function createActions(app: Application) {
       const { filterByTk, values } = ctx.action.params;
       const uids = Array.isArray(filterByTk) ? filterByTk : [filterByTk];
       if (!uids.length || !uids.every((uid) => typeof uid === 'string' && uid)) ctx.throw(400);
-      if (values?.confirmed !== true) fail(ctx, 'Confirm deletion after checking for dynamic references');
+      if (values?.confirmed !== true)
+        fail(ctx, 'Confirm that the selected SQL is no longer in use before deleting it.');
       await db.sequelize.transaction(async (transaction) => {
         const rows = await db.getModel('flowSql').findAll({
           attributes: ['uid'],
@@ -129,16 +133,8 @@ export function createActions(app: Application) {
         const targets = new Set(rows.map((row) => row.get('uid') as string));
         if (uids.some((uid) => !targets.has(uid))) fail(ctx, 'This SQL no longer exists', 404);
 
-        const reference = await findSqlReference(db, targets, transaction);
-        if (reference) {
-          ctx.throw(
-            409,
-            ctx.t('Cannot delete SQL {{uid}}. It is referenced by model {{modelUid}}.', {
-              ns: [NAMESPACE, 'client'],
-              ...reference,
-            }),
-          );
-        }
+        const charts = await chartUids(uids, transaction);
+        if (charts.size) fail(ctx, 'Chart SQL cannot be deleted from SQL manager.', 409);
         await db.getRepository('flowSql').destroy({ filter: { uid: { $in: uids } }, transaction });
       });
       ctx.body = 'ok';

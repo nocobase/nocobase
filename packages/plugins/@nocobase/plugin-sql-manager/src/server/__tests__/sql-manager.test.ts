@@ -8,6 +8,7 @@
  */
 
 import { createMockServer, type ExtendedAgent, type MockServer } from '@nocobase/test';
+import { vi } from 'vitest';
 
 describe('SQL manager', () => {
   let app: MockServer;
@@ -227,177 +228,58 @@ describe('SQL manager', () => {
     expect((await remove('old-page-chart')).status).toBe(409);
   });
 
-  it('blocks same-UID JS blocks and literal references across saved scripts and events', async () => {
-    const modelUid = 'js-report';
-    const uids = [modelUid, 'shared_report', 'using-resource', 'using-event', 'from-config'];
-    for (const uid of uids) await save(uid);
-    await root.resource('flowModels').save({
-      values: {
-        uid: modelUid,
-        use: 'JSBlockModel',
-        stepParams: {
-          jsSettings: {
-            runJs: {
-              code: "const id = 'shared_report'; await ctx.sql.runById(id); await ctx.sql.runById(ctx.model.uid);",
-            },
-          },
-          settings: { sqlUid: 'from-config' },
-        },
-        flowRegistry: {
-          refresh: {
-            steps: {
-              load: {
-                use: 'runjs',
-                params: {
-                  code: 'const r = ctx.makeResource("SQLResource"); r.setFilterByTk("using-resource"); await r.refresh();',
-                },
-              },
-              show: { use: 'runjs', params: { code: 'await ctx.sql.runById(`using-event`);' } },
-            },
-          },
-        },
-      },
-    });
-    for (const uid of uids) {
-      const result = await remove(uid);
-      expect(result.status, uid).toBe(409);
-      expect(result.message).toContain(uid);
-      expect(result.message).toContain(modelUid);
-      expect(await app.db.getRepository('flowSql').count({ filter: { uid } }), uid).toBe(1);
+  it('deletes confirmed RunJS queries without scanning saved references or changing the block', async () => {
+    const uid = 'js-report';
+    const shared = 'shared_report';
+    const resource = 'resource-report';
+    for (const id of [uid, shared, resource]) {
+      await save(id);
+      await grant(id, true);
     }
-    expect((await root.resource('flowModels').destroy({ filterByTk: modelUid })).status).toBe(200);
-    expect((await remove(uids)).status).toBe(200);
-  });
-
-  it('requires confirmation, checks the entire batch and removes grants only for deleted SQL', async () => {
-    const free = 'unused-sql';
-    const used = 'unused-sql-extra';
-    await save(free);
-    await save(used);
-    await grant(free, true);
-    expect((await call(root, 'destroy', {}, { filterByTk: [free] })).status).toBe(400);
-    expect((await call(root, 'destroy', { confirmed: 'true' }, { filterByTk: free })).status).toBe(400);
-    await root.resource('flowModels').save({
-      values: {
-        uid: 'action-using-sql',
-        use: 'JSItemActionModel',
-        stepParams: { clickSettings: { runJs: { code: "await ctx.sql.runById('unused-sql-extra');" } } },
-      },
-    });
-    expect((await remove([free, used])).status).toBe(409);
-    expect((await remove([free, 'old-page-chart'])).status).toBe(409);
-    expect((await remove([free, 'absent-query'])).status).toBe(404);
-    expect(await find(free)).toMatchObject({ roles: ['m'] });
-    expect(await find(used)).toBeDefined();
-    expect((await remove(free)).status).toBe(200);
-    expect(await find(free)).toBeUndefined();
-    expect(await app.db.getRepository('flowSqlRoles').count({ filter: { sqlUid: free } })).toBe(0);
-  });
-
-  it('allows confirmed deletion when the script computes a UID at runtime', async () => {
-    await save('runtime-2027');
-    await root.resource('flowModels').save({
-      values: {
-        uid: 'runtime-block',
-        use: 'JSBlockModel',
-        stepParams: { jsSettings: { runJs: { code: "await ctx.sql.runById('runtime-' + year);" } } },
-      },
-    });
-    expect((await remove('runtime-2027')).status).toBe(200);
-    expect(await find('runtime-2027')).toBeUndefined();
-  });
-
-  it.each([
-    ['regional-sales', 'ctx.resource.setFilterByTk("regional-sales");'],
-    ['chained-sales', "ctx.resource.setDataSourceKey('main').setFilterByTk('chained-sales');"],
-    ['aliased-sales', "const r = ctx.resource; r.setFilterByTk('aliased-sales');"],
-    ['constant-sales', "const id = 'constant-sales'; ctx.resource.setFilterByTk(id);"],
-    ['local-sales', "const 查询编号 = 'local-sales'; ctx.resource.setFilterByTk(查询编号);"],
-    ['commented-sales', "const id = 'commented-sales' // Sales report\nctx.resource.setFilterByTk(id);"],
-    ['alias-sales', "const 资源 = ctx.resource; const id = 'alias-sales' /* Report */\n资源.setFilterByTk(id);"],
-  ])('protects fixed SQL UID %s in a later RunJS step of the same event flow', async (uid, code) => {
-    const unused = 'unrelated-' + uid;
-    for (const id of [uid, unused]) await save(id);
-    await grant(uid, true);
-    const model = {
-      uid: 'board-' + uid,
+    const block = {
+      uid,
       use: 'JSBlockModel',
-      flowRegistry: {
-        sales: { on: 'beforeRender', steps: { load: { use: 'runjs', sort: 2 }, init: { use: 'runjs', sort: 1 } } },
-        other: { on: 'click', steps: { load: { use: 'runjs' } } },
-      },
       stepParams: {
-        sales: {
-          init: { code: "ctx.initResource('SQLResource');" },
-          load: {
-            code: `${code} await ctx.resource.refresh();
-              const records = ctx.makeResource('SingleRecordResource');
-              records.setFilterByTk('${unused}');`,
-          },
+        jsSettings: {
+          runJs: { code: "await ctx.sql.runById(ctx.model.uid); await ctx.sql.runById('shared_report');" },
         },
-        other: { load: { code: `ctx.resource.setFilterByTk('${unused}');` } },
+        settings: { sqlUid: resource },
       },
     };
-    expect((await root.resource('flowModels').save({ values: model })).status).toBe(200);
-    const result = await remove([unused, uid]);
-    expect(result.status).toBe(409);
-    expect(result.message).toContain(uid);
-    expect(result.message).toContain(model.uid);
-    expect(await find(uid)).toMatchObject({ roles: ['m'] });
-    expect(await statusOf(member, uid)).toBe(200);
-    expect((await remove(unused)).status).toBe(200);
-  });
-
-  it('protects both fixed SQL UIDs when branches reuse a local name', async () => {
-    const uids = ['east-sales', 'all-sales'];
-    for (const uid of uids) await save(uid);
-    const code = `
-      if (ctx.record?.region === 'east') {
-        const uid = 'east-sales';
-        ctx.resource.setFilterByTk(uid);
-      } else {
-        const uid = 'all-sales';
-        ctx.resource.setFilterByTk(uid);
-      }
-      await ctx.resource.refresh();
-    `;
-    const steps = {
-      init: { use: 'runjs', sort: 1, defaultParams: { code: "ctx.initResource('SQLResource');" } },
-      load: { use: 'runjs', sort: 2, defaultParams: { code } },
-    };
-    const model = { uid: 'branch-board', use: 'JSBlockModel', flowRegistry: { sales: { on: 'beforeRender', steps } } };
-    expect((await root.resource('flowModels').save({ values: model })).status).toBe(200);
-    for (const uid of uids) {
-      const result = await remove(uid);
-      expect(result.status, uid).toBe(409);
-      expect(result.message).toContain(uid);
-      expect(await find(uid)).toBeDefined();
-    }
-  });
-
-  it('checks later batches of saved models and ignores unrelated record IDs', async () => {
-    await save('final-report');
-    await save('record-id');
+    expect((await root.resource('flowModels').save({ values: block })).status).toBe(200);
     const models = app.db.getModel('flowModels');
-    const entries = Array.from({ length: 101 }, (_, i) => ({
-      uid: 'report-' + String(i).padStart(3, '0'),
-      options: {
-        use: 'JSBlockModel',
-        stepParams: {
-          jsSettings: { runJs: { code: i === 100 ? "ctx.sql.runById('final-report')" : "ctx.sql.runById('other')" } },
-          itemSettings: { runJs: { code: "ctx.resource.setFilterByTk('record-id')" } },
-        },
-      },
-    }));
-    await models.bulkCreate(entries);
+    const before = await models.findByPk(uid);
+    const reads = vi.spyOn(models, 'findAll');
     try {
-      const blocked = await remove('final-report');
-      expect(blocked.status).toBe(409);
-      expect(blocked.message).toContain('report-100');
-      expect((await remove('record-id')).status).toBe(200);
+      expect((await remove(uid)).status).toBe(200);
+      expect((await remove([shared, resource])).status).toBe(200);
+      // The only model lookup per request is the chart type check for the selected UIDs.
+      expect(reads).toHaveBeenCalledTimes(2);
+      expect(reads).toHaveBeenNthCalledWith(1, expect.objectContaining({ where: { uid: [uid] } }));
+      expect(reads).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { uid: [shared, resource] } }));
     } finally {
-      await models.destroy({ where: { uid: entries.map((entry) => entry.uid) } });
+      reads.mockRestore();
     }
+    expect((await models.findByPk(uid)).get('options')).toEqual(before.get('options'));
+    for (const id of [uid, shared, resource]) {
+      expect(await find(id)).toBeUndefined();
+      expect(await app.db.getRepository('flowSqlRoles').count({ filter: { sqlUid: id } })).toBe(0);
+    }
+  });
+
+  it('requires confirmation and keeps the entire selection if it contains a chart or missing query', async () => {
+    const uid = 'unused-sql';
+    await save(uid);
+    await grant(uid, true);
+    expect((await call(root, 'destroy', {}, { filterByTk: [uid] })).status).toBe(400);
+    expect((await call(root, 'destroy', { confirmed: 'true' }, { filterByTk: uid })).status).toBe(400);
+    expect((await remove([uid, 'old-page-chart'])).status).toBe(409);
+    expect((await remove([uid, 'absent-query'])).status).toBe(404);
+    expect(await find(uid)).toMatchObject({ roles: ['m'] });
+    expect(await find('old-page-chart')).toMatchObject({ isChart: true });
+    expect((await remove(uid)).status).toBe(200);
+    expect(await find(uid)).toBeUndefined();
+    expect(await app.db.getRepository('flowSqlRoles').count({ filter: { sqlUid: uid } })).toBe(0);
   });
 
   it('keeps the same chart name and grant across popup references', async () => {

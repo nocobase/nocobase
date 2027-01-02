@@ -14,13 +14,11 @@ Saving chart SQL again with a configured card title can replace the name. Script
 
 ## Delete unused queries
 
-Chart queries have no delete action. For other queries, check for scripts that build a UID at runtime or read it from business data before confirming deletion. The server cannot reliably detect those references. If a script still needs a deleted query, its next call will fail.
+Chart queries cannot be deleted from SQL manager. Changing the search term clears the selection for bulk deletion.
 
-When you confirm, the server checks for a model with the same UID and explicit references in saved model settings, including popup and template models. It checks SQL UID fields and quoted UIDs in SQL-related scripts without running the code. An exact quoted string in such a script can also trigger the check when it serves another purpose.
+SQL manager asks for confirmation before deleting one or more queries. It does not check for references. Make sure blocks, popups, templates and scripts no longer use the selected queries, including calls that build UIDs at runtime.
 
-The check also covers a RunJS step that initializes `SQLResource` and a later step in the same event flow that calls `ctx.resource.setFilterByTk()` with a literal UID. Changing the search term clears the selection for bulk deletion.
-
-If a reference is found, the message identifies the SQL UID and model UID. The whole selection is kept. A role grant alone does not block deletion. Deleting a query also removes its grants.
+Deleting a query removes its role grants and leaves blocks and scripts unchanged. Calls to a deleted query report that the SQL does not exist and include its UID. If the query exists but the current role lacks permission, the message asks the user to request access.
 
 ## Access
 

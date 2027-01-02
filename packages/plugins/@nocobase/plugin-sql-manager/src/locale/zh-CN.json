@@ -25,13 +25,15 @@
   "Search title, UID or SQL": "搜索名称、UID 或 SQL",
   "Refresh": "刷新",
   "Only the SQL name can be changed": "仅允许修改 SQL 名称",
-  "Confirm deletion after checking for dynamic references": "请检查动态引用后确认删除",
-  "Cannot delete SQL {{uid}}. It is referenced by model {{modelUid}}.": "无法删除 SQL {{uid}}，模型 {{modelUid}} 仍在引用它。",
+  "Confirm that the selected SQL is no longer in use before deleting it.": "删除前，请确认所选 SQL 已不再使用。",
+  "Chart SQL cannot be deleted from SQL manager.": "不能在 SQL 管理中删除图表 SQL。",
   "Rename": "改名",
   "Rename SQL": "修改 SQL 名称",
   "View SQL": "查看 SQL",
   "Close": "关闭",
   "Saving the chart SQL again can replace this name with the chart title.": "再次保存图表 SQL 时，已配置的图表标题可能覆盖此名称。",
   "Scripts can replace this name by passing a title to ctx.sql.save().": "脚本调用 ctx.sql.save() 时传入 title 可以覆盖此名称。",
-  "The server checks saved references. It may miss UIDs built at runtime. Deleting a query still in use will break those scripts.": "系统会检查已保存的引用，但可能无法识别动态拼接或从数据中读取的 UID。请确认脚本不再使用这些 SQL，删除后相关调用会失败。"
+  "SQL manager does not check for references. Make sure no blocks or scripts still use the selected SQL. Deleting it removes role grants and causes any remaining calls to fail.": "系统不会检查 SQL 是否仍被引用。删除会一并移除角色授权。请确认区块和脚本已不再使用所选 SQL，否则相关查询将失败。",
+  "SQL deleted": "所选 SQL 已删除",
+  "Role grants were removed. Update any blocks or scripts that still use the deleted SQL.": "相关角色授权已移除。如果区块或脚本仍在使用已删除的 SQL，请更新相关调用。"
 }

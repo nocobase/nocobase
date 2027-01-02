@@ -25,13 +25,15 @@
   "Search title, UID or SQL": "Search title, UID or SQL",
   "Refresh": "Refresh",
   "Only the SQL name can be changed": "Only the SQL name can be changed",
-  "Confirm deletion after checking for dynamic references": "Confirm deletion after checking for dynamic references",
-  "Cannot delete SQL {{uid}}. It is referenced by model {{modelUid}}.": "Cannot delete SQL {{uid}}. It is referenced by model {{modelUid}}.",
+  "Confirm that the selected SQL is no longer in use before deleting it.": "Confirm that the selected SQL is no longer in use before deleting it.",
+  "Chart SQL cannot be deleted from SQL manager.": "Chart SQL cannot be deleted from SQL manager.",
   "Rename": "Rename",
   "Rename SQL": "Rename SQL",
   "View SQL": "View SQL",
   "Close": "Close",
   "Saving the chart SQL again can replace this name with the chart title.": "Saving the chart SQL again can replace this name with the chart title.",
   "Scripts can replace this name by passing a title to ctx.sql.save().": "Scripts can replace this name by passing a title to ctx.sql.save().",
-  "The server checks saved references. It may miss UIDs built at runtime. Deleting a query still in use will break those scripts.": "The server checks saved references. It may miss UIDs built at runtime. Deleting a query still in use will break those scripts."
+  "SQL manager does not check for references. Make sure no blocks or scripts still use the selected SQL. Deleting it removes role grants and causes any remaining calls to fail.": "SQL manager does not check for references. Make sure no blocks or scripts still use the selected SQL. Deleting it removes role grants and causes any remaining calls to fail.",
+  "SQL deleted": "SQL deleted",
+  "Role grants were removed. Update any blocks or scripts that still use the deleted SQL.": "Role grants were removed. Update any blocks or scripts that still use the deleted SQL."
 }

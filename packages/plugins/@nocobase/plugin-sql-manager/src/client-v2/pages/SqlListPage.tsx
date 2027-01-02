@@ -23,7 +23,7 @@ export default function SqlListPage() {
   const t = useT();
   const toTitle = useTitle();
   const api = useSqlApi();
-  const { message, modal } = App.useApp();
+  const { message, modal, notification } = App.useApp();
   const [params, setParams] = useState<ListParams>({ page: 1, pageSize: 20 });
   const [selected, setSelected] = useState<SavedSql[]>([]);
   const [editing, setEditing] = useState<SavedSql>();
@@ -50,7 +50,7 @@ export default function SqlListPage() {
           ? t('Delete "{{title}}"?', { title: items[0].title || items[0].uid })
           : t('Delete {{count}} SQL?', { count: items.length }),
       content: t(
-        'The server checks saved references. It may miss UIDs built at runtime. Deleting a query still in use will break those scripts.',
+        'SQL manager does not check for references. Make sure no blocks or scripts still use the selected SQL. Deleting it removes role grants and causes any remaining calls to fail.',
       ),
       okText: t('Delete'),
       okButtonProps: { danger: true },
@@ -58,11 +58,16 @@ export default function SqlListPage() {
         try {
           await api.destroy(items.map((item) => item.uid));
         } catch {
-          // The API client displays the reference error. Keep the selection so the user can adjust it.
+          // The API client displays the error. Keep the selection so the user can retry.
           return;
         }
         setSelected([]);
         refresh();
+        notification.warning({
+          message: t('SQL deleted'),
+          description: t('Role grants were removed. Update any blocks or scripts that still use the deleted SQL.'),
+          duration: 8,
+        });
       },
     });
 

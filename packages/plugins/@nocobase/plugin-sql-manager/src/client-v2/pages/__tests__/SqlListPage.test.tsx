@@ -15,6 +15,9 @@ import type { ListParams } from '../../api';
 import SqlListPage from '../SqlListPage';
 
 let queries: string[];
+const destroy = vi.fn(async (uids: string[]) => {
+  queries = queries.filter((uid) => !uids.includes(uid));
+});
 
 vi.mock('../../locale', () => ({ useT: () => (key: string) => key, useTitle: () => (label: string) => label }));
 vi.mock('../../components/SqlDrawer', () => ({ SqlDrawer: () => null }));
@@ -28,13 +31,24 @@ vi.mock('../../api', () => ({
         .map((uid) => ({ uid, sql: 'select 1', roles: [], isChart: false }));
       return { items, total: matches.length };
     },
-    destroy: async (uids: string[]) => {
-      queries = queries.filter((uid) => !uids.includes(uid));
-    },
+    destroy,
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  destroy.mockClear();
+});
+
+async function respondToDelete(action: 'Delete' | 'Cancel') {
+  const dialog = within(await screen.findByRole('dialog'));
+  const warning = await dialog.findByText(/SQL manager does not check for references/);
+  await waitFor(() => expect(warning).toBeVisible());
+  expect(warning).toHaveTextContent(/removes role grants/);
+  expect(warning).toHaveTextContent(/remaining calls to fail/);
+  fireEvent.click(dialog.getByRole('button', { name: action }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
 
 it('clears the bulk delete selection when the search changes', async () => {
   queries = ['april', 'may'];
@@ -68,8 +82,42 @@ it('loads the previous page after deleting the only query on the last page', asy
   fireEvent.click(await screen.findByTitle('2'));
   const last = await screen.findByRole('row', { name: /report-21/ });
   fireEvent.click(within(last).getByRole('button', { name: 'Delete' }));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await respondToDelete('Delete');
+  await waitFor(() => expect(screen.getByText('SQL deleted')).toBeVisible());
+  expect(destroy).toHaveBeenCalledWith(['report-21']);
+  expect(screen.getByText(/Update any blocks or scripts/)).toBeVisible();
   await screen.findByText('report-1');
   expect(screen.getByText('report-20')).toBeVisible();
   expect(screen.queryByText('report-21')).toBeNull();
+});
+
+it('shows the deletion warning only after a successful bulk deletion', async () => {
+  queries = ['april', 'may'];
+  const { container } = render(
+    <App>
+      <SqlListPage />
+    </App>,
+  );
+  await screen.findByText('april');
+  const selectAll = screen.getAllByRole('checkbox')[0];
+  await waitFor(() => expect(selectAll).toBeEnabled());
+  fireEvent.click(selectAll);
+  const remove = container.querySelector('.anticon-delete').closest('button');
+  fireEvent.click(remove);
+  await respondToDelete('Cancel');
+  expect(destroy).not.toHaveBeenCalled();
+  expect(screen.queryByText('SQL deleted')).toBeNull();
+
+  destroy.mockRejectedValueOnce(new Error('Delete failed'));
+  fireEvent.click(remove);
+  await respondToDelete('Delete');
+  expect(destroy).toHaveBeenCalledWith(['april', 'may']);
+  expect(screen.queryByText('SQL deleted')).toBeNull();
+  expect(selectAll).toBeChecked();
+
+  fireEvent.click(remove);
+  await respondToDelete('Delete');
+  await waitFor(() => expect(screen.getByText('SQL deleted')).toBeVisible());
+  expect(screen.getAllByText(/Update any blocks or scripts/)).toHaveLength(1);
+  expect(queries).toEqual([]);
 });
