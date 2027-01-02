@@ -41,7 +41,6 @@ import { ButtonLink } from '#components/button-link';
 import { ApprovalForm } from '#components/approval-form';
 import { DefaultForm } from '#components/default-form';
 import { DocumentUpdated } from '#components/document-updated';
-import { ApprovalMark } from '#components/approval-mark';
 
 import { Avatar } from '#components/flow-diagram/node-visuals';
 import { groupNodes } from '#lib/container-steps';
@@ -66,6 +65,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
@@ -221,6 +221,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
       id={id}
       source={source}
       back={back}
+      showBack={!fromAdmin}
       onDocumentLoaded={setLoaded}
     />
   );
@@ -231,6 +232,8 @@ export interface DocumentDetailProps {
   readonly source: Partial<DocumentLinkState> | null;
   /** Where the way back leads, for a document on a page of its own. */
   readonly back?: string;
+  /** Shows the header back link when the shell does not already provide one (such as outside System settings). */
+  readonly showBack?: boolean;
   /** Told each version of the document the page shows, such as for a page that names it in its breadcrumb. */
   readonly onDocumentLoaded?: (document: ApprovalDocument) => void;
   /** Beside a list: shows the list again, on a screen that has room for one of the two. */
@@ -284,6 +287,7 @@ export function DocumentDetail({
   id,
   source,
   back = tasksPath('pending'),
+  showBack = true,
   onDocumentLoaded,
   onBack,
   onHandled,
@@ -478,6 +482,7 @@ export function DocumentDetail({
       document={data}
       events={events.data ?? []}
       back={back}
+      showBack={showBack}
       onBack={onBack}
       onHandled={onHandled}
       source={source}
@@ -552,9 +557,8 @@ function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
 }
 
 /**
- * Where a button shows: the task card, its "More" menu, the resubmit card, the page header, or only behind a
- * "More" menu (the header's on a desktop, the bottom bar's on a phone), so a destructive action is never one
- * click away.
+ * Where a button shows: the task card, its "More" menu, the resubmit card, the page header, or only behind the
+ * header's "More actions" menu (on both desktop and phone), so a destructive action is never one click away.
  */
 type Place = 'task' | 'taskMore' | 'resubmit' | 'header' | 'more';
 
@@ -631,6 +635,7 @@ function DocumentView({
   document,
   events,
   back,
+  showBack,
   onBack,
   onHandled,
   source,
@@ -643,6 +648,7 @@ function DocumentView({
   document: LoadedDocument;
   events: readonly ApprovalEventView[];
   back: string;
+  showBack: boolean;
   onBack: (() => void) | undefined;
   onHandled: (() => void) | undefined;
   source: Partial<DocumentLinkState> | null;
@@ -1273,6 +1279,8 @@ function DocumentView({
   const resubmitButtons = placed('resubmit');
   const headerButtons = placed('header');
   const tuckedButtons = placed('more');
+  const mobileButtons = buttons.filter((button) => button.place !== 'more');
+  const hasMobileBar = mobile && mobileButtons.length > 0;
 
   let taskCard: ReactElement | null = null;
   if (task) {
@@ -1439,17 +1447,16 @@ function DocumentView({
 
   return (
     <article ref={pageRef} className='@container/detail w-full'>
-      <header className='sticky top-0 z-20 flex flex-col gap-2 border-b bg-background/95 px-4 py-4 backdrop-blur md:px-6'>
-        <Back to={back} onBack={onBack} />
-        <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
-          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-            <ApprovalMark name={document.name} icon={document.icon} size='sm' />
-            <span className='truncate'>{document.name}</span>
-            <span className='font-mono text-xs'>
-              {documentReference(document)}
-            </span>
+      <header className='flex flex-col gap-2 border-b bg-background px-4 py-4 md:px-6'>
+        {showBack || onBack ? <Back to={back} onBack={onBack} /> : null}
+        <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
+          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+            <h1 className='min-w-0 text-lg leading-snug font-semibold break-words sm:text-xl'>
+              {document.title}
+            </h1>
+            <StatusBadge status={documentStatusKey(document)} />
           </div>
-          <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
+          <div className='flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {copy ? (
               <CopyToggle
                 key={copy.taskId + copy.status}
@@ -1477,85 +1484,85 @@ function DocumentView({
                 ))}
               </>
             ) : null}
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label={t('center.detail.copyLink')}
-              title={t('center.detail.copyLink')}
-              onClick={() => {
-                // The document's own address works for everyone who may see it, whichever list it is open in.
-                void copyText(
-                  new URL(documentHref, window.location.href).href,
-                ).then((ok) => {
-                  if (ok)
-                    toaster.show({
-                      type: 'success',
-                      title: t('center.detail.linkCopied'),
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('center.detail.moreActions')}
+                  />
+                }
+              >
+                <MoreHorizontal aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align='end'
+                className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
+              >
+                <DropdownMenuItem
+                  onClick={() => {
+                    // The document's own address works for everyone who may see it, whichever list it is open in.
+                    void copyText(
+                      new URL(documentHref, window.location.href).href,
+                    ).then((ok) => {
+                      if (ok)
+                        toaster.show({
+                          type: 'success',
+                          title: t('center.detail.linkCopied'),
+                        });
                     });
-                });
-              }}
-            >
-              <Link2 aria-hidden />
-            </Button>
-            {(!mobile && tuckedButtons.length) ||
-            (document.run &&
-              approvalClientSlots.documentDetailActions.length) ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label={t('center.detail.moreActions')}
-                    />
-                  }
+                  }}
                 >
-                  <MoreHorizontal aria-hidden />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align='end'
-                  className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
-                >
-                  {!mobile
-                    ? tuckedButtons.map((button) => (
-                        <DropdownMenuItem
-                          key={button.id}
-                          disabled={busy !== null}
-                          variant={
-                            button.variant === 'destructive'
-                              ? 'destructive'
-                              : 'default'
-                          }
-                          onClick={() => run(button.id)}
-                        >
-                          <span className='truncate'>{button.label}</span>
-                        </DropdownMenuItem>
-                      ))
-                    : null}
-                  {document.run
-                    ? approvalClientSlots.documentDetailActions.map(
-                        (Action) => (
-                          <Action
-                            {...slotProps}
-                            key={Action.displayName || Action.name}
-                          />
-                        ),
-                      )
-                    : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+                  <Link2 aria-hidden />
+                  <span>{t('center.detail.copyLink')}</span>
+                </DropdownMenuItem>
+                {document.run
+                  ? approvalClientSlots.documentDetailActions.map((Action) => (
+                      <Action
+                        {...slotProps}
+                        key={Action.displayName || Action.name}
+                      />
+                    ))
+                  : null}
+                {tuckedButtons.length ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    {tuckedButtons.map((button) => (
+                      <DropdownMenuItem
+                        key={button.id}
+                        disabled={busy !== null}
+                        variant={
+                          button.variant === 'destructive'
+                            ? 'destructive'
+                            : 'default'
+                        }
+                        onClick={() => run(button.id)}
+                      >
+                        <span className='truncate'>{button.label}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-        <div className='flex items-start gap-2'>
-          <h1 className='min-w-0 text-lg font-semibold break-words'>
-            {document.title}
-          </h1>
-          <StatusBadge status={documentStatusKey(document)} className='mt-1' />
-        </div>
-        <p className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+        <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground'>
+          <span className='inline-flex items-center gap-1.5'>
+            <span className='inline-flex h-5 items-center rounded border border-border px-1.5 text-xs font-normal whitespace-nowrap text-foreground'>
+              {document.name}
+            </span>
+            <span className='font-mono'>{documentReference(document)}</span>
+          </span>
+          {document.initiator || document.run ? (
+            <span
+              aria-hidden
+              className='hidden h-3 w-px bg-border sm:inline-block'
+            />
+          ) : null}
           {document.initiator ? (
-            <span className='flex items-center gap-1.5 text-foreground'>
+            <span className='inline-flex items-center gap-1.5 text-foreground'>
               <Avatar person={document.initiator} />
               <People people={[document.initiator]} />
             </span>
@@ -1566,6 +1573,12 @@ function DocumentView({
                 time: formatTime(document.run.startedAt, i18n.language).text,
               })}
             </span>
+          ) : null}
+          {currentNode || waitingSince ? (
+            <span
+              aria-hidden
+              className='hidden h-3 w-px bg-border sm:inline-block'
+            />
           ) : null}
           {currentNode ? (
             <span>
@@ -1587,9 +1600,14 @@ function DocumentView({
               })}
             </span>
           ) : null}
-        </p>
+        </div>
       </header>
-      <div className='flex flex-col gap-4 p-4 pb-28 md:p-6'>
+      <div
+        className={cn(
+          'flex flex-col gap-4 p-4 md:p-6',
+          hasMobileBar && 'pb-28',
+        )}
+      >
         {approvalClientSlots.documentBanners.map(
           ({ component: Banner, key }) => (
             <Banner key={key} document={document} />
@@ -1699,8 +1717,8 @@ function DocumentView({
           />
         </div>
       </div>
-      {buttons.length && mobile ? (
-        <MobileBar buttons={buttons} busy={busy} onRun={run} />
+      {hasMobileBar ? (
+        <MobileBar buttons={mobileButtons} busy={busy} onRun={run} />
       ) : null}
       {selected ? (
         <ExtensionDialog
@@ -1808,11 +1826,13 @@ function ActionButtons({
   buttons,
   busy,
   size = 'default',
+  buttonClassName,
   onRun,
 }: {
   buttons: readonly Button[];
   busy: string | null;
-  size?: 'default' | 'sm';
+  size?: 'default' | 'sm' | 'lg';
+  buttonClassName?: string;
   onRun: (id: string) => void;
 }): ReactElement {
   return (
@@ -1822,13 +1842,14 @@ function ActionButtons({
           key={button.id}
           variant={button.variant}
           size={size}
+          className={buttonClassName}
           disabled={busy !== null || Boolean(button.disabledReason)}
           title={button.disabledReason}
           data-action={button.id}
           onClick={() => onRun(button.id)}
         >
           {busy === button.id ? <Spinner /> : null}
-          {button.label}
+          <span className='truncate'>{button.label}</span>
         </Button>
       ))}
     </>
@@ -1862,8 +1883,9 @@ function DisabledReasons({
 }
 
 /**
- * Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". A button
- * placed only behind "More" (terminate) is never one of the two, however few buttons there are.
+ * Phone (ui.md 4.5): up to two full-width action buttons at the bottom, the main one rightmost; any extra actions
+ * fold into a compact "More" menu on the left. Destructive "more"-only actions (terminate) live in the header's
+ * "More actions" menu on both desktop and phone.
  */
 function MobileBar({
   buttons,
@@ -1875,34 +1897,34 @@ function MobileBar({
   onRun: (id: string) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const tucked = buttons.filter((button) => button.place === 'more');
-  const candidates = buttons.filter((button) => button.place !== 'more');
   const ordered = [
-    ...candidates.filter((button) => button.variant === 'default'),
-    ...candidates.filter(
+    ...buttons.filter((button) => button.variant === 'default'),
+    ...buttons.filter(
       (button) => button.variant !== 'default' && !button.disabledReason,
     ),
-    ...candidates.filter(
+    ...buttons.filter(
       (button) => button.variant !== 'default' && button.disabledReason,
     ),
   ];
-  const room = ordered.length + tucked.length > 2 ? 1 : 2;
-  const shown = ordered.slice(0, room);
-  const rest = [
-    ...ordered.filter((button) => !shown.includes(button)),
-    ...tucked,
-  ];
+  const shown = ordered.slice(0, 2);
+  const rest = ordered.slice(2);
   return (
     <div
-      className='fixed inset-x-0 bottom-0 z-20 border-t bg-background p-3'
+      className='fixed inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 border-t bg-background px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_10px_rgba(0,0,0,0.04)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.25)]'
       data-slot='approval-action-bar'
     >
       <DisabledReasons buttons={buttons} />
-      <div className='flex items-center justify-end gap-2'>
+      <div className='flex items-center gap-2'>
         {rest.length ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant='outline' className='mr-auto' />}
+              render={
+                <Button
+                  variant='ghost'
+                  size='lg'
+                  className='h-10 shrink-0 px-2.5 text-muted-foreground hover:text-foreground'
+                />
+              }
             >
               <MoreHorizontal aria-hidden />
               {t('center.detail.more')}
@@ -1929,6 +1951,8 @@ function MobileBar({
         <ActionButtons
           buttons={[...shown].reverse()}
           busy={busy}
+          size='lg'
+          buttonClassName='h-10 min-w-0 flex-1'
           onRun={onRun}
         />
       </div>

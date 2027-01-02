@@ -460,6 +460,35 @@ describe('an administrator on a document', () => {
     );
   });
 
+  it('omits the duplicate Back to list header link under System settings and puts Copy link inside More actions', async () => {
+    const serve = (call: ApiCall) => {
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document({ myTasks: [] }) };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      return Response.json({}, { status: 404 });
+    };
+    const settings = await open(`${DOCUMENTS_PATH}/7`, serve);
+    await screen.findByRole('heading', { name: 'Trip to Berlin' });
+    expect(screen.queryByRole('link', { name: 'Back to list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Copy link' }),
+    ).toBeInTheDocument();
+    settings.unmount();
+
+    await open('/approvals/7', serve);
+    await screen.findByRole('heading', { name: 'Trip to Berlin' });
+    expect(
+      screen.getByRole('link', { name: 'Back to list' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Copy link' }),
+    ).toBeInTheDocument();
+  });
+
   it('terminates a document with a reason and offers no transfer for someone else without an extension', async () => {
     const calls: ApiCall[] = [];
     const bobs = task({ id: '701', assignee: BOB, allowed: [] });
