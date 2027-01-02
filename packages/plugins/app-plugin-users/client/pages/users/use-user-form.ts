@@ -576,9 +576,18 @@ export function useUserForm<
           ...(canUpdate
             ? {
                 ...extra,
-                name: name.trim(),
-                email: email.trim(),
-                username: username.trim() || null,
+                // Send only the profile fields the viewer changed: the endpoint is a PATCH
+                // where omitted fields stay untouched, so a stale copy held by another open
+                // tab cannot overwrite a concurrent edit when this save goes through.
+                ...(name.trim() === (initial?.name ?? '')
+                  ? {}
+                  : { name: name.trim() }),
+                ...(email.trim() === (initial?.email ?? '')
+                  ? {}
+                  : { email: email.trim() }),
+                ...((username.trim() || null) === (initial?.username ?? null)
+                  ? {}
+                  : { username: username.trim() || null }),
               }
             : {}),
           ...(canAssign && Object.keys(changedRoles).length
