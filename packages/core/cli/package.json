@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/cli",
-  "version": "2.2.67",
+  "version": "2.2.68",
   "description": "NocoBase Command Line Tool",
   "type": "module",
   "main": "dist/generated/command-registry.js",
