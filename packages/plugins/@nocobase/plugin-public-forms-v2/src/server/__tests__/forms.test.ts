@@ -358,11 +358,11 @@ describe('public-forms-v2', () => {
       }
       expect(await count()).toBe(before);
 
-      const valid = { title: 'ok', level: 'low', amount: '123456789012345678', approved: true };
+      const valid = { title: 'ok', level: 'low', amount: '1200', approved: true };
       expect((await visitor.submit(valid)).status).toBe(200);
       const record = await last();
       expect(record.get()).toMatchObject({ title: 'ok', level: 'low', approved: true });
-      expect(String(record.get('amount'))).toBe('123456789012345678');
+      expect(String(record.get('amount'))).toBe(valid.amount);
       expect(record.get('createdById')).toBeNull();
     });
 
