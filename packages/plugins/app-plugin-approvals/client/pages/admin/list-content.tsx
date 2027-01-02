@@ -16,6 +16,7 @@ import {
   Search,
   Settings2,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -70,8 +71,10 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { useApprovalSlots } from '#extensions/slots';
+import {
+  useApprovalSlots,
+  type AdminFlowStateControl,
+} from '#extensions/slots';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
@@ -221,9 +224,11 @@ function Tag({
 function Issues({
   flow,
   onGo,
+  className,
 }: {
   flow: ApprovalFlowListItem;
   onGo: (path: string) => void;
+  className?: string;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
   const items: ReactElement[] = [];
@@ -267,8 +272,52 @@ function Issues({
     );
   }
   return items.length ? (
-    <div className='mt-1.5 flex flex-wrap gap-1'>{items}</div>
+    <div className={cn('mt-1.5 flex flex-wrap gap-1', className)}>{items}</div>
   ) : null;
+}
+
+function FlowSearchInput({
+  value,
+  placeholder,
+  clearLabel,
+  className,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  clearLabel: string;
+  className?: string;
+  onChange: (next: string) => void;
+}): ReactElement {
+  return (
+    <div className={cn('relative', className)}>
+      <Search
+        aria-hidden
+        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+      />
+      <Input
+        type='search'
+        className={cn(
+          'pl-8 [&::-webkit-search-cancel-button]:hidden',
+          value && 'pr-8',
+        )}
+        value={value}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value ? (
+        <button
+          type='button'
+          aria-label={clearLabel}
+          className='absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+          onClick={() => onChange('')}
+        >
+          <X aria-hidden className='size-3.5' />
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 function VersionCell({
@@ -378,12 +427,44 @@ function Initiators({
   );
 }
 
+function FlowStatusBadge({
+  enabled,
+  className,
+}: {
+  enabled: boolean;
+  className?: string;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        enabled
+          ? 'bg-(--status-success-background) text-(--status-success)'
+          : 'bg-muted text-muted-foreground',
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'size-1.5 rounded-full',
+          enabled ? 'bg-(--status-success)' : 'bg-muted-foreground/60',
+        )}
+      />
+      {t(enabled ? 'admin.status.enabled' : 'admin.status.disabled')}
+    </span>
+  );
+}
+
 function DefaultState({
   flow,
   canPublish,
+  render,
 }: {
   flow: ApprovalFlowListItem;
   canPublish: boolean;
+  render?: (control: AdminFlowStateControl) => ReactNode;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
@@ -392,21 +473,32 @@ function DefaultState({
     await api.activate(flow.key, version.no, version.revision, true);
     await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
   });
+  if (render) {
+    return (
+      <>
+        {render({
+          checked: flow.enabled,
+          busy,
+          disabled: !canPublish || busy,
+          onChange: (enabled) => void change(enabled),
+        })}
+      </>
+    );
+  }
+  if (!canPublish) return <FlowStatusBadge enabled={flow.enabled} />;
   return (
     <div
-      className='inline-flex items-center gap-2 whitespace-nowrap'
+      className='inline-flex items-center'
+      title={t(flow.enabled ? 'admin.status.enabled' : 'admin.status.disabled')}
       onClick={(event) => event.stopPropagation()}
     >
       <Switch
         size='sm'
         checked={flow.enabled}
-        disabled={!canPublish || busy}
+        disabled={busy}
         aria-label={t('admin.list.flowSwitch', { name: flow.name })}
         onCheckedChange={(enabled) => void change(enabled)}
       />
-      <span className='text-sm'>
-        {t(flow.enabled ? 'admin.status.enabled' : 'admin.status.disabled')}
-      </span>
     </div>
   );
 }
@@ -414,24 +506,59 @@ function DefaultState({
 function State({
   flow,
   canPublish,
+  size = 'sm',
 }: {
   flow: ApprovalFlowListItem;
   canPublish: boolean;
+  size?: 'sm' | 'default';
 }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
   const approvalClientSlots = useApprovalSlots();
   const CustomState = approvalClientSlots.adminFlowState;
-  if (CustomState) return <CustomState flow={flow} canPublish={canPublish} />;
-  return <DefaultState flow={flow} canPublish={canPublish} />;
+  const render = (control: AdminFlowStateControl): ReactNode =>
+    canPublish ? (
+      <div
+        className={cn(
+          'inline-flex shrink-0 items-center',
+          size === 'default' && 'min-h-7 px-0.5',
+        )}
+        title={t(
+          flow.enabled ? 'admin.status.enabled' : 'admin.status.disabled',
+        )}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Switch
+          size={size}
+          checked={control.checked}
+          disabled={control.disabled}
+          aria-label={t('admin.list.flowSwitch', { name: flow.name })}
+          onCheckedChange={control.onChange}
+        />
+      </div>
+    ) : (
+      <FlowStatusBadge
+        enabled={flow.enabled}
+        className={size === 'default' ? 'text-[11px]' : undefined}
+      />
+    );
+  if (CustomState) {
+    return (
+      <CustomState flow={flow} canPublish={canPublish} render={render} />
+    );
+  }
+  return <DefaultState flow={flow} canPublish={canPublish} render={render} />;
 }
 
 function RowMenu({
   flow,
   onRefresh,
   onExportError,
+  compact = false,
 }: {
   flow: ApprovalFlowListItem;
   onRefresh: () => void;
   onExportError: (error: unknown) => void;
+  compact?: boolean;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
   const DeleteDialog = approvalClientSlots.deleteDialog ?? DeleteApprovalDialog;
@@ -450,7 +577,7 @@ function RowMenu({
           render={
             <Button
               variant='ghost'
-              size='icon'
+              size={compact ? 'icon-sm' : 'icon'}
               aria-label={t('admin.list.menu.label', { name: flow.name })}
               onClick={(event) => event.stopPropagation()}
             />
@@ -568,22 +695,22 @@ function Stat({
 }): ReactElement {
   const hasAlert = alert && value > 0;
   const className = cn(
-    'group/stat flex flex-col rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
+    'group/stat flex min-w-0 flex-col px-4 py-2.5 text-left transition-colors',
     hasAlert
       ? active
-        ? 'bg-destructive/5 ring-2 ring-destructive'
-        : 'bg-destructive/5 ring-destructive/40'
+        ? 'bg-destructive/10 shadow-[inset_0_-2px_0_0_var(--destructive)]'
+        : 'bg-destructive/5'
       : active
-        ? 'ring-2 ring-primary'
-        : 'ring-foreground/10',
+        ? 'bg-primary/8 shadow-[inset_0_-2px_0_0_var(--primary)]'
+        : undefined,
     onClick &&
       (hasAlert
-        ? !active && 'hover:ring-destructive/70'
-        : !active && 'hover:ring-foreground/30'),
+        ? !active && 'hover:bg-destructive/10'
+        : !active && 'hover:bg-muted/50'),
   );
   const content = (
     <>
-      <div className='flex items-center gap-1.5 text-xs text-muted-foreground md:text-sm'>
+      <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
         <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
         <span className='truncate'>{label}</span>
         {navigates && onClick ? (
@@ -595,25 +722,99 @@ function Stat({
       </div>
       <div
         className={cn(
-          'mt-1 text-2xl font-semibold tabular-nums',
-          hasAlert && 'text-destructive',
+          'mt-1 text-xl leading-tight font-semibold tabular-nums',
+          hasAlert
+            ? 'text-destructive'
+            : active
+              ? 'text-primary'
+              : 'text-foreground',
         )}
       >
         {value}
       </div>
-      <div className='mt-0.5 hidden text-xs text-muted-foreground sm:block'>
-        {hint}
-      </div>
     </>
   );
   if (!onClick) {
-    return <div className={className}>{content}</div>;
+    return (
+      <div title={hint} className={className}>
+        {content}
+      </div>
+    );
   }
   return (
     <button
       type='button'
+      title={hint}
       aria-pressed={navigates ? undefined : active}
-      className={cn(className, 'cursor-pointer')}
+      className={cn(
+        className,
+        'cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
+      )}
+      onClick={onClick}
+    >
+      {content}
+    </button>
+  );
+}
+
+function CompactStat({
+  label,
+  value,
+  dot,
+  alert = false,
+  active = false,
+  navigates = false,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  dot: string;
+  alert?: boolean;
+  active?: boolean;
+  navigates?: boolean;
+  onClick?: () => void;
+}): ReactElement {
+  const hasAlert = alert && value > 0;
+  const className = cn(
+    'flex min-w-0 flex-col items-center justify-center gap-0.5 px-1.5 py-2 text-center transition-colors',
+    hasAlert
+      ? active
+        ? 'bg-destructive/12'
+        : 'bg-destructive/5'
+      : active
+        ? 'bg-primary/10'
+        : undefined,
+    onClick && 'cursor-pointer active:bg-muted/70',
+  );
+  const content = (
+    <>
+      <span
+        className={cn(
+          'text-base leading-tight font-semibold tabular-nums',
+          hasAlert
+            ? 'text-destructive'
+            : active
+              ? 'text-primary'
+              : 'text-foreground',
+        )}
+      >
+        {value}
+      </span>
+      <span className='flex max-w-full items-center gap-1 text-[11px] leading-tight text-muted-foreground'>
+        <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot)} />
+        <span className='truncate'>{label}</span>
+        {navigates && onClick ? (
+          <ArrowUpRight aria-hidden className='size-2.5 shrink-0 opacity-75' />
+        ) : null}
+      </span>
+    </>
+  );
+  if (!onClick) return <div className={className}>{content}</div>;
+  return (
+    <button
+      type='button'
+      aria-pressed={navigates ? undefined : active}
+      className={className}
       onClick={onClick}
     >
       {content}
@@ -624,11 +825,13 @@ function Stat({
 function Stats({
   flows,
   status,
+  mobile = false,
   onStatus,
   onDocuments,
 }: {
   flows: readonly ApprovalFlowListItem[];
   status: StatusFilter;
+  mobile?: boolean;
   onStatus: (status: StatusFilter) => void;
   onDocuments: (() => void) | null;
 }): ReactElement {
@@ -640,8 +843,43 @@ function Stats({
   const attention = flows.filter(needsAttention).length;
   const toggle = (next: StatusFilter) =>
     onStatus(status === next ? 'all' : next);
+  if (mobile) {
+    return (
+      <div className='grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
+        <CompactStat
+          label={t('admin.list.stats.enabled')}
+          value={on}
+          dot='bg-(--status-success)'
+          active={status === 'on'}
+          onClick={() => toggle('on')}
+        />
+        <CompactStat
+          label={t('admin.list.inFlight')}
+          value={inFlight}
+          dot='bg-primary'
+          navigates
+          onClick={onDocuments ?? undefined}
+        />
+        <CompactStat
+          label={t('admin.list.stats.drafts')}
+          value={drafts}
+          dot='bg-(--status-warning)'
+          active={status === 'draft'}
+          onClick={() => toggle('draft')}
+        />
+        <CompactStat
+          label={t('admin.list.stats.attention')}
+          value={attention}
+          dot='bg-destructive'
+          alert
+          active={status === 'attn'}
+          onClick={() => toggle('attn')}
+        />
+      </div>
+    );
+  }
   return (
-    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+    <div className='grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
       <Stat
         label={t('admin.list.stats.enabled')}
         value={on}
@@ -687,99 +925,155 @@ function FlowCard({
   roleTitle,
   scopeTitle,
   canPublish,
+  canViewDocuments,
   onOpen,
   onGo,
-  menu,
+  onRefresh,
+  onExportError,
 }: {
   flow: ApprovalFlowListItem;
   roleTitle: (key: string) => string;
   scopeTitle: (key: string) => string;
   canPublish: boolean;
+  canViewDocuments: boolean;
   onOpen: () => void;
   onGo: (path: string) => void;
-  menu: ReactNode;
+  onRefresh: () => void;
+  onExportError: (error: unknown) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  // Only an installed designer makes the version page a place to design; without one it shows the version.
-  const designs = useApprovalSlots().versionWorkbench !== undefined;
   const drafts = editableOtherVersions(flow);
+  const newestDraft = drafts[0];
+  const draftPath = newestDraft
+    ? designerPath(flow.key, newestDraft.no, 'flow')
+    : undefined;
+  const missingInitiators = noInitiators(flow);
+  const initiatorNames = flow.initiators.allUsers
+    ? t('admin.start.allUsers')
+    : (() => {
+        const items = [
+          ...flow.initiators.roles.map((role) =>
+            t('admin.people.role', { role: roleTitle(role) }),
+          ),
+          ...flow.initiators.users.map((user) => user.nickname),
+          ...(flow.initiators.conditionTypes ?? []).map((type) =>
+            scopeTitle(type),
+          ),
+        ];
+        if (!items.length) return '';
+        const shown = items.slice(0, 2).join(t('center.people.separator'));
+        return items.length > 2 ? `${shown} +${items.length - 2}` : shown;
+      })();
+  const subline =
+    flow.category && initiatorNames
+      ? `${flow.category} (${initiatorNames})`
+      : flow.category || initiatorNames || flow.description || '';
+  const initiatorsPath = `${designerPath(flow.key, flow.currentVersion.no, 'basic')}#approval-initiators`;
+
   return (
     <li
-      className={cn(
-        'rounded-xl bg-card p-3 text-card-foreground ring-1 ring-foreground/10',
-        !flow.enabled && 'opacity-80',
-      )}
+      className='cursor-pointer rounded-xl bg-card px-3 py-2.5 text-card-foreground ring-1 ring-foreground/10 transition-colors active:bg-muted/40'
       data-flow={flow.key}
+      onClick={onOpen}
     >
-      <div className='flex gap-3'>
-        <ApprovalMark name={flow.name} icon={flow.icon} />
-        <div className='min-w-0 flex-1'>
-          <div className='flex flex-wrap items-center gap-1.5 font-medium'>
-            {flow.name}
-            {flow.category ? <Tag>{flow.category}</Tag> : null}
-          </div>
-          {flow.description ? (
-            <div className='truncate text-xs text-muted-foreground'>
-              {flow.description}
-            </div>
-          ) : null}
-          <Issues flow={flow} onGo={onGo} />
+      <div className='flex items-start gap-2.5'>
+        <div className={cn('pt-0.5', !flow.enabled && 'opacity-60')}>
+          <ApprovalMark name={flow.name} icon={flow.icon} />
         </div>
-        {menu}
-      </div>
-      <dl className='mt-3 grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2 text-sm'>
-        <div>
-          <dt className='text-xs text-muted-foreground'>
-            {t('admin.list.version')}
-          </dt>
-          <dd className='flex flex-wrap items-center gap-1'>
-            <span className='tabular-nums'>
-              {matches(flow, 'pending')
-                ? t('delivery.unpublished', { no: flow.currentVersion.no })
-                : `V${flow.currentVersion.no}`}
-            </span>
-            {matches(flow, 'pending') && (
-              <span className='text-xs text-(--status-warning)'>
-                {t('admin.list.unpublishedHint')}
-              </span>
-            )}
-            {drafts.length ? (
-              <span className='text-xs text-(--status-warning)'>
-                ,{' '}
-                {drafts.length === 1 && drafts[0]
-                  ? t('admin.list.draftVersion', { no: drafts[0].no })
-                  : t('admin.list.draftPending', { count: drafts.length })}
-              </span>
-            ) : null}
-          </dd>
-        </div>
-        <div>
-          <dt className='text-xs text-muted-foreground'>
-            {t('admin.list.inFlight')}
-          </dt>
-          <dd className='tabular-nums'>{flow.inFlight}</dd>
-        </div>
-        <div className='col-span-2'>
-          <dt className='mb-0.5 text-xs text-muted-foreground'>
-            {t('admin.list.initiators')}
-          </dt>
-          <dd>
-            <Initiators
+        <div className='min-w-0 flex-1 space-y-1'>
+          <div className='flex items-center gap-2'>
+            <a
+              href={designerPath(flow.key, flow.currentVersion.no, 'flow')}
+              className={cn(
+                'min-w-0 flex-1 truncate text-sm font-medium',
+                !flow.enabled && 'text-muted-foreground',
+              )}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (isPlainLeftClick(event)) {
+                  event.preventDefault();
+                  onOpen();
+                }
+              }}
+            >
+              {flow.name}
+            </a>
+            <State flow={flow} canPublish={canPublish} size='default' />
+            <RowMenu
               flow={flow}
-              roleTitle={roleTitle}
-              scopeTitle={scopeTitle}
-              onGo={onGo}
+              onRefresh={onRefresh}
+              onExportError={onExportError}
+              compact
             />
-          </dd>
-        </div>
-      </dl>
-      <div className='mt-3 flex items-center justify-between'>
-        <State flow={flow} canPublish={canPublish} />
-        <Button size='sm' variant='outline' onClick={onOpen}>
-          {designs ? t('admin.list.menu.design') : t('admin.list.open')}
-        </Button>
-      </div>
-    </li>
+          </div>
+              {subline ? (
+                <p className='truncate text-xs text-muted-foreground'>
+                  {subline}
+                </p>
+              ) : null}
+              <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
+                <span className='font-medium text-foreground tabular-nums'>
+                  {matches(flow, 'pending')
+                    ? t('delivery.unpublished', { no: flow.currentVersion.no })
+                    : `V${flow.currentVersion.no}`}
+                </span>
+                {drafts.length && draftPath ? (
+                  <a
+                    href={draftPath}
+                    className='font-medium whitespace-nowrap text-(--status-warning) hover:underline'
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (isPlainLeftClick(event)) {
+                        event.preventDefault();
+                        onGo(draftPath);
+                      }
+                    }}
+                  >
+                    {drafts.length === 1 && newestDraft
+                      ? t('admin.list.draftVersion', { no: newestDraft.no })
+                      : t('admin.list.draftPending', { count: drafts.length })}
+                  </a>
+                ) : null}
+                {flow.inFlight > 0 ? (
+                  canViewDocuments ? (
+                    <a
+                      href={documentsOf(flow.key)}
+                      className='font-medium whitespace-nowrap text-primary tabular-nums hover:underline'
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (isPlainLeftClick(event)) {
+                          event.preventDefault();
+                          onGo(documentsOf(flow.key));
+                        }
+                      }}
+                    >
+                      {flow.inFlight} {t('admin.list.inFlight')}
+                    </a>
+                  ) : (
+                    <span className='whitespace-nowrap tabular-nums'>
+                      {flow.inFlight} {t('admin.list.inFlight')}
+                    </span>
+                  )
+                ) : null}
+                {matches(flow, 'pending') ? (
+                  <span className='text-(--status-warning)'>
+                    {t('admin.list.unpublishedHint')}
+                  </span>
+                ) : null}
+                {missingInitiators ? (
+                  <Tag
+                    tone='danger'
+                    href={initiatorsPath}
+                    onNavigate={() => onGo(initiatorsPath)}
+                  >
+                    {t('admin.list.noInitiators')}
+                  </Tag>
+                ) : null}
+              </div>
+              <Issues flow={flow} onGo={onGo} />
+            </div>
+          </div>
+        </li>
   );
 }
 
@@ -955,34 +1249,36 @@ export default function ApprovalAdminListPage(): ReactElement {
     );
   else if (mobile)
     body = (
-      <ul className='space-y-3'>
+      <ul className='space-y-2'>
         {shown.map((flow) => (
           <FlowCard
             canPublish={access.publish}
+            canViewDocuments={access.documents}
             key={flow.key}
             flow={flow}
             roleTitle={roleTitle}
             scopeTitle={scopeTitle}
             onOpen={() => open(flow)}
             onGo={go}
-            menu={menu(flow)}
+            onRefresh={refresh}
+            onExportError={setExportError}
           />
         ))}
       </ul>
     );
   else
     body = (
-      <div className='overflow-hidden rounded-xl ring-1 ring-foreground/10'>
+      <div className='overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className='pl-4'>{t('admin.list.approval')}</TableHead>
               <TableHead>{t('admin.list.version')}</TableHead>
-              <TableHead className='text-right'>
-                {t('admin.list.inFlight')}
-              </TableHead>
+              <TableHead>{t('admin.list.inFlight')}</TableHead>
               <TableHead>{t('admin.list.initiators')}</TableHead>
-              <TableHead>{t('admin.list.status')}</TableHead>
+              <TableHead className='whitespace-nowrap'>
+                {t(access.publish ? 'admin.basic.enabled' : 'admin.basic.status')}
+              </TableHead>
               <TableHead className='w-12' />
             </TableRow>
           </TableHeader>
@@ -995,11 +1291,11 @@ export default function ApprovalAdminListPage(): ReactElement {
                 onClick={() => open(flow)}
               >
                 <TableCell className='max-w-96 py-3 pl-4 whitespace-normal'>
-                  <div className='flex gap-3'>
+                  <div className='flex items-center gap-3'>
                     <div className={cn(!flow.enabled && 'opacity-70')}>
                       <ApprovalMark name={flow.name} icon={flow.icon} />
                     </div>
-                    <div className='min-w-0'>
+                    <div className='min-w-0 flex-1'>
                       <div className='flex flex-wrap items-center gap-1.5'>
                         <a
                           href={designerPath(
@@ -1021,7 +1317,30 @@ export default function ApprovalAdminListPage(): ReactElement {
                         >
                           {flow.name}
                         </a>
-                        {flow.category ? <Tag>{flow.category}</Tag> : null}
+                        {flow.category ? (
+                          <button
+                            type='button'
+                            aria-pressed={category === flow.category}
+                            title={t('admin.basic.category')}
+                            className={cn(
+                              'inline-flex h-5 cursor-pointer items-center rounded border px-1.5 text-xs font-normal whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                              category === flow.category
+                                ? 'border-primary/40 bg-primary/10 text-primary'
+                                : 'border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                            )}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              updateSearch({
+                                category:
+                                  category === flow.category
+                                    ? undefined
+                                    : flow.category,
+                              });
+                            }}
+                          >
+                            {flow.category}
+                          </button>
+                        ) : null}
                       </div>
                       {flow.description ? (
                         <div
@@ -1031,14 +1350,14 @@ export default function ApprovalAdminListPage(): ReactElement {
                           {flow.description}
                         </div>
                       ) : null}
-                      <Issues flow={flow} onGo={go} />
                     </div>
                   </div>
+                  <Issues flow={flow} onGo={go} className='pl-12' />
                 </TableCell>
                 <TableCell>
                   <VersionCell flow={flow} onGo={go} />
                 </TableCell>
-                <TableCell className='text-right tabular-nums'>
+                <TableCell className='tabular-nums'>
                   {flow.inFlight && access.documents ? (
                     <a
                       href={documentsOf(flow.key)}
@@ -1077,9 +1396,6 @@ export default function ApprovalAdminListPage(): ReactElement {
             ))}
           </TableBody>
         </Table>
-        <div className='border-t px-4 py-2 text-xs text-muted-foreground'>
-          {t('admin.list.footer')}
-        </div>
       </div>
     );
   const pageHeaderActions =
@@ -1137,6 +1453,7 @@ export default function ApprovalAdminListPage(): ReactElement {
         <Stats
           flows={flows}
           status={status}
+          mobile={mobile}
           onStatus={(next) =>
             updateSearch({ status: next === 'all' ? undefined : next })
           }
@@ -1148,22 +1465,13 @@ export default function ApprovalAdminListPage(): ReactElement {
           mobile ? (
             <div className='space-y-2'>
               <div className='flex items-center gap-2'>
-                <div className='relative min-w-0 flex-1'>
-                  <Search
-                    aria-hidden
-                    className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-                  />
-                  <Input
-                    type='search'
-                    className='pl-8'
-                    value={q}
-                    placeholder={t('admin.list.search')}
-                    aria-label={t('admin.list.search')}
-                    onChange={(event) =>
-                      updateSearch({ q: event.target.value || undefined })
-                    }
-                  />
-                </div>
+                <FlowSearchInput
+                  className='min-w-0 flex-1'
+                  value={q}
+                  placeholder={t('admin.list.search')}
+                  clearLabel={t('center.filters.clearSearch')}
+                  onChange={(next) => updateSearch({ q: next || undefined })}
+                />
                 <MobileFilterSheet
                   title={t('admin.documents.filters')}
                   count={filterCount}
@@ -1280,36 +1588,77 @@ export default function ApprovalAdminListPage(): ReactElement {
                 </MobileFilterSheet>
               </div>
               {filtered ? (
-                <p className='text-xs text-muted-foreground tabular-nums'>
-                  {t('admin.list.shown', {
-                    count: shown.length,
-                    total: flows.length,
-                  })}
-                </p>
+                <div className='flex items-center justify-between gap-2'>
+                  <p className='text-xs text-muted-foreground tabular-nums'>
+                    {t('admin.list.shown', {
+                      count: shown.length,
+                      total: flows.length,
+                    })}
+                  </p>
+                  {shown.length > 0 ? (
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      className='h-6 px-2 text-xs'
+                      onClick={() =>
+                        updateSearch({
+                          category: undefined,
+                          status: undefined,
+                          q: undefined,
+                        })
+                      }
+                    >
+                      {t('admin.list.clearFilters')}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ) : (
             <div className='flex flex-wrap items-center gap-2'>
+              <FlowSearchInput
+                className='min-w-52 flex-1 sm:max-w-72'
+                value={q}
+                placeholder={t('admin.list.search')}
+                clearLabel={t('center.filters.clearSearch')}
+                onChange={(next) => updateSearch({ q: next || undefined })}
+              />
               {categories.length ? (
-                <Tabs
+                <Select
+                  items={[
+                    { value: ALL, label: t('admin.list.all') },
+                    ...categories.map((entry) => ({
+                      value: entry,
+                      label: entry,
+                    })),
+                  ]}
                   value={category}
                   onValueChange={(value) =>
                     updateSearch({
                       category:
-                        String(value) === ALL ? undefined : String(value),
+                        !value || value === ALL ? undefined : String(value),
                     })
                   }
-                  className='max-w-full overflow-x-auto'
                 >
-                  <TabsList>
-                    <TabsTrigger value={ALL}>{t('admin.list.all')}</TabsTrigger>
+                  <SelectTrigger
+                    className='w-fit min-w-32 max-w-full'
+                    aria-label={t('admin.basic.category')}
+                  >
+                    <span className='text-muted-foreground'>
+                      {t('admin.basic.category')}
+                    </span>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>{t('admin.list.all')}</SelectItem>
                     {categories.map((entry) => (
-                      <TabsTrigger key={entry} value={entry}>
+                      <SelectItem key={entry} value={entry}>
                         {entry}
-                      </TabsTrigger>
+                      </SelectItem>
                     ))}
-                  </TabsList>
-                </Tabs>
+                  </SelectContent>
+                </Select>
               ) : null}
               <Select
                 items={STATUS_FILTERS.map((value) => ({
@@ -1327,7 +1676,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                 }
               >
                 <SelectTrigger
-                  className='w-fit min-w-36 max-w-full'
+                  className='w-fit min-w-32 max-w-full'
                   aria-label={t('admin.list.statusFilter.label')}
                 >
                   <SelectValue />
@@ -1355,7 +1704,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                 }
               >
                 <SelectTrigger
-                  className='w-fit min-w-36 max-w-full'
+                  className='w-fit min-w-32 max-w-full'
                   aria-label={t('admin.list.sort.label')}
                 >
                   <SelectValue />
@@ -1368,29 +1717,31 @@ export default function ApprovalAdminListPage(): ReactElement {
                   ))}
                 </SelectContent>
               </Select>
-              <div className='relative w-full sm:ml-auto sm:w-64'>
-                <Search
-                  aria-hidden
-                  className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-                />
-                <Input
-                  type='search'
-                  className='pl-8'
-                  value={q}
-                  placeholder={t('admin.list.search')}
-                  aria-label={t('admin.list.search')}
-                  onChange={(event) =>
-                    updateSearch({ q: event.target.value || undefined })
-                  }
-                />
-              </div>
               {filtered ? (
-                <span className='text-xs text-muted-foreground tabular-nums'>
-                  {t('admin.list.shown', {
-                    count: shown.length,
-                    total: flows.length,
-                  })}
-                </span>
+                <div className='ml-auto flex items-center gap-2'>
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {t('admin.list.shown', {
+                      count: shown.length,
+                      total: flows.length,
+                    })}
+                  </span>
+                  {shown.length > 0 ? (
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      onClick={() =>
+                        updateSearch({
+                          category: undefined,
+                          status: undefined,
+                          q: undefined,
+                        })
+                      }
+                    >
+                      {t('admin.list.clearFilters')}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           )

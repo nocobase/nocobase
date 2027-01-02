@@ -104,9 +104,18 @@ export interface AdminDocumentsActionProps {
   readonly onRefresh: () => void;
 }
 
+export interface AdminFlowStateControl {
+  readonly checked: boolean;
+  readonly busy: boolean;
+  readonly disabled: boolean;
+  readonly onChange: (enabled: boolean) => void;
+}
+
 export interface AdminFlowStateProps {
   readonly flow: ApprovalFlowListItem;
   readonly canPublish: boolean;
+  /** Renders custom controls (such as a status pill and row-menu toggle on phones) while keeping dialogs mounted. */
+  readonly render?: (control: AdminFlowStateControl) => ReactNode;
 }
 
 export interface AdminQueueProps {

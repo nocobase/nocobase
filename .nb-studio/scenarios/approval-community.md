@@ -236,7 +236,7 @@ function: Community approval management
   {
     "key": "approvals.community-flow-card",
     "title": "A community edition administrator opens a flow from its card on a phone",
-    "expected": "Open on the flow card displays the current version on the phone."
+    "expected": "Tapping the flow card or its title displays the current version on the phone."
   },
   {
     "key": "approvals.disable",

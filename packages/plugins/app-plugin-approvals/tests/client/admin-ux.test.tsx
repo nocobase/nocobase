@@ -13,7 +13,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -395,5 +395,247 @@ describe('admin UX fixes', () => {
     await waitFor(() => {
       expect(screen.queryByRole('tablist')).toBeNull();
     });
+  });
+
+  it('filters by clicking a category badge, clears search explicitly, and uses Enabled header with a switch', async () => {
+    const flows = [
+      {
+        ...pendingFlow,
+        key: 'leave',
+        name: 'Leave request',
+        category: 'HR',
+        enabled: true,
+        initiators: { allUsers: true, roles: [], users: [] },
+        currentVersion: { ...pendingFlow.currentVersion, state: 'active' },
+      },
+      {
+        ...pendingFlow,
+        id: 2,
+        key: 'expense',
+        name: 'Expense claim',
+        category: 'Finance',
+        enabled: false,
+        initiators: { allUsers: true, roles: [], users: [] },
+      },
+    ];
+    setupApp(
+      <Routes>
+        <Route
+          path='/settings/approvals/flows'
+          element={<ApprovalFlowsListPage />}
+        />
+      </Routes>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('permissions'))
+          return grants(['view', 'publish', 'manage'], ['view']);
+        if (call.path === 'approvalFlows')
+          return { meta: { editable: true }, data: flows };
+        return { data: {} };
+      },
+    );
+
+    expect(
+      await screen.findByRole('columnheader', { name: 'Enabled' }),
+    ).toBeInTheDocument();
+    const expenseRow = screen.getByText('Expense claim').closest('tr')!;
+    expect(
+      within(expenseRow).getByRole('switch', { name: 'Enable Expense claim' }),
+    ).not.toBeChecked();
+    expect(within(expenseRow).queryByText('Disabled')).toBeNull();
+
+    // Clicking the category pill toggles category filtering and offers a one-click reset.
+    const hrButton = within(
+      screen.getByText('Leave request').closest('tr')!,
+    ).getByRole('button', { name: 'HR' });
+    fireEvent.click(hrButton);
+    await waitFor(() => expect(screen.queryByText('Expense claim')).toBeNull());
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Expense claim')).toBeInTheDocument();
+
+    // Typing in the search box shows an explicit clear-search button.
+    const searchBox = screen.getByRole('searchbox', {
+      name: 'Search by name, key or description',
+    });
+    fireEvent.change(searchBox, { target: { value: 'Expense' } });
+    await waitFor(() => expect(screen.queryByText('Leave request')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(await screen.findByText('Leave request')).toBeInTheDocument();
+    expect(searchBox).toHaveValue('');
+  });
+
+  it('shows Status header and read-only badges without publish permission on desktop and mobile', async () => {
+    const flows = [
+      {
+        ...pendingFlow,
+        enabled: true,
+        initiators: { allUsers: true, roles: [], users: [] },
+        currentVersion: { ...pendingFlow.currentVersion, state: 'active' },
+      },
+      {
+        ...pendingFlow,
+        id: 2,
+        key: 'expense',
+        name: 'Expense claim',
+        category: 'Finance',
+        enabled: false,
+        initiators: { allUsers: true, roles: [], users: [] },
+      },
+    ];
+    const renderView = () =>
+      setupApp(
+        <Routes>
+          <Route
+            path='/settings/approvals/flows'
+            element={<ApprovalFlowsListPage />}
+          />
+        </Routes>,
+        '/settings/approvals/flows',
+        (call) => {
+          if (call.path.includes('permissions'))
+            return grants(['view'], ['view']);
+          if (call.path === 'approvalFlows')
+            return { meta: { editable: false }, data: flows };
+          return { data: {} };
+        },
+      );
+
+    const desktop = await renderView();
+    expect(
+      await screen.findByRole('columnheader', { name: 'Status' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(
+      within(screen.getByText('Leave request').closest('tr')!).getByText(
+        'Enabled',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByText('Expense claim').closest('tr')!).getByText(
+        'Disabled',
+      ),
+    ).toBeInTheDocument();
+    desktop.unmount();
+
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media === '(max-width: 767px)',
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await renderView();
+      const card = (await screen.findByText('Expense claim')).closest('li')!;
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByRole('switch')).toBeNull();
+      expect(within(card).getByText('Disabled')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders compact mobile cards with a direct switch, no duplicate menu switch, and inline clear filters', async () => {
+    const calls: ApiCall[] = [];
+    const flows = [
+      {
+        ...pendingFlow,
+        enabled: false,
+        initiators: { allUsers: true, roles: [], users: [] },
+      },
+      {
+        ...pendingFlow,
+        id: 2,
+        key: 'expense',
+        name: 'Expense claim',
+        category: 'Finance',
+        enabled: true,
+        inFlight: 3,
+        initiators: { allUsers: true, roles: [], users: [] },
+        currentVersion: { ...pendingFlow.currentVersion, state: 'active' },
+      },
+    ];
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media === '(max-width: 767px)',
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      setupApp(
+        <Routes>
+          <Route
+            path='/settings/approvals/flows'
+            element={<ApprovalFlowsListPage />}
+          />
+          <Route path='*' element={<Address />} />
+        </Routes>,
+        '/settings/approvals/flows',
+        (call) => {
+          calls.push(call);
+          if (call.path.includes('permissions'))
+            return grants(['view', 'publish', 'manage'], ['view']);
+          if (call.path === 'approvalFlows' && call.method === 'GET')
+            return { meta: { editable: true }, data: flows };
+          if (
+            call.path === 'approvalFlows/leave/versions/1/enable' &&
+            call.method === 'POST'
+          ) {
+            return {
+              data: { ...pendingFlow.currentVersion, state: 'active' },
+            };
+          }
+          return { data: {} };
+        },
+      );
+
+      const leaveCard = (await screen.findByText('Leave request')).closest(
+        'li',
+      )!;
+      expect(screen.queryByRole('table')).toBeNull();
+
+      // Toggling the card switch activates the flow without opening the card.
+      const cardSwitch = within(leaveCard).getByRole('switch', {
+        name: /Leave request/i,
+      });
+      fireEvent.click(cardSwitch);
+      await waitFor(() => {
+        expect(
+          calls.some(
+            (call) =>
+              call.method === 'POST' &&
+              call.path === 'approvalFlows/leave/versions/1/enable',
+          ),
+        ).toBe(true);
+      });
+      expect(screen.getByText('Leave request')).toBeInTheDocument();
+
+      // The row menu omits any duplicate enable switch.
+      fireEvent.click(
+        within(leaveCard).getByRole('button', {
+          name: 'More actions for Leave request',
+        }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Design the flow' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+
+      // Searching on mobile shows inline result count and Clear filters.
+      fireEvent.change(
+        screen.getByRole('searchbox', {
+          name: 'Search by name, key or description',
+        }),
+        { target: { value: 'Expense' } },
+      );
+      await waitFor(() =>
+        expect(screen.queryByText('Leave request')).toBeNull(),
+      );
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(await screen.findByText('Leave request')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
