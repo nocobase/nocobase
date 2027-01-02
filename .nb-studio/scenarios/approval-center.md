@@ -63,7 +63,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
-    "expected": "On a phone, after scrolling down a list and opening an approval or a draft, the header shows a back arrow and the approval's title, or the draft's approval name. Both the arrow and the phone's Back gesture show the same list, not Waiting for me, at the same position with the same search and the items loaded so far. Between 768 and 1023 pixels, the list in the header's breadcrumb does the same. One more Back leaves the list, also after the approval closed by itself because it was decided. An approval opened from a link shows its list when the arrow is tapped. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "expected": "On a phone, after scrolling down a list and opening an approval or a draft, the header shows a back arrow and the approval's title, or the draft's approval name. Both the arrow and the phone's Back gesture show the same list, not Waiting for me, at the same position with the same search and the items loaded so far. Between 768 and 1023 pixels, the list does the same from the header's breadcrumb, which holds it in the menu between Approvals and the title. One more Back leaves the list, also after the approval closed by itself because it was decided. An approval opened from a link shows its list when the arrow is tapped. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
     "permission": true
   },
   {
