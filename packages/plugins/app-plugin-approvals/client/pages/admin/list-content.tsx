@@ -542,9 +542,7 @@ function State({
       />
     );
   if (CustomState) {
-    return (
-      <CustomState flow={flow} canPublish={canPublish} render={render} />
-    );
+    return <CustomState flow={flow} canPublish={canPublish} render={render} />;
   }
   return <DefaultState flow={flow} canPublish={canPublish} render={render} />;
 }
@@ -801,7 +799,10 @@ function CompactStat({
         {value}
       </span>
       <span className='flex max-w-full items-center gap-1 text-[11px] leading-tight text-muted-foreground'>
-        <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot)} />
+        <span
+          aria-hidden
+          className={cn('size-1.5 shrink-0 rounded-full', dot)}
+        />
         <span className='truncate'>{label}</span>
         {navigates && onClick ? (
           <ArrowUpRight aria-hidden className='size-2.5 shrink-0 opacity-75' />
@@ -844,8 +845,9 @@ function Stats({
   const toggle = (next: StatusFilter) =>
     onStatus(status === next ? 'all' : next);
   if (mobile) {
+    // Columns follow their labels: equal quarters cut the longest one on a 375px screen.
     return (
-      <div className='grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
+      <div className='grid grid-cols-[repeat(4,auto)] divide-x divide-border overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
         <CompactStat
           label={t('admin.list.stats.enabled')}
           value={on}
@@ -1006,74 +1008,72 @@ function FlowCard({
               compact
             />
           </div>
-              {subline ? (
-                <p className='truncate text-xs text-muted-foreground'>
-                  {subline}
-                </p>
-              ) : null}
-              <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
-                <span className='font-medium text-foreground tabular-nums'>
-                  {matches(flow, 'pending')
-                    ? t('delivery.unpublished', { no: flow.currentVersion.no })
-                    : `V${flow.currentVersion.no}`}
+          {subline ? (
+            <p className='truncate text-xs text-muted-foreground'>{subline}</p>
+          ) : null}
+          <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
+            <span className='font-medium text-foreground tabular-nums'>
+              {matches(flow, 'pending')
+                ? t('delivery.unpublished', { no: flow.currentVersion.no })
+                : `V${flow.currentVersion.no}`}
+            </span>
+            {drafts.length && draftPath ? (
+              <a
+                href={draftPath}
+                className='font-medium whitespace-nowrap text-(--status-warning) hover:underline'
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (isPlainLeftClick(event)) {
+                    event.preventDefault();
+                    onGo(draftPath);
+                  }
+                }}
+              >
+                {drafts.length === 1 && newestDraft
+                  ? t('admin.list.draftVersion', { no: newestDraft.no })
+                  : t('admin.list.draftPending', { count: drafts.length })}
+              </a>
+            ) : null}
+            {flow.inFlight > 0 ? (
+              canViewDocuments ? (
+                <a
+                  href={documentsOf(flow.key)}
+                  className='font-medium whitespace-nowrap text-primary tabular-nums hover:underline'
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (isPlainLeftClick(event)) {
+                      event.preventDefault();
+                      onGo(documentsOf(flow.key));
+                    }
+                  }}
+                >
+                  {flow.inFlight} {t('admin.list.inFlight')}
+                </a>
+              ) : (
+                <span className='whitespace-nowrap tabular-nums'>
+                  {flow.inFlight} {t('admin.list.inFlight')}
                 </span>
-                {drafts.length && draftPath ? (
-                  <a
-                    href={draftPath}
-                    className='font-medium whitespace-nowrap text-(--status-warning) hover:underline'
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      if (isPlainLeftClick(event)) {
-                        event.preventDefault();
-                        onGo(draftPath);
-                      }
-                    }}
-                  >
-                    {drafts.length === 1 && newestDraft
-                      ? t('admin.list.draftVersion', { no: newestDraft.no })
-                      : t('admin.list.draftPending', { count: drafts.length })}
-                  </a>
-                ) : null}
-                {flow.inFlight > 0 ? (
-                  canViewDocuments ? (
-                    <a
-                      href={documentsOf(flow.key)}
-                      className='font-medium whitespace-nowrap text-primary tabular-nums hover:underline'
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (isPlainLeftClick(event)) {
-                          event.preventDefault();
-                          onGo(documentsOf(flow.key));
-                        }
-                      }}
-                    >
-                      {flow.inFlight} {t('admin.list.inFlight')}
-                    </a>
-                  ) : (
-                    <span className='whitespace-nowrap tabular-nums'>
-                      {flow.inFlight} {t('admin.list.inFlight')}
-                    </span>
-                  )
-                ) : null}
-                {matches(flow, 'pending') ? (
-                  <span className='text-(--status-warning)'>
-                    {t('admin.list.unpublishedHint')}
-                  </span>
-                ) : null}
-                {missingInitiators ? (
-                  <Tag
-                    tone='danger'
-                    href={initiatorsPath}
-                    onNavigate={() => onGo(initiatorsPath)}
-                  >
-                    {t('admin.list.noInitiators')}
-                  </Tag>
-                ) : null}
-              </div>
-              <Issues flow={flow} onGo={onGo} />
-            </div>
+              )
+            ) : null}
+            {matches(flow, 'pending') ? (
+              <span className='text-(--status-warning)'>
+                {t('admin.list.unpublishedHint')}
+              </span>
+            ) : null}
+            {missingInitiators ? (
+              <Tag
+                tone='danger'
+                href={initiatorsPath}
+                onNavigate={() => onGo(initiatorsPath)}
+              >
+                {t('admin.list.noInitiators')}
+              </Tag>
+            ) : null}
           </div>
-        </li>
+          <Issues flow={flow} onGo={onGo} />
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -1277,7 +1277,9 @@ export default function ApprovalAdminListPage(): ReactElement {
               <TableHead>{t('admin.list.inFlight')}</TableHead>
               <TableHead>{t('admin.list.initiators')}</TableHead>
               <TableHead className='whitespace-nowrap'>
-                {t(access.publish ? 'admin.basic.enabled' : 'admin.basic.status')}
+                {t(
+                  access.publish ? 'admin.basic.enabled' : 'admin.basic.status',
+                )}
               </TableHead>
               <TableHead className='w-12' />
             </TableRow>
