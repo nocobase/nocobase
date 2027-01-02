@@ -38,6 +38,31 @@ export function pathOf(model: FlowModel, key: string): string[] {
   return path;
 }
 
+/** The result of a step as conditions read it: what it marks as `numbers` stops being text. */
+export function stepOutput(
+  outcome: string | null,
+  result: { readonly values?: unknown; readonly numbers?: readonly string[] },
+): { outcome: string | null; values?: unknown } {
+  const { values, numbers } = result;
+  if (!numbers?.length || !values || typeof values !== 'object')
+    return { outcome, values };
+  const names = new Set(numbers);
+  return {
+    outcome,
+    values: Object.fromEntries(
+      Object.entries(values).map(([name, value]: [string, unknown]) => [
+        name,
+        names.has(name) &&
+        typeof value === 'string' &&
+        value.trim() !== '' &&
+        !Number.isNaN(Number(value))
+          ? Number(value)
+          : value,
+      ]),
+    ),
+  };
+}
+
 export interface BranchChoice {
   readonly branch: CompiledBranch | undefined;
   /** Conditions that could not be evaluated, taken as not holding (architecture.md section 3.3). */

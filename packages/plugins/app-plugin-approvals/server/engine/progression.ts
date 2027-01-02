@@ -22,7 +22,7 @@ import type {
 import { numericDocumentValues } from '../documents/fields.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { matchChildren, chooseBranch, nodeAfter } from './flow.js';
+import { matchChildren, chooseBranch, nodeAfter, stepOutput } from './flow.js';
 import { type EventAction, type NodeRunRow, type TaskRow } from './rows.js';
 
 import { fail } from './errors.js';
@@ -79,10 +79,7 @@ export class Progression {
         for (const branch of node.container?.branches ?? [])
           steps.set(branch.key, { outcome: null });
       if (row.status === 'completed')
-        steps.set(row.nodeKey, {
-          outcome: row.outcome,
-          values: row.ext?.values,
-        });
+        steps.set(row.nodeKey, stepOutput(row.outcome, row.ext ?? {}));
     }
     return {
       values: numericDocumentValues(op.model, record),
@@ -250,11 +247,13 @@ export class Progression {
     }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
     const values = result.kind === 'complete' ? result.values : undefined;
+    const numbers = result.kind === 'complete' ? result.numbers : undefined;
     const ext =
       values || result.cause
         ? {
             ...nodeRun.ext,
             ...(values ? { values } : {}),
+            ...(values && numbers?.length ? { numbers } : {}),
             ...(result.cause ? { cause: result.cause } : {}),
           }
         : undefined;

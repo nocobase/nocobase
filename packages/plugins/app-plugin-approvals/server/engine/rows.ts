@@ -47,6 +47,8 @@ export interface NodeRunRow {
     | (JsonObject & {
         containerRunId?: string;
         values?: JsonObject;
+        /** The names in `values` that conditions read as numbers (`NodeResult.numbers`). */
+        numbers?: string[];
         cause?: JsonObject;
         missingAtEntry?: boolean;
       })

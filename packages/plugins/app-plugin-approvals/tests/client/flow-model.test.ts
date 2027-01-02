@@ -43,6 +43,14 @@ it('reads a condition that excludes options as a row and writes it back', () => 
   }
 });
 
+it('keeps the value of a text field as text, and leaves an empty check alone', () => {
+  const code = 'steps.seal.values.code';
+  const source = `${code} == "123" and ${code} in ["1", "true"] and ${code} != null and values.total > 5`;
+  const condition = simpleCondition(source)!;
+  expect(conditionSource(condition, (field) => field === code)).toBe(source);
+  expect(conditionSource(condition)).toContain(`${code} == 123`);
+});
+
 it.each([
   'not (not (values.tags hasAny ["a"]))',
   'not (values.tags hasAll ["a"])',

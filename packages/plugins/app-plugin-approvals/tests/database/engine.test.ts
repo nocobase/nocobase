@@ -65,6 +65,84 @@ const env = (nodes: Record<string, string[]>) => ({
 });
 
 describe('engine', () => {
+  it('compares results marked as numbers by value and other results as text', async () => {
+    extensions.nodeTypes.set('quote', {
+      type: 'quote',
+      schema: { type: 'object' },
+      outcomes: ['ok'],
+      resultFields: () => ({ amount: 'number', code: 'string' }),
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const quote = (key: string) => ({
+      type: 'quote',
+      key,
+      name: key,
+      config: {},
+    });
+    const when = (name: string) =>
+      `steps.first.values.${name} > steps.second.values.${name}`;
+    await h.install(
+      flowPackage({
+        nodes: [
+          quote('first'),
+          quote('second'),
+          {
+            type: 'branch',
+            key: 'gate',
+            branches: [
+              { key: 'amount', when: when('amount'), nodes: [approve('fin')] },
+              { key: 'code', when: when('code'), nodes: [approve('mgr')] },
+              { key: 'no', else: true, nodes: [] },
+            ],
+          },
+        ],
+      }),
+    );
+    const result = (amount: string, code: string) => ({
+      kind: 'complete' as const,
+      outcome: 'ok',
+      values: { amount, code },
+      numbers: ['amount'],
+    });
+    const model = await h.engine.startable('purchase', USERS.lin);
+    for (const [first, second, branch] of [
+      [result('900.00', '10'), result('1000.00', '10'), 'no'],
+      [result('1000.00', '10'), result('900.00', '10'), 'amount'],
+      [result('900.0', '9'), result('900.00', '10'), 'code'],
+    ] as const) {
+      const step = { amount: 'fin', code: 'mgr', no: undefined }[branch];
+      const path = await h.engine.previewPath(
+        model,
+        {},
+        USERS.lin,
+        undefined,
+        [],
+        false,
+        new Map([
+          ['first', first],
+          ['second', second],
+        ]),
+      );
+      expect(path[2]?.nodeKey).toBe(step);
+      const id = await h.draft();
+      await h.submit(id);
+      for (const answer of [first, second]) {
+        const row = (await h.nodeRuns(id)).find((r) => r.status === 'active')!;
+        await h.engine.kernel.resumeNode({
+          nodeRunId: String(row.id),
+          requestId: requestId(),
+          result: answer,
+        });
+      }
+      const rows = await h.nodeRuns(id);
+      expect(rows.find((r) => r.nodeKey === 'gate')?.outcome).toBe(branch);
+      expect(rows[0].ext?.values).toEqual(first.values);
+    }
+  });
+
   it('commits plugin values, changes and cancellation once and arbitrates a racing withdrawal', async () => {
     const ended: string[] = [];
     extensions.onDocumentEnd.add(async (event) => {

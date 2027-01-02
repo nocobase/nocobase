@@ -2,7 +2,7 @@ import type { CompiledNode, FlowModel } from '../compiler/index.js';
 import { numericDocumentValues } from '../documents/fields.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { matchChildren, chooseBranch, nodeAfter } from './flow.js';
+import { matchChildren, chooseBranch, nodeAfter, stepOutput } from './flow.js';
 import { type NodeRunRow } from './rows.js';
 
 import { text } from './titles.js';
@@ -52,7 +52,7 @@ export class PathPreview {
             'Undeclared approval node outcome.',
           );
         if (result.save) record = { ...record, ...result.save };
-        outputs.set(node.key, result);
+        outputs.set(node.key, stepOutput(result.outcome, result));
         return {};
       }
       const preview = await plugin.preview?.(node.compiled, {
@@ -72,10 +72,7 @@ export class PathPreview {
         for (const branch of visit.container?.branches ?? [])
           outputs.set(branch.key, { outcome: null });
       if (row.status === 'completed')
-        outputs.set(row.nodeKey, {
-          outcome: row.outcome,
-          values: row.ext?.values,
-        });
+        outputs.set(row.nodeKey, stepOutput(row.outcome, row.ext ?? {}));
       else if (row.status === 'active' && visit?.type === 'plugin') {
         if (row.ext?.missingAtEntry) return [];
         // A running container has already selected its children. The document may have changed since entry.

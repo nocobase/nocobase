@@ -10,6 +10,10 @@ import type { JsonSchema } from '../shared/schemas/types.js';
 import type { ApprovalCheckContext } from './definitions/check.js';
 import type { NodeRunRow } from './engine/rows.js';
 import type { Viewer } from './documents/views/shared.js';
+import type { ValueType } from '../shared/expressions.js';
+
+/** Result name to its type, as conditions read it. */
+export type ResultFieldTypes = Readonly<Record<string, ValueType | 'relation'>>;
 
 export type NodeResult =
   | { kind: 'wait' }
@@ -18,6 +22,8 @@ export type NodeResult =
       outcome: string;
       comment?: string;
       values?: JsonObject;
+      /** The names in `values` that hold a number as text, such as a decimal. Conditions read them as numbers. */
+      numbers?: string[];
       save?: JsonObject;
       cause?: JsonObject;
     }
@@ -77,9 +83,13 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   };
   /** Opt in only for results safe for every document viewer. */
   publishResults?: boolean;
-  resultFields?(
-    config: C,
-  ): Readonly<Record<string, import('../shared/expressions.js').ValueType>>;
+  resultFields?(config: C): Readonly<Record<string, ValueType>>;
+  /**
+   * The types of the same results when telling them takes reading something else, such as another approval's form. The
+   * check before a version is used prefers them to `resultFields`, which answers whoever cannot wait. A `relation` is a
+   * person, a file or a record, which a condition cannot compare.
+   */
+  resolveResultFields?(this: void, config: C): Promise<ResultFieldTypes>;
   hasProcessed?(
     this: void,
     db: DatabaseConnection,

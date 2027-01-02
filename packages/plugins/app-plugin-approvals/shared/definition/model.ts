@@ -114,6 +114,11 @@ export function modelValueType(field: ModelField): ValueType | 'relation' {
   }
 }
 
+/** How a condition reads the whole field: one that holds several values is a list. */
+export function conditionValueType(field: ModelField): ValueType | 'relation' {
+  return field.items ? 'list' : modelValueType(field);
+}
+
 export function modelFieldAt(
   model: ApprovalModel | undefined,
   path: string,
