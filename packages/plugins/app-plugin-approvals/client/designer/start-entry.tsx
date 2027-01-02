@@ -101,7 +101,7 @@ export function StartEntryPreview({
   const { t } = useApprovalFlowsTranslation();
   return (
     <div
-      className='grid min-w-0 gap-2.5 rounded-xl border border-dashed bg-muted/40 p-3.5'
+      className='grid min-w-0 grid-cols-1 gap-2.5 rounded-xl border border-dashed bg-muted/40 p-3.5'
       data-slot='approval-preview'
     >
       <p className='text-xs font-medium text-muted-foreground'>
