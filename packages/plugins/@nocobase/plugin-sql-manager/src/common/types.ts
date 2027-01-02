@@ -21,14 +21,6 @@ export type SavedSql = {
   roles: string[];
 };
 
-export type SqlValues = {
-  uid?: string;
-  title?: string;
-  dataSourceKey?: string;
-  sql?: string;
-  previous?: { sql: string; dataSourceKey: string | null };
-};
-
 export type Option = { value: string; label: string };
 
-export type SqlOptions = { canEdit: boolean; canRun: boolean; roles: Option[]; dataSources: Option[] };
+export type SqlOptions = { canEdit: boolean; roles: Option[]; dataSources: Option[] };

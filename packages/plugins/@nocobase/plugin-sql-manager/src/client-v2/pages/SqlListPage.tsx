@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
 import { App, Button, Card, Input, Space, Table, type TableColumnsType, Tag } from 'antd';
 import dayjs from 'dayjs';
@@ -26,7 +26,7 @@ export default function SqlListPage() {
   const { message, modal } = App.useApp();
   const [params, setParams] = useState<ListParams>({ page: 1, pageSize: 20 });
   const [selected, setSelected] = useState<SavedSql[]>([]);
-  const [editing, setEditing] = useState<SavedSql | 'new'>();
+  const [editing, setEditing] = useState<SavedSql>();
   const { data, loading, refresh } = useRequest(() => api.list(params), { refreshDeps: [params] });
   const { data: options } = useRequest(api.options);
   const deletable = selected.filter((item) => !item.isChart);
@@ -39,11 +39,18 @@ export default function SqlListPage() {
         items.length === 1
           ? t('Delete "{{title}}"?', { title: items[0].title || items[0].uid })
           : t('Delete {{count}} SQL?', { count: items.length }),
-      content: t('Code that still runs it will fail.'),
+      content: t(
+        'The server checks saved references. It may miss UIDs built at runtime. Deleting a query still in use will break those scripts.',
+      ),
       okText: t('Delete'),
       okButtonProps: { danger: true },
       onOk: async () => {
-        await api.destroy(items.map((item) => item.uid));
+        try {
+          await api.destroy(items.map((item) => item.uid));
+        } catch {
+          // The API client displays the reference error. Keep the selection so the user can adjust it.
+          return;
+        }
         setSelected([]);
         refresh();
       },
@@ -93,7 +100,7 @@ export default function SqlListPage() {
       render: (_, item) => (
         <Space size={12}>
           <Button type="link" style={{ padding: 0 }} onClick={() => setEditing(item)}>
-            {t(item.isChart || !options?.canEdit ? 'View' : 'Edit')}
+            {t(options?.canEdit ? 'Rename' : 'View')}
           </Button>
           {item.isChart || !options?.canEdit ? null : (
             <Button type="link" style={{ padding: 0 }} onClick={() => remove([item])}>
@@ -126,9 +133,6 @@ export default function SqlListPage() {
           >
             {t('Delete')}
           </Button>
-          <Button disabled={!options?.canEdit} type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
-            {t('Add SQL')}
-          </Button>
         </Space>
       </div>
       <Table<SavedSql>
@@ -151,12 +155,7 @@ export default function SqlListPage() {
         }}
       />
       {editing ? (
-        <SqlDrawer
-          item={editing === 'new' ? undefined : editing}
-          options={options}
-          onClose={() => setEditing(undefined)}
-          onSaved={handleSaved}
-        />
+        <SqlDrawer item={editing} options={options} onClose={() => setEditing(undefined)} onSaved={handleSaved} />
       ) : null}
     </Card>
   );

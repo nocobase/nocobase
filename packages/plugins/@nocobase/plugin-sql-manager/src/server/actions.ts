@@ -8,10 +8,11 @@
  */
 
 import type { Context, Next } from '@nocobase/actions';
-import type { Model } from '@nocobase/database';
+import { type Model, Op } from '@nocobase/database';
 import type { Application } from '@nocobase/server';
 import { FlowModelRepository } from '@nocobase/plugin-flow-engine/server';
-import { NAMESPACE, SQL_TITLE_MAX_LENGTH, type Option, type SavedSql, type SqlValues } from '../common/types';
+import { findSqlReference } from './references';
+import { NAMESPACE, SQL_TITLE_MAX_LENGTH, type Option, type SavedSql } from '../common/types';
 
 export function createActions(app: Application) {
   const { db } = app;
@@ -19,7 +20,7 @@ export function createActions(app: Application) {
     ctx.throw(status, ctx.t(key, { ns: [NAMESPACE, 'client'] }));
   const canEdit = (ctx: Context) => !!ctx.can({ resource: 'flowSql', action: 'save' });
 
-  // A chart owns the query with its model UID. This only determines which editor can change the SQL.
+  // Chart queries are owned by chart models with the same UID.
   async function chartUids(uids: string[]) {
     const models = await db.getModel('flowModels').findAll({ attributes: ['uid', 'options'], where: { uid: uids } });
     const charts = new Set<string>();
@@ -57,32 +58,6 @@ export function createActions(app: Application) {
     });
   }
 
-  function readValues(ctx: Context, isNew: boolean) {
-    if (!canEdit(ctx)) ctx.throw(403);
-    const input = ctx.action.params.values ?? {};
-    const { uid, title, sql, dataSourceKey, previous }: SqlValues = input;
-    if (
-      input.roles !== undefined ||
-      [title, sql, dataSourceKey].some((item) => item !== undefined && typeof item !== 'string')
-    )
-      fail(ctx, 'The values are not valid');
-    if (isNew ? !sql?.trim() : sql !== undefined && !sql.trim()) fail(ctx, 'SQL is required');
-    if (title && Array.from(title.trim()).length > SQL_TITLE_MAX_LENGTH) fail(ctx, 'The title is too long');
-    if (dataSourceKey !== undefined && !app.dataSourceManager.dataSources.has(dataSourceKey))
-      fail(ctx, 'The data source does not exist');
-    if (isNew && uid !== undefined && (typeof uid !== 'string' || !/^[\w-]{1,100}$/.test(uid)))
-      fail(ctx, 'A UID consists of letters, digits, "_" and "-"');
-    return {
-      uid,
-      previous,
-      values: {
-        ...(title !== undefined ? { title: title.trim() || null } : {}),
-        ...(sql !== undefined ? { sql } : {}),
-        ...(dataSourceKey !== undefined ? { dataSourceKey } : {}),
-      },
-    };
-  }
-
   return {
     async list(ctx: Context, next: Next) {
       const { search } = ctx.action.params;
@@ -116,54 +91,56 @@ export function createActions(app: Application) {
       }
       ctx.body = {
         canEdit: canEdit(ctx),
-        canRun: !!ctx.can({ resource: 'flowSql', action: 'run' }),
         roles: roles.map((role) => ({ value: role.get('name'), label: role.get('title') || role.get('name') })),
         dataSources,
       };
       await next();
     },
 
-    async create(ctx: Context, next: Next) {
-      const { uid, values } = readValues(ctx, true);
-      if (uid && ((await chartUids([uid])).has(uid) || (await db.getRepository('flowSql').count({ filter: { uid } }))))
-        fail(ctx, 'This UID is already in use');
-      const record = await db.getRepository('flowSql').create({ values: uid ? { uid, ...values } : values });
-      ctx.body = { uid: record.get('uid') };
-      await next();
-    },
-
     async update(ctx: Context, next: Next) {
-      const { values, previous } = readValues(ctx, false);
-      const uid = ctx.action.params.filterByTk;
-      if (typeof uid !== 'string') ctx.throw(400);
-      const editingSql = values.sql !== undefined || values.dataSourceKey !== undefined;
-      if (editingSql && (await chartUids([uid])).has(uid))
-        fail(ctx, 'The SQL of a chart is edited in the settings of the chart');
-      await db.sequelize.transaction(async (transaction) => {
-        const row = await db
-          .getModel('flowSql')
-          .findOne({ where: { uid }, lock: transaction.LOCK.UPDATE, transaction });
-        if (!row) fail(ctx, 'This SQL no longer exists', 404);
-        if (
-          editingSql &&
-          (!previous ||
-            previous.sql !== row.get('sql') ||
-            previous.dataSourceKey !== (row.get('dataSourceKey') ?? null))
-        ) {
-          fail(ctx, 'The SQL has changed. Refresh and try again.', 409);
-        }
-        await row.update(values, { transaction });
-      });
+      if (!canEdit(ctx)) ctx.throw(403);
+      const { filterByTk: uid, values } = ctx.action.params;
+      if (typeof uid !== 'string' || !uid || typeof values?.title !== 'string' || Object.keys(values).length !== 1) {
+        fail(ctx, 'Only the SQL name can be changed');
+      }
+      const title = values.title.trim();
+      if (Array.from(title).length > SQL_TITLE_MAX_LENGTH) fail(ctx, 'The title is too long');
+      const query = await db.getRepository('flowSql').findOne({ filterByTk: uid });
+      if (!query) fail(ctx, 'This SQL no longer exists', 404);
+      await query.update({ title: title || null });
       ctx.body = 'ok';
       await next();
     },
 
     async destroy(ctx: Context, next: Next) {
       if (!canEdit(ctx)) ctx.throw(403);
-      const uids = [ctx.action.params.filterByTk ?? []].flat();
+      const { filterByTk, values } = ctx.action.params;
+      const uids = Array.isArray(filterByTk) ? filterByTk : [filterByTk];
       if (!uids.length || !uids.every((uid) => typeof uid === 'string' && uid)) ctx.throw(400);
-      if ((await chartUids(uids)).size) fail(ctx, 'The SQL of a chart is deleted together with the chart');
-      await db.getRepository('flowSql').destroy({ filter: { uid: { $in: uids } } });
+      if (values?.confirmed !== true) fail(ctx, 'Confirm deletion after checking for dynamic references');
+      await db.sequelize.transaction(async (transaction) => {
+        const rows = await db.getModel('flowSql').findAll({
+          attributes: ['uid'],
+          where: { uid: { [Op.in]: uids } },
+          order: [['uid', 'ASC']],
+          lock: transaction.LOCK.UPDATE,
+          transaction,
+        });
+        const targets = new Set(rows.map((row) => row.get('uid') as string));
+        if (uids.some((uid) => !targets.has(uid))) fail(ctx, 'This SQL no longer exists', 404);
+
+        const reference = await findSqlReference(db, targets, transaction);
+        if (reference) {
+          ctx.throw(
+            409,
+            ctx.t('Cannot delete SQL {{uid}}. It is referenced by model {{modelUid}}.', {
+              ns: [NAMESPACE, 'client'],
+              ...reference,
+            }),
+          );
+        }
+        await db.getRepository('flowSql').destroy({ filter: { uid: { $in: uids } }, transaction });
+      });
       ctx.body = 'ok';
       await next();
     },

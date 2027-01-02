@@ -47,6 +47,8 @@ describe('SQL manager', () => {
     return { status: response.status, data: response.body.data, message: response.body.errors?.[0]?.message };
   }
 
+  const remove = (filterByTk: string | string[]) => call(root, 'destroy', { confirmed: true }, { filterByTk });
+
   async function list(params = {}) {
     const response = await root.get('/sqlManager:list').query({ pageSize: 100, ...params });
     expect(response.status).toBe(200);
@@ -134,11 +136,12 @@ describe('SQL manager', () => {
     expect((await call(member, 'list')).status).toBe(403);
     expect((await call(designer, 'list')).status).toBe(403);
     expect((await call(manager, 'list')).status).toBe(200);
-    expect((await call(manager, 'options')).data).toMatchObject({ canEdit: false, canRun: false });
-    expect((await call(root, 'options')).data).toMatchObject({ canEdit: true, canRun: true });
-    expect((await call(manager, 'create', { sql: 'select 1' })).status).toBe(403);
+    expect((await call(manager, 'options')).data).toMatchObject({ canEdit: false });
+    const options = (await call(root, 'options')).data;
+    expect(options.canEdit).toBe(true);
+    expect(options).not.toHaveProperty('canRun');
     expect((await call(manager, 'update', { title: 'Not saved' }, { filterByTk: 'old-report' })).status).toBe(403);
-    expect((await call(manager, 'destroy', {}, { filterByTk: 'old-report' })).status).toBe(403);
+    expect((await call(manager, 'destroy', { confirmed: true }, { filterByTk: 'old-report' })).status).toBe(403);
     expect((await manager.post('/flowSql:run').send({ sql: 'select 1' })).status).toBe(403);
     expect(
       (await manager.post('/flowSqlPermissions:authorize').send({ uids: ['old-report'], roleName: 'm', allowed: true }))
@@ -147,12 +150,18 @@ describe('SQL manager', () => {
     expect(await statusOf(manager, 'old-report')).toBe(403);
   });
 
+  it('does not expose creation through SQL manager even to root', async () => {
+    const before = await app.db.getRepository('flowSql').count();
+    expect((await call(root, 'create', { uid: 'not-created', sql: 'select 2' })).status).toBe(404);
+    expect((await call(root, 'create', { sql: 'select 2' })).status).toBe(404);
+    expect(await app.db.getRepository('flowSql').count()).toBe(before);
+  });
+
   it('stores titles on the query and shares name searches with the role editor', async () => {
     expect(app.db.getCollection('flowSqlTitles')).toBeFalsy();
     const uid = 'created-query';
     const values = { uid, title: 'Balance', sql: 'select 2 as n', dataSourceKey: 'main' };
-    expect((await call(root, 'create', values)).data).toMatchObject({ uid });
-    expect((await call(root, 'create', values)).status).toBe(400);
+    expect((await root.resource('flowSql').save({ values })).status).toBe(200);
     expect(await statusOf(member, uid)).toBe(403);
     expect((await list({ search: 'Balance' }))[0]).toMatchObject(values);
     expect(await permissions('Balance')).toMatchObject([{ uid, title: 'Balance', allowed: false }]);
@@ -160,13 +169,10 @@ describe('SQL manager', () => {
     expect((await list({ search: 'Totals' }))[0]).toMatchObject({ uid, title: 'Totals' });
     expect(await permissions('Balance')).toEqual([]);
     expect(await permissions('Totals')).toMatchObject([{ uid, title: 'Totals' }]);
-    expect((await call(root, 'destroy', {}, { filterByTk: [uid] })).status).toBe(200);
+    expect((await remove([uid])).status).toBe(200);
     expect(await find(uid)).toBeUndefined();
     await save(uid);
     expect(await find(uid)).toMatchObject({ title: null, roles: [] });
-    const auto = await call(root, 'create', { sql: 'select 10 as n' });
-    expect(auto.status).toBe(200);
-    expect(auto.data.uid).toBeTruthy();
   });
 
   it('keeps omitted titles, clears blank names and respects the flowSql column length', async () => {
@@ -189,12 +195,20 @@ describe('SQL manager', () => {
     const uid = 'shared-quarterly',
       params = { filterByTk: uid };
     await save(uid);
-    const previous = { sql: 'select 1 as n', dataSourceKey: null };
     expect((await grant(uid, true)).status).toBe(200);
     await root.resource('flowSql').save({ values: { uid, sql: 'select 27 as n', dataSourceKey: 'main' } });
     expect((await call(root, 'update', { title: 'Annual' }, params)).status).toBe(200);
-    expect((await call(root, 'update', { roles: [] }, params)).status).toBe(400);
-    expect((await call(root, 'update', { previous, title: 'Stale', sql: 'select 2 as n' }, params)).status).toBe(409);
+    for (const invalid of [
+      {},
+      { title: null },
+      { title: 'Wrong', roles: [] },
+      { title: 'Wrong', uid: 'changed' },
+      { title: 'Wrong', dataSourceKey: 'main' },
+      { title: 'Wrong', sql: 'select 2 as n', previous: { sql: 'select 27 as n', dataSourceKey: 'main' } },
+      { title: 'Wrong', updatedAt: new Date() },
+    ]) {
+      expect((await call(root, 'update', invalid, params)).status).toBe(400);
+    }
     expect(await find(uid)).toMatchObject({
       title: 'Annual',
       roles: ['m'],
@@ -202,17 +216,6 @@ describe('SQL manager', () => {
       dataSourceKey: 'main',
     });
     expect(await statusOf(member, uid)).toBe(200);
-    expect(
-      (
-        await call(
-          root,
-          'update',
-          { previous: { sql: 'select 27 as n', dataSourceKey: 'main' }, sql: 'select 99 as n' },
-          params,
-        )
-      ).status,
-    ).toBe(200);
-    expect(await find(uid)).toMatchObject({ title: 'Annual', roles: ['m'], sql: 'select 99 as n' });
   });
 
   it('leaves chart changes to the chart editor and rejects invalid values', async () => {
@@ -222,10 +225,112 @@ describe('SQL manager', () => {
     expect((await call(root, 'update', { sql: 'select 4' }, params)).status).toBe(400);
     expect((await call(root, 'update', { dataSourceKey: 'main', title: 'Wrong' }, params)).status).toBe(400);
     expect(await find('old-page-chart')).toMatchObject({ title: 'Sales by region', sql: 'select 1 as n' });
-    expect((await call(root, 'destroy', {}, params)).status).toBe(400);
-    expect((await call(root, 'create', { uid: 'not valid', sql: 'select 1' })).status).toBe(400);
-    expect((await call(root, 'create', { sql: 'select 1', dataSourceKey: 'missing-source' })).status).toBe(400);
-    expect((await call(root, 'create', { sql: '  ' })).status).toBe(400);
+    expect((await remove('old-page-chart')).status).toBe(409);
+  });
+
+  it('blocks same-UID JS blocks and literal references across saved scripts and events', async () => {
+    const modelUid = 'js-report';
+    const uids = [modelUid, 'shared_report', 'using-resource', 'using-event', 'from-config'];
+    for (const uid of uids) await save(uid);
+    await root.resource('flowModels').save({
+      values: {
+        uid: modelUid,
+        use: 'JSBlockModel',
+        stepParams: {
+          jsSettings: {
+            runJs: {
+              code: "const id = 'shared_report'; await ctx.sql.runById(id); await ctx.sql.runById(ctx.model.uid);",
+            },
+          },
+          settings: { sqlUid: 'from-config' },
+        },
+        flowRegistry: {
+          refresh: {
+            steps: {
+              load: {
+                use: 'runjs',
+                params: {
+                  code: 'const r = ctx.makeResource("SQLResource"); r.setFilterByTk("using-resource"); await r.refresh();',
+                },
+              },
+              show: { use: 'runjs', params: { code: 'await ctx.sql.runById(`using-event`);' } },
+            },
+          },
+        },
+      },
+    });
+    for (const uid of uids) {
+      const result = await remove(uid);
+      expect(result.status, uid).toBe(409);
+      expect(result.message).toContain(uid);
+      expect(result.message).toContain(modelUid);
+      expect(await app.db.getRepository('flowSql').count({ filter: { uid } }), uid).toBe(1);
+    }
+    expect((await root.resource('flowModels').destroy({ filterByTk: modelUid })).status).toBe(200);
+    expect((await remove(uids)).status).toBe(200);
+  });
+
+  it('requires confirmation, checks the entire batch and removes grants only for deleted SQL', async () => {
+    const free = 'unused-sql';
+    const used = 'unused-sql-extra';
+    await save(free);
+    await save(used);
+    await grant(free, true);
+    expect((await call(root, 'destroy', {}, { filterByTk: [free] })).status).toBe(400);
+    expect((await call(root, 'destroy', { confirmed: 'true' }, { filterByTk: free })).status).toBe(400);
+    await root.resource('flowModels').save({
+      values: {
+        uid: 'action-using-sql',
+        use: 'JSItemActionModel',
+        stepParams: { clickSettings: { runJs: { code: "await ctx.sql.runById('unused-sql-extra');" } } },
+      },
+    });
+    expect((await remove([free, used])).status).toBe(409);
+    expect((await remove([free, 'old-page-chart'])).status).toBe(409);
+    expect((await remove([free, 'absent-query'])).status).toBe(404);
+    expect(await find(free)).toMatchObject({ roles: ['m'] });
+    expect(await find(used)).toBeDefined();
+    expect((await remove(free)).status).toBe(200);
+    expect(await find(free)).toBeUndefined();
+    expect(await app.db.getRepository('flowSqlRoles').count({ filter: { sqlUid: free } })).toBe(0);
+  });
+
+  it('allows confirmed deletion when the script computes a UID at runtime', async () => {
+    await save('runtime-2027');
+    await root.resource('flowModels').save({
+      values: {
+        uid: 'runtime-block',
+        use: 'JSBlockModel',
+        stepParams: { jsSettings: { runJs: { code: "await ctx.sql.runById('runtime-' + year);" } } },
+      },
+    });
+    expect((await remove('runtime-2027')).status).toBe(200);
+    expect(await find('runtime-2027')).toBeUndefined();
+  });
+
+  it('checks later batches of saved models and ignores unrelated record IDs', async () => {
+    await save('final-report');
+    await save('record-id');
+    const models = app.db.getModel('flowModels');
+    const entries = Array.from({ length: 101 }, (_, i) => ({
+      uid: 'report-' + String(i).padStart(3, '0'),
+      options: {
+        use: 'JSBlockModel',
+        stepParams: {
+          jsSettings: { runJs: { code: i === 100 ? "ctx.sql.runById('final-report')" : "ctx.sql.runById('other')" } },
+          itemSettings: { runJs: { code: "ctx.resource.setFilterByTk('record-id')" } },
+        },
+      },
+    }));
+    await models.bulkCreate(entries);
+    try {
+      const blocked = await remove('final-report');
+      expect(blocked.status).toBe(409);
+      expect(blocked.message).toContain('report-100');
+      expect((await remove('record-id')).status).toBe(200);
+    } finally {
+      await models.destroy({ where: { uid: entries.map((entry) => entry.uid) } });
+    }
   });
 
   it('keeps the same chart name and grant across popup references', async () => {
@@ -260,7 +365,7 @@ describe('SQL manager', () => {
     });
     await mount('open-report', 'second-grid', { popupSettings: { openView: { uid: 'popup-report', mode: 'drawer' } } });
     expect(await list({ search: expected.title })).toMatchObject([expected]);
-    expect((await call(root, 'destroy', {}, { filterByTk: [uid] })).status).toBe(400);
+    expect((await remove([uid])).status).toBe(409);
     await root.resource('flowModels').destroy({ filterByTk: 'open-report' });
     expect(await find(uid)).toMatchObject(expected);
   });

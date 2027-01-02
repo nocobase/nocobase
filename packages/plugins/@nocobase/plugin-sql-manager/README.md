@@ -2,17 +2,26 @@
 
 This optional plugin lists saved queries under **Settings → SQL manager** in both clients. It requires the Flow Engine and ACL versions that support `flowSql.title` and saved SQL role grants.
 
-## Query names
+## View and rename queries
 
 Search by name, UID or SQL text. The SQL manager and the SQL tab in Roles & Permissions use the same name from `flowSql.title`. An unnamed query displays its UID. Queries can share a name and keep separate permissions.
 
-You can rename a chart query here. Saving the chart SQL again with a configured card title replaces the name. Scripts can pass `title` to `ctx.sql.save()`. Omitting it keeps the current name. An empty string clears the name.
+You can change only the name of a chart or RunJS query. The UID, SQL text, data source and role grants are read-only. SQL manager cannot create or run queries. Use the chart editor or the original script to save SQL.
+
+Saving chart SQL again with a configured card title can replace the name. Scripts can pass `title` to `ctx.sql.save()`. Omitting it keeps the current name. An empty string clears the name.
+
+## Delete unused queries
+
+Chart queries have no delete action. For other queries, check for scripts that build a UID at runtime or read it from business data before confirming deletion. The server cannot reliably detect those references. If a script still needs a deleted query, its next call will fail.
+
+When you confirm, the server checks for a model with the same UID and explicit references in saved model settings, including popup and template models. It checks SQL UID fields and quoted UIDs in SQL-related scripts without running the code. An exact quoted string in such a script can also trigger the check when it serves another purpose.
+
+If a reference is found, the message identifies the SQL UID and model UID. The whole selection is kept. A role grant alone does not block deletion. Deleting a query also removes its grants.
 
 ## Access
 
 - The SQL manager setting grants access to query text, data sources and the current access list. Grant it only to trusted catalog readers.
-- Creating, editing and deleting a RunJS query also requires the existing `flowSql:save` permission. Edit chart queries in the chart settings.
-- **Test run** runs the statement against the selected data source and requires `flowSql:run`. A statement that changes data takes effect immediately. The result table shows at most 20 rows.
+- Renaming and deleting queries also require the existing `flowSql:save` permission.
 - To grant execution, open **Users & Permissions → Roles & Permissions → SQL**. Both charts and RunJS queries use role grants by SQL UID. Menu permissions control page access. Renaming a query leaves its grants intact.
 
 ## Upgrade

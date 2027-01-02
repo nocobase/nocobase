@@ -12,9 +12,10 @@ import { createActions } from './actions';
 
 export default class PluginSqlManagerServer extends Plugin {
   async load() {
-    this.app.resourceManager.define({ name: 'sqlManager', actions: createActions(this.app) });
+    const actions = createActions(this.app);
+    this.app.resourceManager.define({ name: 'sqlManager', only: Object.keys(actions), actions });
     // Viewing the catalog grants neither raw SQL execution nor role administration.
     this.app.acl.registerSnippet({ name: `pm.${this.name}`, actions: ['sqlManager:*'] });
-    this.app.auditManager.registerActions(['sqlManager:create', 'sqlManager:update', 'sqlManager:destroy']);
+    this.app.auditManager.registerActions(['sqlManager:update', 'sqlManager:destroy']);
   }
 }

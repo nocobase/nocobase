@@ -4,8 +4,8 @@
   "main": "dist/server/index.js",
   "displayName": "SQL manager",
   "displayName.zh-CN": "SQL 管理",
-  "description": "Browse saved queries and maintain RunJS SQL. Execution permissions are managed separately in Roles & Permissions.",
-  "description.zh-CN": "查看已保存的查询、维护 RunJS SQL。执行权限由角色管理单独配置。",
+  "description": "View saved SQL, edit query names and delete unused queries. Manage execution permissions in Roles & Permissions.",
+  "description.zh-CN": "查看已保存的 SQL、修改名称和删除未使用的查询。执行权限在角色和权限中配置。",
   "license": "Apache-2.0",
   "peerDependencies": {
     "@nocobase/actions": "2.x",

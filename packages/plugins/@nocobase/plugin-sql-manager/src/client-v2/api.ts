@@ -9,7 +9,7 @@
 
 import { useApp } from '@nocobase/client-v2';
 import { useMemo } from 'react';
-import type { SavedSql, SqlOptions, SqlValues } from '../common/types';
+import type { SavedSql, SqlOptions } from '../common/types';
 
 export type ListParams = {
   page: number;
@@ -37,12 +37,8 @@ function createApi(app: AppLike) {
       return { items: data, total: meta?.count ?? data.length };
     },
     options: async () => (await request<SqlOptions>('options')).data,
-    create: (values: SqlValues) => request('create', {}, values),
-    update: (uid: string, values: SqlValues) => request('update', { filterByTk: uid }, values),
-    destroy: (uids: string[]) => request('destroy', { filterByTk: uids }, {}),
-    /** Runs the text with the variables of the current user, without saving it. */
-    run: (sql: string, dataSourceKey?: string): Promise<unknown> =>
-      app.flowEngine.context.sql.run(sql, { type: 'selectRows', dataSourceKey }),
+    rename: (uid: string, title: string) => request('update', { filterByTk: uid }, { title }),
+    destroy: (uids: string[]) => request('destroy', { filterByTk: uids }, { confirmed: true }),
   };
 }
 
