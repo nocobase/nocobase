@@ -312,6 +312,9 @@ describe('SQL manager', () => {
     ['chained-sales', "ctx.resource.setDataSourceKey('main').setFilterByTk('chained-sales');"],
     ['aliased-sales', "const r = ctx.resource; r.setFilterByTk('aliased-sales');"],
     ['constant-sales', "const id = 'constant-sales'; ctx.resource.setFilterByTk(id);"],
+    ['local-sales', "const 查询编号 = 'local-sales'; ctx.resource.setFilterByTk(查询编号);"],
+    ['commented-sales', "const id = 'commented-sales' // Sales report\nctx.resource.setFilterByTk(id);"],
+    ['alias-sales', "const 资源 = ctx.resource; const id = 'alias-sales' /* Report */\n资源.setFilterByTk(id);"],
   ])('protects fixed SQL UID %s in a later RunJS step of the same event flow', async (uid, code) => {
     const unused = 'unrelated-' + uid;
     for (const id of [uid, unused]) await save(id);
@@ -343,6 +346,33 @@ describe('SQL manager', () => {
     expect(await find(uid)).toMatchObject({ roles: ['m'] });
     expect(await statusOf(member, uid)).toBe(200);
     expect((await remove(unused)).status).toBe(200);
+  });
+
+  it('protects both fixed SQL UIDs when branches reuse a local name', async () => {
+    const uids = ['east-sales', 'all-sales'];
+    for (const uid of uids) await save(uid);
+    const code = `
+      if (ctx.record?.region === 'east') {
+        const uid = 'east-sales';
+        ctx.resource.setFilterByTk(uid);
+      } else {
+        const uid = 'all-sales';
+        ctx.resource.setFilterByTk(uid);
+      }
+      await ctx.resource.refresh();
+    `;
+    const steps = {
+      init: { use: 'runjs', sort: 1, defaultParams: { code: "ctx.initResource('SQLResource');" } },
+      load: { use: 'runjs', sort: 2, defaultParams: { code } },
+    };
+    const model = { uid: 'branch-board', use: 'JSBlockModel', flowRegistry: { sales: { on: 'beforeRender', steps } } };
+    expect((await root.resource('flowModels').save({ values: model })).status).toBe(200);
+    for (const uid of uids) {
+      const result = await remove(uid);
+      expect(result.status, uid).toBe(409);
+      expect(result.message).toContain(uid);
+      expect(await find(uid)).toBeDefined();
+    }
   });
 
   it('checks later batches of saved models and ignores unrelated record IDs', async () => {
