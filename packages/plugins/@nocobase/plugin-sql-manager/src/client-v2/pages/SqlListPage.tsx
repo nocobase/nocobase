@@ -31,7 +31,11 @@ export default function SqlListPage() {
   const { data: options } = useRequest(api.options);
   const deletable = selected.filter((item) => !item.isChart);
 
-  const filter = (changes: Partial<ListParams>) => setParams((current) => ({ ...current, ...changes, page: 1 }));
+  const onSearch = (value: string) => {
+    const search = value.trim() || undefined;
+    if (search !== params.search) setSelected([]);
+    setParams((current) => ({ ...current, search, page: 1 }));
+  };
 
   const remove = (items: SavedSql[]) =>
     modal.confirm({
@@ -120,7 +124,7 @@ export default function SqlListPage() {
           style={{ width: 240 }}
           placeholder={t('Search title, UID or SQL')}
           aria-label={t('Search title, UID or SQL')}
-          onSearch={(search) => filter({ search: search.trim() || undefined })}
+          onSearch={onSearch}
         />
         <Space wrap style={{ marginInlineStart: 'auto' }}>
           <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>

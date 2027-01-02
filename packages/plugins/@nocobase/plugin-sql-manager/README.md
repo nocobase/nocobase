@@ -18,6 +18,8 @@ Chart queries have no delete action. For other queries, check for scripts that b
 
 When you confirm, the server checks for a model with the same UID and explicit references in saved model settings, including popup and template models. It checks SQL UID fields and quoted UIDs in SQL-related scripts without running the code. An exact quoted string in such a script can also trigger the check when it serves another purpose.
 
+The check also covers a RunJS step that initializes `SQLResource` and a later step in the same event flow that calls `ctx.resource.setFilterByTk()` with a literal UID. Changing the search term clears the selection for bulk deletion.
+
 If a reference is found, the message identifies the SQL UID and model UID. The whole selection is kept. A role grant alone does not block deletion. Deleting a query also removes its grants.
 
 ## Access
@@ -28,8 +30,6 @@ If a reference is found, the message identifies the SQL UID and model UID. The w
 
 ## Upgrade
 
-Run the normal database upgrade. If you previously installed the SQL manager with a separate names table, the upgrade copies names to matching query records by ID, keeps existing nonempty names in `flowSql.title` and removes the old table. Disabling SQL manager leaves names and execution checks in Flow Engine.
-
-When you upgrade Flow Engine and SQL manager together, the upgrade imports saved names first. It then fills unnamed chart queries from the title of the chart with the same UID. Unnamed RunJS queries keep showing their UID. You can name them here or pass `title` to `ctx.sql.save()`.
+During the normal database upgrade, Flow Engine fills unnamed chart queries from the title of the chart with the same UID. Unnamed RunJS queries keep showing their UID. You can name them here or pass `title` to `ctx.sql.save()`. Disabling SQL manager leaves names and execution checks in Flow Engine.
 
 When upgrading from a version without SQL role grants, existing roles keep access to all previously saved queries. Review those grants in the SQL tab. Existing grants and revocations survive later upgrades. New roles and new queries start unchecked. Root and users who may run raw SQL can run all saved queries.

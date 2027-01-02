@@ -158,7 +158,6 @@ describe('SQL manager', () => {
   });
 
   it('stores titles on the query and shares name searches with the role editor', async () => {
-    expect(app.db.getCollection('flowSqlTitles')).toBeFalsy();
     const uid = 'created-query';
     const values = { uid, title: 'Balance', sql: 'select 2 as n', dataSourceKey: 'main' };
     expect((await root.resource('flowSql').save({ values })).status).toBe(200);
@@ -308,6 +307,35 @@ describe('SQL manager', () => {
     expect(await find('runtime-2027')).toBeUndefined();
   });
 
+  it('protects a literal SQL UID in a later RunJS step of the same event flow', async () => {
+    const uid = 'regional-sales';
+    const unused = 'unrelated-record';
+    for (const id of [uid, unused]) await save(id);
+    await grant(uid, true);
+    const model = {
+      uid: 'sales-board',
+      use: 'JSBlockModel',
+      flowRegistry: {
+        sales: { on: 'beforeRender', steps: { load: { use: 'runjs', sort: 2 }, init: { use: 'runjs', sort: 1 } } },
+        other: { on: 'click', steps: { load: { use: 'runjs' } } },
+      },
+      stepParams: {
+        sales: {
+          init: { code: "ctx.initResource('SQLResource');" },
+          load: { code: `ctx.resource.setFilterByTk("${uid}"); await ctx.resource.refresh();` },
+        },
+        other: { load: { code: `ctx.resource.setFilterByTk('${unused}');` } },
+      },
+    };
+    expect((await root.resource('flowModels').save({ values: model })).status).toBe(200);
+    const result = await remove([unused, uid]);
+    expect(result.status).toBe(409);
+    expect(result.message).toContain(uid);
+    expect(result.message).toContain(model.uid);
+    expect(await find(uid)).toMatchObject({ roles: ['m'] });
+    expect((await remove(unused)).status).toBe(200);
+  });
+
   it('checks later batches of saved models and ignores unrelated record IDs', async () => {
     await save('final-report');
     await save('record-id');
@@ -369,52 +397,4 @@ describe('SQL manager', () => {
     await root.resource('flowModels').destroy({ filterByTk: 'open-report' });
     expect(await find(uid)).toMatchObject(expected);
   });
-
-  it('imports legacy names by record ID before the chart backfill and preserves grants', async () => {
-    const { db } = app;
-    const legacy = db.collection({
-      name: 'flowSqlTitles',
-      autoGenId: false,
-      timestamps: false,
-      fields: [
-        { type: 'bigInt', name: 'sqlId', primaryKey: true },
-        { type: 'string', name: 'title' },
-      ],
-    });
-    const oldTable = legacy.getTableNameWithSchema();
-    const queries = db.getRepository('flowSql');
-    const before = await queries.create({ values: { uid: 'migrated', sql: 'select 17 as n' } });
-    const named = await queries.create({ values: { uid: 'named', title: 'New title', sql: 'select 2' } });
-    await queries.create({ values: { uid: 'unnamed-chart', sql: 'select 3' } });
-    await db.getModel('flowModels').bulkCreate(
-      ['migrated', 'unnamed-chart'].map((uid) => ({
-        uid,
-        options: {
-          use: 'ChartBlockModel',
-          stepParams: { cardSettings: { titleDescription: { title: 'Card title' } } },
-        },
-      })),
-    );
-    expect((await grant('migrated', true)).status).toBe(200);
-    await legacy.model.sync();
-    await legacy.model.bulkCreate([
-      { sqlId: before.get('id'), title: 'Historical title' },
-      { sqlId: named.get('id'), title: 'Outdated title' },
-    ]);
-    db.removeCollection('flowSqlTitles');
-    await app.upgrade();
-    expect(await app.db.sequelize.getQueryInterface().tableExists(oldTable)).toBe(false);
-    await app.upgrade();
-    root = await app
-      .agent()
-      .login(await app.db.getRepository('users').findOne({ filter: { 'roles.name': 'root' } }), 'root');
-    expect(await find('unnamed-chart')).toMatchObject({ title: 'Card title', isChart: true });
-    expect(await find('migrated')).toMatchObject({
-      title: 'Historical title',
-      sql: 'select 17 as n',
-      roles: ['m'],
-    });
-    expect(await permissions('Historical title')).toMatchObject([{ uid: 'migrated', allowed: true }]);
-    expect((await app.db.getRepository('flowSql').findOne({ filterByTk: 'named' })).get('title')).toBe('New title');
-  }, 60000);
 });

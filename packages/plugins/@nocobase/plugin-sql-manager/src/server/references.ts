@@ -13,6 +13,35 @@ import { FlowModelRepository } from '@nocobase/plugin-flow-engine/server';
 // Only inspect stored configuration. Never execute scripts or try to resolve runtime variables.
 const scriptMarkers = ['runById', 'SQLResource', 'flowSql:', 'ctx.sql'];
 const uidFields = ['sqlUid', 'sqlId'];
+const initSqlResource = /\bctx\s*\.\s*(?:initResource|useResource)\s*\(\s*(['"`])SQLResource\1\s*,?\s*\)/;
+const setResourceUid = /\bctx\s*\.\s*resource\s*\.\s*setFilterByTk\s*\(\s*(['"`])([\w-]+)\1\s*,?\s*\)/g;
+
+type ScriptParams = { code?: string };
+type SavedStep = { use?: string; sort?: number; params?: ScriptParams; defaultParams?: ScriptParams };
+type SavedFlows = {
+  flowRegistry?: Record<string, { steps?: Record<string, SavedStep> }>;
+  stepParams?: Record<string, Record<string, ScriptParams>>;
+};
+
+// Restrict setFilterByTk to flows that bind SQLResource to ctx. Other resources use it for record IDs.
+function eventSqlUid(options: SavedFlows, targets: Set<string>) {
+  for (const [key, flow] of Object.entries(options?.flowRegistry ?? {})) {
+    const steps = Object.entries(flow?.steps ?? {}).sort(([, a], [, b]) => (a?.sort ?? 0) - (b?.sort ?? 0));
+    let hasSqlResource = false;
+    for (const [stepKey, step] of steps) {
+      if (step?.use !== 'runjs') continue;
+      const code = options.stepParams?.[key]?.[stepKey]?.code ?? step.params?.code ?? step.defaultParams?.code;
+      if (typeof code !== 'string') continue;
+      if (!hasSqlResource) {
+        hasSqlResource = initSqlResource.test(code);
+        continue;
+      }
+      for (const [, , uid] of code.matchAll(setResourceUid)) {
+        if (targets.has(uid)) return uid;
+      }
+    }
+  }
+}
 
 function referencedUid(value: unknown, targets: Set<string>, key?: string): string | undefined {
   if (typeof value === 'string') {
@@ -57,7 +86,8 @@ export async function findSqlReference(db: Database, targets: Set<string>, trans
       transaction,
     });
     for (const row of rows) {
-      const uid = referencedUid(FlowModelRepository.optionsToJson(row.get('options') || {}), targets);
+      const options = FlowModelRepository.optionsToJson(row.get('options') || {});
+      const uid = referencedUid(options, targets) ?? eventSqlUid(options, targets);
       if (uid) return { uid, modelUid: row.get('uid') as string };
     }
     if (rows.length < limit) return;
