@@ -36,6 +36,23 @@ class OutputBudget {
 const decode = (bytes: Uint8Array) =>
   new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/u, '');
 
+/** Source-preserving JSON numbers, which Node 24 has and TypeScript's declarations do not. */
+const { rawJSON } = JSON as unknown as {
+  rawJSON(this: void, source: string): unknown;
+};
+
+/** Indents JSON, keeping each number as written: a parsed one is rounded to a double. */
+const prettyJson = (text: string) =>
+  JSON.stringify(
+    JSON.parse(text, (_key, value: unknown, context?: { source: string }) =>
+      typeof value === 'number' && context && String(value) !== context.source
+        ? rawJSON(context.source)
+        : value,
+    ),
+    null,
+    2,
+  );
+
 /** A cell's text: SheetJS gives strings (`raw: false`), anything else is written as JSON. */
 const cell = (value: unknown) =>
   (typeof value === 'string' ? value : (JSON.stringify(value) ?? ''))
@@ -374,7 +391,7 @@ export async function extractText(
       const text = decode(bytes);
       let pretty = text;
       try {
-        pretty = JSON.stringify(JSON.parse(text), null, 2);
+        pretty = prettyJson(text);
       } catch {
         // Kept as it is: invalid JSON is still text.
       }
