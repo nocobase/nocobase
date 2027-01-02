@@ -154,7 +154,9 @@ function LegacyAdminPublicFormPage(props: { name?: string; data?: PublicFormAdmi
           style={{ marginLeft: '10px' }}
           items={[
             {
-              title: <Link to={`/admin/settings/public-forms`}>{t('Public forms', { ns: NAMESPACE })}</Link>,
+              title: (
+                <Link to={`/admin/settings/public-forms`}>{t('Public forms (deprecated)', { ns: NAMESPACE })}</Link>
+              ),
             },
             {
               title: compile(title),
@@ -252,7 +254,7 @@ function V2AdminPublicFormPage(props: { pageUid?: string }) {
     >
       <PageHeader
         ghost={false}
-        title={t('Public forms', { ns: NAMESPACE })}
+        title={t('Public forms (deprecated)', { ns: NAMESPACE })}
         style={{
           background: token.colorBgContainer,
           borderBlockEnd: `${token.lineWidth}px solid ${token.colorBorderSecondary}`,

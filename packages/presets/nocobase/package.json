@@ -75,6 +75,7 @@
     "@nocobase/plugin-notification-in-app-message": "2.2.68",
     "@nocobase/plugin-notification-manager": "2.2.68",
     "@nocobase/plugin-public-forms": "2.2.68",
+    "@nocobase/plugin-public-forms-v2": "2.2.68",
     "@nocobase/plugin-system-settings": "2.2.68",
     "@nocobase/plugin-text-copy": "2.2.68",
     "@nocobase/plugin-theme-editor": "2.2.68",
@@ -116,6 +117,7 @@
     "@nocobase/plugin-comments",
     "@nocobase/plugin-custom-variables",
     "@nocobase/plugin-mobile-client",
+    "@nocobase/plugin-public-forms",
     "@nocobase/plugin-snapshot-field"
   ],
   "builtIn": [

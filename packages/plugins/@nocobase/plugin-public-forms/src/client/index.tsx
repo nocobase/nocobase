@@ -57,7 +57,7 @@ export class PluginPublicFormsClient extends Plugin {
       skipAuthCheck: true,
     });
     this.app.pluginSettingsManager.add('public-forms', {
-      title: `{{t("Public forms", { ns: "${NAMESPACE}" })}}`,
+      title: `{{t("Public forms (deprecated)", { ns: "${NAMESPACE}" })}}`,
 
       icon: 'TableOutlined',
       Component: AdminPublicFormList,

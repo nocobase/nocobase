@@ -61,7 +61,7 @@ describe('PluginPublicFormsClientV2', () => {
     });
     expect(app.pluginSettingsManager.addMenuItem).toHaveBeenCalledWith({
       key: PUBLIC_FORMS_NAMESPACE,
-      title: 'Public forms',
+      title: 'Public forms (deprecated)',
       icon: 'TableOutlined',
       aclSnippet: 'pm.public-forms',
     });
@@ -69,7 +69,7 @@ describe('PluginPublicFormsClientV2', () => {
       menuKey: PUBLIC_FORMS_NAMESPACE,
       key: 'index',
       aclSnippet: 'pm.public-forms',
-      title: 'Public forms',
+      title: 'Public forms (deprecated)',
       componentLoader: expect.any(Function),
     });
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
