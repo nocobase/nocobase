@@ -21,6 +21,7 @@ import {
 import {
   useCallback,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactElement,
@@ -74,6 +75,7 @@ import {
 import {
   useApprovalSlots,
   type AdminFlowStateControl,
+  type AdminFlowStateProps,
 } from '#extensions/slots';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
@@ -289,6 +291,7 @@ function FlowSearchInput({
   className?: string;
   onChange: (next: string) => void;
 }): ReactElement {
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div className={cn('relative', className)}>
       <Search
@@ -296,6 +299,7 @@ function FlowSearchInput({
         className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
       />
       <Input
+        ref={input}
         type='search'
         className={cn(
           'pl-8 [&::-webkit-search-cancel-button]:hidden',
@@ -311,7 +315,11 @@ function FlowSearchInput({
           type='button'
           aria-label={clearLabel}
           className='absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-          onClick={() => onChange('')}
+          onClick={() => {
+            // The button leaves with the text, so typing continues in the box.
+            input.current?.focus();
+            onChange('');
+          }}
         >
           <X aria-hidden className='size-3.5' />
         </button>
@@ -427,13 +435,7 @@ function Initiators({
   );
 }
 
-function FlowStatusBadge({
-  enabled,
-  className,
-}: {
-  enabled: boolean;
-  className?: string;
-}): ReactElement {
+function FlowStatusBadge({ enabled }: { enabled: boolean }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   return (
     <span
@@ -442,7 +444,6 @@ function FlowStatusBadge({
         enabled
           ? 'bg-(--status-success-background) text-(--status-success)'
           : 'bg-muted text-muted-foreground',
-        className,
       )}
     >
       <span
@@ -461,45 +462,23 @@ function DefaultState({
   flow,
   canPublish,
   render,
-}: {
-  flow: ApprovalFlowListItem;
-  canPublish: boolean;
-  render?: (control: AdminFlowStateControl) => ReactNode;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+}: AdminFlowStateProps &
+  Required<Pick<AdminFlowStateProps, 'render'>>): ReactElement {
   const api = useManagementApi();
   const queryClient = useQueryClient();
   const { change, busy } = useApprovalEnabled(flow, async (version) => {
     await api.activate(flow.key, version.no, version.revision, true);
     await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
   });
-  if (render) {
-    return (
-      <>
-        {render({
-          checked: flow.enabled,
-          busy,
-          disabled: !canPublish || busy,
-          onChange: (enabled) => void change(enabled),
-        })}
-      </>
-    );
-  }
-  if (!canPublish) return <FlowStatusBadge enabled={flow.enabled} />;
   return (
-    <div
-      className='inline-flex items-center'
-      title={t(flow.enabled ? 'admin.status.enabled' : 'admin.status.disabled')}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <Switch
-        size='sm'
-        checked={flow.enabled}
-        disabled={busy}
-        aria-label={t('admin.list.flowSwitch', { name: flow.name })}
-        onCheckedChange={(enabled) => void change(enabled)}
-      />
-    </div>
+    <>
+      {render({
+        checked: flow.enabled,
+        busy,
+        disabled: !canPublish || busy,
+        onChange: (enabled) => void change(enabled),
+      })}
+    </>
   );
 }
 
@@ -513,19 +492,18 @@ function State({
   size?: 'sm' | 'default';
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const approvalClientSlots = useApprovalSlots();
-  const CustomState = approvalClientSlots.adminFlowState;
+  const FlowState = useApprovalSlots().adminFlowState ?? DefaultState;
   const render = (control: AdminFlowStateControl): ReactNode =>
     canPublish ? (
       <div
         className={cn(
           'inline-flex shrink-0 items-center',
-          size === 'default' && 'min-h-7 px-0.5',
+          // Room for the switch's enlarged touch area beside the title and the row menu.
+          size === 'default' && 'min-h-7 px-1.5',
         )}
         title={t(
-          flow.enabled ? 'admin.status.enabled' : 'admin.status.disabled',
+          control.checked ? 'admin.status.enabled' : 'admin.status.disabled',
         )}
-        onClick={(event) => event.stopPropagation()}
       >
         <Switch
           size={size}
@@ -536,15 +514,18 @@ function State({
         />
       </div>
     ) : (
-      <FlowStatusBadge
-        enabled={flow.enabled}
-        className={size === 'default' ? 'text-[11px]' : undefined}
-      />
+      <FlowStatusBadge enabled={control.checked} />
     );
-  if (CustomState) {
-    return <CustomState flow={flow} canPublish={canPublish} render={render} />;
-  }
-  return <DefaultState flow={flow} canPublish={canPublish} render={render} />;
+  const state = (
+    <FlowState flow={flow} canPublish={canPublish} render={render} />
+  );
+  if (!canPublish) return state;
+  return (
+    // The row opens the flow on a click; the switch and any dialog an extension mounts (portaled, but bubbling through React) must not.
+    <div className='contents' onClick={(event) => event.stopPropagation()}>
+      {state}
+    </div>
+  );
 }
 
 function RowMenu({
@@ -672,6 +653,10 @@ function RowMenu({
   );
 }
 
+// An outline inside the tile: the strip clips the theme's ring, which is drawn around a button.
+const TILE_FOCUS =
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+
 function Stat({
   label,
   value,
@@ -744,10 +729,7 @@ function Stat({
       type='button'
       title={hint}
       aria-pressed={navigates ? undefined : active}
-      className={cn(
-        className,
-        'cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
-      )}
+      className={cn(className, 'cursor-pointer', TILE_FOCUS)}
       onClick={onClick}
     >
       {content}
@@ -782,7 +764,7 @@ function CompactStat({
       : active
         ? 'bg-primary/10'
         : undefined,
-    onClick && 'cursor-pointer active:bg-muted/70',
+    onClick && cn('cursor-pointer active:bg-muted/70', TILE_FOCUS),
   );
   const content = (
     <>
@@ -798,7 +780,7 @@ function CompactStat({
       >
         {value}
       </span>
-      <span className='flex max-w-full items-center gap-1 text-[11px] leading-tight text-muted-foreground'>
+      <span className='flex max-w-full items-center gap-1 text-xs leading-tight text-muted-foreground'>
         <span
           aria-hidden
           className={cn('size-1.5 shrink-0 rounded-full', dot)}

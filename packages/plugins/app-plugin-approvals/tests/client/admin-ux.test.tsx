@@ -14,13 +14,14 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   ApprovalSlotContext,
   useApprovalSlots,
+  type AdminFlowStateProps,
   type ApprovalClientSlots,
 } from '../../client/extensions/slots.js';
 import ApprovalFlowsListPage from '../../client/pages/admin/list-content.js';
@@ -463,6 +464,168 @@ describe('admin UX fixes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(await screen.findByText('Leave request')).toBeInTheDocument();
     expect(searchBox).toHaveValue('');
+    expect(searchBox).toHaveFocus();
+  });
+
+  it.each([
+    ['desktop', false],
+    ['phone', true],
+  ])(
+    'filters from the metric tiles and only links records a person may view on %s',
+    async (_name, phone) => {
+      const flows = [
+        {
+          ...pendingFlow,
+          enabled: true,
+          inFlight: 3,
+          initiators: { allUsers: true, roles: [], users: [] },
+          currentVersion: { ...pendingFlow.currentVersion, state: 'active' },
+          otherVersions: [{ ...pendingFlow.currentVersion, id: 12, no: 2 }],
+        },
+        {
+          ...pendingFlow,
+          id: 2,
+          key: 'expense',
+          name: 'Expense claim',
+          initiators: { roles: [], users: [] },
+        },
+      ];
+      const renderView = (documents: string[]) =>
+        setupApp(
+          <Routes>
+            <Route
+              path='/settings/approvals/flows'
+              element={<ApprovalFlowsListPage />}
+            />
+            <Route path='*' element={<Address />} />
+          </Routes>,
+          '/settings/approvals/flows',
+          (call) => {
+            if (call.path.includes('permissions'))
+              return grants(['view'], documents);
+            if (call.path === 'approvalFlows')
+              return { meta: { editable: false }, data: flows };
+            return { data: {} };
+          },
+        );
+      const inProgress = phone ? /In progress/ : /Approvals in progress/;
+      if (phone)
+        vi.stubGlobal('matchMedia', (media: string) => ({
+          matches: media === '(max-width: 767px)',
+          media,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      try {
+        const view = await renderView(['view']);
+        await screen.findByText('Leave request');
+        for (const [label, hidden] of [
+          [/Enabled/, 'Expense claim'],
+          [/With drafts/, 'Expense claim'],
+          [/Needs attention/, 'Leave request'],
+        ] as const) {
+          const tile = screen.getByRole('button', {
+            name: label,
+            pressed: false,
+          });
+          fireEvent.click(tile);
+          await waitFor(() => expect(screen.queryByText(hidden)).toBeNull());
+          expect(tile).toHaveAttribute('aria-pressed', 'true');
+          fireEvent.click(tile);
+          expect(await screen.findByText(hidden)).toBeInTheDocument();
+          expect(tile).toHaveAttribute('aria-pressed', 'false');
+        }
+        fireEvent.click(screen.getByRole('button', { name: inProgress }));
+        expect(
+          await screen.findByText('/settings/approvals/items'),
+        ).toBeInTheDocument();
+        view.unmount();
+
+        await renderView([]);
+        await screen.findByText('Leave request');
+        expect(screen.queryByRole('button', { name: inProgress })).toBeNull();
+        expect(document.querySelector('a[href*="/items"]')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it('lets an extension reuse the list switch and keeps clicks in its dialog off the row', async () => {
+    const saved = vi.fn();
+    function ConfirmedState({ render }: AdminFlowStateProps): ReactElement {
+      const [checked, setChecked] = useState(true);
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          {render?.({
+            checked,
+            busy: false,
+            disabled: false,
+            onChange: () => setAsking(true),
+          })}
+          {asking ? (
+            <button
+              type='button'
+              onClick={() => {
+                saved();
+                setChecked(false);
+              }}
+            >
+              Confirm
+            </button>
+          ) : null}
+        </>
+      );
+    }
+    function WithState({ children }: { children: ReactElement }): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{ ...base, adminFlowState: ConfirmedState }}
+        >
+          {children}
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    setupApp(
+      <WithState>
+        <Routes>
+          <Route
+            path='/settings/approvals/flows'
+            element={<ApprovalFlowsListPage />}
+          />
+          <Route path='*' element={<Address />} />
+        </Routes>
+      </WithState>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('permissions'))
+          return grants(['view', 'publish']);
+        if (call.path === 'approvalFlows')
+          return {
+            meta: { editable: true },
+            data: [
+              {
+                ...pendingFlow,
+                initiators: { allUsers: true, roles: [], users: [] },
+              },
+            ],
+          };
+        return { data: {} };
+      },
+    );
+
+    // The switch follows the extension's state, not the row's (which is disabled).
+    const control = await screen.findByRole('switch', {
+      name: 'Enable Leave request',
+    });
+    expect(control).toBeChecked();
+    fireEvent.click(control);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(control).not.toBeChecked());
+    expect(saved).toHaveBeenCalledOnce();
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
   it('shows Status header and read-only badges without publish permission on desktop and mobile', async () => {

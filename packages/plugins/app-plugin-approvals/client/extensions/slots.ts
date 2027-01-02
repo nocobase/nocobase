@@ -114,7 +114,10 @@ export interface AdminFlowStateControl {
 export interface AdminFlowStateProps {
   readonly flow: ApprovalFlowListItem;
   readonly canPublish: boolean;
-  /** Renders custom controls (such as a status pill and row-menu toggle on phones) while keeping dialogs mounted. */
+  /**
+   * Draws the state as the list shows it: a switch for people who may publish, a read-only badge for everyone else.
+   * Call it with your own state and handler, and keep your confirmation dialogs mounted beside its result.
+   */
   readonly render?: (control: AdminFlowStateControl) => ReactNode;
 }
 
