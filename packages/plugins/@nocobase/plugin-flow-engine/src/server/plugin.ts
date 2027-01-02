@@ -11,7 +11,7 @@ import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
-import { ChartSqlAccess } from './chart-sql-access';
+import { ChartSqlAccess, isChartModel } from './chart-sql-access';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
 import { JSONValue } from './template/resolver';
@@ -66,15 +66,26 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     return new ChartSqlAccess(this.app).findChartRoutes(uids);
   }
 
-  private async checkChartSqlAccess(ctx: ResourcerContext, uid: unknown) {
-    // The uid is used as a filter below. An object such as { $eq: uid } would find the SQL, but not the chart.
-    if (typeof uid !== 'string') {
-      return ctx.throw(400);
-    }
+  private async getSqlForExecution(ctx: ResourcerContext, uid: unknown) {
+    // Both actions must look up exactly one UID. Do not accept a filter object here.
+    if (typeof uid !== 'string') return ctx.throw(400);
     const roles = ctx.state.currentRoles ?? [];
-    if (!roles.includes('root') && (await new ChartSqlAccess(this.app).canRun(uid, roles)) === false) {
-      ctx.throw(403, ctx.t('Permission denied', { ns: 'client' }));
+    const repo = this.db.getRepository('flowSql');
+    if (roles.includes('root')) return repo.findOne({ filter: { uid } });
+
+    // Read the same-UID model with the saved SQL. Ordinary RunJS queries need no route lookup.
+    const models = this.db.getCollection('flowModels').quotedTableName();
+    const owner = this.db.sequelize.getQueryInterface().quoteIdentifier(repo.model.name);
+    const options = this.db.sequelize.literal(`(SELECT m.options FROM ${models} m WHERE m.uid = ${owner}.uid)`);
+    const record = await repo.model.findOne({
+      where: { uid },
+      attributes: ['uid', 'sql', 'dataSourceKey', [options, 'modelOptions']],
+    });
+    if (isChartModel(record?.get('modelOptions'))) {
+      const allowed = await new ChartSqlAccess(this.app).canRun(record.uid, roles);
+      if (allowed === false) ctx.throw(403, ctx.t('Permission denied', { ns: 'client' }));
     }
+    return record;
   }
 
   async resolveFlowModelVariablesTemplate(
@@ -228,11 +239,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
     this.app.resourceManager.registerActionHandlers({
       'flowSql:runById': async (ctx, next) => {
         const { uid, type, filter, bind, liquidContext, dataSourceKey = 'main' } = ctx.action.params.values;
-        await this.checkChartSqlAccess(ctx, uid);
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
+        const record = await this.getSqlForExecution(ctx, uid);
         const result = await transformSQL(record.sql);
         const sql = await parseLiquidContext(result.sql, liquidContext);
         ctx.body = await this.runSQLByDataSourceKey(record.dataSourceKey || dataSourceKey, sql, {
@@ -244,11 +251,7 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
       },
       'flowSql:getBind': async (ctx, next) => {
         const { uid } = ctx.action.params;
-        await this.checkChartSqlAccess(ctx, uid);
-        const r = this.db.getRepository('flowSql');
-        const record = await r.findOne({
-          filter: { uid },
-        });
+        const record = await this.getSqlForExecution(ctx, uid);
         const { bind, liquidContext } = await transformSQL(record.sql);
         ctx.body = {
           bind,

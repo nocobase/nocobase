@@ -138,6 +138,54 @@ describe('access to the SQL of charts', () => {
     await expectOnlyPageA('chart');
   });
 
+  it('uses one menu query per action for a page chart and nested registered templates', async () => {
+    await saveChart('direct', 'grid-a');
+    const inner = await createTemplate('inner');
+    const outer = await createTemplate('outer');
+    await saveModel('show-inner', 'ViewActionModel', outer.uid, {
+      stepParams: { popupSettings: { openView: inner } },
+    });
+    await saveModel('show-outer', 'ViewActionModel', 'grid-a', {
+      stepParams: { popupSettings: { openView: outer } },
+    });
+    await saveModel('js-block', 'JSBlockModel', 'grid-b');
+    await saveSql('js-block');
+    await saveSql('custom-sql');
+
+    const queries: string[] = [];
+    const { sequelize } = app.db;
+    sequelize.addHook('afterQuery', 'chart-access-reads', (_, query) => {
+      const { sql } = query as { sql?: string };
+      if (/flow_?model|desktop_?route|ui_?layout/i.test(sql) && !/flow_?sql/i.test(sql)) queries.push(sql);
+    });
+    try {
+      for (const uid of ['direct', 'inner-chart', 'js-block', 'custom-sql']) {
+        const count = uid === 'direct' || uid === 'inner-chart' ? 1 : 0;
+        queries.length = 0;
+        expect((await memberA.resource('flowSql').getBind({ uid })).status).toBe(200);
+        expect(queries).toHaveLength(count);
+        queries.length = 0;
+        expect((await memberA.resource('flowSql').runById({ values: { uid, type: 'selectRows' } })).status).toBe(200);
+        expect(queries).toHaveLength(count);
+      }
+    } finally {
+      sequelize.removeHook('afterQuery', 'chart-access-reads');
+    }
+    expect(await statusOf(memberB, 'inner-chart')).toBe(403);
+  });
+
+  it('loads parameters and results from the requested UID when several queries are saved', async () => {
+    await saveSql('first');
+    const uid = 'second';
+    await saveModel(uid, 'ChartBlockModel', 'grid-b');
+    await root.resource('flowSql').save({ values: { uid, sql: 'select 9 as n where 9 = {{ctx.user.id}}' } });
+    const bind = await memberB.resource('flowSql').getBind({ uid });
+    expect(bind.body.data.bind).toEqual({ __var1: '{{ctx.user.id}}' });
+    const run = await memberB.resource('flowSql').runById({ values: { uid, type: 'selectRows', bind: { __var1: 9 } } });
+    expect(run.body.data).toEqual([{ n: 9 }]);
+    expect(await statusOf(memberA, uid)).toBe(403);
+  });
+
   it('includes charts in popups', async () => {
     await saveModel('button', 'ViewActionModel', 'grid-a');
     await saveChart('popup-chart', 'button');
