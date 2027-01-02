@@ -62,7 +62,6 @@ import { DesignerTitle } from '../../designer/header.js';
 import { useVersionConfirmation } from './use-version-confirmation.js';
 import { useLeaveGuard } from '#components/leave-guard';
 import { nodeName } from '#lib/flow-describe';
-import { NotificationsOverview } from './version-overviews.js';
 import {
   readDocumentModel,
   type EnvPatch,
@@ -82,14 +81,17 @@ import {
 } from './paths.js';
 import { useApprovalEnabled } from './use-approval-settings.js';
 import { VersionBasicTab } from './version-basic-tab.js';
+import { VersionDisplayTab } from './version-display-tab.js';
 import { VersionFlowTab } from './version-flow-tab.js';
 import { VersionHistoryDrawer } from './version-history-drawer.js';
+import { NotificationsOverview } from './version-overviews.js';
 
 /** The tabs of the Approvals Pro designer, without anything that changes a definition; people can be changed. */
 const TABS = [
   'basic',
   'fields',
   'flow',
+  'display',
   'notifications',
   'items',
 ] as const satisfies readonly DesignerTab[];
@@ -116,6 +118,36 @@ function parseVersion(param: string | undefined): number | undefined {
 /** A missing approval or version stays missing: only a failure that may pass is tried again. */
 const retryUnlessMissing = (count: number, error: unknown): boolean =>
   errorStatus(error) !== 404 && count < 3;
+
+/** Where a link to a tab or a basic information section that has moved leads now. */
+function movedTab(
+  tab: string | undefined,
+  search: URLSearchParams,
+  hash: string,
+): { readonly tab: Tab; readonly search: URLSearchParams } | undefined {
+  const params = new URLSearchParams(search);
+  if (tab === 'events') {
+    params.set('view', 'events');
+    return { tab: 'flow', search: params };
+  }
+  if (tab === 'settings') {
+    const section = params.get('section');
+    params.delete('section');
+    return {
+      tab: section === 'notifications' ? 'notifications' : 'display',
+      search: params,
+    };
+  }
+  if (tab !== 'basic') return undefined;
+  if (hash === '#approval-initiators') {
+    params.set('node', 'start');
+    return { tab: 'flow', search: params };
+  }
+  // Community has no print templates, so their section leads to the display as well.
+  if (hash === '#approval-display' || hash === '#approval-prints')
+    return { tab: 'display', search: params };
+  return undefined;
+}
 
 function PageMessage({
   title,
@@ -311,20 +343,17 @@ function CommunityVersionViewer({
   const versionPath = (no: number): string =>
     `${designerPath(flowKey, no, currentTab)}${onEvents ? '?view=events' : ''}`;
 
-  // Events used to be a tab of their own; their links open the view of the flow.
-  if (tabParam === 'events' && validTarget) {
-    const params = new URLSearchParams(search);
-    params.set('view', 'events');
+  const moved = movedTab(tabParam, search, location.hash);
+  if (validTarget && moved)
     return (
       <Navigate
         replace
         to={{
-          pathname: designerPath(flowKey, targetNo, 'flow'),
-          search: params.toString(),
+          pathname: designerPath(flowKey, targetNo, moved.tab),
+          search: moved.search.toString(),
         }}
       />
     );
-  }
   if (overviewQuery.error)
     return (
       <PageMessage
@@ -432,11 +461,9 @@ function CommunityVersionViewer({
         title: t('admin.environmentPeople.copied', { no: copy.no }),
       });
       const step =
-        currentTab === 'basic'
-          ? 'start'
-          : currentTab === 'flow' && !onEvents
-            ? (search.get('node') ?? 'start')
-            : undefined;
+        currentTab === 'flow' && !onEvents
+          ? (search.get('node') ?? 'start')
+          : undefined;
       await navigate(
         {
           pathname: designerPath(flowKey, copy.no, currentTab),
@@ -678,12 +705,12 @@ function CommunityVersionViewer({
               flowKey={flowKey}
               version={version}
               info={info}
-              timeZone={overview.timeZone}
               flow={parsedFlow}
               fallbackName={overview.name}
               text={text}
-              language={i18n.language}
               roleTitle={roleTitle}
+              canEditPeople={editable}
+              onOpenInitiators={() => openStep('start')}
             />
           ) : currentTab === 'fields' ? (
             <FieldsTable
@@ -693,6 +720,9 @@ function CommunityVersionViewer({
             />
           ) : currentTab === 'flow' ? (
             <VersionFlowTab
+              flowKey={flowKey}
+              versionNo={version.no}
+              versionRevision={version.revision}
               flow={parsedFlow}
               files={version.files}
               env={version.env}
@@ -702,6 +732,15 @@ function CommunityVersionViewer({
               functionTitle={functionTitle}
               hooks={hooks}
               onSheet={setSheetOpen}
+            />
+          ) : currentTab === 'display' ? (
+            <VersionDisplayTab
+              files={version.files}
+              info={info}
+              flow={parsedFlow}
+              text={text}
+              language={i18n.language}
+              timeZone={overview.timeZone}
             />
           ) : currentTab === 'notifications' ? (
             <NotificationsOverview

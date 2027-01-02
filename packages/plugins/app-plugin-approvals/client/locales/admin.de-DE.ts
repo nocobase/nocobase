@@ -103,12 +103,12 @@ const adminDeDE: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} in Bearbeitung',
   },
   tabs: {
-    basic: 'Grundinformationen',
+    basic: 'Grunddaten',
     config: 'Genehmigungskonfiguration',
-    display: 'Titel und Zusammenfassung',
+    display: 'Anzeige',
     events: 'Ereignisse',
-    fields: 'Formularfelder',
-    flow: 'Ablaufdesign',
+    fields: 'Felder',
+    flow: 'Ablauf',
     items: 'Anträge',
     layout: 'Oberflächendesign',
     notifications: 'Benachrichtigungen',
@@ -369,6 +369,24 @@ const adminDeDE: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Starteinstieg',
+    entryTitle: 'Genehmigungsdetails und Starteinstieg',
+    entryDescription:
+      'Verwalten Sie Symbol, Name, Kategorie und Hinweise für Antragstellende im Genehmigungszentrum.',
+    entryDescriptionReadOnly:
+      'Sehen Sie Symbol, Name, Kategorie und Hinweise für Antragstellende im Genehmigungszentrum an.',
+    readOnly: 'Schreibgeschützt',
+    categoryValue: 'Kategorie: {{category}}',
+    initiatorsSummary: 'Wer starten kann: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Wer starten kann: {{scope}} ({{count}} Person)',
+    initiatorsSummaryWithCount_other:
+      'Wer starten kann: {{scope}} ({{count}} Personen)',
+    initiatorsSummaryAll: 'Wer starten kann: Alle Benutzer',
+    initiatorsSummaryEmpty:
+      'Noch niemand berechtigt. Dieser Einstieg ist derzeit für niemanden sichtbar.',
+    initiatorsEditInFlow: 'Im Tab „Ablauf“ bearbeiten',
+    initiatorsSetInFlow: 'Im Tab „Ablauf“ festlegen',
+    initiatorsViewInFlow: 'Im Tab „Ablauf“ ansehen',
     documentDisplay: 'Anzeige der Genehmigung',
     viewProblems: 'Probleme ansehen',
     deleteReferenced:

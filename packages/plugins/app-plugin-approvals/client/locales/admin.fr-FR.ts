@@ -104,12 +104,12 @@ const adminFrFR: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} en cours',
   },
   tabs: {
-    basic: 'Informations générales',
+    basic: 'Informations',
     config: 'Configuration de l’approbation',
-    display: 'Titre et résumé',
+    display: 'Affichage',
     events: 'Événements',
-    fields: 'Champs du formulaire',
-    flow: 'Conception du circuit',
+    fields: 'Champs',
+    flow: 'Circuit',
     items: 'Demandes',
     layout: 'Conception de l’interface',
     notifications: 'Notifications',
@@ -375,6 +375,26 @@ const adminFrFR: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Point de lancement',
+    entryTitle: 'Informations et point de lancement',
+    entryDescription:
+      'Gérez l’icône, le nom, la catégorie et les consignes affichées dans le centre d’approbation.',
+    entryDescriptionReadOnly:
+      'Consultez l’icône, le nom, la catégorie et les consignes affichées dans le centre d’approbation.',
+    readOnly: 'Lecture seule',
+    categoryValue: 'Catégorie : {{category}}',
+    initiatorsSummary: 'Qui peut la lancer : {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Qui peut la lancer : {{scope}} ({{count}} personne)',
+    initiatorsSummaryWithCount_many:
+      'Qui peut la lancer : {{scope}} ({{count}} personnes)',
+    initiatorsSummaryWithCount_other:
+      'Qui peut la lancer : {{scope}} ({{count}} personnes)',
+    initiatorsSummaryAll: 'Qui peut la lancer : Tous les utilisateurs',
+    initiatorsSummaryEmpty:
+      'Aucun initiateur défini. Personne ne peut voir cette entrée.',
+    initiatorsEditInFlow: 'Modifier dans l’onglet Circuit',
+    initiatorsSetInFlow: 'Configurer dans l’onglet Circuit',
+    initiatorsViewInFlow: 'Voir dans l’onglet Circuit',
     documentDisplay: 'Affichage de l’approbation',
     viewProblems: 'Voir les problèmes',
     deleteReferenced:

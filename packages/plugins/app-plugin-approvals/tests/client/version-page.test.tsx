@@ -575,13 +575,8 @@ describe('community version page', () => {
       within((await screen.findAllByRole('tablist'))[0]!)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual([
-      'Basic information',
-      'Form fields',
-      'Flow design',
-      'Notifications',
-    ]);
-    expect(screen.queryByText('Read only')).toBeNull();
+    ).toEqual(['Basic info', 'Fields', 'Flow', 'Display', 'Notifications']);
+    expect(screen.queryByText(/^Read.only$/)).toBeNull();
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
     expect(within(diagram).getByText('Team lead')).toBeVisible();
     expect(within(diagram).getByText('By amount')).toBeVisible();
@@ -1066,7 +1061,7 @@ describe('community version page', () => {
       flows: ['view'],
       calls: [],
     });
-    const fields = await screen.findByRole('region', { name: 'Form fields' });
+    const fields = await screen.findByRole('region', { name: 'Fields' });
     expect(within(fields).getByText('Amount')).toBeVisible();
     expect(within(fields).getByText('reason')).toBeVisible();
     // A choice field names its options as the package translates them, an untranslated one by its value.
@@ -1747,7 +1742,7 @@ describe('community version page', () => {
     expect(address).toHaveTextContent(
       '/settings/approvals/flows/trip/1/flow?moment=node.lead.afterAct&view=events',
     );
-    expect(screen.getByRole('tab', { name: 'Flow design' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Flow' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -1888,7 +1883,7 @@ describe('community version page', () => {
       flows: ['view'],
       calls: [],
     });
-    const fields = await screen.findByRole('region', { name: 'Form fields' });
+    const fields = await screen.findByRole('region', { name: 'Fields' });
     const tab = within(fields).getByRole('tab', { name: 'Start form' });
     fireEvent.mouseDown(tab);
     fireEvent.click(tab);
@@ -1914,7 +1909,7 @@ describe('community version page', () => {
       'ja-JP',
     );
     const fields = await screen.findByRole('region', {
-      name: 'フォームの項目',
+      name: '項目',
     });
     expect(screen.getByRole('tab', { name: '基本情報' })).toBeVisible();
     expect(within(fields).getByText('表示形式')).toBeInTheDocument();
@@ -1948,7 +1943,10 @@ describe('community version page', () => {
       'admin.designer.inFlight_other',
       'admin.review.conflictBadge',
       'admin.list.menu.label',
+      'admin.tabs.basic',
+      'admin.tabs.display',
       'admin.tabs.events',
+      'admin.basic.entryDescriptionReadOnly',
       'admin.versionPage.enable',
       'admin.versionPage.flowSwitch',
       'center.list.retry',
@@ -1989,7 +1987,7 @@ describe('community version page', () => {
     }
   });
 
-  it('shows the basic information as the designer does, with only who can start to change', async () => {
+  it('shows basic information read-only with an initiator link to the Flow tab, and the display in its own tab', async () => {
     const server: Server = {
       flows: ['view', 'publish', 'manage', 'configure'],
       calls: [],
@@ -2001,35 +1999,41 @@ describe('community version page', () => {
     // The start entry as applicants see it.
     expect(screen.getByText('Shown in the “Travel” group')).toBeVisible();
 
-    const initiators = document.getElementById('approval-initiators')!;
-    expect(initiators).toHaveAccessibleName('Who can start');
-    expect(await within(initiators).findByText('Members')).toBeVisible();
+    // Basic info no longer duplicates the initiator picker; it shows a read-only summary linking to the Flow tab.
+    expect(document.getElementById('approval-initiators')).toBeNull();
     expect(
-      await within(initiators).findByText('Can start it now: 4 people'),
+      await screen.findByText('Who can start: Members (4 people)'),
     ).toBeVisible();
+    const editLink = screen.getByRole('button', {
+      name: 'Edit in Flow',
+    });
+    expect(editLink).toBeVisible();
 
-    const display = screen.getByRole('region', { name: 'Approval display' });
-    // The title as the example and the todo preview show it.
-    expect(within(display).getAllByText('Trip [Amount]')[0]).toBeVisible();
-    expect(
-      within(display).getByRole('list', { name: 'Summary' }),
-    ).toHaveTextContent('Amount');
-    // What cannot be changed here reads as text, not as controls that do nothing.
-    expect(
-      within(display).queryByRole('button', { name: /Add a field/ }),
-    ).toBeNull();
-    expect(within(display).queryByRole('textbox')).toBeNull();
-    // Its number format is set in `approval.json`, so the page has no section for it.
-    expect(
-      within(display).queryByRole('heading', { name: 'Document number' }),
-    ).toBeNull();
-    expect(within(display).queryByText('BT-{{YYYY}}-{{000}}')).toBeNull();
-
-    // Nothing changes the definition here, and the basic information takes no write request.
+    // Nothing changes the definition here, and basic information takes no write request.
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.queryByText('Read only')).toBeNull();
+    // The card says it only shows the information, as its badge does.
+    expect(screen.getByText('Read-only')).toBeVisible();
+    expect(screen.getByText(/^View the icon, name, category/)).toBeVisible();
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
+
+    // Clicking the link opens the Flow tab directly on the Applicant node with the initiator count.
+    fireEvent.click(editLink);
+    expect(await screen.findByText('Can start it now: 4 people')).toBeVisible();
+
+    // The Display tab holds the title, document number and summary, read-only.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Display' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    expect((await screen.findAllByText('Trip [Amount]'))[0]).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Summary' })).toHaveTextContent(
+      'Amount',
+    );
+    expect(screen.queryByRole('button', { name: /Add a field/ })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Document number' }),
+    ).toBeVisible();
+    expect(screen.getByText('BT-{{YYYY}}-{{000}}')).toBeVisible();
   });
 
   it('shows the document number format read-only in the designer of a locked version', async () => {
@@ -2135,7 +2139,7 @@ describe('community version page', () => {
       contract: ['Linked record', { type: 'hasOne', target: 'contracts' }],
     } as const;
     const version = detail(V1, { nodes: {} });
-    await open('/settings/approvals/flows/trip/1/basic', {
+    await open('/settings/approvals/flows/trip/1/display', {
       flows: ['view'],
       calls: [],
       details: {
@@ -2165,10 +2169,10 @@ describe('community version page', () => {
         .map((item) => item.textContent),
     ).toEqual(expected);
 
-    const tab = screen.getByRole('tab', { name: 'Form fields' });
+    const tab = screen.getByRole('tab', { name: 'Fields' });
     fireEvent.mouseDown(tab);
     fireEvent.click(tab);
-    const fields = await screen.findByRole('region', { name: 'Form fields' });
+    const fields = await screen.findByRole('region', { name: 'Fields' });
     for (const [kind] of Object.values(kinds))
       expect(within(fields).getAllByText(kind)[0]).toBeInTheDocument();
   });
@@ -2293,7 +2297,7 @@ describe('community version page', () => {
     expect(
       await screen.findByRole('region', { name: 'Flow diagram' }),
     ).toBeVisible();
-    expect(screen.getByRole('tab', { name: 'Flow design' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Flow' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -2807,7 +2811,8 @@ describe('people of a version in this environment', () => {
         );
         expect(await screen.findByText('Saved automatically')).toBeVisible();
         expect(
-          screen.getByRole('tab', { name: 'Fields', selected: true }),
+          // The page's tabs come first; the fields have a view of the same name.
+          screen.getAllByRole('tab', { name: 'Fields', selected: true })[0],
         ).toBeVisible();
         expect(screen.queryByText(text)).toBeNull();
         expect(calls.some((call) => call.method === 'POST')).toBe(false);
@@ -3132,7 +3137,7 @@ describe('people of a version in this environment', () => {
           }),
       };
     }
-    const sheet = () => screen.findByRole('dialog', { name: 'Flow design' });
+    const sheet = () => screen.findByRole('dialog', { name: 'Flow' });
     const closed = () =>
       waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const overlay = () =>
@@ -3552,7 +3557,7 @@ describe('people of a version in this environment', () => {
 
   it('limits an approval everyone could start, and opens it again', async () => {
     const open = detail(V2, { nodes: {} });
-    const { user, saved } = await people('2/basic', {
+    const { user, saved } = await people('2/flow?node=start', {
       flows: configurer,
       details: {
         2: {
@@ -3564,7 +3569,7 @@ describe('people of a version in this environment', () => {
         },
       },
     });
-    const start = await screen.findByRole('group', { name: 'Who can start' });
+    const start = await panel('Applicant');
     await user.click(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     );
@@ -3999,5 +4004,60 @@ describe('designer header layout and shared slots', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Version history' }),
     ).toBeVisible();
+  });
+
+  it.each([
+    ['settings', 'display', 'Display'],
+    ['settings?section=display', 'display', 'Display'],
+    ['settings?section=notifications', 'notifications', 'Notifications'],
+    ['basic#approval-display', 'display', 'Display'],
+    ['basic#approval-prints', 'display', 'Display'],
+    ['basic#approval-initiators', 'flow?node=start', 'Flow'],
+    ['events', 'flow?view=events', 'Flow'],
+  ])('leads the moved link %s to %s', async (from, to, tab) => {
+    let shown = '';
+    function Location(): null {
+      const { pathname, search, hash } = useLocation();
+      shown = pathname + search + hash;
+      return null;
+    }
+    await open(
+      `/settings/approvals/flows/trip/2/${from}`,
+      { flows: ['view'], calls: [] },
+      <>
+        <Location />
+        <Routes>
+          <Route
+            element={<VersionPage />}
+            path='/settings/approvals/flows/:key/:version?/:tab?'
+          />
+        </Routes>
+      </>,
+    );
+    expect(
+      await screen.findByRole('tab', { name: tab, selected: true }),
+    ).toBeVisible();
+    expect(shown).toBe(`/settings/approvals/flows/trip/2/${to}`);
+  });
+
+  it.each([
+    ['a version in use', { frozen: true }, flow.start, 'View in Flow'],
+    ['an approval nobody can start', {}, { initiators: [] }, 'Set in Flow'],
+  ])('words the initiator link for %s', async (_case, state, start, label) => {
+    const version = detail(view(2, state), { nodes: {} });
+    await open('/settings/approvals/flows/trip/2/basic', {
+      flows: ['view', 'configure'],
+      calls: [],
+      details: {
+        2: {
+          ...version,
+          files: {
+            ...version.files,
+            'flow.json': JSON.stringify({ ...flow, start }),
+          },
+        },
+      },
+    });
+    expect(await screen.findByRole('button', { name: label })).toBeVisible();
   });
 });

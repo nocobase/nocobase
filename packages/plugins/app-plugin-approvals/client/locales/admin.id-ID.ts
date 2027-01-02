@@ -99,12 +99,12 @@ const adminIdID: LocaleResource<typeof admin> = {
     inFlight_other: '{{count}} sedang berjalan',
   },
   tabs: {
-    basic: 'Informasi dasar',
+    basic: 'Info dasar',
     config: 'Konfigurasi persetujuan',
-    display: 'Judul dan ringkasan',
+    display: 'Tampilan',
     events: 'Peristiwa',
-    fields: 'Bidang formulir',
-    flow: 'Desain alur',
+    fields: 'Bidang',
+    flow: 'Alur',
     items: 'Pengajuan',
     layout: 'Desain antarmuka',
     notifications: 'Notifikasi',
@@ -358,6 +358,24 @@ const adminIdID: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Pintu masuk',
+    entryTitle: 'Detail persetujuan dan pintu masuk',
+    entryDescription:
+      'Kelola ikon, nama, kategori, dan panduan pengaju yang tampil di Pusat Persetujuan.',
+    entryDescriptionReadOnly:
+      'Lihat ikon, nama, kategori, dan panduan pengaju yang tampil di Pusat Persetujuan.',
+    readOnly: 'Hanya baca',
+    categoryValue: 'Kategori: {{category}}',
+    initiatorsSummary: 'Yang dapat memulai: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Yang dapat memulai: {{scope}} ({{count}} orang)',
+    initiatorsSummaryWithCount_other:
+      'Yang dapat memulai: {{scope}} ({{count}} orang)',
+    initiatorsSummaryAll: 'Yang dapat memulai: Semua pengguna',
+    initiatorsSummaryEmpty:
+      'Belum ada pengaju yang diatur. Tidak ada yang dapat melihat pintu masuk ini.',
+    initiatorsEditInFlow: 'Ubah di tab Alur',
+    initiatorsSetInFlow: 'Atur di tab Alur',
+    initiatorsViewInFlow: 'Lihat di tab Alur',
     documentDisplay: 'Tampilan persetujuan',
     viewProblems: 'Lihat masalah',
     deleteReferenced:

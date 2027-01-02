@@ -97,7 +97,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
   tabs: {
     basic: '基本資訊',
     config: '簽核設定',
-    display: '標題與摘要',
+    display: '簽核單顯示',
     events: '事件',
     fields: '表單欄位',
     flow: '流程設計',
@@ -342,6 +342,21 @@ const adminZhTW: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: '發起入口',
+    entryTitle: '簽核資訊與發起入口',
+    entryDescription:
+      '管理名稱、圖示、分類與發起說明，即時預覽簽核中心入口效果。',
+    entryDescriptionReadOnly:
+      '檢視名稱、圖示、分類與發起說明，即時預覽簽核中心入口效果。',
+    readOnly: '唯讀',
+    categoryValue: '分類：{{category}}',
+    initiatorsSummary: '可發起範圍：{{scope}}',
+    initiatorsSummaryWithCount_one: '可發起範圍：{{scope}}，共 {{count}} 人',
+    initiatorsSummaryWithCount_other: '可發起範圍：{{scope}}，共 {{count}} 人',
+    initiatorsSummaryAll: '可發起範圍：所有使用者',
+    initiatorsSummaryEmpty: '尚未設定可發起範圍，目前無人可見此入口',
+    initiatorsEditInFlow: '在流程設計中修改',
+    initiatorsSetInFlow: '前往流程設計設定',
+    initiatorsViewInFlow: '在流程設計中檢視',
     documentDisplay: '簽核顯示',
     viewProblems: '檢視問題',
     deleteReferenced: '已有簽核，不能刪除。可以停用此流程。',

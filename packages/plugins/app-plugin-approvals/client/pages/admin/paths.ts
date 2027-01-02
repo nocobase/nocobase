@@ -19,13 +19,14 @@ export const DESIGNER_TABS = [
   'basic',
   'fields',
   'flow',
+  'display',
   'notifications',
+  'items',
+  'settings',
   'events',
   'people',
   'permissions',
   'layout',
-  'display',
-  'items',
   'versions',
 ] as const;
 export type DesignerTab = (typeof DESIGNER_TABS)[number];

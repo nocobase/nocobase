@@ -1,14 +1,17 @@
 /**
  * The basic information tab (ui.md 5.8–5.9) as the Approvals Pro designer and the community version page both show it:
- * the start entry with the applicant instructions and how the approval looks under “Start an approval” in the todo
- * center, who can start it, and the approval display. Each page supplies its own controls, or read-only ones.
+ * approval identity and start entry instructions alongside a read-only preview of how the approval appears under
+ * “Start an approval” in the approval center, plus a compact read-only summary linking to the Applicant node in Flow
+ * design where initiators are configured.
  */
 import { cn } from 'cn';
-import { ChevronRight } from 'lucide-react';
-import type { ReactElement, ReactNode, Ref } from 'react';
+import { AlertCircle, ArrowRight, ChevronRight, Users } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { Button } from '#components/ui/button';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -22,16 +25,69 @@ import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 /** The longest applicant instructions the basic tab takes. */
 export const DESCRIPTION_LIMIT = 200;
 
+export interface InitiatorSummaryFooterProps {
+  /** Human-readable summary of who can start this approval. */
+  readonly summary: string;
+  /** Highlights the line in warning color when nobody can start yet. */
+  readonly empty?: boolean;
+  /** Action link text, such as “Edit in Flow” or “View in Flow”. */
+  readonly actionLabel: string;
+  readonly onAction: () => void;
+}
+
+/** Compact read-only initiator scope summary rendered at the bottom of the start-entry preview box. */
+export function InitiatorSummaryFooter({
+  summary,
+  empty = false,
+  actionLabel,
+  onAction,
+}: InitiatorSummaryFooterProps): ReactElement {
+  return (
+    <div
+      data-slot='approval-initiator-summary'
+      className='grid gap-1.5 border-t pt-2.5 text-xs'
+    >
+      <div
+        className={cn(
+          'flex items-start gap-1.5 leading-relaxed',
+          empty ? 'text-(--status-warning)' : 'text-muted-foreground',
+        )}
+      >
+        {empty ? (
+          <AlertCircle aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+        ) : (
+          <Users aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+        )}
+        <span className='min-w-0 break-words'>{summary}</span>
+      </div>
+      <div className='pl-5'>
+        <Button
+          type='button'
+          variant='link'
+          size='xs'
+          className='h-auto gap-1 px-0 py-0 text-xs'
+          onClick={onAction}
+        >
+          <span>{actionLabel}</span>
+          <ArrowRight aria-hidden className='size-3.5' />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export interface StartEntryPreviewProps {
   /** The name as applicants read it. */
   readonly name: string;
   readonly icon?: string;
-  /** Replaces the read-only mark with an editor control, such as Approvals Pro's icon picker. */
+  /** Optional control replacing the read-only mark in the preview card. */
   readonly iconControl?: ReactNode;
   /** The applicant instructions as applicants read them. */
   readonly description: string;
   /** The category as applicants read it, empty when there is none. */
   readonly category: string;
+  /** Optional read-only footer rendered below the category line (e.g. `InitiatorSummaryFooter`). */
+  readonly footer?: ReactNode;
 }
 
 export function StartEntryPreview({
@@ -40,12 +96,18 @@ export function StartEntryPreview({
   iconControl,
   description,
   category,
+  footer,
 }: StartEntryPreviewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   return (
-    <div className='grid min-w-0 gap-2' data-slot='approval-preview'>
-      <p className='text-sm font-medium'>{t('admin.basic.preview')}</p>
-      <div className='flex items-center gap-3 rounded-lg border bg-background p-3'>
+    <div
+      className='grid min-w-0 grid-cols-1 gap-2.5 rounded-xl border border-dashed bg-muted/40 p-3.5'
+      data-slot='approval-preview'
+    >
+      <p className='text-xs font-medium text-muted-foreground'>
+        {t('admin.basic.preview')}
+      </p>
+      <div className='flex items-center gap-3 rounded-lg border bg-card p-3'>
         {iconControl ?? <ApprovalMark name={name} icon={icon} />}
         <div className='min-w-0 flex-1'>
           <div className='truncate font-medium'>{name}</div>
@@ -63,6 +125,7 @@ export function StartEntryPreview({
           ? t('admin.basic.previewCategory', { category })
           : t('admin.basic.previewUncategorized')}
       </p>
+      {footer}
     </div>
   );
 }
@@ -75,12 +138,13 @@ export function ApplicantGuide({
   category,
   value,
   shown = value,
+  footer,
   onChange,
   onBlur,
 }: {
   readonly name: string;
   readonly icon?: string;
-  /** Replaces the preview's read-only mark with an editor control, such as Approvals Pro's icon picker. */
+  /** Optional control replacing the preview's read-only mark. */
   readonly iconControl?: ReactNode;
   /** The category as applicants read it, empty when there is none. */
   readonly category: string;
@@ -88,12 +152,13 @@ export function ApplicantGuide({
   readonly value: string;
   /** The instructions as applicants read them, when they differ from the field's (a locale key). */
   readonly shown?: string;
+  readonly footer?: ReactNode;
   readonly onChange?: (value: string) => void;
   readonly onBlur?: () => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   return (
-    <div className='grid items-start gap-5 md:grid-cols-2'>
+    <div className='grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]'>
       {onChange ? (
         <div className='grid gap-2'>
           <Label htmlFor='approval-description'>
@@ -141,83 +206,67 @@ export function ApplicantGuide({
         iconControl={iconControl}
         description={shown.trim()}
         category={category}
+        footer={footer}
       />
     </div>
   );
 }
 
-/** The sections of the basic information tab, in the order both editions show them. */
-export function BasicInformationLayout({
-  notice,
-  guide,
-  initiators,
-  initiatorsFocusable = false,
-  display,
-  displayRef,
-}: {
-  /** What still needs doing before the approval can be published, above the sections. */
+export interface BasicInformationLayoutProps {
+  /** What the card is for; by default that the information is managed here, which a read-only page replaces. */
+  readonly description?: ReactNode;
+  /** What still needs doing before the approval can be published, above the card. */
   readonly notice?: ReactNode;
-  /** The applicant instructions and the start entry preview, or why `approval.json` cannot be read. */
-  readonly guide: ReactNode;
-  /** Who can start the approval. */
-  readonly initiators: ReactNode;
-  /** Whether a setup hint can move the focus to who can start. */
-  readonly initiatorsFocusable?: boolean;
-  /** The approval's title and summary. */
-  readonly display: ReactNode;
-  readonly displayRef?: Ref<HTMLElement>;
-}): ReactElement {
+  /** Optional status badge or action shown in the card header. */
+  readonly headerAction?: ReactNode;
+  /** The identity fields or read-only summary, or why `approval.json` cannot be read. */
+  readonly children: ReactNode;
+  /** Optional start entry preview shown beside `children` on desktop and below on mobile. */
+  readonly preview?: ReactNode;
+}
+
+/** Focused Basic information layout shared by Community and Approvals Pro. */
+export function BasicInformationLayout({
+  description,
+  notice,
+  headerAction,
+  children,
+  preview,
+}: BasicInformationLayoutProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   return (
-    <div className='grid gap-6'>
+    <div className='grid gap-5'>
       {notice}
       <section
         aria-labelledby='approval-entry-heading'
         className='grid min-w-0 gap-3'
       >
-        <h2
-          id='approval-entry-heading'
-          className='text-lg font-semibold tracking-tight'
-        >
-          {t('admin.basic.entry')}
-        </h2>
-        <div className='grid gap-4'>
-          <Card>
-            <CardContent>{guide}</CardContent>
-          </Card>
-          <Card
-            id='approval-initiators'
-            role='group'
-            tabIndex={initiatorsFocusable ? -1 : undefined}
-            aria-labelledby='approval-initiators-heading'
-          >
-            <CardHeader>
-              <CardTitle>
-                <h3 id='approval-initiators-heading'>
-                  {t('admin.basic.initiatorsTitle')}
-                </h3>
-              </CardTitle>
-              <CardDescription>
-                {t('admin.basic.initiatorsDescription')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>{initiators}</CardContent>
-          </Card>
-        </div>
-      </section>
-      <section
-        ref={displayRef}
-        id='approval-display'
-        aria-labelledby='approval-display-heading'
-        className='grid min-w-0 gap-3'
-      >
-        <h2
-          id='approval-display-heading'
-          className='text-lg font-semibold tracking-tight'
-        >
-          {t('admin.basic.documentDisplay')}
-        </h2>
-        {display}
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2
+                id='approval-entry-heading'
+                className='text-base font-semibold'
+              >
+                {t('admin.basic.entryTitle')}
+              </h2>
+            </CardTitle>
+            <CardDescription>
+              {description ?? t('admin.basic.entryDescription')}
+            </CardDescription>
+            {headerAction ? <CardAction>{headerAction}</CardAction> : null}
+          </CardHeader>
+          <CardContent>
+            {preview ? (
+              <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]'>
+                <div className='min-w-0'>{children}</div>
+                <div className='min-w-0'>{preview}</div>
+              </div>
+            ) : (
+              children
+            )}
+          </CardContent>
+        </Card>
       </section>
     </div>
   );

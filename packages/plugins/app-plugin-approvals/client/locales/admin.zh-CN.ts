@@ -95,7 +95,7 @@ const adminZhCN: typeof admin = {
   tabs: {
     basic: '基本信息',
     config: '审批配置',
-    display: '标题与摘要',
+    display: '单据展示',
     events: '事件',
     fields: '表单字段',
     flow: '流程设计',
@@ -339,6 +339,21 @@ const adminZhCN: typeof admin = {
   },
   basic: {
     entry: '发起入口',
+    entryTitle: '审批信息与发起入口',
+    entryDescription:
+      '管理名称、图标、分类与发起说明，实时预览审批中心入口效果。',
+    entryDescriptionReadOnly:
+      '查看名称、图标、分类与发起说明，实时预览审批中心入口效果。',
+    readOnly: '只读',
+    categoryValue: '分类：{{category}}',
+    initiatorsSummary: '可发起范围：{{scope}}',
+    initiatorsSummaryWithCount_one: '可发起范围：{{scope}}，共 {{count}} 人',
+    initiatorsSummaryWithCount_other: '可发起范围：{{scope}}，共 {{count}} 人',
+    initiatorsSummaryAll: '可发起范围：所有用户',
+    initiatorsSummaryEmpty: '尚未设置可发起范围，当前无人可见此入口',
+    initiatorsEditInFlow: '在流程设计中修改',
+    initiatorsSetInFlow: '前往流程设计设置',
+    initiatorsViewInFlow: '在流程设计中查看',
     documentDisplay: '审批展示',
     viewProblems: '查看问题',
     deleteReferenced: '已有审批，不能删除。可以停用此流程。',

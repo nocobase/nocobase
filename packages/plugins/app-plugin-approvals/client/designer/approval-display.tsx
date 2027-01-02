@@ -1,10 +1,10 @@
 /**
- * The approval display (ui.md 5.8), shared by the Approvals Pro designer and the community version page: the title template as text and variable chips, with variables to insert and an
- * example; up to three summary fields in order; and how a todo and its notification look at each handling node,
- * where a field the node hides is left out of the summary.
+ * The approval display (ui.md 5.8), shared by the Approvals Pro designer and the community version page: the title
+ * template as text and variable chips, document number format, up to three summary fields in order, and how a todo
+ * looks at each handling node where a field the node hides is left out of the summary.
  */
 import { cn } from 'cn';
-import { Bell, GripVertical, Info, Plus, TriangleAlert, X } from 'lucide-react';
+import { GripVertical, Info, Plus, TriangleAlert, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { ApprovalMark } from '../components/approval-mark.js';
@@ -121,8 +121,8 @@ export function ApprovalDisplay({
   /** Whether the title and summary can be changed here; without it everything reads only. */
   readonly canDesign: boolean;
   /**
-   * Writes `approval.json`. The designer passes it for a locked version too, where `canDesign` is false; the community
-   * version page never edits a definition and passes none, so it leaves out the document number format.
+   * Writes `approval.json`. Omitted on the community version page, where every card including document numbering reads
+   * only.
    */
   readonly writeInfo?: (next: ApprovalInfo) => void;
 }): ReactElement {
@@ -258,7 +258,7 @@ export function ApprovalDisplay({
       : t('admin.display.defaultTitle', { name: text(info.name) }));
   const shownNode = nodes.find((node) => node.key === step) ?? nodes[0];
   return (
-    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]'>
+    <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]'>
       <div className='space-y-4'>
         <Card>
           <CardHeader>
@@ -424,18 +424,17 @@ export function ApprovalDisplay({
             ) : null}
           </CardContent>
         </Card>
-        {writeInfo ? (
-          <DocumentNumbering
-            value={info.numbering ?? ''}
-            timeZone={timeZone}
-            canDesign={canDesign}
-            onChange={(numbering) => {
-              const rest = { ...info };
-              delete rest.numbering;
-              writeInfo(numbering ? { ...rest, numbering } : rest);
-            }}
-          />
-        ) : null}
+        <DocumentNumbering
+          value={info.numbering ?? ''}
+          timeZone={timeZone}
+          canDesign={canDesign && Boolean(writeInfo)}
+          onChange={(numbering) => {
+            if (!writeInfo) return;
+            const rest = { ...info };
+            delete rest.numbering;
+            writeInfo(numbering ? { ...rest, numbering } : rest);
+          }}
+        />
         <Card>
           <CardHeader>
             <CardTitle>
@@ -674,55 +673,38 @@ export function ApprovalDisplay({
             </div>
           ) : null}
           {shownNode ? (
-            <>
-              <div
-                data-testid='display-preview'
-                className='flex gap-3 rounded-lg border p-3'
-              >
-                <ApprovalMark name={text(info.name)} icon={info.icon} />
-                <div className='min-w-0 flex-1'>
-                  <div className='flex items-start justify-between gap-2'>
-                    <span className='truncate text-sm font-medium'>
-                      {title}
-                    </span>
-                    <Badge className='shrink-0 bg-accent text-accent-foreground'>
-                      {t('admin.display.pending')}
-                    </Badge>
-                  </div>
-                  <dl className='mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs'>
-                    {summary
-                      .filter((field) => visible(field, shownNode.key))
-                      .map((field) => (
-                        <div key={field} className='flex gap-1'>
-                          <dt className='text-muted-foreground'>
-                            {fieldTitle(field)}
-                          </dt>
-                          <dd>[{fieldTitle(field)}]</dd>
-                        </div>
-                      ))}
-                  </dl>
-                  <p className='mt-1.5 text-xs text-muted-foreground'>
-                    {t('admin.display.meta', {
-                      step: nodeName(t, shownNode, text),
-                      applicant: t('admin.display.sampleApplicant'),
-                    })}
-                  </p>
+            <div
+              data-testid='display-preview'
+              className='flex gap-3 rounded-lg border p-3'
+            >
+              <ApprovalMark name={text(info.name)} icon={info.icon} />
+              <div className='min-w-0 flex-1'>
+                <div className='flex items-start justify-between gap-2'>
+                  <span className='truncate text-sm font-medium'>{title}</span>
+                  <Badge className='shrink-0 bg-accent text-accent-foreground'>
+                    {t('admin.display.pending')}
+                  </Badge>
                 </div>
+                <dl className='mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs'>
+                  {summary
+                    .filter((field) => visible(field, shownNode.key))
+                    .map((field) => (
+                      <div key={field} className='flex gap-1'>
+                        <dt className='text-muted-foreground'>
+                          {fieldTitle(field)}
+                        </dt>
+                        <dd>[{fieldTitle(field)}]</dd>
+                      </div>
+                    ))}
+                </dl>
+                <p className='mt-1.5 text-xs text-muted-foreground'>
+                  {t('admin.display.meta', {
+                    step: nodeName(t, shownNode, text),
+                    applicant: t('admin.display.sampleApplicant'),
+                  })}
+                </p>
               </div>
-              <div className='flex gap-3 rounded-lg bg-muted/60 p-3'>
-                <span className='grid size-8 shrink-0 place-items-center rounded-full bg-card'>
-                  <Bell aria-hidden className='size-4' />
-                </span>
-                <div className='min-w-0 text-sm'>
-                  <p className='font-medium'>
-                    {t('admin.display.notifyTitle', {
-                      name: text(info.name),
-                    })}
-                  </p>
-                  <p className='truncate text-muted-foreground'>{title}</p>
-                </div>
-              </div>
-            </>
+            </div>
           ) : (
             <p className='rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground'>
               {t('admin.display.previewHint')}

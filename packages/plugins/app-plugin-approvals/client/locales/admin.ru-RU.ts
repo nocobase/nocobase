@@ -105,11 +105,11 @@ const adminRuRU: LocaleResource<typeof admin> = {
     inFlight_other: 'В работе: {{count}}',
   },
   tabs: {
-    basic: 'Основные сведения',
+    basic: 'Основное',
     config: 'Настройка согласования',
-    display: 'Заголовок и сводка',
+    display: 'Отображение',
     events: 'События',
-    fields: 'Поля формы',
+    fields: 'Поля',
     flow: 'Маршрут',
     items: 'Заявки',
     layout: 'Интерфейс',
@@ -380,6 +380,28 @@ const adminRuRU: LocaleResource<typeof admin> = {
   },
   basic: {
     entry: 'Подача заявки',
+    entryTitle: 'Сведения и точка подачи',
+    entryDescription:
+      'Управляйте значком, названием, категорией и инструкцией для заявителя в центре согласований.',
+    entryDescriptionReadOnly:
+      'Просмотр значка, названия, категории и инструкции для заявителя в центре согласований.',
+    readOnly: 'Только чтение',
+    categoryValue: 'Категория: {{category}}',
+    initiatorsSummary: 'Кто может подать: {{scope}}',
+    initiatorsSummaryWithCount_one:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_few:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_many:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryWithCount_other:
+      'Кто может подать: {{scope}} ({{count}} чел.)',
+    initiatorsSummaryAll: 'Кто может подать: Все пользователи',
+    initiatorsSummaryEmpty:
+      'Инициаторы еще не указаны. Сейчас никто не видит эту форму.',
+    initiatorsEditInFlow: 'Изменить на вкладке «Маршрут»',
+    initiatorsSetInFlow: 'Настроить на вкладке «Маршрут»',
+    initiatorsViewInFlow: 'Открыть на вкладке «Маршрут»',
     documentDisplay: 'Вид заявки в списке',
     viewProblems: 'Показать проблемы',
     deleteReferenced:
