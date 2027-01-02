@@ -793,6 +793,19 @@ describe('mobile overlay back stack', () => {
     await screen.findByText('/list:0:0');
     expect(guard).toHaveBeenCalledOnce();
   });
+  it('dismisses a preview when Back overtakes the render of its history entry', async () => {
+    const { guard } = mount();
+    click('Open');
+    await screen.findByText('/edit:1:1');
+    click('Open');
+    // Registration pushes in a microtask. Go back before the router renders the push.
+    await Promise.resolve();
+    click('Back');
+    await screen.findByText('/edit:1:1');
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    expect(guard).not.toHaveBeenCalled();
+  });
   it('consumes a locked entry without bouncing forward', async () => {
     const { go } = mount();
     await openTwo();
