@@ -1,6 +1,6 @@
 ---
 name: Pack check and hash imports in client ts files
-description: "A # alias import in a published client .ts file can fail pack:check although attw marks every error as ignored; import by relative path there."
+description: 'A # alias import in a published client .ts file can fail pack:check although attw marks every error as ignored; import by relative path there.'
 type: feedback
 modified: 2027-01-02
 ---
