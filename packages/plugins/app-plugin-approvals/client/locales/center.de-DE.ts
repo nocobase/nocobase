@@ -129,7 +129,6 @@ const centerDeDE: LocaleResource<typeof center> = {
     uncategorized: 'Sonstige',
     hint: 'Startbare Genehmigungen: {{count}}. Wählen Sie eine, um das Formular auszufüllen.',
     categories: 'Kategorien',
-    back: 'Zurück zur Auswahl',
   },
   form: {
     reviewCurrent:

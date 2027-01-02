@@ -127,7 +127,6 @@ const centerRuRU: LocaleResource<typeof center> = {
     uncategorized: 'Прочее',
     hint: 'Доступно для запуска: {{count}}. Выберите согласование и заполните форму.',
     categories: 'Категории',
-    back: 'К выбору согласования',
   },
   form: {
     reviewCurrent:

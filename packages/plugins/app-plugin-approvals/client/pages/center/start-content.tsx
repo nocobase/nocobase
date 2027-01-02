@@ -76,24 +76,19 @@ export default function ApprovalStartPage(): ReactElement {
             </p>
           ) : null}
         </div>
-        <div className='flex w-full items-center gap-2 sm:w-auto'>
-          <div className='relative min-w-0 flex-1 sm:w-64'>
-            <Search
-              aria-hidden
-              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              type='search'
-              className='pl-8'
-              value={q}
-              placeholder={t('center.start.search')}
-              aria-label={t('center.start.search')}
-              onChange={(event) => setQ(event.target.value)}
-            />
-          </div>
-          <ButtonLink variant='outline' to={tasksPath('pending')}>
-            {t('center.detail.backToList')}
-          </ButtonLink>
+        <div className='relative w-full sm:w-64'>
+          <Search
+            aria-hidden
+            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            type='search'
+            className='pl-8'
+            value={q}
+            placeholder={t('center.start.search')}
+            aria-label={t('center.start.search')}
+            onChange={(event) => setQ(event.target.value)}
+          />
         </div>
       </div>
       {categories.length > 1 ? (

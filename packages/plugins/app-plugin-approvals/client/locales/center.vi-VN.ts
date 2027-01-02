@@ -125,7 +125,6 @@ const centerViVN: LocaleResource<typeof center> = {
     uncategorized: 'Khác',
     hint: 'Phê duyệt bạn có thể tạo: {{count}}. Chọn một mục để điền biểu mẫu.',
     categories: 'Danh mục',
-    back: 'Quay lại chọn phê duyệt',
   },
   form: {
     reviewCurrent:

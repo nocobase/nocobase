@@ -19,7 +19,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
-    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list.",
+    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list, and on a phone the header shows no back arrow on any of the four lists.",
     "permission": true
   },
   {
@@ -63,7 +63,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
-    "expected": "On a phone, after scrolling down a list and opening an approval, both Back to list and the phone's Back gesture show the list at the same position with the same search and the items loaded so far. One more Back leaves the list, also after the approval closed by itself because it was decided. An approval opened from a link shows its list when Back to list is tapped. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "expected": "On a phone, after scrolling down a list and opening an approval or a draft, the header shows a back arrow and the approval's title, or the draft's approval name. Both the arrow and the phone's Back gesture show the same list, not Waiting for me, at the same position with the same search and the items loaded so far. Between 768 and 1023 pixels, the list does the same from the header's breadcrumb, which holds it in the menu between Approvals and the title. One more Back leaves the list, also after the approval closed by itself because it was decided. An approval opened from a link shows its list when the arrow is tapped. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
     "permission": true
   },
   {
@@ -84,7 +84,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.unsent-comment",
     "title": "An approver is asked before leaving a comment they have not submitted",
-    "expected": "Choosing another approval, or going back to the list on a phone, asks whether to leave the page. Stay keeps the comment. After the decision is submitted with the comment, the next approval or the list opens without a question."
+    "expected": "Choosing another approval, or going back to the list with the header's arrow or the Back gesture on a phone, asks whether to leave the page. Stay keeps the comment. After the decision is submitted with the comment, the next approval or the list opens without a question."
   },
   {
     "key": "approvals.next-task",
@@ -94,7 +94,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.narrow-window",
     "title": "A person uses the approval center on a phone or in a narrow window",
-    "expected": "Below 1024 pixels the list fills the page and choosing a row replaces it with the approval, with Back to list above it and no horizontal scrolling. On a wide window the approval's process card stands beside its content, and it moves below the content when the detail pane is narrower than 860 pixels."
+    "expected": "Below 1024 pixels the list fills the page and choosing a row replaces it with the approval, with no horizontal scrolling. The header's breadcrumb names the list and the approval and leads back to the list; the page itself repeats no back button, except when the approval cannot be opened. On a wide window the approval's process card stands beside its content, and it moves below the content when the detail pane is narrower than 860 pixels."
   },
   {
     "key": "approvals.phone-action-back",
@@ -124,7 +124,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
-    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts.",
+    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load, and only the header leads back from them. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts.",
     "permission": true
   },
   {

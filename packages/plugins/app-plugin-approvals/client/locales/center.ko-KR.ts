@@ -125,7 +125,6 @@ const centerKoKR: LocaleResource<typeof center> = {
     uncategorized: '기타',
     hint: '시작할 수 있는 결재 {{count}}건. 선택하여 양식을 작성하세요.',
     categories: '분류',
-    back: '결재 선택으로 돌아가기',
   },
   form: {
     reviewCurrent:

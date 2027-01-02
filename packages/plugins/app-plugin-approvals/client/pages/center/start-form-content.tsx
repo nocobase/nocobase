@@ -15,7 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Send } from 'lucide-react';
+import { ChevronDown, Send } from 'lucide-react';
 import {
   Children,
   useEffect,
@@ -27,7 +27,6 @@ import {
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
-import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
 import { DocumentUpdated } from '#components/document-updated';
 import { useLeaveGuard } from '#components/leave-guard';
@@ -193,15 +192,15 @@ interface DraftPage {
 export function StartForm({
   approvalKey,
   draft,
-  onBack,
+  inList = false,
   onRemoved,
   ...page
 }: DraftPage & {
   approvalKey: string;
   /** A saved draft: opened by the current version, with what it holds. */
   draft?: ApprovalDocument;
-  /** Beside a list, which names the page: shows the list again on a narrow screen. */
-  onBack?: () => void;
+  /** Beside a list, which names the page and leads back to itself in the breadcrumb. */
+  inList?: boolean;
   /** Beside a list: the draft was deleted, and the list decides what to show instead. */
   onRemoved?: () => void;
 }): ReactElement {
@@ -224,7 +223,7 @@ export function StartForm({
     refetchOnReconnect: false,
   });
   usePageBreadcrumb(
-    onBack
+    inList
       ? undefined
       : [
           { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
@@ -271,7 +270,7 @@ export function StartForm({
       key={JSON.stringify([form.data.viewerId, approvalKey, draft?.id])}
       form={form.data}
       {...(draft ? { draft } : {})}
-      {...(onBack ? { onBack } : {})}
+      inList={inList}
       {...(onRemoved ? { onRemoved } : {})}
       {...page}
     />
@@ -312,7 +311,7 @@ function sameValues(a: FormValues, b: FormValues) {
 function StartFormBody({
   form: openedForm,
   draft,
-  onBack,
+  inList,
   onRemoved,
   onSaved,
   onHold,
@@ -320,7 +319,7 @@ function StartFormBody({
 }: DraftPage & {
   form: ApprovalStartForm;
   draft?: ApprovalDocument;
-  onBack?: () => void;
+  inList: boolean;
   onRemoved?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
@@ -330,7 +329,7 @@ function StartFormBody({
   const location = useLocation();
   // A draft beside its list stays that history entry when it is saved or submitted, so the way back still ends there.
   const entry =
-    onBack && openedFromList(location.state) ? OPENED_FROM_LIST : undefined;
+    inList && openedFromList(location.state) ? OPENED_FROM_LIST : undefined;
   const queryClient = useQueryClient();
   const scope = JSON.stringify([
     'approvalStart',
@@ -564,7 +563,7 @@ function StartFormBody({
       await onSaved?.(result, false);
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
       void navigate(selectedPath('mine', result.id, 'draft'), {
-        replace: Boolean(onBack),
+        replace: inList,
         state: entry,
       });
     } else {
@@ -794,27 +793,6 @@ function StartFormBody({
   );
   return (
     <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-5 pb-24 md:p-6'>
-      {onBack ? (
-        <Button
-          variant='ghost'
-          size='sm'
-          className='-ml-2 w-fit lg:hidden'
-          onClick={onBack}
-        >
-          <ArrowLeft aria-hidden />
-          {t('center.detail.backToList')}
-        </Button>
-      ) : (
-        <ButtonLink
-          variant='ghost'
-          size='sm'
-          className='-ml-2 w-fit'
-          to={draft ? tasksPath('mine') : startPath()}
-        >
-          <ArrowLeft aria-hidden />
-          {t(draft ? 'center.detail.backToList' : 'center.start.back')}
-        </ButtonLink>
-      )}
       {draft &&
         banners.map(({ component: Banner, key }) => (
           <Banner key={key} document={draft} />

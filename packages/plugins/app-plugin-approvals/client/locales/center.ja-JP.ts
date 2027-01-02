@@ -127,7 +127,6 @@ const centerJaJP: LocaleResource<typeof center> = {
     uncategorized: 'その他',
     hint: '申請できるフローは {{count}} 件です。選択してフォームに入力します。',
     categories: 'カテゴリ',
-    back: 'フローの選択に戻る',
   },
   form: {
     reviewCurrent:

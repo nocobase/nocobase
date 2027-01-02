@@ -2,8 +2,9 @@
  * One source of the approval center (waiting, started, handled, copied, or an extension's, such as delegated tasks):
  * its list on the left and the selected document on the right. Below 1024px one of the two shows at a time. The
  * approval (`approval`), the tab (`status`) and the selected document (`item`, with `task` where one document can stand
- * in the list twice) live in the address; the search and the page do not. It draws no page title or breadcrumb, and it
- * changes only those parameters, so an extension's page embeds it as the center does.
+ * in the list twice) live in the address; the search and the page do not. It draws no page title, and it changes
+ * only those parameters, so an extension's page embeds it as the center does. That page names the list in the
+ * breadcrumb; while a document covers the list, the view names the document there and links the list.
  */
 import {
   keepPreviousData,
@@ -11,7 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { overlayEntryDepth } from '@nocobase/app-client';
+import { overlayEntryDepth, usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { FileText, ListChecks, Search } from 'lucide-react';
@@ -51,6 +52,7 @@ import { errorMessage } from '#lib/errors';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { refreshApprovals } from '#lib/query-keys';
 import type {
+  ApprovalDocument,
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
 } from '../../../shared/views.js';
@@ -62,11 +64,14 @@ import { ListScrollArea } from './list-scroll-area.js';
 import { documentRow, taskRow, type CenterRowData } from './row-data.js';
 import { DocumentDetail } from './document-content.js';
 import {
+  documentName,
   MINE_QUERY_KEY,
   OPENED_FROM_LIST,
   openedFromList,
   TASKS_QUERY_KEY,
+  useBoxLabel,
   useCopyFocus,
+  useSingleListEntry,
 } from './shared.js';
 import {
   PAGE_SIZE,
@@ -86,7 +91,7 @@ export interface ApprovalTaskBoxViewProps {
   readonly from?: string;
   /** @deprecated Ignored, as `from`. */
   readonly selectionRouteId?: string;
-  /** @deprecated Ignored, as `from`. */
+  /** The list's name in the breadcrumb of a document that covers it, instead of the name its source registered. */
   readonly breadcrumbLabel?: string;
   /** @deprecated Ignored: the approvals under each source are in the sidebar. */
   readonly showFlowFilter?: boolean;
@@ -269,6 +274,7 @@ function BoxWorkspace({
   box,
   emptyTitle,
   emptyDescription,
+  breadcrumbLabel,
   listSearch,
 }: ApprovalTaskBoxViewProps & {
   readonly listSearch: ListSearchState;
@@ -339,6 +345,31 @@ function BoxWorkspace({
   const documentId = chosenId ?? automatic?.document.id;
   const taskId = chosenTask ?? automatic?.taskId;
   const showsDetail = Boolean(chosenId);
+  const [loaded, setLoaded] = useState<ApprovalDocument>();
+  const boxLabel = useBoxLabel(box);
+  const listParams = new URLSearchParams(search);
+  listParams.delete('item');
+  listParams.delete('task');
+  usePageBreadcrumb(
+    !wide && showsDetail
+      ? [
+          { label: t('nav.center') },
+          {
+            label: breadcrumbLabel ?? boxLabel ?? t('center.list.label'),
+            to: {
+              pathname: location.pathname,
+              search: listParams.toString(),
+            },
+          },
+          {
+            label:
+              documentName(loaded?.id === documentId ? loaded : undefined) ||
+              t('center.detail.title'),
+          },
+        ]
+      : undefined,
+  );
+  useSingleListEntry(showsDetail);
   const [operation, setOperation] = useState<CenterRowData['open']>();
 
   const select = (row: CenterRowData, open?: CenterRowData['open']): void => {
@@ -692,6 +723,7 @@ function BoxWorkspace({
             key={`${documentId}|${taskId ?? ''}`}
             id={documentId}
             source={{ box, ...(taskId ? { taskId } : {}), ...operation }}
+            onDocumentLoaded={setLoaded}
             onBack={close}
             onHandled={handled}
             onRemoved={removed}

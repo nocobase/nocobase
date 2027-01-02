@@ -135,7 +135,9 @@ import {
   useCopyFocus,
   useHoldDocument,
   useStaysOnDocument,
+  documentName,
   type DocumentLinkState,
+  useBoxLabel,
 } from './shared.js';
 import { StartForm } from './start-form-content.js';
 
@@ -173,27 +175,14 @@ export default function ApprovalDocumentPage(): ReactElement {
 
 function DocumentPage({ id }: { id: string }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { t: tGlobal } = useTranslation();
   const location = useLocation();
-  const { centerNavItems } = useApprovalSlots();
   const source = linkState(location.state);
   const inAdmin = location.pathname.startsWith(ADMIN_PATH);
   const back =
     source?.from ?? (inAdmin ? ADMIN_DOCUMENTS_PATH : tasksPath('pending'));
-  // The source names its box itself; otherwise the center's boxes and registered sources have their own names, and an
-  // unknown box shows no middle level rather than a translation key.
-  const boxLabel = ((): string | undefined => {
-    if (source?.boxLabel) return source.boxLabel;
-    const box = source?.box;
-    if (!box) return undefined;
-    if ((CENTER_BOXES as readonly string[]).includes(box))
-      return t(`center.tabs.${box}`);
-    const extra = centerNavItems.find((item) => item.key === box);
-    if (!extra) return undefined;
-    return extra.namespace
-      ? tGlobal(extra.labelKey, { ns: extra.namespace })
-      : t(extra.labelKey);
-  })();
+  // An unknown box shows no middle level rather than a translation key.
+  const boxName = useBoxLabel(source?.box);
+  const boxLabel = source?.boxLabel ?? boxName;
   // A document opened from approval management stays under it, rather than under the approval center.
   const fromAdmin = inAdmin || (source?.from.startsWith(ADMIN_PATH) ?? false);
   // The center's sidebar keeps the list the document was opened from selected, a draft's form included.
@@ -203,9 +192,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
       ? `${CENTER_ROUTE_PREFIX}${source.box}`
       : undefined);
   useNavigationSelection(fromAdmin ? undefined : selectionRouteId);
-  // Approval management names the document itself, once it has loaded.
   const [loaded, setLoaded] = useState<ApprovalDocument>();
-  const title = loaded?.title.trim() || loaded?.name;
   usePageBreadcrumb([
     ...(fromAdmin
       ? [{ label: t('nav.admin'), to: back }]
@@ -213,7 +200,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
           { label: t('nav.center'), to: tasksPath('pending') },
           ...(boxLabel ? [{ label: boxLabel, to: back }] : []),
         ]),
-    { label: (fromAdmin && title) || t('center.detail.title') },
+    { label: documentName(loaded) || t('center.detail.title') },
   ]);
   return (
     <DocumentDetail
@@ -221,7 +208,6 @@ function DocumentPage({ id }: { id: string }): ReactElement {
       id={id}
       source={source}
       back={back}
-      showBack={!fromAdmin}
       onDocumentLoaded={setLoaded}
     />
   );
@@ -230,13 +216,11 @@ function DocumentPage({ id }: { id: string }): ReactElement {
 export interface DocumentDetailProps {
   readonly id: string;
   readonly source: Partial<DocumentLinkState> | null;
-  /** Where the way back leads, for a document on a page of its own. */
+  /** Where a document on a page of its own leads once it is handled or cannot be shown. */
   readonly back?: string;
-  /** Shows the header back link when the shell does not already provide one (such as outside System settings). */
-  readonly showBack?: boolean;
   /** Told each version of the document the page shows, such as for a page that names it in its breadcrumb. */
   readonly onDocumentLoaded?: (document: ApprovalDocument) => void;
-  /** Beside a list: shows the list again, on a screen that has room for one of the two. */
+  /** Beside a list: shows the list again, where the document cannot be shown. */
   readonly onBack?: () => void;
   /** Beside a list: the viewer has nothing left to do on this document. */
   readonly onHandled?: () => void;
@@ -287,7 +271,6 @@ export function DocumentDetail({
   id,
   source,
   back = tasksPath('pending'),
-  showBack = true,
   onDocumentLoaded,
   onBack,
   onHandled,
@@ -469,7 +452,7 @@ export function DocumentDetail({
         key={`${data.id}|${current?.edition}`}
         approvalKey={data.approvalKey}
         draft={data}
-        {...(onBack ? { onBack } : {})}
+        inList={onBack !== undefined}
         {...(onRemoved ? { onRemoved } : {})}
         onSaved={show}
         onHold={setHolding}
@@ -482,8 +465,6 @@ export function DocumentDetail({
       document={data}
       events={events.data ?? []}
       back={back}
-      showBack={showBack}
-      onBack={onBack}
       onHandled={onHandled}
       source={source}
       onSettled={settle}
@@ -505,7 +486,7 @@ function DetailSkeleton(): ReactElement {
   );
 }
 
-/** Beside a list the way back only shows where the list does not. */
+/** The way back from a document that cannot be shown; beside a list, only where the list does not show. */
 function Back({
   to,
   onBack,
@@ -639,8 +620,6 @@ function DocumentView({
   document,
   events,
   back,
-  showBack,
-  onBack,
   onHandled,
   source,
   onSettled,
@@ -652,8 +631,6 @@ function DocumentView({
   document: LoadedDocument;
   events: readonly ApprovalEventView[];
   back: string;
-  showBack: boolean;
-  onBack: (() => void) | undefined;
   onHandled: (() => void) | undefined;
   source: Partial<DocumentLinkState> | null;
   /** Shows the document an action answered with. */
@@ -1452,7 +1429,6 @@ function DocumentView({
   return (
     <article ref={pageRef} className='@container/detail w-full'>
       <header className='flex flex-col gap-2 border-b bg-background px-4 py-4 md:px-6'>
-        {showBack || onBack ? <Back to={back} onBack={onBack} /> : null}
         <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
           <div className='flex min-w-[min(12rem,100%)] flex-1 flex-wrap items-center gap-2'>
             <h1 className='min-w-0 text-lg leading-snug font-semibold break-words sm:text-xl'>

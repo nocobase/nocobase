@@ -128,7 +128,6 @@ const centerEsES: LocaleResource<typeof center> = {
     uncategorized: 'Otros',
     hint: 'Aprobaciones que puede iniciar: {{count}}. Elija una para rellenar su formulario.',
     categories: 'Categorías',
-    back: 'Volver a elegir aprobación',
   },
   form: {
     reviewCurrent:
