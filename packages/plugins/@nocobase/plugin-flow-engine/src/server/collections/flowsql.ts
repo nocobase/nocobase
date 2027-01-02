@@ -22,6 +22,11 @@ export default defineCollection({
     },
     {
       type: 'string',
+      name: 'title',
+      allowNull: true,
+    },
+    {
+      type: 'string',
       name: 'dataSourceKey',
     },
     {

@@ -347,7 +347,7 @@ export function defineBaseContextMeta() {
           save: {
             type: 'function',
             description: 'Save a SQL template.',
-            detail: '(data: { uid: string; sql: string; dataSourceKey?: string }) => Promise<void>',
+            detail: '(data: { uid: string; title?: string; sql: string; dataSourceKey?: string }) => Promise<void>',
             completion: { insertText: `await ctx.sql.save({ uid: 'sql-uid', sql: 'SELECT 1' })` },
           },
           runById: {
@@ -986,7 +986,7 @@ export function defineBaseContextMeta() {
             save: {
               type: 'function',
               description: '保存 SQL 模板。',
-              detail: '(data: { uid: string; sql: string; dataSourceKey?: string }) => Promise<void>',
+              detail: '(data: { uid: string; title?: string; sql: string; dataSourceKey?: string }) => Promise<void>',
               completion: { insertText: `await ctx.sql.save({ uid: 'sql-uid', sql: 'SELECT 1' })` },
             },
             runById: {

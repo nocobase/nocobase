@@ -751,6 +751,7 @@ ChartBlockModel.registerFlow({
         if (mode === 'sql') {
           return ctx.sql.save({
             uid: ctx.model.uid,
+            title: ctx.model.getStepParams('cardSettings', 'titleDescription')?.title,
             sql: params.query.sql,
             dataSourceKey: params.query.sqlDatasource,
           });

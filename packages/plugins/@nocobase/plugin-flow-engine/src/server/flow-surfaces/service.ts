@@ -14,6 +14,7 @@ import { transformSQL, uid } from '@nocobase/utils';
 import _ from 'lodash';
 import * as antDesignIconAsn from '@ant-design/icons-svg';
 import FlowModelRepository from '../repository';
+import { sqlTitleValues } from '../helper';
 import {
   ACTION_KEY_BY_USE,
   BLOCK_KEY_BY_USE,
@@ -26394,12 +26395,14 @@ export class FlowSurfacesService {
       });
       return;
     }
+    const title = node.stepParams?.cardSettings?.titleDescription?.title;
     await repo.updateOrCreate({
       filterKeys: ['uid'],
       values: {
         uid: node.uid,
         sql,
         dataSourceKey: query?.sqlDatasource,
+        ...sqlTitleValues(title),
       },
       transaction,
     });
