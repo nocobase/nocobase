@@ -42,6 +42,8 @@ import {
   removeStaleMessageFolders,
   unlinkProviderFolders,
   upsertFolders,
+  imapFolderTypes,
+  submittedMessages,
   upsertImapMessages,
   upsertMessages,
   validateImapStoredLocation,
@@ -51,6 +53,7 @@ import { MailAccountsStore } from './accounts.js';
 import { closeDrafts } from './draft-states.js';
 import type {
   ImapIdSource,
+  ImapMessageSource,
   ImapMoveState,
   ImapLocationPersistence,
   ImapStoredLocation,
@@ -1713,8 +1716,8 @@ export function createImapLocationPersistence(
       }
       return resolve(database.query(), found);
     },
-    async findMessageSources(providerMessageIds) {
-      const sources = new Map<string, ImapIdSource | undefined>();
+    async findMessageSources(providerMessageIds, checkSubmissions) {
+      const sources = new Map<string, ImapMessageSource>();
       for (const ids of chunks(providerMessageIds, 100)) {
         const rows = await database
           .query()
@@ -1733,11 +1736,29 @@ export function createImapLocationPersistence(
             ]),
           )
           .execute<MessageRow>();
+        // A local SMTP placeholder leaves its RFC identity available to the first copy.
+        const pending = rows
+          .filter(
+            (row) => !row.imapIdSource && ids.includes(row.providerMessageId),
+          )
+          .map((row) => row.providerMessageId);
+        const available = new Set(
+          checkSubmissions && pending.length
+            ? (
+                await submittedMessages(database.query(), accountId, pending)
+              ).map((row) => row.providerMessageId)
+            : [],
+        );
+        const folderTypes = available.size
+          ? await imapFolderTypes(database.query(), accountId)
+          : undefined;
         for (const row of rows) {
           if (ids.includes(row.providerMessageId))
             sources.set(
               row.providerMessageId,
-              (row.imapIdSource ?? undefined) as ImapIdSource | undefined,
+              folderTypes && available.has(row.providerMessageId)
+                ? { submitted: true, folderTypes }
+                : ((row.imapIdSource ?? undefined) as ImapIdSource | undefined),
             );
           if (
             row.providerDraftMessageId &&
