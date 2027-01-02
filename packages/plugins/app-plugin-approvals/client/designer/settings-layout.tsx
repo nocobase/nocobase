@@ -44,7 +44,7 @@ export function SettingsLayout<T extends string>({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelect(item.key)}
               className={cn(
-                'inline-flex shrink-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-none md:justify-start',
+                'inline-flex shrink-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-none md:justify-start md:text-start md:whitespace-normal',
                 isActive
                   ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
