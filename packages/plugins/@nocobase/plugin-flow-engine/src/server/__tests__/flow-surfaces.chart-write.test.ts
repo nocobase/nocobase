@@ -1910,6 +1910,7 @@ chart.on('click', 'series', function(params) {
       values: {
         target: { uid: chartUid },
         changes: {
+          title: 'Employees by nickname',
           query: {
             mode: 'sql',
             sql: `select nickname, count(*) as employee_count from ${employeesTable} group by nickname`,
@@ -1924,6 +1925,7 @@ chart.on('click', 'series', function(params) {
       filter: { uid: chartUid },
     });
     expect(flowSqlRecord?.get?.('sql')).toContain('group by nickname');
+    expect(flowSqlRecord?.get?.('title')).toBe('Employees by nickname');
 
     const pageGridAfterSql = await flowRepo.findModelById(page.gridUid, { includeAsyncNode: true });
     expect(

@@ -13,6 +13,7 @@ import type { Application } from '@nocobase/server';
 import { parseLiquidContext, transformSQL } from '@nocobase/utils';
 import { registerFlowSurfacesResource } from './flow-surfaces';
 import PluginUISchemaStorageServer from './server';
+import { sqlTitleValues } from './helper';
 import { JSONValue } from './template/resolver';
 import type { AnalyzedTemplate, ResolvePathPolicy } from './template/variable-expression';
 import { authorizeVariablesResolve } from './variables/allow-list';
@@ -239,11 +240,11 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
         await next();
       },
       'flowSql:save': async (ctx, next) => {
-        const { uid, sql, dataSourceKey } = ctx.action.params.values;
+        const { uid, title, sql, dataSourceKey } = ctx.action.params.values;
         const r = this.db.getRepository('flowSql');
         await r.updateOrCreate({
           filterKeys: ['uid'],
-          values: { uid, sql, dataSourceKey },
+          values: { uid, sql, dataSourceKey, ...sqlTitleValues(title) },
         });
         ctx.body = 'ok';
         await next();

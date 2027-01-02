@@ -22,6 +22,7 @@ type SQLRunOptions = {
 
 type SQLSaveOptions = {
   uid: string;
+  title?: string;
   sql: string;
   dataSourceKey?: string;
 };

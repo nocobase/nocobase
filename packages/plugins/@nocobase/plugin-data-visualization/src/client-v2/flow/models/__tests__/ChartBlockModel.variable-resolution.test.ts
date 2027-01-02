@@ -7,9 +7,9 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { FlowEngine } from '@nocobase/flow-engine';
+import { FlowEngine, FlowRuntimeContext } from '@nocobase/flow-engine';
 import { generateFlowModelRdFromToken } from '@nocobase/utils/client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ChartResource } from '../../resources/ChartResource';
 import { ChartBlockModel } from '../ChartBlockModel';
 
@@ -21,7 +21,8 @@ function createModel() {
   const payload = Buffer.from(JSON.stringify({ userId: 1, signInTime: 'chart-session' })).toString('base64url');
   const token = `test.${payload}.sig`;
   const engine = new FlowEngine();
-  engine.context.defineProperty('api', { value: { auth: { token } } });
+  const request = vi.fn();
+  engine.context.defineProperty('api', { value: { auth: { token }, request } });
   engine.context.defineProperty('view', {
     value: {
       inputArgs: {
@@ -47,7 +48,7 @@ function createModel() {
   });
   engine.registerModels({ TestChartBlockModel });
   const model = engine.createModel<TestChartBlockModel>({ uid: 'chart-model', use: 'TestChartBlockModel' });
-  return { model, token };
+  return { model, token, request };
 }
 
 describe('ChartBlockModel variable resolution request', () => {
@@ -84,6 +85,20 @@ describe('ChartBlockModel variable resolution request', () => {
     const query = { mode: 'sql', sql: 'select 1' };
 
     expect(await model.buildQueryRequest(query)).toBe(query);
+  });
+
+  it('saves the configured card title alongside the chart SQL without changing the UID', async () => {
+    const { model, request } = createModel();
+    model.setStepParams('cardSettings', 'titleDescription', { title: 'Revenue' });
+    const ctx = new FlowRuntimeContext(model, 'chartSettings', 'settings');
+    const step = model.getFlow('chartSettings').steps.configure;
+    const query = { mode: 'sql', sql: 'select 1', sqlDatasource: 'main' };
+    await step.beforeParamsSave(ctx, { query }, {});
+    expect(request).toHaveBeenCalledWith({
+      method: 'POST',
+      url: 'flowSql:save',
+      data: { uid: model.uid, title: 'Revenue', sql: query.sql, dataSourceKey: 'main' },
+    });
   });
 
   it('passes rd and contextParams through the Chart resource request', () => {

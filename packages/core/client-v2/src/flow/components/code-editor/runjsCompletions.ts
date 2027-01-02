@@ -319,7 +319,7 @@ const RUNJS_RUNTIME_COMPLETIONS: StaticCompletionEntry[] = [
   {
     label: 'ctx.sql.save()',
     type: 'function',
-    detail: '(data: { uid: string; sql: string; dataSourceKey?: string }) => Promise<void>',
+    detail: '(data: { uid: string; title?: string; sql: string; dataSourceKey?: string }) => Promise<void>',
     insertText: "await ctx.sql.save({ uid: 'sql-uid', sql: 'SELECT 1' })",
     boost: 95,
   },
