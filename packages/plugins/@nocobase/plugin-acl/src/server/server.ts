@@ -139,6 +139,8 @@ export class PluginACLServer extends Plugin {
       actions: [
         'roles:*',
         'roles.snippets:*',
+        'flowSqlPermissions:list',
+        'flowSqlPermissions:authorize',
         'availableActions:list',
         'roles.collections:list',
         'roles.resources:*',
