@@ -123,6 +123,24 @@ describe('saved SQL permissions', () => {
     for (const response of [bind, run]) expect(response.text).not.toContain('select 1 as n');
   });
 
+  it('reports a missing SQL UID after deletion even when its role grant was removed', async () => {
+    const uid = 'deleted-report';
+    await save(uid);
+    expect((await authorize([uid])).status).toBe(200);
+    expect(await statusOf(member, uid)).toBe(200);
+    await app.db.getRepository('flowSql').destroy({ filter: { uid } });
+    for (const agent of [member, root]) {
+      const bind = await agent.get('/flowSql:getBind').set('X-Locale', 'zh-CN').query({ uid });
+      expect(bind.status).toBe(404);
+      expect(bind.body.errors[0].message).toBe('SQL（UID：deleted-report）不存在。');
+      const run = await agent.post('/flowSql:runById').set('X-Locale', 'en-US').send({ uid });
+      expect(run.status).toBe(404);
+      expect(run.body.errors[0].message).toBe('SQL (UID: deleted-report) does not exist.');
+    }
+    await save(uid);
+    expect(await statusOf(member, uid)).toBe(403);
+  });
+
   it('keeps authorization separate from raw SQL execution and from editing', async () => {
     const list = await manager.get('/flowSqlPermissions:list').query({ roleName: 'm' });
     expect(list.status).toBe(200);

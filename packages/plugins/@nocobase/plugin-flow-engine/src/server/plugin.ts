@@ -65,16 +65,18 @@ export class PluginFlowEngineServer extends PluginUISchemaStorageServer {
 
   private async getSqlForExecution(ctx: ResourcerContext, uid: unknown) {
     if (typeof uid !== 'string') return ctx.throw(400);
-    if (!(await canRunSavedSql(ctx, uid))) {
-      ctx.throw(
-        403,
-        ctx.t('Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.', {
-          ns: ['acl', 'client'],
-          uid,
-        }),
-      );
+    const allowed = await canRunSavedSql(ctx, uid);
+    // Only look up the UID when checking whether a denied query still exists.
+    const record = await this.db.getRepository('flowSql').findOne({
+      filter: { uid },
+      fields: allowed ? undefined : ['uid'],
+    });
+    const params = { ns: ['acl', 'client'], uid };
+    if (!record) return ctx.throw(404, ctx.t('SQL (UID: {{uid}}) does not exist.', params));
+    if (!allowed) {
+      return ctx.throw(403, ctx.t('Your role cannot run SQL (UID: {{uid}}). Ask an administrator for access.', params));
     }
-    return this.db.getRepository('flowSql').findOne({ filter: { uid } });
+    return record;
   }
 
   async resolveFlowModelVariablesTemplate(
