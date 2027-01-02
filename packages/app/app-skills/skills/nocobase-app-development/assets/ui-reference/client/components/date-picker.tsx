@@ -1,6 +1,6 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { format, type Locale } from 'date-fns';
-import { enUS, ja, zhCN } from 'date-fns/locale';
+import { enUS, ja, ru, zhCN } from 'date-fns/locale';
 import { CalendarIcon } from 'lucide-react';
 import {
   useEffect,
@@ -38,7 +38,8 @@ export interface DatePickerProps {
 /** One `date-fns` locale per interface language the application offers; add a line when you add a language. */
 function interfaceDateLocale(language: string): Locale {
   if (language.startsWith('zh')) return zhCN;
-  return language.startsWith('ja') ? ja : enUS;
+  if (language.startsWith('ja')) return ja;
+  return language.startsWith('ru') ? ru : enUS;
 }
 
 /**

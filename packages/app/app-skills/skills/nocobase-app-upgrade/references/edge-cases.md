@@ -192,6 +192,10 @@ A release whose template has `client/locales/system/ja-JP.ts` adds Japanese to t
 
 Run `pnpm exec tsc -p tsconfig.json --noEmit` and `pnpm nocobase locales check`, then switch the language in the account menu and check the shell, System settings and one page of the application.
 
+### The template offers Russian
+
+A release whose template has `client/locales/system/ru-RU.ts` adds Russian to the language picker. Follow [the Japanese steps](#the-template-offers-japanese) with the `ru-RU.ts` files, the `ru-RU` loader entries and `systemRuRU`. An application that already offers Russian keeps its own `ru-RU.ts`: spread `systemRuRU` and then `fileUi` first, and keep every key the application wrote after them.
+
 ## Where the user's code lives
 
 ```text

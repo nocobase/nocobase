@@ -213,6 +213,13 @@ describe('shell translations', () => {
       screen.getByRole('navigation', { name: 'パンくずリスト' }),
     ).toBeVisible();
     expect(within(footer).getByTitle(/テンプレート v.+ を使用$/)).toBeVisible();
+    await act(() => runtime.changeLanguage('ru-RU'));
+    expect(
+      screen.getByRole('navigation', { name: 'Навигационная цепочка' }),
+    ).toBeVisible();
+    expect(
+      within(footer).getByTitle(/^На основе шаблона .+ v.+$/),
+    ).toBeVisible();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),

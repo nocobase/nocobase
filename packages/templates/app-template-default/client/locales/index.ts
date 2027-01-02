@@ -5,6 +5,7 @@ const locales: LocaleLoaders = {
   'en-US': () => import('./en-US.js'),
   'zh-CN': () => import('./zh-CN.js'),
   'ja-JP': () => import('./ja-JP.js'),
+  'ru-RU': () => import('./ru-RU.js'),
 };
 
 export default locales;

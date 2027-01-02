@@ -54,6 +54,11 @@ function: Personal settings
     "expected": "Japanese is offered in the language list; after choosing it, the home page, the sidebar, the account menu, personal settings, the Database page and the System settings breadcrumb, search box and back button are in Japanese, and text the application itself has not translated shows in the default language."
   },
   {
+    "key": "personal-settings.language-russian",
+    "title": "A user works in Russian",
+    "expected": "Russian is offered in the language list; after choosing it, the home page, the sidebar, the account menu, personal settings, the Database page and the System settings breadcrumb, search box and back button are in Russian, and text the application itself has not translated shows in the default language."
+  },
+  {
     "key": "personal-settings.language-reload",
     "title": "A signed-in user reloads the application in their chosen language",
     "expected": "While the session loads, the page stays in the user's last language instead of briefly showing the default one, and choosing another language sends a single language update to the server."
