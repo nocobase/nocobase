@@ -114,7 +114,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.document-header",
     "title": "A person sees where an approval stands from its header",
-    "expected": "The approval's name and number stand above the title with the buttons, and the status beside the title is a plain status such as In approval. Under the title stand the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. A step nobody can handle says Needs an assignee beside its name, not in the status. The link button copies the approval's address."
+    "expected": "The header shows the title and a plain status such as In approval on its first row beside the actions, and below it the approval's name and number, the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. A step nobody can handle says Needs an assignee beside its name, not in the status. Copy link inside More actions copies the approval's address."
   },
   {
     "key": "approvals.print",

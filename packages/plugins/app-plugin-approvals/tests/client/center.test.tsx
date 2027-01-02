@@ -3340,7 +3340,7 @@ describe("a document's page", () => {
 });
 
 describe('on a phone', () => {
-  it('keeps two buttons at the bottom, the main one last, and the rest under More (ui.detail.mobile)', async () => {
+  it('shows up to two action buttons at the bottom, the main one last, and extra actions under More (ui.detail.mobile)', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
       media: query,
@@ -3362,7 +3362,7 @@ describe('on a phone', () => {
       const visible = within(bar as HTMLElement)
         .getAllByRole('button')
         .map((button) => button.textContent);
-      expect(visible).toEqual(['More', 'Approve']);
+      expect(visible).toEqual(['More', 'Reject', 'Approve']);
       fireEvent.click(
         within(bar as HTMLElement).getByRole('button', { name: 'More' }),
       );
@@ -3374,7 +3374,7 @@ describe('on a phone', () => {
     }
   });
 
-  it('keeps Terminate under More even beside a single other button', async () => {
+  it('keeps Terminate under header More actions on a phone without adding a bottom More button', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
       media: query,
@@ -3387,7 +3387,12 @@ describe('on a phone', () => {
           return {
             data: document({
               myTasks: [task({ allowed: ['approve'] })],
-              actions: { ...document().actions, terminate: true, manage: true },
+              actions: {
+                ...document().actions,
+                withdraw: { allowed: false },
+                terminate: true,
+                manage: true,
+              },
             }),
           };
         if (call.path.endsWith('/events')) return { data: [], meta: {} };
@@ -3401,9 +3406,47 @@ describe('on a phone', () => {
         within(bar)
           .getAllByRole('button')
           .map((button) => button.textContent),
-      ).toEqual(['More', 'Approve']);
+      ).toEqual(['Approve']);
       expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
-      fireEvent.click(within(bar).getByRole('button', { name: 'More' }));
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Terminate' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('omits the bottom bar when Terminate is the only action, keeping it in header More actions', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await open('/approvals/7', (call) => {
+        if (call.path === 'approvalFlows/documents/7')
+          return {
+            data: document({
+              myTasks: [],
+              actions: {
+                ...document().actions,
+                withdraw: { allowed: false },
+                terminate: true,
+                manage: true,
+              },
+            }),
+          };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      });
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      expect(
+        document_().querySelector('[data-slot="approval-action-bar"]'),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       expect(
         await screen.findByRole('menuitem', { name: 'Terminate' }),
       ).toBeInTheDocument();
