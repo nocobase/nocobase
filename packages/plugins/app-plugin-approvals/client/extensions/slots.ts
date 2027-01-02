@@ -104,9 +104,21 @@ export interface AdminDocumentsActionProps {
   readonly onRefresh: () => void;
 }
 
+export interface AdminFlowStateControl {
+  readonly checked: boolean;
+  readonly busy: boolean;
+  readonly disabled: boolean;
+  readonly onChange: (enabled: boolean) => void;
+}
+
 export interface AdminFlowStateProps {
   readonly flow: ApprovalFlowListItem;
   readonly canPublish: boolean;
+  /**
+   * Draws the state as the list shows it: a switch for people who may publish, a read-only badge for everyone else.
+   * Call it with your own state and handler, and keep your confirmation dialogs mounted beside its result.
+   */
+  readonly render?: (control: AdminFlowStateControl) => ReactNode;
 }
 
 export interface AdminQueueProps {

@@ -14,6 +14,7 @@ export {
   type AdminQueueProps,
   type AdminSectionExtension,
   type AdminDocumentsActionProps,
+  type AdminFlowStateControl,
   type AdminFlowStateProps,
   type AdminFlowsHeaderActionProps,
   type AdminFlowsRowActionProps,
